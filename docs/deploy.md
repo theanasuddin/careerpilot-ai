@@ -19,25 +19,30 @@ In the Supabase dashboard for the project:
      (dev: `http://localhost:3000`).
    - Redirect URLs: add `https://careerpilot-web.vercel.app/**` (dev:
      `http://localhost:3000/**`).
-3. Authentication > Emails > Templates. Change the link in two templates, so a link
-   opened on another device still signs you in:
-   - Magic link: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
-   - Invite user: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`
-4. Authentication > Emails > SMTP Settings: turn on custom SMTP and send from the Gmail
+3. Authentication > Emails > SMTP Settings: turn on custom SMTP and send from the Gmail
    account you made in step 5 of the setup checklist.
    - Sender email: that Gmail address. Sender name: `CareerPilot`.
    - Host `smtp.gmail.com`, port `465`.
    - Username: the same Gmail address. Password: its 16-character app password.
 
    Without this, Supabase only emails members of your Supabase team, two emails an hour,
-   so an invite to a tester would never arrive.
-5. Authentication > Users > Invite user: invite yourself.
+   so an invite to a tester would never arrive. Supabase also keeps the email templates
+   locked until custom SMTP is saved.
+4. Authentication > Emails > Templates. Copy the subject and body from
+   `docs/email-templates/` into two templates. Their links go to `/auth/confirm` with a
+   token hash, so a link opened on another device still signs you in.
+   - Magic link or OTP: subject "Your CareerPilot sign-in link", body `magic-link.html`.
+   - Invite user: subject "You're invited to CareerPilot", body `invite.html`.
+5. Authentication > Users > Add user > Send invitation: invite yourself.
 6. Project Settings > JWT Keys: check that the project signs tokens with an asymmetric
    key (ECC P-256). New projects do. The API reads the public key from
    `<project URL>/auth/v1/.well-known/jwks.json`.
 7. Connect (top of the page) > Connection string. Copy two:
    - Transaction pooler, port 6543. This is `DATABASE_URL` for the API.
    - Session pooler, port 5432. This is `MIGRATION_DATABASE_URL` for migrations.
+
+   Replace `[YOUR-PASSWORD]` with the database password, square brackets included. If
+   you've lost the password, Database > Settings > Reset password gives you a new one.
 
 ## 2. GitHub: run the migrations
 
