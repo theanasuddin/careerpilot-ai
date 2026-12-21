@@ -6,6 +6,7 @@ from careerpilot.sources.text import (
     guess_language,
     html_to_text,
     is_open_application,
+    normalize_language,
     sanitize_html,
     unescape_html,
     work_mode_from,
@@ -93,3 +94,53 @@ def test_guess_language() -> None:
     assert guess_language(english) == "en"
     assert guess_language(finnish) == "fi"
     assert guess_language("Too short") is None
+
+
+def test_scandinavian_languages_are_told_apart() -> None:
+    swedish = "Vi söker dig som är nyfiken och vill arbeta inom data. Du kommer också att " * 3
+    danish = "Vil du være en del af vores team? Vi har ikke travlt, og hvor du arbejder med " * 3
+    norwegian = "Vil du bli en del av vårt team? Vi ser etter deg som ikke er redd for og hva " * 3
+    assert guess_language(swedish) == "sv"
+    assert guess_language(danish) == "da"
+    assert guess_language(norwegian) == "no"
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("sv", "sv"),
+        ("SE", "sv"),
+        ("sv-SE", "sv"),
+        ("en_GB", "en"),
+        ("fi", "fi"),
+        ("nb", "no"),
+        ("dk", "da"),
+        ("", None),
+        (None, None),
+        ("english", None),
+    ],
+)
+def test_normalize_language(code: str | None, expected: str | None) -> None:
+    assert normalize_language(code) == expected
+
+
+def test_a_leading_metadata_object_is_replaced_by_its_intro() -> None:
+    raw = (
+        '<p>{"lang": "fi","role": ["Project management"],"country": ["Finland"],'
+        ' "image": "https://example.com/a.jpg","intro": "Oletko projektipäällikkö & tiimipelaaja?"}'
+        "<br><br></p><h3>Tehtävä</h3><p>Johdat pilviprojekteja.</p>"
+    )
+    assert sanitize_html(raw) == (
+        "<p>Oletko projektipäällikkö &amp; tiimipelaaja?</p>"
+        "<h3>Tehtävä</h3><p>Johdat pilviprojekteja.</p>"
+    )
+
+
+def test_a_metadata_object_without_intro_is_dropped() -> None:
+    raw = '<p>{"lang": "en", "role": ["AI"]}</p><p>We build AI systems.</p>'
+    assert sanitize_html(raw) == "<p>We build AI systems.</p>"
+
+
+def test_an_ad_that_starts_with_braces_but_not_json_is_left_alone() -> None:
+    raw = "<p>{Curly} braces are part of our team name.</p>"
+    assert sanitize_html(raw) == raw

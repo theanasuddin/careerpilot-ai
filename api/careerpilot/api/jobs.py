@@ -40,7 +40,21 @@ EMPLOYMENT_LABELS = {
     "internship": "Internship",
     "thesis": "Thesis",
 }
-LANGUAGE_LABELS = {"en": "English", "fi": "Finnish", "sv": "Swedish", "de": "German"}
+LANGUAGE_LABELS = {
+    "en": "English",
+    "fi": "Finnish",
+    "sv": "Swedish",
+    "da": "Danish",
+    "no": "Norwegian",
+    "de": "German",
+    "et": "Estonian",
+    "fr": "French",
+    "nl": "Dutch",
+    "es": "Spanish",
+    "it": "Italian",
+    "pl": "Polish",
+    "pt": "Portuguese",
+}
 
 
 def _search_query(q: str) -> ColumnElement[Any]:
@@ -177,7 +191,9 @@ async def job_filters(user: CurrentUserDep, session: SessionDep) -> JobFiltersOu
         .order_by(Company.name)
     )
 
-    async def facet(column: Any, labels: dict[str, str]) -> list[FacetOut]:
+    async def facet(
+        column: Any, labels: dict[str, str], *, keep_unknown: bool = False
+    ) -> list[FacetOut]:
         rows = await session.execute(
             select(column, func.count())
             .where(open_jobs, column.is_not(None))
@@ -185,9 +201,9 @@ async def job_filters(user: CurrentUserDep, session: SessionDep) -> JobFiltersOu
             .order_by(func.count().desc())
         )
         return [
-            FacetOut(value=value, label=labels[value], count=count)
+            FacetOut(value=value, label=labels.get(value) or str(value).upper(), count=count)
             for value, count in rows
-            if value in labels
+            if keep_unknown or value in labels
         ]
 
     stats = (
@@ -209,7 +225,8 @@ async def job_filters(user: CurrentUserDep, session: SessionDep) -> JobFiltersOu
         ],
         work_modes=await facet(Job.work_mode, WORK_MODE_LABELS),
         employment_types=await facet(Job.employment_type, EMPLOYMENT_LABELS),
-        languages=await facet(Job.language, LANGUAGE_LABELS),
+        # A language we have no name for still gets a choice, under its code.
+        languages=await facet(Job.language, LANGUAGE_LABELS, keep_unknown=True),
         open_jobs=stats[0] or 0,
         company_count=stats[1] or 0,
         last_refreshed_at=stats[2],

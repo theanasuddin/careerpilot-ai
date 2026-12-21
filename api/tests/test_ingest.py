@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.db.models import Company, Job, JobPosting
+from careerpilot.jobs import ingest
 from careerpilot.jobs.ingest import ingest_board
 from tests.jobs_helpers import AD, add_company, posting
 
@@ -207,3 +208,58 @@ async def test_only_web_links_are_kept(session: AsyncSession) -> None:
     assert result.skipped == 1
     jobs = await open_jobs(session)
     assert [(job.title, job.apply_url) for job in jobs] == [("Analyst", None)]
+
+
+SWEDISH_AD = (
+    "<p>Vi söker dig som är nyfiken och vill arbeta inom data. Du kommer att bygga "
+    "plattformar och du kommer också att arbeta med våra kunder, och vi tror att du "
+    "trivs i ett team som har roligt tillsammans och som delar kunskap med varandra.</p>"
+)
+ENGLISH_AD = (
+    "<p>We are looking for an engineer who will work with our team, and you will build "
+    "the data platform for our customers. You are curious and you will learn with us.</p>"
+)
+
+
+async def test_the_ad_text_decides_the_language_over_the_board(session: AsyncSession) -> None:
+    company = await add_company(session, "solita")
+    await ingest_board(
+        session,
+        company,
+        [
+            posting("1", language="se", description_html=SWEDISH_AD),
+            posting("2", title="AI Lead", language="se", description_html=ENGLISH_AD),
+            posting("3", title="Analyst", language="sv-SE", description_html="<p>Kort.</p>"),
+        ],
+        now=NOW,
+    )
+    await session.commit()
+
+    jobs = list(await session.scalars(select(Job).order_by(Job.id)))
+    assert [job.language for job in jobs] == ["sv", "en", "sv"]
+
+
+async def test_a_new_normalizer_version_rewrites_jobs_on_the_next_read(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    company = await add_company(session, "solita")
+    board = [posting("1", language="se", description_html=ENGLISH_AD)]
+    # How an older release stored it: the board's code, unchecked.
+    monkeypatch.setattr(ingest, "guess_language", lambda text: None)
+    monkeypatch.setattr(ingest, "normalize_language", lambda code: code)
+    await ingest_board(session, company, board, now=NOW)
+    await session.commit()
+    job = (await open_jobs(session))[0]
+    assert job.language == "se"
+
+    monkeypatch.undo()
+    unchanged = await ingest_board(session, company, board, now=NOW + timedelta(hours=4))
+    assert unchanged.updated == 0  # Same ad, same hash: nothing to rewrite.
+
+    monkeypatch.setattr(ingest, "NORMALIZER_VERSION", ingest.NORMALIZER_VERSION + 1)
+    rewritten = await ingest_board(session, company, board, now=NOW + timedelta(hours=8))
+    await session.commit()
+
+    assert rewritten.updated == 1
+    await session.refresh(job)
+    assert job.language == "en"

@@ -64,11 +64,20 @@ async def sync_watchlist(
         if company is None:
             company = Company(slug=entry.slug, ats=entry.ats, board_token=entry.token)
             session.add(company)
+        moved = (company.ats, company.board_token, company.region) != (
+            entry.ats,
+            entry.token,
+            entry.region,
+        )
         company.slug = entry.slug
         company.name = entry.name
         company.ats = entry.ats
         company.board_token = entry.token
         company.region = entry.region
+        if moved and company.id is not None:
+            # The employer moved to another board: read the new one on the next tick.
+            company.next_fetch_at = datetime.now(UTC)
+            company.last_error = None
         company.country = entry.country
         company.website = entry.website
         company.on_watchlist = True

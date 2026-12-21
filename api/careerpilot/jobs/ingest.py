@@ -22,6 +22,7 @@ from careerpilot.sources.text import (
     guess_language,
     html_to_text,
     is_open_application,
+    normalize_language,
     sanitize_html,
 )
 from careerpilot.sources.urls import canonical_url, job_key
@@ -32,6 +33,9 @@ REOPEN_GRACE = timedelta(days=2)
 # Postings with the same title whose ads are at least this alike are one opening listed in
 # several places. Below it they're separate openings (other teams, other countries).
 SAME_AD = 0.9
+# Part of every content hash. Raise it when the way we clean ads changes, so the next read
+# of each board rewrites its jobs with the new cleaning.
+NORMALIZER_VERSION = 2
 
 
 @dataclass
@@ -70,6 +74,7 @@ def content_hash(job: NormalizedJob, description_html: str) -> str:
         "employment_type": job.employment_type,
         "language": job.language,
         "published_at": job.published_at.isoformat() if job.published_at else None,
+        "normalizer": NORMALIZER_VERSION,
     }
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
@@ -129,7 +134,9 @@ def _apply_fields(row: Job, item: _Prepared, company: Company) -> None:
     row.employment_type = job.employment_type
     row.description_html = item.description_html
     row.description_text = item.description_text
-    row.language = job.language or guess_language(item.description_text)
+    # The text itself is the better witness: some boards send the board's language, or a
+    # country code such as "se", for every ad.
+    row.language = guess_language(item.description_text) or normalize_language(job.language)
     row.url = job.url
     row.apply_url = web_link(job.apply_url)
     row.canonical_url = canonical_url(job.url)

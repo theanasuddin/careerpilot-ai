@@ -176,6 +176,33 @@ async def test_filter_options_have_counts(
     assert body["employment_types"][0] == {"value": "full_time", "label": "Full-time", "count": 3}
 
 
+async def test_every_ad_language_is_a_filter_choice(
+    app: FastAPI, client: httpx.AsyncClient, make_token: TokenFactory
+) -> None:
+    async with app.state.sessionmaker() as session:
+        company = await add_company(session, "solita")
+        await ingest_board(
+            session,
+            company,
+            [
+                posting("1"),
+                posting("2", title="Utvecklare", description_html="<p>Kort.</p>", language="se"),
+                posting("3", title="Développeur", description_html="<p>Court.</p>", language="fr"),
+                posting("4", title="Developer", description_html="<p>Short.</p>", language="xx"),
+            ],
+        )
+        await session.commit()
+
+    response = await client.get("/jobs/filters", headers=auth(make_token()))
+
+    assert sorted((f["value"], f["label"]) for f in response.json()["languages"]) == [
+        ("en", "English"),
+        ("fr", "French"),
+        ("sv", "Swedish"),
+        ("xx", "XX"),
+    ]
+
+
 @pytest.mark.usefixtures("seeded")
 async def test_job_detail(client: httpx.AsyncClient, make_token: TokenFactory) -> None:
     token = make_token()

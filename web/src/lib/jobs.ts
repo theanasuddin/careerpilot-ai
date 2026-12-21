@@ -21,7 +21,16 @@ const LANGUAGE_NAMES: Record<string, string> = {
   en: "English",
   fi: "Finnish",
   sv: "Swedish",
+  da: "Danish",
+  no: "Norwegian",
   de: "German",
+  et: "Estonian",
+  fr: "French",
+  nl: "Dutch",
+  es: "Spanish",
+  it: "Italian",
+  pl: "Polish",
+  pt: "Portuguese",
 };
 
 export const POSTED_OPTIONS = [

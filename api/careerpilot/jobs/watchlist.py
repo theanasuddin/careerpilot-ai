@@ -42,7 +42,10 @@ WATCHLIST: tuple[WatchedCompany, ...] = (
     WatchedCompany(
         "yousician", "Yousician", "greenhouse", "yousician", "FI", "https://yousician.com"
     ),
-    WatchedCompany("metacore", "Metacore", "greenhouse", "metacore", "FI", "https://metacore.com"),
+    # Metacore moved its board to Greenhouse's EU site in 2026.
+    WatchedCompany(
+        "metacore", "Metacore", "greenhouse", "metacore", "FI", "https://metacore.com", region="eu"
+    ),
     WatchedCompany(
         "supermetrics",
         "Supermetrics",
@@ -93,7 +96,8 @@ WATCHLIST: tuple[WatchedCompany, ...] = (
         "https://fingersoft.com",
     ),
     WatchedCompany("happeo", "Happeo", "recruitee", "happeo", "FI", "https://www.happeo.com"),
-    WatchedCompany("sympa", "Sympa", "recruitee", "sympa", "FI", "https://www.sympa.com"),
+    # Sympa's careers page links to Teamtailor now; its Recruitee board is empty.
+    WatchedCompany("sympa", "Sympa", "teamtailor", "sympa", "FI", "https://www.sympa.com"),
     # Elsewhere in the Nordics
     WatchedCompany(
         "truecaller", "Truecaller", "greenhouse", "truecaller", "SE", "https://www.truecaller.com"

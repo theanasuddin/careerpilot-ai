@@ -1,6 +1,7 @@
 """Cleaning job ad text: safe HTML for display, plain text for search, keys for dedupe."""
 
 import html
+import json
 import re
 import unicodedata
 from html.parser import HTMLParser
@@ -60,11 +61,33 @@ def sanitize_html(raw: str) -> str:
         strip_comments=True,
     )
     cleaned = _TRAILING_BREAK.sub(r"\1", _LEADING_BREAK.sub(r"\1", cleaned))
+    cleaned = _without_metadata_block(cleaned)
     previous = None
     while previous != cleaned:
         previous = cleaned
         cleaned = _EMPTY_BLOCK.sub("", cleaned)
     return _BLANK_RUN.sub("<br><br>", cleaned).strip()
+
+
+# Some employers start every ad with a JSON object their own website reads, such as
+# <p>{"lang": "fi", "role": [...], "intro": "..."}</p>. People shouldn't see it.
+_METADATA_BLOCK = re.compile(r"\A\s*<p>(\{.*?\})</p>", re.DOTALL)
+
+
+def _without_metadata_block(cleaned: str) -> str:
+    match = _METADATA_BLOCK.match(cleaned)
+    if match is None:
+        return cleaned
+    try:
+        data = json.loads(html.unescape(match.group(1)))
+    except ValueError:
+        return cleaned
+    if not isinstance(data, dict):
+        return cleaned
+    intro = data.get("intro")
+    # The intro is the ad's opening line, so it stays, as plain text.
+    replacement = f"<p>{html.escape(intro.strip())}</p>" if isinstance(intro, str) else ""
+    return replacement + cleaned[match.end() :]
 
 
 class _TextExtractor(HTMLParser):
@@ -206,12 +229,28 @@ def is_open_application(title: str) -> bool:
     return bool(_OPEN_APPLICATION.search(fold(title)))
 
 
+# Short words that are common in one language and rare in the others. Swedish, Danish and
+# Norwegian share many, so their lists lean on the words that tell them apart.
 _LANGUAGE_WORDS = {
     "en": {"and", "the", "you", "we", "with", "for", "our", "will", "are", "your", "of", "to"},
     "fi": {"ja", "on", "etta", "olet", "meilla", "kanssa", "seka", "sinulla", "tyo", "myos", "tai"},
-    "sv": {"och", "att", "du", "vi", "som", "med", "har", "ar", "dig", "oss", "pa", "inom"},
+    "sv": {"och", "att", "ar", "dig", "inom", "ocksa", "kommer", "eller", "som", "med", "pa"},
+    "da": {"og", "af", "ikke", "vores", "jer", "hvor", "hvad", "eller", "som", "med", "pa"},
+    "no": {"og", "av", "ikke", "deg", "vart", "vare", "hvor", "hva", "eller", "som", "med", "pa"},
     "de": {"und", "die", "der", "wir", "mit", "fur", "sie", "das", "ist", "bei", "zu"},
 }
+
+# Codes some boards use that aren't ISO 639-1 language codes, mostly country codes.
+_LANGUAGE_ALIASES = {"se": "sv", "dk": "da", "nb": "no", "nn": "no", "gr": "el", "cz": "cs"}
+
+
+def normalize_language(code: str | None) -> str | None:
+    """A two-letter language code from what a board sends: "sv-SE", "SE" and "sv" give "sv"."""
+    if not code:
+        return None
+    primary = re.split(r"[-_]", code.strip().lower(), maxsplit=1)[0]
+    primary = _LANGUAGE_ALIASES.get(primary, primary)
+    return primary if re.fullmatch(r"[a-z]{2}", primary) else None
 
 
 def guess_language(text: str) -> str | None:

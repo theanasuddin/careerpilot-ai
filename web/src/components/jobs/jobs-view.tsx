@@ -139,7 +139,9 @@ export function JobsView() {
   }
 
   const items = jobs.data?.pages.flatMap((page) => page.items) ?? [];
-  const total = jobs.data?.pages[0]?.total ?? 0;
+  // The newest page has the freshest count. Jobs can close, or age out of "Past week",
+  // while someone pages through the list.
+  const total = jobs.data?.pages.at(-1)?.total ?? 0;
   const filtering = activeFilterCount(filters) > 0 || filters.q.trim() !== "";
   const facets = options.data;
 
