@@ -17,7 +17,8 @@ profile and job preferences. Job collection, matching and the agent come next.
 | Database, sign-in, files | Postgres with pgvector, Supabase Auth, Supabase Storage | Supabase (Free), Stockholm |
 
 Everything runs on free plans. `docs/architecture.md` explains how the pieces talk to
-each other and why.
+each other, `docs/decisions/` records the bigger choices, and `docs/deploy.md` walks
+through setting up Supabase, GitHub and Vercel.
 
 ## Run it locally
 

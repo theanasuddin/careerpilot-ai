@@ -1,0 +1,51 @@
+name: Migrate database
+
+# Runs Alembic against a Supabase database. The connection string lives in a GitHub
+# environment secret called MIGRATION_DATABASE_URL (session pooler, port 5432), one per
+# environment: "dev" and "prod".
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which database to migrate
+        type: choice
+        options: [dev, prod]
+        default: dev
+  push:
+    branches: [main]
+    paths:
+      - api/careerpilot/db/migrations/**
+
+concurrency:
+  group: migrate-${{ inputs.environment || 'prod' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Migrate ${{ inputs.environment || 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment || 'prod' }}
+    defaults:
+      run:
+        working-directory: api
+    env:
+      MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: api/uv.lock
+      - run: uv sync --locked --no-dev
+      - name: Apply migrations
+        run: |
+          if [ -z "$MIGRATION_DATABASE_URL" ]; then
+            echo "::notice::MIGRATION_DATABASE_URL isn't set for this environment yet, so there is nothing to migrate."
+            exit 0
+          fi
+          uv run --no-dev alembic upgrade head
+          uv run --no-dev alembic current

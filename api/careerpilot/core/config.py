@@ -28,6 +28,10 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3000"]
     )
 
+    # Optional pattern for origins that change with each deploy, such as Vercel previews:
+    # https://careerpilot-web-[a-z0-9-]+-theanasuddins-projects\.vercel\.app
+    cors_allowed_origin_regex: str | None = None
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

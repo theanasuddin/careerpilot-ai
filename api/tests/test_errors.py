@@ -28,3 +28,19 @@ async def test_unexpected_errors_keep_the_error_shape_and_cors_headers(
     assert response.json()["error"]["code"] == "server_error"
     assert "kaboom" not in response.text
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+async def test_preview_origins_can_be_allowed_with_a_pattern(settings: Settings) -> None:
+    preview_settings = settings.model_copy(
+        update={"cors_allowed_origin_regex": r"https://careerpilot-web-[a-z0-9-]+\.vercel\.app"}
+    )
+    application = create_app(preview_settings)
+    transport = httpx.ASGITransport(app=application)
+    preview = "https://careerpilot-web-abc123.vercel.app"
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        allowed = await http.get("/health", headers={"Origin": preview})
+        blocked = await http.get("/health", headers={"Origin": "https://evil.example"})
+
+    assert allowed.headers["access-control-allow-origin"] == preview
+    assert "access-control-allow-origin" not in blocked.headers
