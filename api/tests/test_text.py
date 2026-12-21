@@ -141,6 +141,21 @@ def test_a_metadata_object_without_intro_is_dropped() -> None:
     assert sanitize_html(raw) == "<p>We build AI systems.</p>"
 
 
+@pytest.mark.parametrize(
+    "opening",
+    [
+        '<p>&nbsp;</p>\n<p>{"lang": "fi", "intro": "Tule meille!"}</p>',
+        '<p lang="fi" style="margin: 0in"><span style="font-size: 10pt">'
+        '{"lang": "fi", "intro": "Tule meille!"}</span></p>',
+        '<p><strong><span data-contrast="none">{"lang": "fi",<br>'
+        '"intro": "Tule\nmeille!"}</span></strong></p>',
+    ],
+)
+def test_metadata_objects_are_found_however_the_editor_wrapped_them(opening: str) -> None:
+    raw = opening + "<p>Rakennat pilvipalveluita.</p>"
+    assert sanitize_html(raw) == "<p>Tule meille!</p><p>Rakennat pilvipalveluita.</p>"
+
+
 def test_an_ad_that_starts_with_braces_but_not_json_is_left_alone() -> None:
     raw = "<p>{Curly} braces are part of our team name.</p>"
     assert sanitize_html(raw) == raw

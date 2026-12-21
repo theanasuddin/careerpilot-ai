@@ -61,32 +61,43 @@ def sanitize_html(raw: str) -> str:
         strip_comments=True,
     )
     cleaned = _TRAILING_BREAK.sub(r"\1", _LEADING_BREAK.sub(r"\1", cleaned))
-    cleaned = _without_metadata_block(cleaned)
+    cleaned = _without_metadata_block(_without_empty_blocks(cleaned))
+    return _BLANK_RUN.sub("<br><br>", _without_empty_blocks(cleaned)).strip()
+
+
+def _without_empty_blocks(cleaned: str) -> str:
     previous = None
     while previous != cleaned:
         previous = cleaned
         cleaned = _EMPTY_BLOCK.sub("", cleaned)
-    return _BLANK_RUN.sub("<br><br>", cleaned).strip()
+    return cleaned
 
 
 # Some employers start every ad with a JSON object their own website reads, such as
-# <p>{"lang": "fi", "role": [...], "intro": "..."}</p>. People shouldn't see it.
-_METADATA_BLOCK = re.compile(r"\A\s*<p>(\{.*?\})</p>", re.DOTALL)
+# <p>{"lang": "fi", "role": [...], "intro": "..."}</p>. People shouldn't see it. The
+# paragraph can carry a lang attribute, and editors sometimes wrap the object in <strong>.
+_FIRST_PARAGRAPH = re.compile(r"\A\s*<p(?:\s[^>]*)?>(.*?)</p>", re.DOTALL | re.IGNORECASE)
+_TAG = re.compile(r"<[^>]*>")
 
 
 def _without_metadata_block(cleaned: str) -> str:
-    match = _METADATA_BLOCK.match(cleaned)
+    match = _FIRST_PARAGRAPH.match(cleaned)
     if match is None:
         return cleaned
+    inner = html.unescape(_TAG.sub(" ", match.group(1))).strip()
+    if not inner.startswith("{"):
+        return cleaned
     try:
-        data = json.loads(html.unescape(match.group(1)))
+        data = json.loads(inner, strict=False)
     except ValueError:
         return cleaned
     if not isinstance(data, dict):
         return cleaned
     intro = data.get("intro")
     # The intro is the ad's opening line, so it stays, as plain text.
-    replacement = f"<p>{html.escape(intro.strip())}</p>" if isinstance(intro, str) else ""
+    replacement = ""
+    if isinstance(intro, str) and intro.strip():
+        replacement = f"<p>{html.escape(' '.join(intro.split()))}</p>"
     return replacement + cleaned[match.end() :]
 
 
