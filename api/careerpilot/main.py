@@ -1,0 +1,51 @@
+"""FastAPI application. Vercel loads `app` from api/app.py, which imports it from here."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from careerpilot import __version__
+from careerpilot.api import health, me
+from careerpilot.core.config import Settings, get_settings
+from careerpilot.core.db import create_engine, create_sessionmaker
+from careerpilot.core.errors import CatchUnexpectedErrors, register_error_handlers
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    engine = create_engine(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await engine.dispose()
+
+    app = FastAPI(
+        title="CareerPilot API",
+        version=__version__,
+        description="Job discovery, matching and the career agent behind CareerPilot.",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.sessionmaker = create_sessionmaker(engine)
+
+    # Starlette runs the last middleware added first, so CORS wraps the error catcher.
+    app.add_middleware(CatchUnexpectedErrors)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+        max_age=600,
+    )
+    register_error_handlers(app)
+
+    app.include_router(health.router)
+    app.include_router(me.router)
+    return app
+
+
+app = create_app()

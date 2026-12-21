@@ -1,0 +1,58 @@
+"""Settings read from environment variables (and a local .env file)."""
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    environment: Literal["local", "test", "preview", "production"] = "local"
+
+    # Postgres. On Supabase, use the transaction pooler URL (port 6543) for the app.
+    # Example: postgresql+asyncpg://postgres.<ref>:<password>@<host>:6543/postgres
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/careerpilot"
+
+    # Supabase project URL, e.g. https://abcd1234.supabase.co. Tokens are checked against
+    # the project's public signing keys at <url>/auth/v1/.well-known/jwks.json.
+    supabase_url: str = "http://localhost:54321"
+    supabase_jwt_audience: str = "authenticated"
+    # Only for projects that still sign tokens with the legacy shared secret (HS256).
+    supabase_jwt_secret: str | None = None
+
+    # Browser origins allowed to call the API, comma separated.
+    cors_allowed_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:3000"]
+    )
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, value: str) -> str:
+        # Supabase hands out postgresql:// URLs. SQLAlchemy needs the driver named.
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+asyncpg://" + value.removeprefix(prefix)
+        return value
+
+    @property
+    def supabase_issuer(self) -> str:
+        return f"{self.supabase_url.rstrip('/')}/auth/v1"
+
+    @property
+    def supabase_jwks_url(self) -> str:
+        return f"{self.supabase_issuer}/.well-known/jwks.json"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

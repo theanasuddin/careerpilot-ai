@@ -1,0 +1,159 @@
+"""Checks the Supabase access token on each request.
+
+Supabase signs access tokens with the project's signing keys and publishes the public halves
+as a JWKS document. We fetch that document, cache it, and verify every token locally, so a
+request never waits on Supabase unless a key is new to us.
+"""
+
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Annotated, Any
+
+import httpx
+import jwt
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from careerpilot.core.config import Settings, get_settings
+from careerpilot.core.errors import ApiError
+
+ASYMMETRIC_ALGORITHMS = {"ES256", "RS256", "EdDSA"}
+
+
+class AuthError(Exception):
+    """The token is missing, malformed, expired or not ours."""
+
+
+@dataclass(frozen=True)
+class CurrentUser:
+    id: uuid.UUID
+    email: str | None
+
+
+JwksFetcher = Callable[[], Awaitable[dict[str, Any]]]
+
+
+def http_jwks_fetcher(url: str, timeout: float = 5.0) -> JwksFetcher:
+    async def fetch() -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            return response.json()
+
+    return fetch
+
+
+class JwksCache:
+    """Keeps the signing keys for a while and refetches when an unknown key ID shows up."""
+
+    def __init__(
+        self, fetch: JwksFetcher, ttl_seconds: float = 600, min_refetch_seconds: float = 30
+    ) -> None:
+        self._fetch = fetch
+        self._ttl = ttl_seconds
+        self._min_refetch = min_refetch_seconds
+        self._keys: dict[str, jwt.PyJWK] = {}
+        self._fetched_at = 0.0
+
+    async def _refresh(self) -> None:
+        document = await self._fetch()
+        keys: dict[str, jwt.PyJWK] = {}
+        for entry in document.get("keys", []):
+            kid = entry.get("kid")
+            if not kid:
+                continue
+            try:
+                keys[kid] = jwt.PyJWK(entry)
+            except jwt.PyJWKError:
+                continue  # A key type we can't use. Skip it rather than fail every request.
+        self._keys = keys
+        self._fetched_at = time.monotonic()
+
+    async def get(self, kid: str) -> jwt.PyJWK:
+        age = time.monotonic() - self._fetched_at
+        stale = age > self._ttl
+        missing = kid not in self._keys
+        if stale or (missing and age > self._min_refetch):
+            try:
+                await self._refresh()
+            except httpx.HTTPError as exc:
+                if kid not in self._keys:
+                    raise AuthError("Could not load signing keys") from exc
+        key = self._keys.get(kid)
+        if key is None:
+            raise AuthError("Unknown signing key")
+        return key
+
+
+class TokenVerifier:
+    def __init__(self, settings: Settings, jwks: JwksCache) -> None:
+        self._settings = settings
+        self._jwks = jwks
+
+    async def verify(self, token: str) -> CurrentUser:
+        try:
+            header = jwt.get_unverified_header(token)
+        except jwt.PyJWTError as exc:
+            raise AuthError("Malformed token") from exc
+
+        algorithm = header.get("alg")
+        key: Any
+        if algorithm in ASYMMETRIC_ALGORITHMS:
+            kid = header.get("kid")
+            if not kid:
+                raise AuthError("Token has no key ID")
+            key = (await self._jwks.get(kid)).key
+        elif algorithm == "HS256" and self._settings.supabase_jwt_secret:
+            key = self._settings.supabase_jwt_secret
+        else:
+            raise AuthError("Unsupported signing algorithm")
+
+        try:
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=[algorithm],
+                audience=self._settings.supabase_jwt_audience,
+                issuer=self._settings.supabase_issuer,
+                leeway=30,
+                options={"require": ["exp", "sub", "aud", "iss"]},
+            )
+        except jwt.PyJWTError as exc:
+            raise AuthError(str(exc)) from exc
+
+        if claims.get("role") != "authenticated":
+            raise AuthError("Token is not for a signed-in user")
+        try:
+            user_id = uuid.UUID(str(claims["sub"]))
+        except ValueError as exc:
+            raise AuthError("Token subject is not a user ID") from exc
+
+        email = claims.get("email")
+        return CurrentUser(id=user_id, email=email if isinstance(email, str) else None)
+
+
+@lru_cache
+def get_token_verifier() -> TokenVerifier:
+    settings = get_settings()
+    return TokenVerifier(settings, JwksCache(http_jwks_fetcher(settings.supabase_jwks_url)))
+
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+async def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    verifier: Annotated[TokenVerifier, Depends(get_token_verifier)],
+) -> CurrentUser:
+    if credentials is None or not credentials.credentials:
+        raise ApiError(401, "not_signed_in", "Sign in to continue.")
+    try:
+        return await verifier.verify(credentials.credentials)
+    except AuthError as exc:
+        raise ApiError(401, "session_expired", "Your session has ended. Sign in again.") from exc
+
+
+CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
