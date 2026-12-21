@@ -70,6 +70,27 @@ async def test_new_signing_key_is_fetched_once_it_appears(
     assert user.email == "anas@example.com"
 
 
+class FakeClock:
+    """Stands in for time.monotonic. Starts near zero, like a machine that has just booted."""
+
+    def __init__(self, now: float = 1.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+async def test_first_request_after_boot_fetches_the_keys(
+    settings: Settings, make_token: TokenFactory, signing_key: SigningKey
+) -> None:
+    jwks = JwksCache(static_jwks(signing_key), min_refetch_seconds=60, clock=FakeClock())
+    verifier = TokenVerifier(settings, jwks)
+
+    user = await verifier.verify(make_token())
+
+    assert user.email == "anas@example.com"
+
+
 async def test_unknown_key_doesnt_refetch_on_every_request(
     settings: Settings, make_token: TokenFactory
 ) -> None:
@@ -81,12 +102,17 @@ async def test_unknown_key_doesnt_refetch_on_every_request(
         calls += 1
         return await inner()
 
-    verifier = TokenVerifier(settings, JwksCache(fetch, min_refetch_seconds=60))
+    clock = FakeClock()
+    verifier = TokenVerifier(settings, JwksCache(fetch, min_refetch_seconds=60, clock=clock))
     for _ in range(3):
         with pytest.raises(AuthError):
             await verifier.verify(make_token())
-
     assert calls == 1
+
+    clock.now += 61
+    with pytest.raises(AuthError):
+        await verifier.verify(make_token())
+    assert calls == 2
 
 
 async def test_request_without_token_is_told_to_sign_in(client: httpx.AsyncClient) -> None:

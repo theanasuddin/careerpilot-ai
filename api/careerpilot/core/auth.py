@@ -50,13 +50,18 @@ class JwksCache:
     """Keeps the signing keys for a while and refetches when an unknown key ID shows up."""
 
     def __init__(
-        self, fetch: JwksFetcher, ttl_seconds: float = 600, min_refetch_seconds: float = 30
+        self,
+        fetch: JwksFetcher,
+        ttl_seconds: float = 600,
+        min_refetch_seconds: float = 30,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._fetch = fetch
         self._ttl = ttl_seconds
         self._min_refetch = min_refetch_seconds
+        self._clock = clock
         self._keys: dict[str, jwt.PyJWK] = {}
-        self._fetched_at = 0.0
+        self._fetched_at: float | None = None  # Stays None until a fetch succeeds.
 
     async def _refresh(self) -> None:
         document = await self._fetch()
@@ -70,13 +75,20 @@ class JwksCache:
             except jwt.PyJWKError:
                 continue  # A key type we can't use. Skip it rather than fail every request.
         self._keys = keys
-        self._fetched_at = time.monotonic()
+        self._fetched_at = self._clock()
+
+    def _should_refresh(self, kid: str) -> bool:
+        # The monotonic clock can start near zero on a machine that has just booted, so
+        # "never fetched" has to be its own case rather than a very old timestamp.
+        if self._fetched_at is None:
+            return True
+        age = self._clock() - self._fetched_at
+        if age > self._ttl:
+            return True
+        return kid not in self._keys and age > self._min_refetch
 
     async def get(self, kid: str) -> jwt.PyJWK:
-        age = time.monotonic() - self._fetched_at
-        stale = age > self._ttl
-        missing = kid not in self._keys
-        if stale or (missing and age > self._min_refetch):
+        if self._should_refresh(kid):
             try:
                 await self._refresh()
             except httpx.HTTPError as exc:
