@@ -1,0 +1,34 @@
+import createClient, { type Middleware } from "openapi-fetch";
+
+import { publicEnv } from "@/lib/env";
+import { getSupabase } from "@/lib/supabase/client";
+
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+export type Me = Schemas["MeOut"];
+export type Profile = Schemas["ProfileOut"];
+export type ProfileInput = Schemas["ProfileIn"];
+export type Preferences = Schemas["PreferencesOut"];
+export type PreferencesInput = Schemas["PreferencesIn"];
+
+const withAccessToken: Middleware = {
+  async onRequest({ request }) {
+    // getSession refreshes the access token first if it has expired.
+    const { data } = await getSupabase().auth.getSession();
+    const token = data.session?.access_token;
+    if (token) request.headers.set("Authorization", `Bearer ${token}`);
+    return request;
+  },
+};
+
+let client: ReturnType<typeof createClient<paths>> | undefined;
+
+/** Typed client for the CareerPilot API. Types come from web/openapi.json. */
+export function getApi() {
+  if (!client) {
+    client = createClient<paths>({ baseUrl: publicEnv().apiUrl });
+    client.use(withAccessToken);
+  }
+  return client;
+}
