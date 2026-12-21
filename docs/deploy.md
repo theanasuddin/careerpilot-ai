@@ -17,8 +17,8 @@ In the Supabase dashboard for the project:
 2. Authentication > URL Configuration:
    - Site URL: the web app's address, for example `https://careerpilot-web.vercel.app`
      (dev: `http://localhost:3000`).
-   - Redirect URLs: add `https://careerpilot-web.vercel.app/auth/confirm` and
-     `http://localhost:3000/auth/confirm`.
+   - Redirect URLs: add `https://careerpilot-web.vercel.app/**` (dev:
+     `http://localhost:3000/**`).
 3. Authentication > Emails > Templates. Change the link in two templates, so a link
    opened on another device still signs you in:
    - Magic link: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`

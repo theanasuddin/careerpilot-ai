@@ -8,6 +8,9 @@ applications.
 The project is being built in milestones (see `docs/`). Right now it has sign-in, a
 profile and job preferences. Job collection, matching and the agent come next.
 
+It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
+https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
+
 ## How it's put together
 
 | Part | What it is | Runs on |
