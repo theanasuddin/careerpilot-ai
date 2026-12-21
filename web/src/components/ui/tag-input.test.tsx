@@ -9,7 +9,14 @@ function Harness({ initial = [], max = 3 }: { initial?: string[]; max?: number }
   return (
     <>
       <label htmlFor="titles">Job titles</label>
-      <TagInput id="titles" value={value} onChange={setValue} max={max} itemLabel="job title" />
+      <TagInput
+        id="titles"
+        value={value}
+        onChange={setValue}
+        max={max}
+        placeholder="Data Engineer, Backend Developer"
+        itemLabel="job title"
+      />
       <output data-testid="value">{JSON.stringify(value)}</output>
     </>
   );
@@ -59,5 +66,16 @@ describe("TagInput", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove job title Tampere" }));
 
     expect(valueOf()).toEqual([]);
+  });
+
+  it("shows the examples only while the list is empty", () => {
+    render(<Harness />);
+    const input = screen.getByLabelText("Job titles");
+    expect(input.getAttribute("placeholder")).toBe("Data Engineer, Backend Developer");
+
+    fireEvent.change(input, { target: { value: "Data Engineer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(input.getAttribute("placeholder")).toBe("Add another job title");
   });
 });

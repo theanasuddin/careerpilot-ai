@@ -121,7 +121,7 @@ export function TagInput({
               add(text);
             }
           }}
-          placeholder={full ? undefined : placeholder}
+          placeholder={full ? undefined : value.length ? `Add another ${itemLabel}` : placeholder}
           disabled={full}
           maxLength={maxLength}
           aria-invalid={invalid || undefined}
