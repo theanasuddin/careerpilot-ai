@@ -127,7 +127,15 @@ def migrated_database() -> Iterator[str]:
 @pytest.fixture
 async def db(migrated_database: str, app: FastAPI) -> AsyncIterator[None]:
     async with app.state.engine.begin() as connection:
-        await connection.execute(text("truncate app.preferences, app.profiles cascade"))
+        await connection.execute(
+            text(
+                "truncate app.preferences, app.profiles, app.job_postings, app.jobs, "
+                "app.companies, app.tasks cascade"
+            )
+        )
+        await connection.execute(
+            text("delete from app.internal_settings where key not in ('tick_secret', 'tick_url')")
+        )
     yield
 
 

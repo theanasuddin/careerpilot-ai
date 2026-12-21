@@ -11,6 +11,12 @@ export type Profile = Schemas["ProfileOut"];
 export type ProfileInput = Schemas["ProfileIn"];
 export type Preferences = Schemas["PreferencesOut"];
 export type PreferencesInput = Schemas["PreferencesIn"];
+export type JobSummary = Schemas["JobSummaryOut"];
+export type Job = Schemas["JobOut"];
+export type JobList = Schemas["JobListOut"];
+export type JobFilterOptions = Schemas["JobFiltersOut"];
+export type Facet = Schemas["FacetOut"];
+export type Company = Schemas["CompanyOut"];
 
 const withAccessToken: Middleware = {
   async onRequest({ request }) {

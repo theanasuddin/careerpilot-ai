@@ -91,6 +91,43 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
 Open the web app, sign in with the invited address, and fill in Settings. The Today page
 should tick off both setup steps.
 
+## 6. Supabase: switch on the scheduler
+
+Supabase Cron calls the API's `/internal/tick` every minute, and each call fetches the job
+boards that are due. Migration 0002 sets most of it up: it turns on the `pg_cron` and
+`pg_net` extensions, schedules a job called `careerpilot-tick`, and stores a random secret
+that the database sends and the API checks. Nobody needs to copy the secret anywhere.
+
+1. SQL Editor, run `select jobname, schedule, active from cron.job;`. You should see
+   `careerpilot-tick`, `* * * * *`, `true`. If the query fails or the row is missing, turn
+   on `pg_cron` and `pg_net` under Database > Extensions and run:
+
+   ```sql
+   select cron.schedule('careerpilot-tick', '* * * * *', 'select app.call_tick()');
+   ```
+
+2. Point the job at the API. Until this is set, each run does nothing:
+
+   ```sql
+   update app.internal_settings
+   set value = 'https://careerpilot-api-topaz.vercel.app/internal/tick', updated_at = now()
+   where key = 'tick_url';
+   ```
+
+3. After two or three minutes, check that runs succeed and jobs arrive:
+
+   ```sql
+   select status_code, created from net._http_response order by created desc limit 5;
+   select status, count(*) from app.tasks group by status;
+   select count(*) from app.jobs where closed_at is null;
+   ```
+
+   `status_code` should be 200. The first runs read all 47 boards, which takes about two
+   minutes. After that each board is read again every four hours.
+
+To pause the scheduler, set `tick_url` back to `''`. To change the secret, run
+`update app.internal_settings set value = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') where key = 'tick_secret';`.
+
 ## Optional: preview deployments
 
 Both projects build a preview for every branch. To let web previews call the API, add

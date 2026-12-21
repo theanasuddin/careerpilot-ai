@@ -7,9 +7,11 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20,<2",
     "asyncpg>=0.32,<0.33",
+    "defusedxml>=0.7,<0.8",
     "email-validator>=2.4,<3",
     "fastapi>=0.168,<0.169",
     "httpx>=0.29,<0.30",
+    "nh3>=0.3,<0.4",
     "pydantic>=2.14,<3",
     "pydantic-settings>=2.16,<3",
     "pyjwt[crypto]>=2.15,<3",

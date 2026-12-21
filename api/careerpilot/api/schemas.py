@@ -141,6 +141,83 @@ ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     422: {"model": ErrorOut, "description": "Some fields need fixing"},
 }
 
+LocationScope = Literal["europe", "global", "outside", "unknown"]
+
+
+class CompanyRef(BaseModel):
+    id: int
+    slug: str
+    name: str
+    website: str | None
+
+
+class JobSummaryOut(BaseModel):
+    id: int
+    title: str
+    company: CompanyRef
+    location_text: str | None
+    countries: list[str]
+    cities: list[str]
+    location_scope: LocationScope
+    work_mode: WorkMode | None
+    employment_type: EmploymentType | None
+    language: str | None
+    listed_at: datetime
+    closed_at: datetime | None
+
+
+class JobOut(JobSummaryOut):
+    department: str | None
+    description_html: str
+    url: str
+    apply_url: str | None
+    published_at: datetime | None
+    first_seen_at: datetime
+    last_seen_at: datetime
+
+
+class JobListOut(BaseModel):
+    items: list[JobSummaryOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class FacetOut(BaseModel):
+    value: str
+    label: str
+    count: int
+
+
+class JobFiltersOut(BaseModel):
+    countries: list[FacetOut]
+    companies: list[FacetOut]
+    work_modes: list[FacetOut]
+    employment_types: list[FacetOut]
+    languages: list[FacetOut]
+    open_jobs: int
+    company_count: int
+    last_refreshed_at: datetime | None
+
+
+class JobImportIn(BaseModel):
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+
+
+class CompanyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    website: str | None
+    country: str | None
+    ats: str
+    on_watchlist: bool
+    open_jobs: int
+    last_success_at: datetime | None
+    last_error: str | None
+
 
 class HealthOut(BaseModel):
     status: Literal["ok"]

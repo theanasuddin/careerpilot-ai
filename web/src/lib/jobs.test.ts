@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  activeFilterCount,
+  allPlacesLabel,
+  filtersToSearch,
+  minutesAgoLabel,
+  NO_FILTERS,
+  parseFilters,
+  placeLabel,
+  postedLabel,
+  postedPhrase,
+} from "./jobs";
+
+describe("job filters in the address bar", () => {
+  it("round-trips through the query string", () => {
+    const filters = {
+      ...NO_FILTERS,
+      q: " data engineer ",
+      country: ["FI", "SE"],
+      work_mode: ["remote" as const],
+      company: ["wolt"],
+      posted_within: 7,
+    };
+
+    const search = filtersToSearch(filters);
+
+    expect(search).toBe("?q=data+engineer&country=FI&country=SE&mode=remote&company=wolt&posted=7");
+    expect(parseFilters(new URLSearchParams(search))).toEqual({ ...filters, q: "data engineer" });
+    expect(activeFilterCount(filters)).toBe(5);
+  });
+
+  it("ignores values it doesn't know", () => {
+    const filters = parseFilters(new URLSearchParams("mode=moon&type=thesis&posted=3&country=fi"));
+
+    expect(filters.work_mode).toEqual([]);
+    expect(filters.employment_type).toEqual(["thesis"]);
+    expect(filters.posted_within).toBeNull();
+    expect(filters.country).toEqual(["FI"]);
+    expect(filtersToSearch(NO_FILTERS)).toBe("");
+  });
+});
+
+describe("placeLabel", () => {
+  const base = {
+    cities: [] as string[],
+    countries: [] as string[],
+    location_scope: "europe" as const,
+    location_text: null,
+    work_mode: null,
+  };
+
+  it("names cities, with the country when there is one", () => {
+    expect(placeLabel({ ...base, cities: ["Helsinki", "Espoo"], countries: ["FI"] })).toBe(
+      "Helsinki, Espoo, Finland",
+    );
+    expect(
+      placeLabel({ ...base, cities: ["Helsinki", "Tampere", "Oulu", "Turku"], countries: ["FI"] }),
+    ).toBe("Helsinki, Tampere and 2 more, Finland");
+    expect(placeLabel({ ...base, cities: ["Helsinki", "London"], countries: ["FI", "GB"] })).toBe(
+      "Helsinki, London",
+    );
+  });
+
+  it("lists every place only when the short label left some out", () => {
+    expect(allPlacesLabel({ ...base, cities: ["Helsinki", "Tampere", "Oulu"], countries: ["FI"] })).toBe(
+      "Helsinki, Tampere and Oulu",
+    );
+    expect(allPlacesLabel({ ...base, countries: ["DE", "SE", "FI", "PL"] })).toBe(
+      "Germany, Sweden, Finland and Poland",
+    );
+    expect(allPlacesLabel({ ...base, cities: ["Helsinki"], countries: ["FI"] })).toBeNull();
+  });
+
+  it("falls back to countries, then remote areas", () => {
+    expect(placeLabel({ ...base, countries: ["DE", "SE"] })).toBe("Germany, Sweden");
+    expect(placeLabel({ ...base, work_mode: "remote" })).toBe("Remote in Europe");
+    expect(placeLabel({ ...base, location_scope: "global", work_mode: "remote" })).toBe(
+      "Remote, anywhere",
+    );
+    expect(placeLabel({ ...base, location_scope: "unknown", location_text: "Office" })).toBe("Office");
+  });
+});
+
+describe("dates", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+
+  it("says how long ago a job was posted", () => {
+    expect(postedLabel("2026-12-21T08:00:00Z", now)).toBe("Today");
+    expect(postedLabel("2026-12-20T08:00:00Z", now)).toBe("Yesterday");
+    expect(postedLabel("2026-12-11T12:00:00Z", now)).toBe("10 days ago");
+    expect(postedLabel("2026-10-01T12:00:00Z", now)).toBe("1 Oct 2026");
+    expect(postedPhrase("2026-12-11T12:00:00Z", now)).toBe("10 days ago");
+    expect(postedPhrase("2026-10-01T12:00:00Z", now)).toBe("on 1 Oct 2026");
+    expect(postedPhrase("2026-12-21T08:00:00Z", now)).toBe("today");
+  });
+
+  it("says when the feeds were last read", () => {
+    expect(minutesAgoLabel("2026-12-21T11:59:50Z", now)).toBe("just now");
+    expect(minutesAgoLabel("2026-12-21T11:48:00Z", now)).toBe("12 minutes ago");
+    expect(minutesAgoLabel("2026-12-21T09:00:00Z", now)).toBe("3 hours ago");
+    expect(minutesAgoLabel("2026-12-18T09:00:00Z", now)).toBe("3 days ago");
+  });
+});

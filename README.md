@@ -6,7 +6,9 @@ explains the score, drafts cover letters in your voice and keeps track of your
 applications.
 
 The project is being built in milestones (see `docs/`). Right now it has sign-in, a
-profile and job preferences. Job collection, matching and the agent come next.
+profile, job preferences and a Jobs page: openings from the career sites of 47 employers,
+read every four hours, with search, filters and adding a job by its link. Matching against
+your CV and the agent come next.
 
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
@@ -43,6 +45,14 @@ pnpm dev
 ```
 
 Then open http://localhost:3000.
+
+Locally nothing calls the scheduler, so run it by hand to fill the Jobs page. Each run
+reads the boards that are due, for about 40 seconds:
+
+```bash
+cd api
+uv run python -m careerpilot.scripts.tick
+```
 
 ## Checks
 

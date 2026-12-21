@@ -54,11 +54,49 @@ Postgres 17 on Supabase Free, Ireland (`eu-west-1`). Alembic owns the schema. Mi
 GitHub Actions (`.github/workflows/migrate.yml`) through the session pooler and only add
 things, so the running version keeps working while a new one deploys.
 
+## Jobs
+
+Jobs come from employers' public job boards on five applicant tracking systems:
+Greenhouse, Lever, Ashby, Recruitee and Teamtailor. Each has a feed that needs no key.
+`api/careerpilot/jobs/watchlist.py` lists the 47 boards CareerPilot follows, and anyone
+signed in can add a board by pasting a link to one of its jobs.
+
+```mermaid
+flowchart LR
+  cron[Supabase Cron, every minute] -->|pg_net POST with secret| tick[/internal/tick/]
+  tick -->|due boards| tasks[(tasks table)]
+  tasks -->|lease with SKIP LOCKED| fetch[Fetch a board]
+  fetch -->|feed| ats[Greenhouse, Lever, Ashby, Recruitee, Teamtailor]
+  fetch --> ingest[Clean, place, deduplicate]
+  ingest --> jobs[(jobs and job_postings)]
+```
+
+Each run of the tick queues a fetch for every board whose next read is due, then works
+through queued fetches for up to 40 seconds. Supabase Cron stops waiting after 55. A
+failed fetch is retried after 2, 8 and 32 minutes. A board is read again every four hours,
+give or take ten percent, so the reads spread out.
+
+Reading a board:
+
+1. The connector turns the feed into a common shape (`sources/`).
+2. The ad's HTML is cleaned down to paragraphs, lists, headings and links. The browser
+   cleans it again before showing it.
+3. Locations are matched against countries, cities and words such as EMEA. Jobs only
+   outside Europe are dropped, unless someone imported that job by its link.
+4. Postings are matched to jobs: first by the board's own ID, then by a fingerprint of
+   employer, title and the start of the ad, then by an ad that is at least 90 percent the
+   same with the same title. So one opening listed once per city shows up once.
+5. Postings missing from the feed are closed, and a job closes when all its postings have.
+   A job that comes back within two days keeps its place in the list.
+
+The Jobs page searches with Postgres full-text search over title, employer, department,
+location and ad text, weighted in that order.
+
 ## What comes later
 
 | Milestone | Adds |
 | --- | --- |
-| M2 | Job sources: public ATS feeds (Greenhouse, Lever, Ashby, Recruitee, Teamtailor) and pasted ads, collected by a task queue in Postgres that Supabase Cron drives every minute |
+| M2 (done) | Job sources: public ATS feeds (Greenhouse, Lever, Ashby, Recruitee, Teamtailor), collected by a task queue in Postgres that Supabase Cron drives every minute |
 | M3 | CV upload to Supabase Storage, skill extraction with Mistral |
 | M4 | Matching: hard filters, a weighted score and pgvector similarity, with the evidence shown |
 | M5 | The agent: OpenAI Agents SDK over Mistral, streamed to the browser, asking before it changes anything |
