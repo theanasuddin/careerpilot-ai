@@ -13,8 +13,8 @@ real product, with sign-in, a database, background jobs, email and an LLM.
 | Need | Choice | Free limit that matters |
 | --- | --- | --- |
 | Web app | Vercel Hobby | 1M function calls a month |
-| API | Vercel Hobby, Python function in Stockholm | 300 s per call, 4 active CPU hours a month |
-| Database, sign-in, files | Supabase Free, Stockholm | 500 MB database, 1 GB files, pauses after a week without traffic |
+| API | Vercel Hobby, Python function in Dublin | 300 s per call, 4 active CPU hours a month |
+| Database, sign-in, files | Supabase Free, Ireland (eu-west-1) | 500 MB database, 1 GB files, pauses after a week without traffic |
 | Background work | A task table in Postgres, run by Supabase Cron calling the API every minute | Each run must finish within the function time limit |
 | LLM | Mistral free tier through the OpenAI Agents SDK's LiteLLM adapter | About one request a second |
 | Fallback for reading job ads | Cloudflare Workers AI | 10,000 neurons a day |

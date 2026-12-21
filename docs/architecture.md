@@ -5,7 +5,7 @@ CareerPilot has two deployable parts and one hosted backend service.
 ```mermaid
 flowchart LR
   browser[Browser] -->|pages| web[Next.js app on Vercel]
-  browser -->|JSON, bearer token| api[FastAPI on Vercel, Stockholm]
+  browser -->|JSON, bearer token| api[FastAPI on Vercel, Dublin]
   browser -->|sign-in| auth[Supabase Auth]
   web -->|refresh session cookies| auth
   api -->|SQL over the pooler| db[(Supabase Postgres)]
@@ -32,7 +32,7 @@ drifts.
 
 ## API (`api/`)
 
-FastAPI, deployed as one Vercel Python function in Stockholm (`arn1`), close to the
+FastAPI, deployed as one Vercel Python function in Dublin (`dub1`), next to the
 database. It reads the bearer token from each request and checks its signature against
 the Supabase project's public keys (JWKS, cached for 10 minutes and fetched again when an
 unknown key appears). Tokens must be unexpired, issued by our project, for the
@@ -50,7 +50,7 @@ written for the person using the app. The web app shows them as they are.
 
 ## Database
 
-Postgres 17 on Supabase Free, Stockholm. Alembic owns the schema. Migrations run from
+Postgres 17 on Supabase Free, Ireland (`eu-west-1`). Alembic owns the schema. Migrations run from
 GitHub Actions (`.github/workflows/migrate.yml`) through the session pooler and only add
 things, so the running version keeps working while a new one deploys.
 

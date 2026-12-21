@@ -90,5 +90,5 @@ should tick off both setup steps.
 
 Both projects build a preview for every branch. To let web previews call the API, add
 `CORS_ALLOWED_ORIGIN_REGEX` to the API project, for example
-`https://careerpilot-web-[a-z0-9-]+-theanasuddins-projects\.vercel\.app`, and add
-`https://*-theanasuddins-projects.vercel.app/auth/confirm` to the Supabase Redirect URLs.
+`https://careerpilot-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app`, and add
+`https://*-anas-uddins-projects-424c2cce.vercel.app/auth/confirm` to the Supabase Redirect URLs.

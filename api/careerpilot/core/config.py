@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     )
 
     # Optional pattern for origins that change with each deploy, such as Vercel previews:
-    # https://careerpilot-web-[a-z0-9-]+-theanasuddins-projects\.vercel\.app
+    # https://careerpilot-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app
     cors_allowed_origin_regex: str | None = None
 
     @field_validator("cors_allowed_origins", mode="before")
