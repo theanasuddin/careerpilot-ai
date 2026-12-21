@@ -1,8 +1,12 @@
 # Deploying
 
-This sets up one environment. Do it once for `careerpilot-dev` and once for
-`careerpilot-prod`. Keys and passwords go straight from Supabase into Vercel or GitHub.
-Don't paste them into chat or commit them.
+Production runs on the `careerpilot-prod` Supabase project and two Vercel projects. Do
+sections 1 to 5 with the prod project. The `careerpilot-dev` project is for running the
+app on your own computer. For it, do sections 1 and 2 only, with `http://localhost:3000`
+as the Site URL.
+
+Keys and passwords go straight from Supabase into Vercel or GitHub. Don't paste them into
+chat or commit them.
 
 ## 1. Supabase
 
@@ -19,11 +23,19 @@ In the Supabase dashboard for the project:
    opened on another device still signs you in:
    - Magic link: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
    - Invite user: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`
-4. Authentication > Users > Invite user: invite yourself.
-5. Project Settings > JWT Keys: check that the project signs tokens with an asymmetric
+4. Authentication > Emails > SMTP Settings: turn on custom SMTP and send from the Gmail
+   account you made in step 5 of the setup checklist.
+   - Sender email: that Gmail address. Sender name: `CareerPilot`.
+   - Host `smtp.gmail.com`, port `465`.
+   - Username: the same Gmail address. Password: its 16-character app password.
+
+   Without this, Supabase only emails members of your Supabase team, two emails an hour,
+   so an invite to a tester would never arrive.
+5. Authentication > Users > Invite user: invite yourself.
+6. Project Settings > JWT Keys: check that the project signs tokens with an asymmetric
    key (ECC P-256). New projects do. The API reads the public key from
    `<project URL>/auth/v1/.well-known/jwks.json`.
-6. Connect (top of the page) > Connection string. Copy two:
+7. Connect (top of the page) > Connection string. Copy two:
    - Transaction pooler, port 6543. This is `DATABASE_URL` for the API.
    - Session pooler, port 5432. This is `MIGRATION_DATABASE_URL` for migrations.
 
@@ -65,9 +77,9 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `NEXT_PUBLIC_API_URL` | the API's address from step 3 |
    | `NEXT_PUBLIC_GITHUB_SIGN_IN` | `false` until the GitHub provider is set up in Supabase |
 
-4. Deploy. If the address differs from the one you used above, update the Site URL and
-   Redirect URLs in Supabase and `CORS_ALLOWED_ORIGINS` in the API project, then
-   redeploy the API.
+4. Deploy. The project page lists the address under Domains. If it differs from the one
+   you used above, update the Site URL and Redirect URLs in Supabase and
+   `CORS_ALLOWED_ORIGINS` in the API project, then redeploy the API.
 
 ## 5. Check it
 
