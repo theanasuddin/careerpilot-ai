@@ -125,9 +125,9 @@ SYSTEM = """\
 You put job ads into English for people who don't read the ad's language. The user message \
 has the job title, the requirement lines under MUST and NICE, and the whole ad.
 
-- title: the job title in English.
-- summary: two or three plain sentences on what the employer does, what the person would do \
-and where. Only facts from the ad, no praise.
+- title: the words after TITLE in English. Add nothing from the rest of the ad.
+- summary: two or three short sentences on what the employer does, what the person would do \
+and where. Only facts from the ad, no praise. Plain words, commas and full stops, no dashes.
 - must: the lines under MUST in English, one for each line, in the same order.
 - nice: the same for NICE.
 - Keep the names of products, technologies and companies as they are.
@@ -183,7 +183,7 @@ async def write_english(session: AsyncSession, settings: Settings, job_id: int) 
     # A list that lost or gained a line can't be matched with the original, so leave it out.
     value = {
         "title": english.title.strip()[:300],
-        "summary": english.summary.strip()[:1500],
+        "summary": re.sub(r"\s+[\u2013\u2014]\s+", ", ", english.summary.strip())[:1500],
         "must": _unnumbered(english.must) if len(english.must) == len(must) else [],
         "nice": _unnumbered(english.nice) if len(english.nice) == len(nice) else [],
     }

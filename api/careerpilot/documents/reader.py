@@ -200,9 +200,13 @@ def _tidy(value: str | None, longest: int) -> str | None:
 
 
 def _item(kind: ItemKind, entry: Entry, lines: list[str], text: str) -> DraftItem | None:
-    title = _tidy(entry.title, 200)
+    title = _tidy(entry.title, MAX_HIGHLIGHT)
     if title is None:
         return None
+    opening = None
+    if kind == "project":
+        title, opening = _split_name(title)
+    title = title[:200].strip()
     spot = parse_range(entry.lines, len(lines), LONGEST_ENTRY)
     item = DraftItem(
         kind=kind,
@@ -229,8 +233,9 @@ def _item(kind: ItemKind, entry: Entry, lines: list[str], text: str) -> DraftIte
             item.unsure.append(name)
 
     highlights: list[str] = []
-    if (detail := _tidy(entry.detail, MAX_HIGHLIGHT)) and appears_in(plain(detail), text):
-        highlights.append(detail)
+    for value in (opening, _tidy(entry.detail, MAX_HIGHLIGHT)):
+        if value and appears_in(plain(value), text):
+            highlights.append(value)
     for point in entry.points:
         if spot := parse_range(point, len(lines), LONGEST_POINT):
             highlights.append(_without_title(copy_lines(lines, *spot), title))
@@ -242,6 +247,21 @@ def _item(kind: ItemKind, entry: Entry, lines: list[str], text: str) -> DraftIte
             item.highlights.append(highlight[:MAX_HIGHLIGHT])
     item.highlights = item.highlights[:MAX_HIGHLIGHTS]
     return item
+
+
+_NAME_AND_TEXT = re.compile(r"(.{2,80}?)(?::\s+|\s+[\u2013\u2014-]\s+)(\S+(?:\s+\S+){4,})")
+_GENERIC_NAME = re.compile(r"(?i)\b(?:thesis|project|assignment|capstone|dissertation)$")
+
+
+def _split_name(title: str) -> tuple[str, str | None]:
+    """ "Bus Watch: a page that shows late buses in Tampere" is a name and what it is.
+
+    "Thesis: finding faults in paper machines with sound" is all name.
+    """
+    match = _NAME_AND_TEXT.fullmatch(title)
+    if match is None or _GENERIC_NAME.search(match[1]):
+        return title, None
+    return match[1], match[2]
 
 
 def _without_title(point: str, title: str) -> str:

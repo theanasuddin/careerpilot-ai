@@ -67,6 +67,18 @@ def test_projects_get_their_link_and_lose_the_repeated_title() -> None:
     assert result.links == ["https://jokafor.dev"]
 
 
+def test_a_description_next_to_a_projects_name_becomes_a_point() -> None:
+    whole = " ".join(LINES[36:38])
+    thesis = "Master's thesis: Finding faults in paper machines with sound"
+    result = draft(projects=[entry(whole, lines="37-38"), entry(thesis), entry("EduChat: a tutor")])
+
+    projects = [item for item in result.items if item.kind == "project"]
+    assert projects[0].title == "Pollenwatch"
+    assert projects[0].highlights == [whole.removeprefix("Pollenwatch: ")]
+    assert projects[0].unsure == []
+    assert [project.title for project in projects[1:]] == [thesis, "EduChat: a tutor"]
+
+
 def test_skills_need_to_be_in_the_cv() -> None:
     skills = draft().skills
 
