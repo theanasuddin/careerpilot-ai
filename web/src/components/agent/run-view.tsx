@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, LoaderCircle, RotateCw, Square } from "lucide-react";
+import { ArrowRight, ChevronRight, LoaderCircle, RotateCw, Square } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -8,7 +8,16 @@ import { JobCard } from "@/components/jobs/job-card";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { PulseDot } from "@/components/ui/pulse-dot";
-import { changesOf, countOf, durationLabel, isOver, STATUS_WORDS, timeLabel } from "@/lib/agent";
+import {
+  changedBoard,
+  countOf,
+  durationLabel,
+  isOver,
+  STATUS_WORDS,
+  timeLabel,
+  writtenIn,
+  type Written,
+} from "@/lib/agent";
 import { useStopAgent } from "@/lib/api/agent";
 import type { Run } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -101,6 +110,33 @@ function EndedEarly({ run, onAskAgain, pending }: { run: Run; onAskAgain: () => 
   );
 }
 
+/** A letter to read, or CV changes to go through. They wait on the application's page. */
+function WrittenList({ written }: { written: Written[] }) {
+  return (
+    <ul className="animate-fade space-y-3">
+      {written.map(({ name, hint, job, href }) => (
+        <li key={href}>
+          <Link
+            href={href}
+            className="group flex items-center justify-between gap-4 rounded-xl bg-surface/50 p-4 ring-1 ring-hue/50 transition-colors hover:bg-surface hover:ring-hue md:px-5"
+          >
+            <span className="min-w-0 space-y-1">
+              <span className="block font-semibold leading-snug text-fg group-hover:text-accent-text">
+                {name} for {job}
+              </span>
+              <span className="block text-sm text-fg-muted">{hint}</span>
+            </span>
+            <ArrowRight
+              className="size-4 shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text"
+              aria-hidden="true"
+            />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One question to the agent, the steps it took, and its answer. */
 export function RunView({
   run,
@@ -122,6 +158,7 @@ export function RunView({
   const [open, setOpen] = useState(!run.answer);
   const [justAsked] = useState(!first && !over);
   const Goal = first ? "h1" : "h2";
+  const written = over ? writtenIn(run.steps) : [];
 
   useEffect(() => {
     if (justAsked) top.current?.scrollIntoView({ block: "start" });
@@ -151,17 +188,24 @@ export function RunView({
         {over ? <Facts run={run} open={open} onToggle={() => setOpen(!open)} /> : <AtWork run={run} />}
       </header>
       {open || !over ? <Timeline run={run} /> : null}
-      {run.answer ? (
+      {run.answer || written.length ? (
         <div className="space-y-5">
-          <AnswerText text={run.answer.text} />
-          {run.answer.jobs.length ? (
+          {run.answer ? <AnswerText text={run.answer.text} /> : null}
+          {written.length ? <WrittenList written={written} /> : null}
+          {run.answer?.jobs.length ? (
             <ul className="animate-fade space-y-3">
               {run.answer.jobs.map(({ job, note }) => (
-                <JobCard key={job.id} job={job} note={note} />
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  note={note}
+                  // With something in it, the application is where they go on.
+                  href={job.application?.started ? `/applications/${job.application.id}` : undefined}
+                />
               ))}
             </ul>
           ) : null}
-          {over && changesOf(run.steps).list ? (
+          {over && changedBoard(run.steps) ? (
             <p className="text-sm">
               <Link href="/applications" className={linkClasses}>
                 See everything on your board

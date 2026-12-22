@@ -55,11 +55,13 @@ export function SkillName({ skill }: { skill: JobSkill }) {
 export function JobCard({
   job,
   note,
+  href = `/jobs/${job.id}`,
   showTurnedDown = false,
 }: {
   job: JobSummary;
   /** What the agent says about it, in place of the skills. */
   note?: string | null;
+  href?: string;
   showTurnedDown?: boolean;
 }) {
   const feedback = useFeedback(job.id);
@@ -72,7 +74,7 @@ export function JobCard({
           <h3 className="font-semibold leading-snug text-fg group-hover:text-accent-text">
             {/* The link covers the whole card, and the buttons lie on top of it. */}
             <Link
-              href={`/jobs/${job.id}`}
+              href={href}
               className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-hue"
             >
               {job.title}

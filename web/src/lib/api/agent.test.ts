@@ -3,15 +3,23 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { followRun } from "./agent";
 import type { AgentStart, Chat, Run } from "./client";
-import { agentKey, chatKey, jobListKey, meKey } from "./keys";
+import { agentKey, applicationKey, applicationsKey, chatKey, cvKey, jobListKey, meKey, textsKey } from "./keys";
 
 let queryClient: QueryClient;
 beforeEach(() => {
   queryClient = new QueryClient();
   queryClient.setQueryData<AgentStart>(agentKey, { chats: [], suggestions: [], runs_left: 10, runs_a_day: 10 });
-  queryClient.setQueryData(jobListKey, {});
-  queryClient.setQueryData(meKey, {});
+  for (const key of Object.values(OTHERS)) queryClient.setQueryData(key, {});
 });
+
+const OTHERS = {
+  jobs: jobListKey,
+  me: meKey,
+  board: applicationsKey,
+  application: applicationKey("a7"),
+  letter: textsKey("a7"),
+  cv: cvKey("a7"),
+};
 
 function run(changes: Partial<Run> = {}): Run {
   return {
@@ -93,16 +101,31 @@ describe("follow", () => {
   });
 
   it.each([
-    ["save_jobs", { jobs: true, me: false }],
-    ["change_preferences", { jobs: true, me: true }],
-  ] as const)("looks again at what %s changed", async (kind, old) => {
+    ["search_jobs", []],
+    ["save_jobs", ["jobs", "board", "application"]],
+    ["update_application", ["jobs", "board", "application"]],
+    ["draft_cover_letter", ["jobs", "board", "application", "letter"]],
+    ["suggest_cv_changes", ["jobs", "board", "application", "cv"]],
+    ["change_preferences", ["jobs", "me"]],
+  ] as const)("looks again at what %s changed, as soon as it's done", async (kind, changed) => {
+    const old = () =>
+      Object.entries(OTHERS)
+        .filter(([, key]) => isOld(key))
+        .map(([name]) => name);
     const api = connection();
-    api.says(run());
+    api.says(run({ steps: [step(kind, "working")] }));
     await followRun(queryClient, api.stream);
+    expect(old()).toEqual([]);
+    api.says(run({ steps: [step(kind)] }));
+    await settled();
+    expect(old().sort()).toEqual([...changed].sort());
+
+    // Once is enough.
+    for (const key of Object.values(OTHERS)) queryClient.setQueryData(key, {});
     api.says(run({ status: "done", steps: [step(kind)] }));
     api.ends();
     await settled();
-    expect({ jobs: isOld(jobListKey), me: isOld(meKey) }).toEqual(old);
+    expect(old()).toEqual([]);
   });
 
   it("asks how a run is going when the connection breaks", async () => {

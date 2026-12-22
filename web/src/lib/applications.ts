@@ -145,13 +145,15 @@ const EVENT_TITLES: Record<Exclude<ApplicationEvent["kind"], "stage">, string> =
 
 /** What happened, in the words of the person's own history. `before` is the move before it. */
 export function eventTitle(event: ApplicationEvent, before?: ApplicationEvent): string {
+  if (event.kind === "note" && event.by_agent) return "Note from the agent";
   if (event.kind !== "stage") return EVENT_TITLES[event.kind];
   const stage = event.stage ?? "saved";
   if (event.outcome) return event.outcome === "no_answer" ? "Closed without an answer" : OUTCOME_LABELS[event.outcome];
   const label = STAGE_LABELS[stage];
   if (before?.stage === "closed") return `Opened again: ${label.toLowerCase()}`;
   if (before?.stage && ORDER.indexOf(stage) < ORDER.indexOf(before.stage)) return `Moved back to ${label.toLowerCase()}`;
-  return event.by_agent ? `${label} by the agent` : label;
+  // The person did the rest, and the agent only wrote it down for them.
+  return event.by_agent && stage === "saved" ? "Saved by the agent" : label;
 }
 
 /** The stage an application was at before it was closed. The history starts with the newest. */

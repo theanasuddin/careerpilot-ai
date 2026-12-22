@@ -1,12 +1,33 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { changesOf, isOver, refOf, withRun } from "@/lib/agent";
+import { isOver, justDone, refOf, withRun } from "@/lib/agent";
 
-import { getApi, type AgentStart, type Chat, type GoalInput, type ReplyInput, type Run } from "./client";
+import { getApi, type AgentStart, type Chat, type GoalInput, type ReplyInput, type Run, type RunStep } from "./client";
 import { call } from "./errors";
 import { follow, isFollowed } from "./follow";
-import { agentKey, chatKey, jobPagesKey, jobsKey, meKey } from "./keys";
-import { scoresChanged } from "./queries";
+import {
+  agentKey,
+  allTextsKey,
+  applicationPagesKey,
+  applicationsKey,
+  chatKey,
+  cvsKey,
+  jobPagesKey,
+  jobsKey,
+  meKey,
+  ratingReportKey,
+} from "./keys";
+
+const lists = [applicationsKey, applicationPagesKey, jobsKey, jobPagesKey];
+
+/** What's out of date once a step of this kind is done. A letter puts its job on the board. */
+const CHANGED: Partial<Record<RunStep["kind"], readonly (readonly string[])[]>> = {
+  save_jobs: lists,
+  update_application: lists,
+  draft_cover_letter: [...lists, allTextsKey],
+  suggest_cv_changes: [...lists, cvsKey],
+  change_preferences: [meKey, jobsKey, jobPagesKey, ratingReportKey],
+};
 
 /** Earlier chats, goals to begin with, and how many questions are left today. */
 export function useAgent() {
@@ -28,9 +49,13 @@ export function useChat(id: string) {
   });
 }
 
-/** Shows a run's latest state wherever it's looked at. */
+/** Shows a run's latest state wherever it's looked at, and what it has just done. */
 function runChanged(queryClient: QueryClient, run: Run) {
   const known = queryClient.getQueryData<Chat>(chatKey(run.chat_id));
+  const before = known?.runs.find(({ id }) => id === run.id);
+  for (const key of new Set(justDone(before, run).flatMap(({ kind }) => CHANGED[kind] ?? []))) {
+    void queryClient.invalidateQueries({ queryKey: key });
+  }
   // The first run gives its chat its ID. With a later one, the chat has more in it than this.
   if (!known && run.id !== run.chat_id) return;
   const chat = withRun(known ?? { id: run.chat_id, runs: [] }, run);
@@ -41,14 +66,6 @@ function runChanged(queryClient: QueryClient, run: Run) {
 }
 
 function runEnded(queryClient: QueryClient, run: Run) {
-  const { list, preferences } = changesOf(run.steps);
-  if (preferences) {
-    void queryClient.invalidateQueries({ queryKey: meKey });
-    scoresChanged(queryClient);
-  } else if (list) {
-    void queryClient.invalidateQueries({ queryKey: jobsKey });
-    void queryClient.invalidateQueries({ queryKey: jobPagesKey });
-  }
   void queryClient.invalidateQueries({ queryKey: agentKey });
   // The stream ended before the run did, so from here on the page asks how it's going.
   if (run.status === "working") void queryClient.invalidateQueries({ queryKey: chatKey(run.chat_id) });

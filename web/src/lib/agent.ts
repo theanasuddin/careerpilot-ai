@@ -40,10 +40,47 @@ export function isThinking({ status, steps }: Pick<Run, "status" | "steps">): bo
   return status === "working" && steps.every((step) => ["done", "declined", "failed"].includes(step.status));
 }
 
-/** Which of the person's things a run has changed. */
-export function changesOf(steps: Pick<RunStep, "kind" | "status">[]): { list: boolean; preferences: boolean } {
-  const did = (kind: RunStep["kind"]) => steps.some((step) => step.kind === kind && step.status === "done");
-  return { list: did("save_jobs"), preferences: did("change_preferences") };
+/** The steps that a run has finished since `before`. */
+export function justDone(before: Pick<Run, "steps"> | undefined, run: Pick<Run, "steps">): RunStep[] {
+  const known = new Set(before?.steps.filter(({ status }) => status === "done").map(({ position }) => position));
+  return run.steps.filter(({ position, status }) => status === "done" && !known.has(position));
+}
+
+/** Whether a run has put anything on the board, or moved it there. */
+export function changedBoard(steps: Pick<RunStep, "kind" | "status">[]): boolean {
+  return steps.some(({ kind, status }) => status === "done" && (kind === "save_jobs" || kind === "update_application"));
+}
+
+/** Where to find what a step wrote for a job. */
+const WRITTEN: Partial<Record<RunStep["kind"], { name: string; action: string; hint: string; path: string }>> = {
+  draft_cover_letter: {
+    name: "Cover letter",
+    action: "Read the letter",
+    hint: "Read it, change what you like, and approve it",
+    path: "#letter",
+  },
+  suggest_cv_changes: {
+    name: "CV",
+    action: "Go through the changes",
+    hint: "Say yes or no to each change",
+    path: "/cv",
+  },
+};
+
+export type Written = { name: string; action: string; hint: string; job: string; href: string };
+
+/** The letter or the CV that a step was about, or null when it wrote nothing. */
+export function writtenBy({ kind, status, jobs: [job] }: Pick<RunStep, "kind" | "status" | "jobs">): Written | null {
+  const found = WRITTEN[kind];
+  if (!found || status !== "done" || !job?.application_id) return null;
+  const { path, ...words } = found;
+  return { ...words, job: `${job.title}, ${job.company}`, href: `/applications/${job.application_id}${path}` };
+}
+
+/** Everything a run wrote. A letter that it wrote twice is there once. */
+export function writtenIn(steps: Pick<RunStep, "kind" | "status" | "jobs">[]): Written[] {
+  const found = steps.map(writtenBy).filter((written) => written !== null);
+  return [...new Map(found.map((written) => [written.href, written])).values()];
 }
 
 /** An answer's paragraphs, and its lists as lists of points. */

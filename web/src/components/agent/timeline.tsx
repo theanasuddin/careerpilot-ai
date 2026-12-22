@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { TimelineItem, type DotKind } from "@/components/ui/timeline-item";
-import { countOf, durationLabel, isThinking } from "@/lib/agent";
+import { countOf, durationLabel, isThinking, writtenBy } from "@/lib/agent";
 import type { Run, RunStep } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 
@@ -25,15 +25,26 @@ const DOTS: Record<RunStep["status"], DotKind> = {
   failed: "off",
 };
 
-function JobLinks({ jobs }: { jobs: RunStep["jobs"] }) {
+/** Steps that are about applications lead there, and the others to the ads. */
+const ABOUT_APPLICATIONS: RunStep["kind"][] = [
+  "list_applications",
+  "update_application",
+  "draft_cover_letter",
+  "suggest_cv_changes",
+];
+
+function JobLinks({ step: { kind, jobs } }: { step: RunStep }) {
   return (
     <ul className="space-y-1">
-      {jobs.map((job) => (
-        <li key={job.id}>
-          <Link href={`/jobs/${job.id}`} className={linkClasses}>
-            {job.title}
+      {jobs.map(({ id, title, company, application_id: application }) => (
+        <li key={id}>
+          <Link
+            href={application && ABOUT_APPLICATIONS.includes(kind) ? `/applications/${application}` : `/jobs/${id}`}
+            className={linkClasses}
+          >
+            {title}
           </Link>
-          , {job.company}
+          , {company}
         </li>
       ))}
     </ul>
@@ -42,9 +53,19 @@ function JobLinks({ jobs }: { jobs: RunStep["jobs"] }) {
 
 function StepJobs({ step }: { step: RunStep }) {
   if (!step.jobs.length) return null;
-  // The list of jobs to save shows them already.
+  // What the person has to say yes or no to shows them already.
   if (step.status === "waiting") return null;
-  if (step.jobs.length === 1) return <JobLinks jobs={step.jobs} />;
+  const written = writtenBy(step);
+  if (written) {
+    return (
+      <p>
+        <Link href={written.href} className={linkClasses}>
+          {written.action}
+        </Link>
+      </p>
+    );
+  }
+  if (step.jobs.length === 1) return <JobLinks step={step} />;
   return (
     <details className="group">
       <summary className="inline-flex cursor-pointer list-none items-center gap-1 transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
@@ -52,9 +73,28 @@ function StepJobs({ step }: { step: RunStep }) {
         Show {countOf(step.jobs.length, "job")}
       </summary>
       <div className="mt-1.5 border-l border-line pl-3">
-        <JobLinks jobs={step.jobs} />
+        <JobLinks step={step} />
       </div>
     </details>
+  );
+}
+
+/** What came of a step. A letter has a line for each part of the work, as it's done. */
+function Found({ text }: { text: string }) {
+  const lines = text.split("\n");
+  if (lines.length === 1) return <p className="text-fg">{text}</p>;
+  return (
+    <ul className="space-y-1 border-l border-line pl-3">
+      {lines.map((line) => {
+        const [title, ...rest] = line.split(": ");
+        return (
+          <li key={line}>
+            <span className="text-fg">{title}</span>
+            {rest.length ? `: ${rest.join(": ")}` : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -70,14 +110,14 @@ function Step({ run, step, last }: { run: Run; step: RunStep; last: boolean }) {
           ) : null}
         </div>
         {step.why ? <p>{step.why}</p> : null}
-        {step.found ? <p className="text-fg">{step.found}</p> : null}
+        {step.found ? <Found text={step.found} /> : null}
         <StepJobs step={step} />
         {said ? <p className={cn(step.status === "waiting" && "sr-only")}>{said}.</p> : null}
         {step.comment ? <p>You added: &ldquo;{step.comment}&rdquo;</p> : null}
       </div>
       {/* The step is stored a moment before the run has stopped to wait for the answer. */}
       {run.status === "waiting" && step.status === "waiting" && step.proposal ? (
-        <Approval run={run} position={step.position} proposal={step.proposal} />
+        <Approval run={run} step={step} proposal={step.proposal} />
       ) : null}
     </TimelineItem>
   );

@@ -4,14 +4,17 @@ import type { Run, RunStep } from "@/lib/api/client";
 
 import {
   answerBlocks,
-  changesOf,
+  changedBoard,
   countOf,
   durationLabel,
   isOver,
   isThinking,
+  justDone,
   nextDay,
   refOf,
   withRun,
+  writtenBy,
+  writtenIn,
 } from "./agent";
 
 function step(changes: Partial<RunStep> = {}): RunStep {
@@ -100,15 +103,44 @@ describe("what a run is up to", () => {
     ]);
   });
 
-  it("only counts changes that were made", () => {
-    expect(changesOf([step({ kind: "save_jobs", status: "declined" }), step()])).toEqual({
-      list: false,
-      preferences: false,
-    });
-    expect(changesOf([step({ kind: "save_jobs" }), step({ kind: "change_preferences" })])).toEqual({
-      list: true,
-      preferences: true,
-    });
+  it("has changed the board only after a yes", () => {
+    expect(changedBoard([step({ kind: "save_jobs", status: "declined" }), step()])).toBe(false);
+    expect(changedBoard([step({ kind: "change_preferences" })])).toBe(false);
+    expect(changedBoard([step({ kind: "save_jobs" })])).toBe(true);
+    expect(changedBoard([step({ kind: "update_application" })])).toBe(true);
+  });
+
+  it("has just done the steps that weren't done before", () => {
+    const [first, second, third] = [1, 2, 3].map((position) => step({ position }));
+    const before = run({ steps: [first!, { ...second!, status: "working" }] });
+    const now = run({ steps: [first!, second!, { ...third!, status: "waiting" }] });
+    expect(justDone(before, now)).toEqual([second]);
+    expect(justDone(undefined, now)).toEqual([first, second]);
+    expect(justDone(now, now)).toEqual([]);
+  });
+});
+
+describe("what a run wrote", () => {
+  const job = { id: 7, title: "Data Engineer", company: "Acme", application_id: "a7" };
+  const letter = step({ kind: "draft_cover_letter", jobs: [job] });
+
+  it("is on the application's page", () => {
+    expect(writtenBy(letter)).toMatchObject({ name: "Cover letter", job: "Data Engineer, Acme", href: "/applications/a7#letter" });
+    expect(writtenBy({ ...letter, kind: "suggest_cv_changes" })).toMatchObject({ name: "CV", href: "/applications/a7/cv" });
+  });
+
+  it("isn't there when nothing came of it, or when the application is gone", () => {
+    expect(writtenBy({ ...letter, status: "failed" })).toBeNull();
+    expect(writtenBy({ ...letter, jobs: [{ ...job, application_id: null }] })).toBeNull();
+    expect(writtenBy(step({ jobs: [job] }))).toBeNull();
+  });
+
+  it("counts a letter once, however often the agent wrote it", () => {
+    const other = step({ kind: "draft_cover_letter", jobs: [{ ...job, id: 8, application_id: "a8" }] });
+    expect(writtenIn([step(), letter, other, letter]).map(({ href }) => href)).toEqual([
+      "/applications/a7#letter",
+      "/applications/a8#letter",
+    ]);
   });
 });
 

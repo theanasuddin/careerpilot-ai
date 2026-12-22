@@ -8,21 +8,25 @@ import { ScoreMark } from "@/components/jobs/score";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, Input } from "@/components/ui/field";
 import { useReplyToAgent } from "@/lib/api/agent";
-import type { NotedJob, Proposal, Run } from "@/lib/api/client";
+import type { NotedJob, Proposal, Run, RunStep } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { placeLabel } from "@/lib/jobs";
 
+/** A job to save with the reason for it, or an application with what would change. */
 function ProposedJob({
   proposed: { job, note },
+  update,
   ticked,
   onChange,
 }: {
   proposed: NotedJob;
+  update: boolean;
   ticked: boolean;
   onChange: (ticked: boolean) => void;
 }) {
   const id = useId();
+  const application = update ? job.application : null;
   return (
     <li className="relative flex items-start gap-3 px-4 py-4 transition-colors hover:bg-surface md:px-5">
       <input
@@ -42,38 +46,50 @@ function ProposedJob({
           <span aria-hidden="true"> · </span>
           {placeLabel(job)}
         </p>
-        <p className="text-sm leading-relaxed text-fg-muted">{note}</p>
+        <p className={cn("text-sm leading-relaxed", update ? "text-fg" : "text-fg-muted")}>{note}</p>
         <Link
-          href={`/jobs/${job.id}`}
+          href={application ? `/applications/${application.id}` : `/jobs/${job.id}`}
           className="relative z-10 inline-flex items-center gap-1 text-sm font-medium text-accent-text underline-offset-4 hover:underline"
         >
-          Look at the job
+          {application ? "Look at the application" : "Look at the job"}
           <span className="sr-only">: {job.title}</span>
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
-      {job.match ? <ScoreMark match={job.match} className={cn(!ticked && "opacity-60")} /> : null}
+      {job.match && !update ? <ScoreMark match={job.match} className={cn(!ticked && "opacity-60")} /> : null}
     </li>
   );
 }
 
-function wordsFor({ jobs, changes }: Proposal, kept: number): { yes: string; no: string } {
-  if (!jobs.length) {
+function wordsFor({ jobs, changes }: Proposal, update: boolean, kept: number): { yes: string; no: string } {
+  if (!jobs.length || (update && jobs.length === 1)) {
     return { yes: changes.length > 1 ? "Make these changes" : "Make this change", no: "Leave it as it is" };
   }
   if (jobs.length === 1) return { yes: "Save it", no: "Don't save it" };
-  return { yes: kept === jobs.length ? `Save all ${kept}` : `Save ${kept} of ${jobs.length}`, no: "Don't save any" };
+  const some = kept === jobs.length ? `all ${kept}` : `${kept} of ${jobs.length}`;
+  return update
+    ? { yes: `Change ${some}`, no: "Leave them as they are" }
+    : { yes: `Save ${some}`, no: "Don't save any" };
 }
 
 /** What the agent would like to change, and a yes or no. It waits until it has one. */
-export function Approval({ run, position, proposal }: { run: Run; position: number; proposal: Proposal }) {
+export function Approval({
+  run,
+  step: { position, kind },
+  proposal,
+}: {
+  run: Pick<Run, "id" | "chat_id">;
+  step: Pick<RunStep, "position" | "kind">;
+  proposal: Proposal;
+}) {
   const id = useId();
   const reply = useReplyToAgent(run);
   const [left, setLeft] = useState<number[]>([]);
   const [comment, setComment] = useState("");
   const { jobs, changes } = proposal;
   const kept = jobs.map(({ job }) => job.id).filter((job) => !left.includes(job));
-  const words = wordsFor(proposal, kept.length);
+  const update = kind === "update_application";
+  const words = wordsFor(proposal, update, kept.length);
 
   function send(approved: boolean) {
     reply.mutate({
@@ -87,11 +103,12 @@ export function Approval({ run, position, proposal }: { run: Run; position: numb
   return (
     <div className="mt-3 overflow-hidden rounded-xl bg-surface/50 ring-1 ring-hue/50">
       {jobs.length ? (
-        <ul className="divide-y divide-line" aria-label="Jobs to save">
+        <ul className="divide-y divide-line" aria-label={update ? "Applications to change" : "Jobs to save"}>
           {jobs.map((proposed) => (
             <ProposedJob
               key={proposed.job.id}
               proposed={proposed}
+              update={update}
               ticked={!left.includes(proposed.job.id)}
               onChange={(ticked) =>
                 setLeft(ticked ? left.filter((job) => job !== proposed.job.id) : [...left, proposed.job.id])
@@ -113,7 +130,9 @@ export function Approval({ run, position, proposal }: { run: Run; position: numb
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             maxLength={300}
-            placeholder={jobs.length ? "Only jobs in Finland, please" : "Just for this month"}
+            placeholder={
+              update ? "It was last week, not today" : jobs.length ? "Only jobs in Finland, please" : "Just for this month"
+            }
           />
         </Field>
         <div className="flex flex-wrap gap-2">

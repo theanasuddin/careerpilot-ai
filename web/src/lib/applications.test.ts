@@ -114,6 +114,9 @@ describe("the history", () => {
   it("says what happened, and which way", () => {
     expect(eventTitle(moved("saved"))).toBe("Saved");
     expect(eventTitle(moved("saved", { by_agent: true }))).toBe("Saved by the agent");
+    // The agent wrote it down, and the person did it.
+    expect(eventTitle(moved("applied", { by_agent: true }), moved("saved"))).toBe("Applied");
+    expect(eventTitle(moved(null, { kind: "note", text: "Call Laura", by_agent: true }))).toBe("Note from the agent");
     expect(eventTitle(moved("interview"), moved("applied"))).toBe("Interview");
     expect(eventTitle(moved("saved"), moved("applied"))).toBe("Moved back to saved");
     expect(eventTitle(moved("closed", { outcome: "no_answer" }), moved("applied"))).toBe("Closed without an answer");
