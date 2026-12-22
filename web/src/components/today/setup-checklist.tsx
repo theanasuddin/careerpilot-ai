@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
-import type { Me } from "@/lib/api/client";
+import type { FullProfile, Preferences } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 
 type Step = {
@@ -14,14 +14,19 @@ type Step = {
   soon?: boolean;
 };
 
-function stepsFor(me: Me): Step[] {
-  const { profile, preferences } = me;
+function stepsFor(profile: FullProfile, preferences: Preferences): Step[] {
   return [
     {
+      title: "Upload your CV",
+      body: "CareerPilot reads your jobs, studies and skills from it, and you check the result.",
+      done: profile.items.length > 0 && profile.skills.length > 0,
+      link: { href: "/documents", label: "Choose a file" },
+    },
+    {
       title: "Add your name and headline",
-      body: "Cover letters and the agent use them to describe you.",
+      body: "Cover letters and the agent use them to introduce you.",
       done: Boolean(profile.full_name && profile.headline),
-      link: { href: "/settings#profile", label: "Edit profile" },
+      link: { href: "/profile", label: "Edit your profile" },
     },
     {
       title: "Say what you're looking for",
@@ -30,14 +35,8 @@ function stepsFor(me: Me): Step[] {
       link: { href: "/settings#preferences", label: "Set preferences" },
     },
     {
-      title: "Upload your CV",
-      body: "CareerPilot will read your skills and experience from it.",
-      done: false,
-      soon: true,
-    },
-    {
       title: "Get your first matches",
-      body: "Job feeds and scoring switch on after CV upload.",
+      body: "Scores for every job come next. Until then, each job shows which of its skills you have.",
       done: false,
       soon: true,
     },
@@ -62,8 +61,8 @@ function Marker({ step }: { step: Step }) {
   );
 }
 
-export function SetupChecklist({ me }: { me: Me }) {
-  const steps = stepsFor(me);
+export function SetupChecklist({ profile, preferences }: { profile: FullProfile; preferences: Preferences }) {
+  const steps = stepsFor(profile, preferences);
   const actionable = steps.filter((step) => !step.soon);
   const done = actionable.filter((step) => step.done).length;
   const allDone = done === actionable.length;
@@ -75,8 +74,8 @@ export function SetupChecklist({ me }: { me: Me }) {
         title={allDone ? "You're set up for now" : "Get set up"}
         description={
           allDone
-            ? "The next steps arrive with CV upload."
-            : `${done} of ${actionable.length} done. Takes about two minutes.`
+            ? "Jobs now show which of their skills you have."
+            : `${done} of ${actionable.length} done. Takes about five minutes.`
         }
       />
       <ol className="space-y-0">

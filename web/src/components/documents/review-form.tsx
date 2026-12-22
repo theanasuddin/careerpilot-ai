@@ -1,0 +1,316 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CircleAlert, LoaderCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
+
+import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
+import { AboutFields, firstError } from "@/components/profile/about-fields";
+import { AddSections } from "@/components/profile/add-sections";
+import { ItemsSection } from "@/components/profile/items-section";
+import {
+  LanguageRows,
+  languageRowsSchema,
+  rowProblems,
+  toSpokenLanguages,
+  type LanguageRow,
+} from "@/components/profile/language-rows";
+import { SKILLS_HINT } from "@/components/profile/skills-section";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { TagInput } from "@/components/ui/tag-input";
+import type { DocumentDetail, Draft, FullProfile, LineRange, ReviewedCv } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
+import { useApplyDocument } from "@/lib/api/queries";
+import {
+  aboutSchema,
+  errorForItem,
+  itemSchema,
+  KIND_ORDER,
+  MAX_LANGUAGES,
+  MAX_SKILLS,
+  toAboutValues,
+  toItemValues,
+  toProfileInput,
+  type AboutValues,
+  type EditableItem,
+  type ItemKind,
+} from "@/lib/profile";
+
+type ReviewItem = EditableItem & { kind: ItemKind };
+
+type ReviewValues = {
+  profile: AboutValues;
+  items: ReviewItem[];
+  skills: string[];
+  languages: LanguageRow[];
+};
+
+const reviewSchema = z.object({
+  profile: aboutSchema,
+  // Entries were checked in their own form. `itemProblems` looks at the untouched ones.
+  items: z.array(z.custom<ReviewItem>()),
+  skills: z.array(z.string().trim().max(60, "Keep each skill under 60 characters.")).max(MAX_SKILLS),
+  languages: languageRowsSchema.max(MAX_LANGUAGES),
+});
+
+function toReviewValues(draft: Draft): ReviewValues {
+  return {
+    profile: toAboutValues(draft),
+    items: draft.items,
+    skills: draft.skills,
+    languages: draft.languages.map(({ code, level }) => ({ code, level: level ?? "" })),
+  };
+}
+
+function itemProblems(items: ReviewItem[]): Record<number, string> {
+  const problems: Record<number, string> = {};
+  items.forEach((item, index) => {
+    const result = itemSchema.safeParse(toItemValues(item));
+    if (!result.success) problems[index] = `Edit this entry. ${result.error.issues[0].message}`;
+  });
+  return problems;
+}
+
+function toReviewedCv(values: ReviewValues): ReviewedCv {
+  return {
+    profile: toProfileInput(values.profile),
+    items: values.items.map(
+      ({ kind, title, organization, location, start_date, end_date, is_current, url, highlights }) => ({
+        kind,
+        title,
+        organization,
+        location,
+        start_date,
+        end_date,
+        is_current,
+        url,
+        highlights,
+      }),
+    ),
+    skills: values.skills,
+    languages: toSpokenLanguages(values.languages),
+  };
+}
+
+// Corrections survive a visit to another page. They're gone after a reload, which asks first.
+const unsaved = new Map<string, ReviewValues>();
+
+export function ReviewForm({
+  document,
+  draft,
+  profile,
+  onShowLines,
+  onSaved,
+}: {
+  document: DocumentDetail;
+  draft: Draft;
+  profile: FullProfile | undefined;
+  onShowLines: (lines: LineRange) => void;
+  onSaved: () => void;
+}) {
+  const key = `${document.id}:${document.read_at}`;
+  const apply = useApplyDocument(document.id);
+  const [problems, setProblems] = useState<Record<number, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ItemKind[]>([]);
+  const [added, setAdded] = useState<ItemKind[]>([]);
+  const [confirming, setConfirming] = useState<ReviewValues | null>(null);
+
+  const original = useMemo(() => toReviewValues(draft), [draft]);
+  const form = useForm<ReviewValues>({ resolver: zodResolver(reviewSchema), defaultValues: original });
+  const { control, reset, setValue, setError, subscribe, formState } = form;
+  const items = useWatch({ control, name: "items" });
+  useUnsavedWarning(formState.isDirty);
+
+  useEffect(() => {
+    const kept = unsaved.get(key);
+    if (kept) reset(kept, { keepDefaultValues: true });
+    return subscribe({
+      formState: { values: true },
+      callback: ({ values }) => void unsaved.set(key, values),
+    });
+  }, [key, reset, subscribe]);
+
+  /** The entries of one kind, with their places in the whole list. */
+  function ofKind(kind: ItemKind): { item: ReviewItem; index: number }[] {
+    return items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === kind);
+  }
+
+  function replaceKind(kind: ItemKind, next: EditableItem[]) {
+    const others = items.filter((item) => item.kind !== kind);
+    setValue("items", [...others, ...next.map((item) => ({ ...item, kind }))], { shouldDirty: true });
+    setProblems({});
+    setMessage(null);
+  }
+
+  function check(values: ReviewValues) {
+    if (editing.length) {
+      setMessage("You're still editing an entry. Press Done or Cancel on it first.");
+      globalThis.document.getElementById(editing[0])?.scrollIntoView({ block: "start" });
+      return;
+    }
+    const found = itemProblems(values.items);
+    setProblems(found);
+    if (Object.keys(found).length) {
+      setMessage("Some entries need fixing first.");
+      return;
+    }
+    setMessage(null);
+    if (profile && (profile.items.length || profile.skills.length)) setConfirming(values);
+    else save(values);
+  }
+
+  function save(values: ReviewValues) {
+    apply.mutate(toReviewedCv(values), {
+      onSuccess: () => {
+        unsaved.delete(key);
+        onSaved();
+      },
+      onError: (error) => {
+        setConfirming(null);
+        if (!(error instanceof ApiError)) return setMessage("Something went wrong. Try again.");
+        const paths = Object.keys(error.fields);
+        setMessage(paths.length ? "Some fields need fixing." : error.message);
+        for (const path of paths) {
+          if (path.startsWith("items.")) continue;
+          setError(path as "profile.full_name", { type: "server", message: error.fields[path] });
+        }
+        const wrong: Record<number, string> = {};
+        values.items.forEach((_, index) => {
+          const mine = errorForItem(error, index);
+          const [first] = mine instanceof ApiError ? Object.values(mine.fields) : [];
+          if (first) wrong[index] = `Edit this entry. ${first}`;
+        });
+        setProblems(wrong);
+      },
+    });
+  }
+
+  const shown = KIND_ORDER.filter((kind) => added.includes(kind) || items.some((item) => item.kind === kind));
+  const languageErrors = formState.errors.languages;
+
+  return (
+    <FormProvider {...form}>
+      <div className="space-y-6">
+        <Card aria-labelledby="about-title">
+          <CardHeader id="about-title" title="About you" />
+          <AboutFields prefix="profile." unsure={draft.unsure} />
+        </Card>
+
+        {shown.map((kind) => {
+          const entries = ofKind(kind);
+          return (
+            <ItemsSection
+              key={kind}
+              kind={kind}
+              items={entries.map(({ item }) => item)}
+              problems={Object.fromEntries(
+                entries.flatMap(({ index }, place) => (problems[index] ? [[place, problems[index]]] : [])),
+              )}
+              submitLabel="Done"
+              startWithNew={added.includes(kind) && entries.length === 0}
+              onSave={(next) => replaceKind(kind, next)}
+              onEditingChange={(open) =>
+                setEditing((kinds) => (open ? [...new Set([...kinds, kind])] : kinds.filter((other) => other !== kind)))
+              }
+              source={{ text: document.lines, show: onShowLines }}
+            />
+          );
+        })}
+        <AddSections
+          kinds={KIND_ORDER.filter((kind) => !shown.includes(kind))}
+          onAdd={(kind) => {
+            setAdded((kinds) => [...kinds, kind]);
+            setEditing((kinds) => [...kinds, kind]);
+          }}
+        />
+
+        <Card aria-labelledby="skills-title">
+          <CardHeader
+            id="skills-title"
+            title="Skills"
+            description="Every job is compared with this list, so remove what you don't want to work with."
+          />
+          <Controller
+            control={control}
+            name="skills"
+            render={({ field, fieldState }) => {
+              const error = firstError(fieldState.error);
+              return (
+                <Field id="skills" label="Your skills" hint={SKILLS_HINT} error={error}>
+                  <TagInput
+                    id="skills"
+                    value={field.value}
+                    onChange={field.onChange}
+                    max={MAX_SKILLS}
+                    maxLength={60}
+                    itemLabel="skill"
+                    invalid={Boolean(error)}
+                    describedBy={error ? "skills-error" : "skills-hint"}
+                  />
+                </Field>
+              );
+            }}
+          />
+        </Card>
+
+        <Card aria-labelledby="languages-title">
+          <CardHeader
+            id="languages-title"
+            title="Languages"
+            description="Many jobs in Finland ask for Finnish. Your level shows which of them are open to you."
+          />
+          <Controller
+            control={control}
+            name="languages"
+            render={({ field }) => (
+              <LanguageRows
+                rows={field.value}
+                onChange={field.onChange}
+                problems={languageErrors ? rowProblems(field.value) : {}}
+              />
+            )}
+          />
+        </Card>
+
+        <div className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-fill/90 px-5 py-4 backdrop-blur lg:mx-0 lg:rounded-t-xl lg:border-x">
+          <Button
+            onClick={() => {
+              void form.handleSubmit(check, () => setMessage("Some fields need fixing."))();
+            }}
+            disabled={apply.isPending}
+          >
+            {apply.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+            Save as my profile
+          </Button>
+          <p className="min-w-0 flex-1 text-sm text-fg-muted" role="status" aria-live="polite">
+            {message ? (
+              <span className="inline-flex items-start gap-1.5 text-accent-text">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {message}
+              </span>
+            ) : (
+              "Nothing is saved until you press this."
+            )}
+          </p>
+        </div>
+      </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title="Replace your profile?"
+        description="What you see here takes the place of everything on your profile now, including changes you made there by hand."
+        confirm="Replace it"
+        pending={apply.isPending}
+        onConfirm={() => confirming && save(confirming)}
+      />
+    </FormProvider>
+  );
+}

@@ -11,7 +11,18 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, Select, and_, case, cast, func, literal, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    case,
+    cast,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, REGCONFIG
 from sqlalchemy.types import Text
 
@@ -39,7 +50,7 @@ from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
-from careerpilot.db.models import Company, Job, JobRequirements
+from careerpilot.db.models import Company, Job, JobRequirements, Preferences
 from careerpilot.db.usage import DAILY_LIMITS, use_one
 from careerpilot.jobs.pasted import NotAnAd, add_pasted_ad
 from careerpilot.jobs.reading import read_ads
@@ -90,6 +101,15 @@ async def _viewer(session: SessionDep, user_id: uuid.UUID) -> Viewer:
 
 def _visible_to(user_id: uuid.UUID) -> ColumnElement[bool]:
     return or_(Job.added_by.is_(None), Job.added_by == user_id)
+
+
+def _at_companies(names: Iterable[str]) -> ColumnElement[bool]:
+    """Jobs at these employers. "Siili" stands for Siili Solutions too."""
+    employer = func.lower(Job.company_name)
+    typed = [" ".join(name.lower().split()) for name in names]
+    return or_(
+        *(or_(employer == name, employer.startswith(f"{name} ", autoescape=True)) for name in typed)
+    )
 
 
 def _skills(slugs: Iterable[str], viewer: Viewer) -> list[JobSkillOut]:
@@ -143,6 +163,7 @@ def _filtered[*Ts](
     work_modes: list[str],
     employment_types: list[str],
     companies: list[str],
+    skipped: list[str],
     languages: list[str],
     finnish: list[str],
     posted_within: int | None,
@@ -172,6 +193,9 @@ def _filtered[*Ts](
         statement = statement.where(Job.employment_type.in_(employment_types))
     if companies:
         statement = statement.where(Company.slug.in_(companies))
+    elif skipped:
+        # Someone who picks an employer, or pastes in its ad, does want to see it.
+        statement = statement.where(or_(Job.added_by.is_not(None), not_(_at_companies(skipped))))
     if languages:
         statement = statement.where(Job.language.in_(languages))
     if finnish:
@@ -209,6 +233,9 @@ async def list_jobs(
 ) -> JobListOut:
     """Open jobs, newest first, or best match first when searching."""
     q = (q or "").strip() or None
+    skipped = await session.scalar(
+        select(Preferences.excluded_companies).where(Preferences.user_id == user.id)
+    )
     filters: dict[str, Any] = {
         "user_id": user.id,
         "q": q,
@@ -216,6 +243,7 @@ async def list_jobs(
         "work_modes": list(work_mode),
         "employment_types": list(employment_type),
         "companies": company,
+        "skipped": skipped or [],
         "languages": language,
         "finnish": list(finnish),
         "posted_within": posted_within,
@@ -447,7 +475,7 @@ async def paste_job(body: JobPasteIn, user: CurrentUserDep, session: SessionDep)
             url=body.url,
         )
     except NotAnAd as exc:
-        raise ApiError(422, "not_an_ad", str(exc)) from exc
+        raise ApiError(422, "not_an_ad", str(exc), field="text") from exc
     await session.commit()
     return await _job_out(session, job_id, user.id)
 

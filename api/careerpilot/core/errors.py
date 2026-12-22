@@ -16,11 +16,14 @@ logger = logging.getLogger(__name__)
 
 
 class ApiError(Exception):
-    def __init__(self, status_code: int, code: str, message: str) -> None:
+    """`field` names the input the message belongs to, so the form can show it there."""
+
+    def __init__(self, status_code: int, code: str, message: str, *, field: str = "") -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
+        self.field = field
 
 
 def _body(code: str, message: str, **extra: object) -> dict[str, object]:
@@ -29,7 +32,8 @@ def _body(code: str, message: str, **extra: object) -> dict[str, object]:
 
 async def _api_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)
-    return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message))
+    extra = {"fields": [{"path": exc.field, "message": exc.message}]} if exc.field else {}
+    return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message, **extra))
 
 
 def _field_message(raw: str) -> str:

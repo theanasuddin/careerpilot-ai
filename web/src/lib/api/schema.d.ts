@@ -605,11 +605,7 @@ export interface components {
              * @default []
              */
             highlights: string[];
-            /** Lines */
-            lines?: [
-                number,
-                number
-            ] | null;
+            lines?: components["schemas"]["LineRange"] | null;
             /**
              * Unsure
              * @default []
@@ -949,6 +945,16 @@ export interface components {
         LanguagesIn: {
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
+        };
+        /**
+         * LineRange
+         * @description Lines of the CV's text, counted from 1.
+         */
+        LineRange: {
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
         };
         /** MeOut */
         MeOut: {

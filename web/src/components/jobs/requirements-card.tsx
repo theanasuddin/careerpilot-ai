@@ -1,0 +1,184 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+
+import { Card, CardHeader } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import type { Job, JobSkill, Requirements } from "@/lib/api/client";
+import { shortLevel } from "@/lib/languages";
+import {
+  CONDITION_LABELS,
+  describeNeed,
+  experienceLabel,
+  mentionsFinnish,
+  requirementLines,
+  skillCount,
+} from "@/lib/requirements";
+
+import { SkillName } from "./job-card";
+
+const LINES_SHOWN = 8;
+
+const linkClasses = "font-medium text-accent-text underline-offset-4 hover:underline";
+
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+      <dt className="text-sm text-fg-muted">{term}</dt>
+      <dd className="space-y-2 text-sm text-fg">{children}</dd>
+    </div>
+  );
+}
+
+function Quote({ children }: { children: string }) {
+  return <span className="block text-sm leading-relaxed text-fg-muted [overflow-wrap:anywhere]">&ldquo;{children}&rdquo;</span>;
+}
+
+function SkillChips({ skills, label }: { skills: JobSkill[]; label: string }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label={label}>
+      {skills.map((skill) => (
+        <li key={skill.slug}>
+          <Chip>
+            <SkillName skill={skill} />
+          </Chip>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Skills({ requirements, compared }: { requirements: Requirements; compared: boolean }) {
+  const { must_skills: must, nice_skills: nice, mentioned_skills: mentioned } = requirements;
+  // Some ads never say what they require. Then the skills in the running text have to do.
+  const main = must.length ? must : nice.length ? [] : mentioned;
+  if (!main.length && !nice.length) return null;
+
+  const count = compared ? (
+    <p className="text-xs text-fg-muted">{skillCount(main.length ? main : nice)}</p>
+  ) : null;
+
+  return (
+    <Row term={must.length || nice.length ? "Skills" : "Skills mentioned"}>
+      {main.length ? (
+        <>
+          <SkillChips skills={main} label="Skills it asks for" />
+          {count}
+        </>
+      ) : null}
+      {nice.length ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <span className="text-xs text-fg-muted">A plus:</span>
+          <SkillChips skills={nice} label="Skills that are a plus" />
+        </div>
+      ) : null}
+      {main.length ? null : count}
+      {compared ? null : (
+        <p className="text-xs text-fg-muted">
+          <Link href="/documents" className={linkClasses}>
+            Upload your CV
+          </Link>{" "}
+          to see which of these you have.
+        </p>
+      )}
+    </Row>
+  );
+}
+
+function Lines({ job, list, title }: { job: Job; list: "must" | "nice"; title: string }) {
+  const [all, setAll] = useState(false);
+  const [original, setOriginal] = useState(false);
+  const lines = requirementLines(job, list);
+  if (!lines.length) return null;
+  const translated = lines.some((line) => line.original);
+  const shown = all ? lines : lines.slice(0, LINES_SHOWN);
+
+  return (
+    <section className="min-w-0 space-y-3">
+      <h3 className="text-sm font-semibold text-fg">{title}</h3>
+      <ul className="list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-fg marker:text-fg-muted">
+        {shown.map((line, index) => (
+          <li
+            key={index}
+            className="[overflow-wrap:anywhere]"
+            lang={original && line.original ? (job.language ?? undefined) : undefined}
+          >
+            {original ? (line.original ?? line.text) : line.text}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-x-4 text-sm empty:hidden">
+        {lines.length > LINES_SHOWN ? (
+          <button type="button" onClick={() => setAll(!all)} className={linkClasses}>
+            {all ? "Show fewer" : `Show all ${lines.length}`}
+          </button>
+        ) : null}
+        {translated ? (
+          <button type="button" onClick={() => setOriginal(!original)} className={linkClasses}>
+            {original ? "Show in English" : "Show the original words"}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/** What the ad asks for: skills, experience, languages, conditions, and its own lines. */
+export function RequirementsCard({ job }: { job: Job }) {
+  const { requirements } = job;
+  if (!requirements) return null;
+  const experience = experienceLabel(job);
+  const hasLines = requirements.must.length > 0 || requirements.nice.length > 0;
+
+  return (
+    <Card aria-labelledby="asks-title">
+      <CardHeader id="asks-title" title="What they ask for" />
+      <dl className="space-y-5">
+        <Skills requirements={requirements} compared={job.compared} />
+        {experience ? <Row term="Experience">{experience}</Row> : null}
+        <Row term="Languages">
+          <ul className="space-y-2.5">
+            {requirements.languages.map((language) => {
+              const [name, need] = describeNeed(language);
+              return (
+                <li key={`${name}-${need}`}>
+                  <span className="font-medium">{name}</span> <span className="text-fg-muted">{need}.</span>
+                  {language.your_level ? <span> Your level is {shortLevel(language.your_level)}.</span> : null}
+                  {language.need === "implied" ? null : <Quote>{language.evidence}</Quote>}
+                </li>
+              );
+            })}
+            {mentionsFinnish(requirements) ? null : (
+              <li className="text-fg-muted">
+                {requirements.languages.length ? "Nothing about Finnish." : "The ad names no language, Finnish included."}
+              </li>
+            )}
+          </ul>
+        </Row>
+        {requirements.conditions.length ? (
+          <Row term="Conditions">
+            <ul className="space-y-2.5">
+              {requirements.conditions.map((condition) => (
+                <li key={condition.kind}>
+                  <span className="font-medium">{CONDITION_LABELS[condition.kind]}</span>
+                  <Quote>{condition.text}</Quote>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        ) : null}
+      </dl>
+      {hasLines ? (
+        <div className="mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-6 md:grid-cols-2">
+          <Lines job={job} list="must" title="Must have" />
+          <Lines job={job} list="nice" title="Nice to have" />
+        </div>
+      ) : null}
+      <p className="mt-6 text-xs leading-relaxed text-fg-muted">
+        CareerPilot picked this out of the ad with fixed rules, which can miss things. Read the ad
+        before you apply.
+      </p>
+    </Card>
+  );
+}

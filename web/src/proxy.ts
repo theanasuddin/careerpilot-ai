@@ -3,8 +3,29 @@ import type { NextRequest } from "next/server";
 import { HOME_PATH, safeNextPath } from "@/lib/redirect";
 import { redirectKeepingCookies, updateSession } from "@/lib/supabase/proxy";
 
-// Pages that need a signed-in user. Keep in step with the matcher below.
-const APP_PATHS = ["/today", "/jobs", "/applications", "/documents", "/insights", "/agent", "/settings"];
+// Next reads this list at build time, so it has to be written out in full. Every page in
+// app/(app) needs a line here, which proxy.test.ts checks.
+export const config = {
+  matcher: [
+    "/",
+    "/sign-in",
+    "/today/:path*",
+    "/jobs/:path*",
+    "/applications/:path*",
+    "/documents/:path*",
+    "/profile/:path*",
+    "/insights/:path*",
+    "/agent/:path*",
+    "/settings/:path*",
+  ],
+};
+
+const SUBPAGES = "/:path*";
+
+// Pages that need a signed-in user.
+const APP_PATHS = config.matcher
+  .filter((path) => path.endsWith(SUBPAGES))
+  .map((path) => path.slice(0, -SUBPAGES.length));
 
 function isAppPath(pathname: string): boolean {
   return APP_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -33,17 +54,3 @@ export async function proxy(request: NextRequest) {
 
   return response;
 }
-
-export const config = {
-  matcher: [
-    "/",
-    "/sign-in",
-    "/today/:path*",
-    "/jobs/:path*",
-    "/applications/:path*",
-    "/documents/:path*",
-    "/insights/:path*",
-    "/agent/:path*",
-    "/settings/:path*",
-  ],
-};

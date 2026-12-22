@@ -20,12 +20,13 @@ import {
   parseFilters,
   POSTED_OPTIONS,
   type EmploymentType,
+  type FinnishChoice,
   type JobFilters,
   type WorkMode,
 } from "@/lib/jobs";
 
+import { AddJobDialog } from "./add-job-dialog";
 import { MultiFilterMenu, SingleFilterMenu } from "./filter-menu";
-import { ImportJobDialog } from "./import-job-dialog";
 import { JobCard } from "./job-card";
 
 export const JOBS_LIST_KEY = "cp:jobs-list";
@@ -150,7 +151,7 @@ export function JobsView() {
       <PageHeader
         title="Jobs"
         description="Openings from the career sites of employers in Finland and across Europe."
-        action={<ImportJobDialog />}
+        action={<AddJobDialog />}
       />
 
       <div className="space-y-3">
@@ -173,6 +174,12 @@ export function JobsView() {
             options={facets?.employment_types ?? []}
             value={filters.employment_type}
             onChange={(type) => apply({ ...filters, employment_type: type as EmploymentType[] })}
+          />
+          <MultiFilterMenu
+            label="Finnish"
+            options={facets?.finnish ?? []}
+            value={filters.finnish}
+            onChange={(finnish) => apply({ ...filters, finnish: finnish as FinnishChoice[] })}
           />
           <MultiFilterMenu
             label="Employer"

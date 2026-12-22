@@ -17,6 +17,19 @@ export type JobList = Schemas["JobListOut"];
 export type JobFilterOptions = Schemas["JobFiltersOut"];
 export type Facet = Schemas["FacetOut"];
 export type Company = Schemas["CompanyOut"];
+export type JobPasteInput = Schemas["JobPasteIn"];
+export type Requirements = Schemas["RequirementsOut"];
+export type JobSkill = Schemas["JobSkillOut"];
+export type FullProfile = Schemas["FullProfileOut"];
+export type ProfileItem = Schemas["ProfileItemOut"];
+export type ProfileItemInput = Schemas["ProfileItemIn"];
+export type SpokenLanguage = Schemas["SpokenLanguage"];
+export type DocumentSummary = Schemas["DocumentOut"];
+export type DocumentDetail = Schemas["DocumentDetailOut"];
+export type DocumentList = Schemas["DocumentListOut"];
+export type Draft = Schemas["Draft"];
+export type LineRange = Schemas["LineRange"];
+export type ReviewedCv = Schemas["ReviewedCvIn"];
 
 const withAccessToken: Middleware = {
   async onRequest({ request }) {

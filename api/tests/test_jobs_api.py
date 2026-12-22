@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -137,6 +138,29 @@ async def test_filters(client: httpx.AsyncClient, make_token: TokenFactory) -> N
     assert (await get_jobs(client, token, posted_within=7))["total"] == 3
     page = await get_jobs(client, token, limit=2, offset=2)
     assert (page["total"], titles(page)) == (4, ["Data Science Intern", "Backend Engineer"])
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_companies_to_skip(client: httpx.AsyncClient, make_token: TokenFactory) -> None:
+    token = make_token()
+
+    async def skip(*names: str) -> None:
+        saved = await client.put(
+            "/me/preferences", json={"excluded_companies": names}, headers=auth(token)
+        )
+        assert saved.status_code == 200, saved.text
+
+    await skip("relex")
+    assert "Data Science Intern" not in titles(await get_jobs(client, token))
+    assert (await get_jobs(client, token))["total"] == 3
+    # Choosing the employer shows its jobs after all.
+    assert titles(await get_jobs(client, token, company="relex")) == ["Data Science Intern"]
+    # Someone else still sees them.
+    assert (await get_jobs(client, make_token(uuid.uuid4())))["total"] == 4
+
+    # Part of a word is not the employer's name.
+    await skip("Rel", "W%")
+    assert (await get_jobs(client, token))["total"] == 4
 
 
 @pytest.mark.usefixtures("seeded")

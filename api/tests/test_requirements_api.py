@@ -366,9 +366,10 @@ async def test_formatting_from_the_clipboard_is_used_when_it_matches(
     assert len(job["requirements"]["must"]) == 2
 
     # The person changed the text after pasting, so the formatted copy is out of date.
-    edited = (await paste(client, token, text=PASTED["text"], html="<p>Old</p>")).json()
-    assert "Old" not in edited["description_html"]
-    assert "parcels" in edited["description_html"]
+    for old in ("<p>Old</p>", f"<p>Old</p>{html * 3}"):
+        edited = (await paste(client, token, text=PASTED["text"], html=old)).json()
+        assert "Old" not in edited["description_html"]
+        assert "parcels" in edited["description_html"]
 
 
 async def test_pasted_ads_that_cannot_be_ads(
@@ -379,6 +380,7 @@ async def test_pasted_ads_that_cannot_be_ads(
     short = await paste(client, token, text="Come work with us!")
     assert short.status_code == 422
     assert "too short" in short.json()["error"]["message"]
+    assert [field["path"] for field in short.json()["error"]["fields"]] == ["text"]
     nameless = await paste(client, token, title="  ", company="")
     assert {field["path"] for field in nameless.json()["error"]["fields"]} == {"title", "company"}
 

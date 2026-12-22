@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import { Check, LogOut, Search, SlidersHorizontal, UserRound } from "lucide-react";
+import { Check, FileUp, Languages, ListChecks, LogOut, Search, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -88,14 +88,30 @@ export function CommandPalette() {
                 ))}
               </Command.Group>
 
-              <Command.Group heading="Settings" className={groupClasses}>
+              <Command.Group heading="Actions" className={groupClasses}>
                 <Item
-                  value="Edit profile"
-                  keywords={["name", "headline", "summary"]}
-                  onSelect={() => run(() => router.push("/settings#profile"))}
+                  value="Upload a CV"
+                  keywords={["resume", "pdf", "word", "file"]}
+                  onSelect={() => run(() => router.push("/documents"))}
                 >
-                  <UserRound aria-hidden="true" />
-                  Edit profile
+                  <FileUp aria-hidden="true" />
+                  Upload a CV
+                </Item>
+                <Item
+                  value="Edit your skills"
+                  keywords={["technologies", "tools"]}
+                  onSelect={() => run(() => router.push("/profile#skills"))}
+                >
+                  <ListChecks aria-hidden="true" />
+                  Edit your skills
+                </Item>
+                <Item
+                  value="See jobs that don't ask for Finnish"
+                  keywords={["english", "language"]}
+                  onSelect={() => run(() => router.push("/jobs?finnish=not_asked"))}
+                >
+                  <Languages aria-hidden="true" />
+                  See jobs that don&apos;t ask for Finnish
                 </Item>
                 <Item
                   value="Edit job preferences"

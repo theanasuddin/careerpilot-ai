@@ -1,0 +1,366 @@
+"use client";
+
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { ArrowDown, ArrowUp, ArrowUpRight, Ellipsis, Pencil, Plus, Trash2 } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { CheckNote } from "@/components/ui/check-note";
+import { FieldError } from "@/components/ui/field";
+import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
+import type { LineRange, ProfileItemInput } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
+import { cn } from "@/lib/cn";
+import { dateRange, errorForItem, KINDS, MAX_ITEMS, whatToCheck, type EditableItem, type ItemKind } from "@/lib/profile";
+
+import { ItemForm } from "./item-form";
+
+function EntryMenu({
+  name,
+  isFirst,
+  isLast,
+  disabled,
+  onMove,
+  onRemove,
+}: {
+  name: string;
+  isFirst: boolean;
+  isLast: boolean;
+  disabled: boolean;
+  onMove: (step: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="ghost" size="icon" disabled={disabled} aria-label={`More for ${name}`}>
+          <Ellipsis aria-hidden="true" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={4} className={cn(menuContentClasses, "[&_svg]:size-4")}>
+          <DropdownMenu.Item disabled={isFirst} onSelect={() => onMove(-1)} className={menuItemClasses}>
+            <ArrowUp aria-hidden="true" />
+            Move up
+          </DropdownMenu.Item>
+          <DropdownMenu.Item disabled={isLast} onSelect={() => onMove(1)} className={menuItemClasses}>
+            <ArrowDown aria-hidden="true" />
+            Move down
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Item onSelect={onRemove} className={menuItemClasses}>
+            <Trash2 aria-hidden="true" />
+            Remove
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** The lines of the CV that an entry came from. */
+export type Source = {
+  text: string[];
+  /** Marks the lines in the panel next to the form. */
+  show: (lines: LineRange) => void;
+};
+
+function SourceLines({ lines, source }: { lines: LineRange; source: Source }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(!open);
+          source.show(lines);
+        }}
+        className="rounded font-mono text-xs text-fg-muted underline decoration-dotted underline-offset-4 hover:text-fg"
+      >
+        {lines.first === lines.last ? `Line ${lines.first}` : `Lines ${lines.first} to ${lines.last}`} of your CV
+      </button>
+      {/* Narrow screens have no room for the panel, so the lines show up right here. */}
+      {open ? (
+        <p className="mt-2 whitespace-pre-line border-l-2 border-hue bg-hue/10 px-3 py-2 text-xs leading-relaxed text-fg [overflow-wrap:anywhere] lg:hidden">
+          {source.text.slice(lines.first - 1, lines.last).join("\n")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Entry({
+  kind,
+  item,
+  problem,
+  actions,
+  source,
+}: {
+  kind: ItemKind;
+  item: EditableItem;
+  problem?: string;
+  actions: ReactNode;
+  source?: Source;
+}) {
+  const dates = dateRange(item);
+  const check = whatToCheck(kind, item.unsure);
+  const where = [item.organization, item.location].filter(Boolean).join(" \u00b7 ");
+
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          {dates ? <p className="font-mono text-xs text-fg-muted">{dates}</p> : null}
+          <h3 className="font-semibold leading-snug text-fg [overflow-wrap:anywhere]">{item.title}</h3>
+          {where ? <p className="text-sm text-fg-muted">{where}</p> : null}
+        </div>
+        <div className="-mr-1 -mt-1 flex shrink-0">{actions}</div>
+      </div>
+      {item.highlights.length ? (
+        <ul className="mt-2 list-disc space-y-1 pl-4 text-sm leading-relaxed text-fg-muted marker:text-fg-muted/60">
+          {item.highlights.map((point, index) => (
+            <li key={index} className="[overflow-wrap:anywhere]">
+              {point}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {item.url ? (
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 flex w-fit max-w-full items-center gap-1 text-sm text-accent-text underline-offset-4 hover:underline"
+        >
+          <span className="truncate">{item.url.replace(/^https?:\/\/(?:www\.)?|\/$/g, "")}</span>
+          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      ) : null}
+      {check ? (
+        <p className="mt-2">
+          <CheckNote>{check}</CheckNote>
+        </p>
+      ) : null}
+      {problem ? (
+        <div className="mt-2">
+          <FieldError>{problem}</FieldError>
+        </div>
+      ) : null}
+      {item.lines && source ? <SourceLines lines={item.lines} source={source} /> : null}
+    </>
+  );
+}
+
+/**
+ * One list on the profile, such as all jobs. Entries are edited in place, one at a time.
+ *
+ * `onSave` gets the whole new list. On the profile page that stores it. On the review page it
+ * only changes the draft.
+ */
+export function ItemsSection({
+  kind,
+  items,
+  onSave,
+  submitLabel = "Save",
+  problems = {},
+  startWithNew = false,
+  onEditingChange,
+  source,
+}: {
+  kind: ItemKind;
+  items: EditableItem[];
+  onSave: (items: EditableItem[]) => Promise<void> | void;
+  submitLabel?: string;
+  /** What's wrong with an entry, by its place in the list. */
+  problems?: Record<number, string>;
+  /** Open with an empty form, for a section that was just added. */
+  startWithNew?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  /** For entries that came out of a CV. */
+  source?: Source;
+}) {
+  const words = KINDS[kind];
+  const [editing, setEditing] = useState<number | "new" | null>(startWithNew ? "new" : null);
+  const [removed, setRemoved] = useState<{ item: EditableItem; index: number } | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const card = useRef<HTMLElement>(null);
+
+  function edit(next: number | "new" | null) {
+    setEditing(next);
+    setError(null);
+    onEditingChange?.(next !== null);
+    const lines = typeof next === "number" ? items[next]?.lines : null;
+    if (lines) source?.show(lines);
+  }
+
+  function close() {
+    const back = editing === "new" ? "add" : `edit-${editing}`;
+    edit(null);
+    // The form is gone, so the keyboard goes back to the button that opened it.
+    requestAnimationFrame(() => card.current?.querySelector<HTMLElement>(`[data-focus="${back}"]`)?.focus());
+  }
+
+  async function submit(index: number, changed: ProfileItemInput) {
+    const next = [...items];
+    next[index] = { ...changed, lines: items[index]?.lines, unsure: [] };
+    try {
+      await onSave(next);
+    } catch (reason) {
+      throw errorForItem(reason, index);
+    }
+    setRemoved(null);
+    close();
+  }
+
+  async function rearrange(next: EditableItem[]): Promise<boolean> {
+    setPending(true);
+    setError(null);
+    try {
+      await onSave(next);
+      return true;
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Something went wrong. Try again.");
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function move(index: number, step: -1 | 1) {
+    const next = [...items];
+    [next[index], next[index + step]] = [next[index + step], next[index]];
+    setRemoved(null);
+    void rearrange(next);
+  }
+
+  async function remove(index: number) {
+    const item = items[index];
+    if (await rearrange(items.filter((_, other) => other !== index))) setRemoved({ item, index });
+  }
+
+  async function putBack() {
+    if (!removed) return;
+    if (await rearrange(items.toSpliced(removed.index, 0, removed.item))) setRemoved(null);
+  }
+
+  return (
+    <Card ref={card} id={kind} aria-labelledby={`${kind}-title`} className="scroll-mt-24">
+      <CardHeader
+        id={`${kind}-title`}
+        title={words.heading}
+        description={items.length === 0 && editing === null ? words.empty : undefined}
+        alone={items.length === 0 && editing === null}
+        action={
+          editing === null && items.length < MAX_ITEMS ? (
+            <Button variant="secondary" size="sm" onClick={() => edit("new")} disabled={pending} data-focus="add">
+              <Plus aria-hidden="true" />
+              {words.add}
+            </Button>
+          ) : null
+        }
+      />
+      {editing === "new" ? (
+        <div className={cn(items.length > 0 && "mb-6")}>
+          <ItemForm
+            kind={kind}
+            item={null}
+            submitLabel={submitLabel}
+            onSubmit={async (item) => {
+              // New entries go on top, where the latest job belongs.
+              try {
+                await onSave([item, ...items]);
+              } catch (reason) {
+                throw errorForItem(reason, 0);
+              }
+              setRemoved(null);
+              close();
+            }}
+            onCancel={close}
+          />
+        </div>
+      ) : null}
+      {items.length ? (
+        <ol aria-label={words.heading}>
+          {items.map((item, index) => (
+            <li key={`${index}-${item.title}`} className="relative pb-8 pl-7 last:pb-0">
+              {index < items.length - 1 ? (
+                <span className="absolute left-[0.3125rem] top-3 h-full w-px bg-line" aria-hidden="true" />
+              ) : null}
+              <span
+                className={cn(
+                  "absolute left-0 top-1.5 size-[0.6875rem] rounded-full",
+                  item.is_current ? "bg-hue" : "border-2 border-field bg-fill",
+                )}
+                aria-hidden="true"
+              />
+              {editing === index ? (
+                <ItemForm
+                  kind={kind}
+                  item={item}
+                  unsure={item.unsure}
+                  submitLabel={submitLabel}
+                  onSubmit={(changed) => submit(index, changed)}
+                  onCancel={close}
+                />
+              ) : (
+                <Entry
+                  kind={kind}
+                  item={item}
+                  problem={problems[index]}
+                  source={source}
+                  actions={
+                    editing === null ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={pending}
+                          onClick={() => edit(index)}
+                          aria-label={`Edit ${item.title}`}
+                          data-focus={`edit-${index}`}
+                        >
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                        <EntryMenu
+                          name={item.title}
+                          isFirst={index === 0}
+                          isLast={index === items.length - 1}
+                          disabled={pending}
+                          onMove={(step) => move(index, step)}
+                          onRemove={() => void remove(index)}
+                        />
+                      </>
+                    ) : null
+                  }
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <div role="status" aria-live="polite">
+        {removed && editing === null ? (
+          <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-4 text-sm text-fg-muted">
+            <span className="[overflow-wrap:anywhere]">Removed {removed.item.title}.</span>
+            <button
+              type="button"
+              onClick={() => void putBack()}
+              disabled={pending}
+              className="font-medium text-accent-text underline-offset-4 hover:underline"
+            >
+              Undo
+            </button>
+          </p>
+        ) : null}
+      </div>
+      {error ? (
+        <div className="mt-4">
+          <FieldError>{error}</FieldError>
+        </div>
+      ) : null}
+    </Card>
+  );
+}

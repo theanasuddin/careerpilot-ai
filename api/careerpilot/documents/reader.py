@@ -15,6 +15,7 @@ from careerpilot.documents.draft import (
     Draft,
     DraftItem,
     DraftLanguage,
+    LineRange,
     appears_in,
     collect_skills,
     copy_lines,
@@ -202,12 +203,13 @@ def _item(kind: ItemKind, entry: Entry, lines: list[str], text: str) -> DraftIte
     title = _tidy(entry.title, 200)
     if title is None:
         return None
+    spot = parse_range(entry.lines, len(lines), LONGEST_ENTRY)
     item = DraftItem(
         kind=kind,
         title=title,
         organization=_tidy(entry.organization, 200),
         location=_tidy(entry.location, 200),
-        lines=parse_range(entry.lines, len(lines), LONGEST_ENTRY),
+        lines=LineRange(first=spot[0], last=spot[1]) if spot else None,
     )
     for name in ("title", "organization", "location"):
         value = getattr(item, name)

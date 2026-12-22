@@ -5,6 +5,10 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { applyServerErrors } from "@/components/forms/apply-server-errors";
+import { FormFooter } from "@/components/forms/form-footer";
+import { useSavedFlash } from "@/components/forms/use-saved-flash";
+import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Card, CardHeader } from "@/components/ui/card";
 import { MultiChoiceChips, SingleChoiceChips } from "@/components/ui/choice-chips";
 import { Field, FieldError } from "@/components/ui/field";
@@ -12,10 +16,6 @@ import { TagInput } from "@/components/ui/tag-input";
 import type { Preferences, Schemas } from "@/lib/api/client";
 import { useSavePreferences } from "@/lib/api/queries";
 
-import { applyServerErrors } from "./apply-server-errors";
-import { FormFooter } from "./form-footer";
-import { useSavedFlash } from "./use-saved-flash";
-import { useUnsavedWarning } from "./use-unsaved-warning";
 
 type WorkMode = NonNullable<Schemas["PreferencesIn"]["work_modes"]>[number];
 type EmploymentType = NonNullable<Schemas["PreferencesIn"]["employment_types"]>[number];

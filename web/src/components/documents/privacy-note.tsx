@@ -1,0 +1,37 @@
+import { ChevronRight, LockKeyhole } from "lucide-react";
+
+/** Who gets to see a CV. Keep it true: it describes storage.py, redact.py and the providers. */
+export function PrivacyNote() {
+  return (
+    <details className="group rounded-xl bg-surface/50 text-sm ring-1 ring-line">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 font-medium text-fg md:px-6 [&::-webkit-details-marker]:hidden">
+        <LockKeyhole className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+        Who can see your CV
+        <ChevronRight
+          className="ml-auto size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="space-y-3 px-4 pb-5 leading-relaxed text-fg-muted md:px-6">
+        <p>
+          The file and its text are stored with Supabase in Ireland, in a private folder. No other
+          user can open them.
+        </p>
+        <p>
+          To sort the text into jobs, studies and skills, CareerPilot sends it to a language model.
+          Email addresses, phone numbers, links, birth dates and Finnish identity codes are taken out
+          first. Your name and the rest of the text are sent.
+        </p>
+        <p>
+          The model runs at Groq in the US. When Groq is busy, one at Cloudflare does the work.
+          Neither uses your CV to train models. Groq is set to keep nothing from the request, and
+          Cloudflare drops it when it&apos;s no longer needed.
+        </p>
+        <p>
+          Deleting a CV here deletes the file, its text and the draft. What you saved to your profile
+          stays until you change it there.
+        </p>
+      </div>
+    </details>
+  );
+}

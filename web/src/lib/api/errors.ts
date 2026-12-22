@@ -58,8 +58,7 @@ export async function call<T>(request: Promise<FetchResult<T>>): Promise<T> {
   } catch {
     throw new ApiError(0, "network", NETWORK_ERROR_MESSAGE);
   }
-  if (!result.response.ok || result.data === undefined) {
-    throw toApiError(result.response.status, result.error);
-  }
-  return result.data;
+  const empty = result.data === undefined && result.response.status !== 204;
+  if (!result.response.ok || empty) throw toApiError(result.response.status, result.error);
+  return result.data as T;
 }

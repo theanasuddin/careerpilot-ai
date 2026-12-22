@@ -1,0 +1,91 @@
+"use client";
+
+import * as Dialog from "@radix-ui/react-dialog";
+import { LoaderCircle, X } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { cn } from "@/lib/cn";
+
+import { Button } from "./button";
+import { FieldError } from "./field";
+
+/** The window itself: backdrop, title and a close button. Goes inside a Dialog.Root. */
+export function DialogPanel({
+  title,
+  description,
+  className,
+  children,
+}: {
+  title: string;
+  description?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/40 backdrop-blur-[2px]" />
+      <Dialog.Content
+        {...(description ? {} : { "aria-describedby": undefined })}
+        className={cn(
+          "fixed left-1/2 top-[8dvh] z-50 max-h-[84dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 animate-pop overflow-y-auto rounded-xl bg-fill p-6 shadow-2xl ring-1 ring-line",
+          className,
+        )}
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <Dialog.Title className="text-lg font-semibold text-fg [overflow-wrap:anywhere]">{title}</Dialog.Title>
+            {description ? (
+              <Dialog.Description className="text-sm leading-relaxed text-fg-muted">
+                {description}
+              </Dialog.Description>
+            ) : null}
+          </div>
+          <Dialog.Close className="rounded-md p-1 text-fg-muted hover:bg-surface hover:text-fg">
+            <X className="size-4" aria-hidden="true" />
+            <span className="sr-only">Close</span>
+          </Dialog.Close>
+        </div>
+        {children}
+      </Dialog.Content>
+    </Dialog.Portal>
+  );
+}
+
+/** Asks before something that can't be undone. */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirm,
+  pending,
+  error,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: ReactNode;
+  /** The button's words, such as "Delete". */
+  confirm: string;
+  pending: boolean;
+  error?: string | null;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPanel title={title} description={description} className="top-[20dvh] max-w-md">
+        <FieldError>{error}</FieldError>
+        <div className="mt-2 flex justify-end gap-2">
+          <Dialog.Close asChild>
+            <Button variant="ghost">Cancel</Button>
+          </Dialog.Close>
+          <Button onClick={onConfirm} disabled={pending}>
+            {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+            {confirm}
+          </Button>
+        </div>
+      </DialogPanel>
+    </Dialog.Root>
+  );
+}

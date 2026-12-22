@@ -6,6 +6,7 @@ import {
   Settings,
   SquareKanban,
   Sunrise,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -27,6 +28,12 @@ export const MAIN_NAV: NavItem[] = [
     keywords: ["tracker", "pipeline", "applied"],
   },
   { href: "/documents", label: "Documents", icon: FileText, keywords: ["cv", "resume", "letters"] },
+  {
+    href: "/profile",
+    label: "Profile",
+    icon: UserRound,
+    keywords: ["experience", "education", "skills", "languages", "about", "name"],
+  },
   { href: "/insights", label: "Insights", icon: ChartColumn, keywords: ["stats", "skills", "trends"] },
   { href: "/agent", label: "Agent", icon: Bot, keywords: ["assistant", "chat", "ask"] },
 ];
@@ -35,7 +42,7 @@ export const SETTINGS_NAV: NavItem = {
   href: "/settings",
   label: "Settings",
   icon: Settings,
-  keywords: ["profile", "preferences", "account", "theme"],
+  keywords: ["preferences", "account", "theme"],
 };
 
 export function isActive(pathname: string, href: string): boolean {

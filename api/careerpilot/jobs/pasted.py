@@ -63,7 +63,8 @@ async def add_pasted_ad(
         description = re.sub(r"</?b>", "", description)
     description_text = html_to_text(description)
     # The formatted copy has to say the same as the text the person saw in the box.
-    if len(fold(description_text)) < 0.8 * len(fold(text)):
+    length = len(fold(text))
+    if abs(len(fold(description_text)) - length) > 0.2 * length:
         description = sanitize_html(text_to_html(text))
         description_text = html_to_text(description)
     if len(description_text) < MIN_TEXT:

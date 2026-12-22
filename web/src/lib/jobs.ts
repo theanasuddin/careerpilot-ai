@@ -17,21 +17,9 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   thesis: "Thesis",
 };
 
-const LANGUAGE_NAMES: Record<string, string> = {
-  en: "English",
-  fi: "Finnish",
-  sv: "Swedish",
-  da: "Danish",
-  no: "Norwegian",
-  de: "German",
-  et: "Estonian",
-  fr: "French",
-  nl: "Dutch",
-  es: "Spanish",
-  it: "Italian",
-  pl: "Polish",
-  pt: "Portuguese",
-};
+export type FinnishChoice = "not_asked" | "plus" | "needed";
+
+const FINNISH_CHOICES: FinnishChoice[] = ["not_asked", "plus", "needed"];
 
 export const POSTED_OPTIONS = [
   { value: 1, label: "Past 24 hours" },
@@ -47,6 +35,7 @@ export type JobFilters = {
   employment_type: EmploymentType[];
   company: string[];
   language: string[];
+  finnish: FinnishChoice[];
   posted_within: number | null;
 };
 
@@ -57,6 +46,7 @@ export const NO_FILTERS: JobFilters = {
   employment_type: [],
   company: [],
   language: [],
+  finnish: [],
   posted_within: null,
 };
 
@@ -73,6 +63,7 @@ export function parseFilters(params: URLSearchParams): JobFilters {
     employment_type: pick(params.getAll("type"), Object.keys(EMPLOYMENT_LABELS) as EmploymentType[]),
     company: [...new Set(params.getAll("company"))],
     language: [...new Set(params.getAll("lang"))],
+    finnish: pick(params.getAll("finnish"), FINNISH_CHOICES),
     posted_within: POSTED_OPTIONS.some((option) => option.value === posted) ? posted : null,
   };
 }
@@ -85,6 +76,7 @@ export function filtersToSearch(filters: JobFilters): string {
   for (const type of filters.employment_type) params.append("type", type);
   for (const slug of filters.company) params.append("company", slug);
   for (const language of filters.language) params.append("lang", language);
+  for (const choice of filters.finnish) params.append("finnish", choice);
   if (filters.posted_within) params.set("posted", String(filters.posted_within));
   const search = params.toString();
   return search ? `?${search}` : "";
@@ -97,6 +89,7 @@ export function activeFilterCount(filters: JobFilters): number {
     filters.employment_type.length +
     filters.company.length +
     filters.language.length +
+    filters.finnish.length +
     (filters.posted_within ? 1 : 0)
   );
 }
@@ -110,10 +103,6 @@ export function countryName(code: string): string {
   } catch {
     return code;
   }
-}
-
-export function languageName(code: string): string {
-  return LANGUAGE_NAMES[code] ?? code.toUpperCase();
 }
 
 type Place = Pick<JobSummary, "cities" | "countries" | "location_scope" | "location_text" | "work_mode">;

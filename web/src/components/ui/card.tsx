@@ -17,14 +17,17 @@ export function CardHeader({
   description,
   action,
   id,
+  alone,
 }: {
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
   id?: string;
+  /** Nothing follows it in the card, so it needs no space below. */
+  alone?: boolean;
 }) {
   return (
-    <header className="mb-5 flex items-start justify-between gap-4">
+    <header className={cn("flex items-start justify-between gap-4", !alone && "mb-5")}>
       <div className="space-y-1">
         <h2 id={id} className="text-lg font-semibold leading-tight text-fg">
           {title}

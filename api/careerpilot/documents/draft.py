@@ -26,6 +26,13 @@ from careerpilot.sources.locations import country_name, place
 from careerpilot.sources.text import guess_language
 
 
+class LineRange(BaseModel):
+    """Lines of the CV's text, counted from 1."""
+
+    first: int
+    last: int
+
+
 class DraftItem(BaseModel):
     kind: ItemKind
     title: str
@@ -36,8 +43,8 @@ class DraftItem(BaseModel):
     is_current: bool = False
     url: str | None = None
     highlights: list[str] = []
-    # Where the entry stands in the CV: first and last line, counted from 1.
-    lines: tuple[int, int] | None = None
+    # Where the entry stands in the CV.
+    lines: LineRange | None = None
     # Fields whose text isn't word for word in the CV.
     unsure: list[str] = []
 
@@ -154,8 +161,8 @@ def link_items(items: list[DraftItem], lines: list[str], links: list[Link]) -> N
                 item.url = _tidy_link(link.url)
                 break
         else:
-            first, last = item.lines or (1, 0)
-            written = LINK.search("\n".join(lines[first - 1 : last]))
+            own = lines[item.lines.first - 1 : item.lines.last] if item.lines else []
+            written = LINK.search("\n".join(own))
             item.url = _tidy_link(written.group()) if written else None
 
 

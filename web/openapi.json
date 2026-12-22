@@ -2254,23 +2254,12 @@
           "lines": {
             "anyOf": [
               {
-                "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "integer"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
+                "$ref": "#/components/schemas/LineRange"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Lines"
+            ]
           },
           "unsure": {
             "items": {
@@ -3670,6 +3659,25 @@
           "languages"
         ],
         "title": "LanguagesIn"
+      },
+      "LineRange": {
+        "properties": {
+          "first": {
+            "type": "integer",
+            "title": "First"
+          },
+          "last": {
+            "type": "integer",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last"
+        ],
+        "title": "LineRange",
+        "description": "Lines of the CV's text, counted from 1."
       },
       "MeOut": {
         "properties": {

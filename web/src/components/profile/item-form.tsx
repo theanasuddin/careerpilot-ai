@@ -1,0 +1,174 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { LoaderCircle } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+
+import { applyServerErrors } from "@/components/forms/apply-server-errors";
+import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
+import { Button } from "@/components/ui/button";
+import { CheckNote } from "@/components/ui/check-note";
+import { describedBy, Field, FieldError, Input, Textarea } from "@/components/ui/field";
+import { MonthYearInput } from "@/components/ui/month-year-input";
+import type { ProfileItemInput } from "@/lib/api/client";
+import {
+  EMPTY_ITEM,
+  itemSchema,
+  KINDS,
+  toItemInput,
+  toItemValues,
+  type ItemKind,
+  type ItemValues,
+} from "@/lib/profile";
+
+const FIELDS = [
+  "title",
+  "organization",
+  "location",
+  "start_date",
+  "end_date",
+  "is_current",
+  "url",
+  "points",
+] as const;
+
+type Name = (typeof FIELDS)[number];
+
+/** One job, degree or project, with its own save and cancel buttons. */
+export function ItemForm({
+  kind,
+  item,
+  unsure = [],
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  kind: ItemKind;
+  /** Null for a new one. */
+  item: ProfileItemInput | null;
+  /** Fields that don't stand word for word in the CV. */
+  unsure?: string[];
+  submitLabel: string;
+  /** May throw an ApiError, whose messages then show on the fields. */
+  onSubmit: (item: ProfileItemInput) => Promise<void> | void;
+  onCancel: () => void;
+}) {
+  const words = KINDS[kind];
+  const id = useId();
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm<ItemValues>({
+    resolver: zodResolver(itemSchema),
+    defaultValues: item ? toItemValues(item) : EMPTY_ITEM,
+  });
+  const isCurrent = useWatch({ control, name: "is_current" });
+  useUnsavedWarning(isDirty);
+  useEffect(() => setFocus("title"), [setFocus]);
+
+  async function submit(values: ItemValues) {
+    setFormError(null);
+    try {
+      await onSubmit(toItemInput(values));
+    } catch (error) {
+      setFormError(applyServerErrors(error, FIELDS, setError));
+    }
+  }
+
+  function field(name: Name, hint?: string) {
+    const fieldId = `${id}-${name}`;
+    const error = errors[name]?.message;
+    const note = name.endsWith("_date") ? "This date couldn't be read." : "Not word for word in your CV. Is it right?";
+    const shown = unsure.includes(name) ? <CheckNote>{note}</CheckNote> : hint;
+    return {
+      id: fieldId,
+      error,
+      hint: shown,
+      aria: describedBy(fieldId, { hint: shown, error }),
+    };
+  }
+
+  function dateField(name: "start_date" | "end_date", label: string, disabled = false) {
+    const { id: fieldId, error, hint, aria } = field(name);
+    return (
+      <Field id={fieldId} label={label} optional error={error} hint={hint}>
+        <Controller
+          control={control}
+          name={name}
+          render={({ field: input }) => (
+            <MonthYearInput
+              id={fieldId}
+              label={label}
+              value={disabled ? "" : input.value}
+              onChange={input.onChange}
+              disabled={disabled}
+              invalid={Boolean(error)}
+              describedBy={aria["aria-describedby"]}
+            />
+          )}
+        />
+      </Field>
+    );
+  }
+
+  const title = field("title");
+  const organization = field("organization");
+  const location = field("location");
+  const url = field("url");
+  const points = field("points", "One point per line.");
+  const range = words.dates === "range" || Boolean(item?.start_date);
+
+  return (
+    <form
+      onSubmit={handleSubmit(submit)}
+      noValidate
+      className="space-y-5 rounded-lg bg-fill p-4 ring-1 ring-line md:p-5"
+    >
+      <div className="grid gap-5 md:grid-cols-2">
+        <Field id={title.id} label={words.title} error={title.error} hint={title.hint}>
+          <Input id={title.id} {...register("title")} {...title.aria} />
+        </Field>
+        <Field id={organization.id} label={words.organization} optional error={organization.error} hint={organization.hint}>
+          <Input id={organization.id} {...register("organization")} {...organization.aria} />
+        </Field>
+        {words.location ? (
+          <Field id={location.id} label="Place" optional className="md:col-span-2" error={location.error} hint={location.hint}>
+            <Input id={location.id} {...register("location")} {...location.aria} />
+          </Field>
+        ) : null}
+        {range ? dateField("start_date", "Start") : null}
+        {dateField("end_date", range ? "End" : "Date", isCurrent)}
+        {words.ongoing ? (
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-fg md:col-span-2">
+            <input type="checkbox" className="size-4 accent-accent-fill" {...register("is_current")} />
+            {words.ongoing}
+          </label>
+        ) : null}
+        {words.link || item?.url ? (
+          <Field id={url.id} label="Link" optional className="md:col-span-2" error={url.error} hint={url.hint}>
+            <Input id={url.id} type="url" inputMode="url" placeholder="github.com/you/project" {...register("url")} {...url.aria} />
+          </Field>
+        ) : null}
+        <Field id={points.id} label={words.points} optional className="md:col-span-2" error={points.error} hint={points.hint}>
+          <Textarea id={points.id} rows={6} {...register("points")} {...points.aria} />
+        </Field>
+      </div>
+      <FieldError>{formError}</FieldError>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={isSubmitting}>
+          {isSubmitting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+          {submitLabel}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={isSubmitting}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

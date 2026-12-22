@@ -6,6 +6,7 @@ import pytest
 
 from careerpilot.documents.draft import (
     Draft,
+    LineRange,
     copy_lines,
     cv_language,
     draft_from_rules,
@@ -52,7 +53,7 @@ def test_the_wording_comes_from_the_cv() -> None:
         "data-quality checks that catch late files before the morning report.",
         "Replaced 140 hand-written SQL scripts with a tested dbt project.",
     ]
-    assert job.lines == (24, 29)
+    assert job.lines == LineRange(first=24, last=29)
     assert result.unsure == []
     assert all(item.unsure == [] for item in result.items)
 
