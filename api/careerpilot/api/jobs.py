@@ -356,10 +356,13 @@ async def job_filters(user: CurrentUserDep, session: SessionDep) -> JobFiltersOu
 
 
 def _requirements(found: JobRequirements, viewer: Viewer) -> RequirementsOut:
+    english: dict[str, str] = (found.english or {}).get("lines", {})
+
     def lines(stored: list[dict[str, Any]]) -> list[RequirementLineOut]:
         return [
             RequirementLineOut(
                 text=line["text"],
+                english=english.get(line["text"]),
                 skills=_skills([*line["skills"], *line["optional"]], viewer),
                 any_of=line["any_of"],
             )
@@ -397,7 +400,11 @@ async def _job_out(session: SessionDep, job_id: int, user_id: uuid.UUID) -> JobO
     viewer = await _viewer(session, user_id)
     english = None
     if found and found.english:
-        english = EnglishVersionOut(**found.english, made_by=found.english_by or "a model")
+        english = EnglishVersionOut(
+            title=found.english["title"],
+            summary=found.english["summary"],
+            made_by=found.english_by or "a model",
+        )
     return JobOut(
         **_summary(job, company, found, viewer),
         department=job.department,

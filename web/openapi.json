@@ -2408,20 +2408,6 @@
             "type": "string",
             "title": "Summary"
           },
-          "must": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Must"
-          },
-          "nice": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Nice"
-          },
           "made_by": {
             "type": "string",
             "title": "Made By"
@@ -2431,8 +2417,6 @@
         "required": [
           "title",
           "summary",
-          "must",
-          "nice",
           "made_by"
         ],
         "title": "EnglishVersionOut",
@@ -4319,6 +4303,17 @@
             "type": "string",
             "title": "Text"
           },
+          "english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "English"
+          },
           "skills": {
             "items": {
               "$ref": "#/components/schemas/JobSkillOut"
@@ -4334,6 +4329,7 @@
         "type": "object",
         "required": [
           "text",
+          "english",
           "skills",
           "any_of"
         ],

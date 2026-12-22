@@ -373,7 +373,8 @@ class JobRequirements(Base):
     job_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey(f"{SCHEMA}.jobs.id", ondelete="CASCADE"), primary_key=True
     )
-    # Hash of the title and text this was read from. The English version stays while it does.
+    # Hash of the title, the text and the version of the question to the model. The English
+    # version stays while this does.
     source: Mapped[str] = mapped_column(Text, nullable=False)
     must: Mapped[list[dict[str, Any]]] = _json_list()
     nice: Mapped[list[dict[str, Any]]] = _json_list()
@@ -385,7 +386,7 @@ class JobRequirements(Base):
     finnish: Mapped[str] = mapped_column(Text, nullable=False)
     years: Mapped[int | None] = mapped_column(SmallInteger)
     seniority: Mapped[str | None] = mapped_column(Text)
-    # For ads in other languages: {"title", "summary", "must": [...], "nice": [...]}.
+    # For ads in other languages: {"title", "summary", "lines": {original: English}}.
     english: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     english_by: Mapped[str | None] = mapped_column(Text)
     english_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

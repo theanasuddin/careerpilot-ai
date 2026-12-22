@@ -631,10 +631,6 @@ export interface components {
             title: string;
             /** Summary */
             summary: string;
-            /** Must */
-            must: string[];
-            /** Nice */
-            nice: string[];
             /** Made By */
             made_by: string;
         };
@@ -1153,6 +1149,8 @@ export interface components {
         RequirementLineOut: {
             /** Text */
             text: string;
+            /** English */
+            english: string | null;
             /** Skills */
             skills: components["schemas"]["JobSkillOut"][];
             /** Any Of */

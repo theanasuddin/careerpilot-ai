@@ -1,4 +1,4 @@
-import type { Job, JobSkill, JobSummary, Requirements } from "@/lib/api/client";
+import type { JobSkill, JobSummary, Requirements } from "@/lib/api/client";
 
 type LanguageNeed = Requirements["languages"][number];
 type Condition = Requirements["conditions"][number];
@@ -73,17 +73,4 @@ export function skillCount(skills: JobSkill[]): string | null {
   if (have === skills.length) return skills.length === 1 ? "It's on your profile." : "All of them are on your profile.";
   if (have === 0) return skills.length === 1 ? "It isn't on your profile." : "None of them are on your profile.";
   return `You have ${have} of these ${skills.length}.`;
-}
-
-type Line = { text: string; original: string | null };
-
-/**
- * The ad's own requirement lines, in English when there's a translation. The API sends the
- * English lines in the same order, or none at all.
- */
-export function requirementLines(job: Pick<Job, "requirements" | "english">, list: "must" | "nice"): Line[] {
-  const lines = job.requirements?.[list] ?? [];
-  const english = job.english?.[list] ?? [];
-  if (english.length !== lines.length) return lines.map(({ text }) => ({ text, original: null }));
-  return lines.map(({ text }, index) => ({ text: english[index], original: text }));
 }

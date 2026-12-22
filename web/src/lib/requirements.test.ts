@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Job } from "@/lib/api/client";
-
-import { describeNeed, experienceLabel, finnishChip, requirementLines, skillCount } from "./requirements";
+import { describeNeed, experienceLabel, finnishChip, skillCount } from "./requirements";
 
 const skill = (have: boolean) => ({ slug: "x", name: "X", have });
-const line = (text: string) => ({ text, skills: [], any_of: false });
 
 describe("what a job asks for", () => {
   it("has a Finnish chip only when the ad says something", () => {
@@ -34,18 +31,5 @@ describe("what a job asks for", () => {
     expect(skillCount([skill(true), skill(true)])).toBe("All of them are on your profile.");
     expect(skillCount([skill(false)])).toBe("It isn't on your profile.");
     expect(skillCount([])).toBeNull();
-  });
-
-  it("shows English lines next to the originals, and never mixes them up", () => {
-    const job = {
-      requirements: { must: [line("Vahva Python"), line("Suomi")], nice: [line("Azure")] },
-      english: { must: ["Strong Python", "Finnish"], nice: [] },
-    } as unknown as Job;
-
-    expect(requirementLines(job, "must")).toEqual([
-      { text: "Strong Python", original: "Vahva Python" },
-      { text: "Finnish", original: "Suomi" },
-    ]);
-    expect(requirementLines(job, "nice")).toEqual([{ text: "Azure", original: null }]);
   });
 });

@@ -311,6 +311,8 @@ class JobSummaryOut(BaseModel):
 
 class RequirementLineOut(BaseModel):
     text: str
+    # A model's translation, for ads in other languages. Null when there is none.
+    english: str | None
     skills: list[JobSkillOut]
     # "Python, Go or similar": one of the skills is enough.
     any_of: bool
@@ -344,9 +346,6 @@ class EnglishVersionOut(BaseModel):
 
     title: str
     summary: str
-    # In the order of the original lines, or empty.
-    must: list[str]
-    nice: list[str]
     made_by: str
 
 

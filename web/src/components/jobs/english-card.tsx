@@ -9,10 +9,12 @@ export function EnglishCard({ job }: { job: Job }) {
   const id = useId();
   const { english, language } = job;
   if (!english) return null;
+  // Many ads in Finnish already have a title in English.
+  const newTitle = english.title.toLowerCase() !== job.title.toLowerCase();
   return (
     <Card aria-labelledby={id} className="space-y-3">
       <h2 id={id} className="text-lg font-semibold leading-tight text-fg">
-        In English: {english.title}
+        {newTitle ? `In English: ${english.title}` : "In English"}
       </h2>
       <p className="max-w-prose text-sm leading-relaxed text-fg">{english.summary}</p>
       <p className="text-xs text-fg-muted">

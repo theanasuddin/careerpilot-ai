@@ -12,7 +12,6 @@ import {
   describeNeed,
   experienceLabel,
   mentionsFinnish,
-  requirementLines,
   skillCount,
 } from "@/lib/requirements";
 
@@ -89,24 +88,24 @@ function Skills({ requirements, compared }: { requirements: Requirements; compar
 function Lines({ job, list, title }: { job: Job; list: "must" | "nice"; title: string }) {
   const [all, setAll] = useState(false);
   const [original, setOriginal] = useState(false);
-  const lines = requirementLines(job, list);
+  const lines = job.requirements?.[list] ?? [];
   if (!lines.length) return null;
-  const translated = lines.some((line) => line.original);
+  const translated = lines.some((line) => line.english);
   const shown = all ? lines : lines.slice(0, LINES_SHOWN);
 
   return (
     <section className="min-w-0 space-y-3">
       <h3 className="text-sm font-semibold text-fg">{title}</h3>
       <ul className="list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-fg marker:text-fg-muted">
-        {shown.map((line, index) => (
-          <li
-            key={index}
-            className="[overflow-wrap:anywhere]"
-            lang={original && line.original ? (job.language ?? undefined) : undefined}
-          >
-            {original ? (line.original ?? line.text) : line.text}
-          </li>
-        ))}
+        {shown.map((line, index) => {
+          // A line that has no English version stays in the ad's own language.
+          const english = original ? null : line.english;
+          return (
+            <li key={index} className="[overflow-wrap:anywhere]" lang={english ? undefined : (job.language ?? undefined)}>
+              {english ?? line.text}
+            </li>
+          );
+        })}
       </ul>
       <div className="flex flex-wrap gap-x-4 text-sm empty:hidden">
         {lines.length > LINES_SHOWN ? (

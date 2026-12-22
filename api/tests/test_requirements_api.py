@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -38,10 +39,13 @@ FINNISH = (
     "<h3>Eduksi katsotaan</h3><ul><li>Kokemus Azuresta</li></ul>"
 )
 IN_ENGLISH = {
-    "title": "Data developer",
     "summary": "Solita wants a data developer in Tampere.",
-    "must": ["Strong Python skills", "Fluent Finnish and English"],
-    "nice": ["Experience with Azure"],
+    "lines": [
+        {"number": 1, "english": "Strong Python skills"},
+        {"number": 2, "english": "Fluent Finnish and English"},
+        {"number": 3, "english": "Experience with Azure"},
+    ],
+    "title": "Data developer",
 }
 
 
@@ -174,6 +178,7 @@ async def test_ads_in_other_languages_get_an_english_version(
     client: httpx.AsyncClient,
     make_token: TokenFactory,
     seeded: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     route = respx.post(CLOUDFLARE).mock(return_value=model_reply(IN_ENGLISH))
     await tick(app, settings)  # Reads the ads and queues the Finnish one.
@@ -182,12 +187,25 @@ async def test_ads_in_other_languages_get_an_english_version(
     assert summary.done == 1
     asked = json.loads(route.calls.last.request.content)
     assert asked["model"] == "@cf/google/gemma-4-26b-a4b-it"
-    assert "1. Vahvaa Python-osaamista" in asked["messages"][1]["content"]
+    question = asked["messages"][1]["content"]
+    assert "\n1. Vahvaa Python-osaamista\n2. Sujuvaa" in question
+    assert "\n3. Kokemus Azuresta\nAD:\n" in question
     job = await get(client, make_token(), f"/jobs/{seeded['Datakehittäjä']}")
     assert job["finnish"] == "required"
-    assert job["english"] == {**IN_ENGLISH, "made_by": "gemma-4-26b-a4b-it on Cloudflare"}
+    assert job["english"] == {
+        "title": "Data developer",
+        "summary": "Solita wants a data developer in Tampere.",
+        "made_by": "gemma-4-26b-a4b-it on Cloudflare",
+    }
+    asks = job["requirements"]
+    assert [(line["text"], line["english"]) for line in asks["must"]] == [
+        ("Vahvaa Python-osaamista", "Strong Python skills"),
+        ("Sujuvaa suomen ja englannin kielen taitoa", "Fluent Finnish and English"),
+    ]
+    assert [line["english"] for line in asks["nice"]] == ["Experience with Azure"]
     english = await get(client, make_token(), f"/jobs/{seeded['Senior Full-stack Developer']}")
     assert english["english"] is None
+    assert {line["english"] for line in english["requirements"]["must"]} == {None}
 
     # Newer rules read every ad again. The English version stays, as the ad is the same.
     async with app.state.sessionmaker() as session:
@@ -198,27 +216,45 @@ async def test_ads_in_other_languages_get_an_english_version(
     job = await get(client, make_token(), f"/jobs/{seeded['Datakehittäjä']}")
     assert job["english"]["title"] == "Data developer"
 
+    # When they find other lines, the ad needs a new version.
+    def fewer_lines(*args: Any) -> Any:
+        found = read_requirements(*args)
+        return replace(found, must=found.must[:1])
+
+    monkeypatch.setattr(reading, "read_requirements", fewer_lines)
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Job).values(reader_version=0))
+        await session.commit()
+    assert (await tick(app, settings)).ads_read == 2
+    assert (await tick(app, settings)).done == 1
+
 
 @respx.mock
-async def test_a_list_that_lost_a_line_is_left_out(
+async def test_lines_the_model_left_out_stay_in_their_own_language(
     app: FastAPI,
     settings: Settings,
     client: httpx.AsyncClient,
     make_token: TokenFactory,
     seeded: dict[str, int],
 ) -> None:
-    respx.post(CLOUDFLARE).mock(
-        return_value=model_reply(
-            IN_ENGLISH | {"must": ["Strong Python skills"], "nice": ["1. Experience with Azure"]}
-        )
-    )
+    answer = {
+        "summary": "Solita \u2013 a consultancy \u2013 wants a developer.",
+        "lines": [
+            {"number": 3, "english": "3. Experience with Azure"},  # It repeated our number.
+            {"number": 1, "english": " "},
+            {"number": 4, "english": "Something else"},
+        ],
+        "title": "",
+    }
+    respx.post(CLOUDFLARE).mock(return_value=model_reply(answer))
     await tick(app, settings)
     await tick(app, settings)
 
     job = await get(client, make_token(), f"/jobs/{seeded['Datakehittäjä']}")
-    assert job["english"]["must"] == []
-    # Our own numbering, which the model repeated.
-    assert job["english"]["nice"] == ["Experience with Azure"]
+    assert job["english"]["title"] == "Datakehittäjä"
+    assert job["english"]["summary"] == "Solita, a consultancy, wants a developer."
+    assert [line["english"] for line in job["requirements"]["must"]] == [None, None]
+    assert [line["english"] for line in job["requirements"]["nice"]] == ["Experience with Azure"]
 
 
 @respx.mock
