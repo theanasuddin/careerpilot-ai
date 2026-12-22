@@ -90,10 +90,27 @@ def test_a_gap_must_be_missing() -> None:
     kubernetes = ask("gaps", they="They'd like Kubernetes", you="", ad=(4,), profile=())
     assert kubernetes.points[0]["you"] == ""
     assert kubernetes.points[0]["profile"] == []
-    # What the page calls met can't be missing, and neither can a skill that's on the profile.
+    # What the page calls met can't be missing, and neither can what the profile says too.
     met = "it's on the profile"
     assert why(ask("gaps", they="They run it in production", you="", ad=(2,))) == met
     assert why(ask("gaps", they="They build Python pipelines", you="", ad=(5,))) == met
+
+
+def test_a_gap_can_be_about_a_skill_someone_has() -> None:
+    sources = Sources(
+        ad=(
+            Line("Strong Python", "Must have"),
+            Line("2+ years of deploying machine learning models to production", "Must have"),
+        ),
+        profile=(Line("Trained a PyTorch model in Python", "Course project"),),
+    )
+    skills = frozenset({"python", "pytorch", "machine-learning"})
+    they = ("They want strong Python", "They want machine learning models in production")
+    gaps = [Point(ad=[1, 2], they=half, profile=[], you="") for half in they]
+    found = review(Explained(fits=[], gaps=gaps, lead_with=[]), sources, skills)
+
+    assert [point["they"] for point in found.points] == [f"{they[1]}."]
+    assert why(found) == "it's on the profile"
 
 
 def test_a_gap_can_name_the_closest_thing() -> None:
@@ -115,6 +132,13 @@ def test_dashes_and_loose_ends_are_tidied() -> None:
     found = ask("fits", you="you built pipelines \u2014 in Python - and Spark")
 
     assert found.points[0]["you"] == "You built pipelines, in Python, and Spark."
+
+
+def test_line_numbers_are_taken_out_of_sentences() -> None:
+    found = ask("fits", they=f"{THEY} (ad 2).", you="You use Python [lines 2, 3] and Spark (2, 3)")
+
+    assert found.points[0]["they"] == f"{THEY}."
+    assert found.points[0]["you"] == "You use Python and Spark."
 
 
 def test_only_so_many_points_and_none_twice() -> None:

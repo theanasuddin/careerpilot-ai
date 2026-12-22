@@ -36,8 +36,9 @@ function Sources({ from, lines }: { from: string; lines: SourceLine[] }) {
 
 function PointItem({ point }: { point: Point }) {
   const count = point.ad.length + point.profile.length;
-  // What's missing starts with what they want. Everything else is about the person first.
-  const [first, second] = point.kind === "gap" ? [point.they, point.you] : [point.you, point.they];
+  const { they, you } = point;
+  // A tip for the application is short. The lines under it say why it matters.
+  const [first, second] = { fit: [you, they], gap: [they, you], lead: [you] }[point.kind];
   return (
     <li className="space-y-1">
       <p className="text-sm leading-relaxed text-fg">{first}</p>
