@@ -6,6 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import type { Job, JobSkill, Requirements } from "@/lib/api/client";
+import { cn } from "@/lib/cn";
 import { shortLevel } from "@/lib/languages";
 import {
   CONDITION_LABELS,
@@ -170,7 +171,13 @@ export function RequirementsCard({ job }: { job: Job }) {
         ) : null}
       </dl>
       {hasLines ? (
-        <div className="mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-6 md:grid-cols-2">
+        <div
+          className={cn(
+            "mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-6",
+            // One list on its own gets the whole width.
+            requirements.must.length && requirements.nice.length ? "md:grid-cols-2" : "max-w-[80ch]",
+          )}
+        >
           <Lines job={job} list="must" title="Must have" />
           <Lines job={job} list="nice" title="Nice to have" />
         </div>
