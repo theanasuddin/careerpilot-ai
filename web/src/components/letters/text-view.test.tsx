@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 
-import { LetterView } from "./letter-view";
+import { Exports } from "./exports";
+import { TextView } from "./text-view";
 
 type Call = [body: unknown, options?: { onSuccess?: (letter: WrittenText) => void }];
 const action = () => ({ mutate: vi.fn<(...call: Call) => void>(), reset: vi.fn(), isPending: false, error: null });
@@ -11,11 +12,16 @@ const actions = {
   edit: action(), decide: action(), sayAgain: action(), goBack: action(), approve: action(), remove: action(),
 };
 vi.mock("@/lib/api/texts", () => ({
-  useLetter: () => actions,
+  useText: () => actions,
   useDownloadWord: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
+const copied = vi.fn(() => Promise.resolve());
+Object.defineProperty(navigator, "clipboard", { value: { writeText: copied }, configurable: true });
 
-beforeEach(() => Object.values(actions).forEach(({ mutate }) => mutate.mockReset()));
+beforeEach(() => {
+  Object.values(actions).forEach(({ mutate }) => mutate.mockReset());
+  copied.mockClear();
+});
 afterEach(cleanup);
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
@@ -28,8 +34,9 @@ const THRILLED = sentence("I'm thrilled.", { habits: ["Say what interests you."]
 
 function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}): WrittenText {
   return {
-    id: "a", kind: "letter", question: null, max_chars: null, own_words: null, short: false, status: "draft",
-    body: "The letter.", lines: [{ kind: "text", gap: false, sentences }], words: 9,
+    id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, earlier: null,
+    own_words: null, short: false, status: "draft", body: "The letter.",
+    lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11,
     in_doubt: sentences.filter(({ doubts, vouched }) => doubts.length && !vouched).length,
     could_be_plainer: sentences.filter(({ habits, kept }) => habits.length && !kept).length,
     advice: [], steps: [], made_by: "gpt-oss-120b on Groq", problem: null, retry_at: null, has_previous: false,
@@ -37,15 +44,19 @@ function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
   };
 }
 
+const answer = (sentences: CheckedSentence[], changes: Partial<WrittenText> = {}) =>
+  letter(sentences, { kind: "answer", question: "Why us?", body: "The answer.", max_chars: 500, ...changes });
 const view = (shown: WrittenText) => (
-  <LetterView applicationId="b" letter={shown} titleId="title" name="Cover letter" onNew={vi.fn()} />
+  <TextView applicationId="b" text={shown} title={<h2>{shown.question ?? "Cover letter"}</h2>} onNew={vi.fn()}>
+    <Exports applicationId="b" letter={shown} name="Cover letter" />
+  </TextView>
 );
 const panel = () => screen.queryByRole("region", { name: "About this sentence" });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 /** What the API answers to the last press. */
 const answers = (name: keyof typeof actions, with_: WrittenText) => actions[name].mutate.mock.lastCall?.[1]?.onSuccess?.(with_);
 
-describe("LetterView", () => {
+describe("TextView", () => {
   it("goes through the sentences that need a look, one after the other", () => {
     const { rerender } = render(view(letter([TRUE, LED, THRILLED])));
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve" }).disabled).toBe(true);
@@ -115,5 +126,30 @@ describe("LetterView", () => {
     rerender(view(letter([TRUE], { status: "approved", approved_at: "2026-12-22T10:00:00Z" })));
     expect(screen.queryByText("That sentence is out.")).toBeNull();
     expect(screen.getByRole("link", { name: /Print or save as PDF/ }).getAttribute("href")).toBe("/print/letters/b");
+  });
+
+  it("copies an answer when they approve it, and whenever they need it after that", async () => {
+    const { rerender } = render(view(answer([TRUE])));
+    expect(screen.getByText("A draft, 11 of 500 characters.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+    press("Approve and copy");
+    expect(actions.approve.mutate).toHaveBeenCalled();
+    expect(copied).toHaveBeenLastCalledWith("The answer.");
+
+    rerender(view(answer([TRUE], { status: "approved", approved_at: "2026-12-22T10:00:00Z", chars: 512 })));
+    expect(screen.getByText(/512 characters, 12 more than the form takes/)).toBeTruthy();
+    press("Copy");
+    expect(copied).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
+  it("has nothing to check about what only they can know", () => {
+    render(view(answer([sentence("5,000 euros a month.")], {
+      only_you: "Only you know what you'd like to earn.", made_by: null, max_chars: null,
+      status: "approved", approved_at: "2026-12-22T10:00:00Z",
+    })));
+    expect(screen.getByText("Yours, 11 characters.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "5,000 euros a month." })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
   });
 });

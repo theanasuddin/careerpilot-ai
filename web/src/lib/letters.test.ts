@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 
-import { checkedSentences, countWords, isOpen, letterName, nextOpen, openLabel, placedLines } from "./letters";
+import { charsLabel, checkedSentences, countChars, countWords, isOpen, letterName, nextOpen, openLabel, placedLines } from "./letters";
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
   return { text, doubts: [], vouched: false, habits: [], kept: false, ad: [], profile: [], ...changes };
@@ -62,5 +62,14 @@ describe("counting words while someone types", () => {
   it("agrees with the API", () => {
     expect(countWords("I've cut it from 900 ms to 200 ms, in C++ and Node.js.")).toBe(13);
     expect(countWords("  ")).toBe(0);
+  });
+});
+
+describe("charsLabel", () => {
+  it("says how much of the form's box an answer fills", () => {
+    expect(charsLabel(412, 500)).toBe("412 of 500 characters");
+    expect(charsLabel(1512, 1500)).toBe("1,512 characters, 12 more than the form takes");
+    expect(charsLabel(1, null)).toBe("1 character");
+    expect(countChars(" Tyo\u0308 \ud83d\udea2\n")).toBe(6);
   });
 });

@@ -57,6 +57,7 @@ export type CheckedSentence = Schemas["CheckedSentenceOut"];
 export type WritingStep = Schemas["WritingStepOut"];
 export type SourceLine = Schemas["SourceLineOut"];
 export type LetterInput = Schemas["LetterIn"];
+export type QuestionInput = Schemas["QuestionIn"];
 export type SentenceDecision = Schemas["DecisionIn"]["decision"];
 /** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
 export type AgentStart = Schemas["AgentOut"];

@@ -132,7 +132,7 @@ const ORDER: Stage[] = [...STAGES, "closed"];
 const EVENT_TITLES: Record<Exclude<ApplicationEvent["kind"], "stage">, string> = {
   note: "Note",
   letter: "Cover letter approved",
-  answer: "Answer approved",
+  answer: "Answer ready",
   cv: "CV approved",
 };
 

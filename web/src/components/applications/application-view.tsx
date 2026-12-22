@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
 import { ScoreMark } from "@/components/jobs/score";
 import { SendIt } from "@/components/jobs/send-it";
+import { AnswersCard } from "@/components/letters/answers-card";
 import { LetterCard } from "@/components/letters/letter-card";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
@@ -94,6 +95,7 @@ export function ApplicationView({ id }: { id: string }) {
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="min-w-0 space-y-6">
               <LetterCard application={application} />
+              <AnswersCard application={application} />
             </div>
             <aside className="min-w-0 space-y-6">
               <NextStepCard application={application} />

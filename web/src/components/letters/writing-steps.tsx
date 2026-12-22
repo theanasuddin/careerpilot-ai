@@ -30,8 +30,10 @@ function Changes({ changes }: { changes: WritingStep["changes"] }) {
                   <span className="sr-only">Now: </span>
                   {now}
                 </>
-              ) : (
+              ) : why.length ? (
                 "Left out, because there was nothing true to say."
+              ) : (
+                "Left out to make it fit."
               )}
             </p>
             {why.map((reason) => (
@@ -46,7 +48,7 @@ function Changes({ changes }: { changes: WritingStep["changes"] }) {
   );
 }
 
-/** How a letter gets written, one dot for each step. */
+/** How a text gets written, one dot for each step. */
 export function WritingSteps({ steps }: { steps: WritingStep[] }) {
   return (
     <ol aria-label="Steps" aria-live="polite" aria-relevant="additions text">

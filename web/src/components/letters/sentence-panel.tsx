@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input } from "@/components/ui/field";
 import type { CheckedSentence, SentenceDecision } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import type { LetterActions } from "@/lib/api/texts";
+import type { TextActions } from "@/lib/api/texts";
 import { couldBePlainer, isInDoubt } from "@/lib/letters";
 
 function titleOf(sentence: CheckedSentence): string {
@@ -28,7 +28,7 @@ export function SentencePanel({
 }: {
   id: string;
   sentence: CheckedSentence;
-  actions: Pick<LetterActions, "decide" | "sayAgain">;
+  actions: Pick<TextActions, "decide" | "sayAgain">;
   onDecide: (decision: SentenceDecision) => void;
   onSayAgain: (wish: string | null) => void;
   onClose: () => void;

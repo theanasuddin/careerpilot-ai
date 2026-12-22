@@ -269,8 +269,23 @@ one is done, and a change to an approved letter keeps the approved one as the ot
 can approve a letter while a claim in it is open. Only an approved one can be downloaded for Word
 (`letters/word.py`) or printed (`/print/letters/[id]` in the web app, which has the same parts).
 
-The greeting, the goodbye and what stands at the top come from code. A person has 8 letters and 40
-sentences a day.
+The greeting, the goodbye and what stands at the top come from code. A person has 8 letters, 12
+answers and 40 sentences a day.
+
+### Questions from application forms
+
+An answer is written, checked and approved like a letter, in the same table. It differs in this:
+
+- `letters/questions.py` knows what only the person can answer: salary, start date, work permit,
+  place, how they found the job, and questions about themselves. No model sees those. What the
+  person types is the answer, without a check.
+- The question counts as the employer's words, so an answer may take them up.
+- When a form has room for 500 characters, the model is asked for 70 words, and sentences at the end
+  go until it fits.
+- When the profile doesn't have what a question needs, such as a story about a disagreement, the
+  model asks the person instead of writing around it (`asks`).
+- An approved answer is offered again when another employer asks the same. One that names the
+  employer it was for isn't.
 
 ## Models
 
@@ -288,5 +303,5 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
-| M6 (under way) | The applications board and cover letters (done), CV changes and answers for one job, export |
+| M6 (under way) | The applications board, cover letters and answers to forms (done), CV changes for one job, export |
 | M7 to M9 | Email digests, insights, the public demo and launch |

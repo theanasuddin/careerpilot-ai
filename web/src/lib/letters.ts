@@ -49,7 +49,21 @@ export function countWords(text: string): number {
   return text.match(/[\p{L}\p{N}_]+(?:[-'\u2019./+#&]+[\p{L}\p{N}_]+)*[+#]*/gu)?.length ?? 0;
 }
 
-/** The lines of a letter, each with the place of its first sentence among those that were checked. */
+/** Characters the way the API and most forms count them, spaces included. */
+export function countChars(text: string): number {
+  return Array.from(text.trim()).length;
+}
+
+/** "412 of 500 characters", or "512 characters, 12 more than the form takes". */
+export function charsLabel(chars: number, most: number | null): string {
+  const count = (of: number) => of.toLocaleString("en");
+  const characters = most === 1 || (most === null && chars === 1) ? "character" : "characters";
+  if (most === null) return `${count(chars)} ${characters}`;
+  if (chars > most) return `${count(chars)} characters, ${count(chars - most)} more than the form takes`;
+  return `${count(chars)} of ${count(most)} characters`;
+}
+
+/** The lines of a text, each with the place of its first sentence among those that were checked. */
 export function placedLines({ lines }: Pick<WrittenText, "lines">): { line: WrittenText["lines"][number]; first: number }[] {
   let next = 0;
   return lines.map((line) => {

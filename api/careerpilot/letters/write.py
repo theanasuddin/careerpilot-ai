@@ -448,10 +448,11 @@ class Writer:
             kept.pop()
         if cut := len(sentences) - len(kept):
             await self._begin("fix", "Making it fit")
+            self.steps[-1].changes = [
+                {"was": sentence, "now": "", "why": []} for sentence in sentences[len(kept) :]
+            ]
             left_out = f"Left out {'the last one' if cut == 1 else f'the last {cut}'}"
             await self._done(f"Cut it to {max_chars:,} characters", f"{left_out}.")
-            for sentence in sentences[len(kept) :]:
-                self.steps[-1].changes.append({"was": sentence, "now": "", "why": []})
         return kept
 
     def _sources(self) -> str:

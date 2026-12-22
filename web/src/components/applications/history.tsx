@@ -139,6 +139,7 @@ export function HistoryCard({ application }: { application: ApplicationDetail })
           const title = eventTitle(event, moves[moves.indexOf(event) + 1]);
           // Why the agent picked it belongs to the moment when it did.
           const reason = event === moves.at(-1) && event.by_agent ? application.reason : null;
+          const quoted = event.kind === "answer" ? event.text : reason;
           return (
             <li key={event.id} className="relative pb-6 pl-6 last:pb-0">
               {index === events.length - 1 ? null : (
@@ -159,7 +160,9 @@ export function HistoryCard({ application }: { application: ApplicationDetail })
                   </time>
                 </p>
                 {isNote ? <Note applicationId={application.id} note={event} /> : null}
-                {reason ? <p className="text-sm leading-relaxed text-fg-muted">&ldquo;{reason}&rdquo;</p> : null}
+                {quoted ? (
+                  <p className="text-sm leading-relaxed text-fg-muted [overflow-wrap:anywhere]">&ldquo;{quoted}&rdquo;</p>
+                ) : null}
               </div>
             </li>
           );

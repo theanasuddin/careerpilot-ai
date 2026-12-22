@@ -9,10 +9,20 @@ import type { WrittenText } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { useDownloadWord } from "@/lib/api/texts";
 
+/** Puts a text on the clipboard, and says so for a moment. */
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [copied, flashCopied] = useSavedFlash(2_500);
+  return (
+    <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard.writeText(text).then(flashCopied)}>
+      {copied ? <Check className="text-success" aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      {copied ? "Copied" : label}
+    </Button>
+  );
+}
+
 /** Ways to take an approved letter to where it's needed. */
 export function Exports({ applicationId, letter, name }: { applicationId: string; letter: WrittenText; name: string }) {
   const word = useDownloadWord(letter.id, name);
-  const [copied, flashCopied] = useSavedFlash(2_500);
 
   return (
     <div className="space-y-2">
@@ -31,14 +41,7 @@ export function Exports({ applicationId, letter, name }: { applicationId: string
           Print or save as PDF
           <span className="sr-only">(opens in a new tab)</span>
         </a>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => void navigator.clipboard.writeText(letter.body).then(flashCopied)}
-        >
-          {copied ? <Check className="text-success" aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          {copied ? "Copied" : "Copy the text"}
-        </Button>
+        <CopyButton text={letter.body} label="Copy the text" />
       </div>
       <FieldError>{messageOf(word.error)}</FieldError>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronRight, CircleCheck, LoaderCircle, Pencil } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -11,64 +11,69 @@ import { useOnLeave } from "@/components/ui/use-on-leave";
 import { countOf } from "@/lib/agent";
 import type { SentenceDecision, WrittenText } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import { useLetter } from "@/lib/api/texts";
+import { useText } from "@/lib/api/texts";
 import { momentLabel } from "@/lib/applications";
-import { checkedSentences, nextOpen, openLabel } from "@/lib/letters";
+import { cn } from "@/lib/cn";
+import { charsLabel, checkedSentences, nextOpen, openLabel } from "@/lib/letters";
 
-import { Exports } from "./exports";
-import { LetterEditor } from "./letter-editor";
-import { LetterMenu } from "./letter-menu";
-import { LetterText, Legend } from "./letter-text";
+import { CopyButton } from "./exports";
+import { Legend, MarkedText } from "./marked-text";
 import { SentencePanel } from "./sentence-panel";
+import { TextEditor } from "./text-editor";
+import { TextMenu } from "./text-menu";
 import { WritingSteps } from "./writing-steps";
 
 /** How long a change to a sentence can be taken back from the note at the bottom. */
 const UNDO_MS = 10_000;
 
-function Status({ letter }: { letter: WrittenText }) {
-  const words = countOf(letter.words, "word");
-  if (letter.approved_at) {
+function Status({ text }: { text: WrittenText }) {
+  const size = text.kind === "letter" ? countOf(text.words, "word") : charsLabel(text.chars, text.max_chars);
+  // Nobody has to approve what only they could know.
+  if (text.approved_at && !text.only_you) {
     return (
-      <p className="flex items-center gap-1.5 text-sm text-fg-muted">
-        <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+      <p className="flex items-start gap-1.5 text-sm text-fg-muted">
+        <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
         <span>
-          <span className="font-medium text-fg">Approved</span> {momentLabel(letter.approved_at).replace("Today", "today")}. {words}.
+          <span className="font-medium text-fg">Approved</span> {momentLabel(text.approved_at).replace("Today", "today")}. {size}.
         </span>
       </p>
     );
   }
   return (
     <p className="text-sm text-fg-muted">
-      {letter.made_by ? "A draft" : "Yours"}, {words}.
+      {text.made_by ? "A draft" : "Yours"}, {size}.
     </p>
   );
 }
 
-/** A letter that's there: what to settle, the text itself, and approving it. */
-export function LetterView({
+/** A letter or an answer that's there: what to settle, the text itself, and approving it. */
+export function TextView({
   applicationId,
-  letter,
-  titleId,
-  name,
+  text,
+  title,
   onNew,
+  children,
 }: {
   applicationId: string;
-  letter: WrittenText;
-  titleId: string;
-  /** What it's called as a file. */
-  name: string;
-  onNew: () => void;
+  text: WrittenText;
+  /** Its heading. */
+  title: ReactNode;
+  /** Have another draft written. Left out for what only the person can write. */
+  onNew?: () => void;
+  /** Where to take it once it's approved. */
+  children?: ReactNode;
 }) {
   const panelId = useId();
-  const actions = useLetter(applicationId, letter.id);
+  const actions = useText(applicationId, text.id);
+  const isLetter = text.kind === "letter";
   const { edit, approve, goBack, remove } = actions;
   const [open, setOpen] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [undo, setUndo] = useState<{ said: string; back: () => void } | null>(null);
-  const sentences = checkedSentences(letter);
+  const sentences = checkedSentences(text);
   const sentence = open === null ? undefined : sentences[open];
-  const toSettle = letter.in_doubt + letter.could_be_plainer;
+  const toSettle = text.in_doubt + text.could_be_plainer;
 
   useOnLeave(() => setUndo(null));
   useEffect(() => {
@@ -79,7 +84,7 @@ export function LetterView({
 
   /** Offer to take a change back. One that was approved is kept, so it comes back approved. */
   function offerUndo(said: string) {
-    const { approved_at: approved, body } = letter;
+    const { approved_at: approved, body } = text;
     setUndo({ said, back: () => (approved ? goBack.mutate() : edit.mutate(body)) });
   }
 
@@ -114,15 +119,15 @@ export function LetterView({
 
   return (
     <div className="space-y-5">
-      <header className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h2 id={titleId} className="text-lg font-semibold leading-tight text-fg">
-            Cover letter
-          </h2>
-          <Status letter={letter} />
+      {/* On a phone, a long question needs the whole width. */}
+      <header className={cn("flex items-start justify-between gap-x-4 gap-y-2", !isLetter && "max-sm:flex-col")}>
+        <div className="min-w-0 space-y-1">
+          {title}
+          <Status text={text} />
         </div>
         {editing ? null : (
-          <div className="flex items-center gap-1">
+          <div className={cn("flex shrink-0 items-center gap-1", !isLetter && !text.approved_at && "max-sm:-ml-3")}>
+            {!isLetter && text.approved_at ? <CopyButton text={text.body} /> : null}
             <Button
               size="sm"
               variant="ghost"
@@ -134,8 +139,8 @@ export function LetterView({
               <Pencil aria-hidden="true" />
               Edit
             </Button>
-            <LetterMenu
-              letter={letter}
+            <TextMenu
+              text={text}
               onNew={onNew}
               onGoBack={() => goBack.mutate(undefined, { onSuccess: settle })}
               onDelete={() => setDeleting(true)}
@@ -145,10 +150,12 @@ export function LetterView({
       </header>
 
       {editing ? (
-        <LetterEditor
-          text={letter.body}
+        <TextEditor
+          kind={text.kind}
+          text={text.body}
+          maxChars={text.max_chars}
           button="Save"
-          hint={letter.approved_at ? "After a change it needs your approval again." : undefined}
+          hint={text.approved_at && !text.only_you ? "After a change it needs your approval again." : undefined}
           pending={edit.isPending}
           error={edit.error}
           onSave={(body) =>
@@ -169,20 +176,20 @@ export function LetterView({
           {toSettle ? (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
               <p role="status" className="text-sm text-fg">
-                {openLabel(letter)}
+                {openLabel(text)}
               </p>
               <Button size="sm" variant="secondary" onClick={() => setOpen(nextOpen(sentences))}>
                 {toSettle === 1 ? "Look at it" : "Go through them"}
               </Button>
             </div>
-          ) : letter.approved_at ? null : (
+          ) : text.approved_at ? null : (
             <p role="status" className="flex items-start gap-1.5 text-sm text-fg-muted">
               <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
               Every sentence rests on the ad, your profile or your word. Click one to see on what.
             </p>
           )}
 
-          <LetterText letter={letter} open={open} panelId={panelId} onOpen={setOpen}>
+          <MarkedText text={text} open={open} panelId={panelId} onOpen={text.only_you ? undefined : setOpen}>
             {sentence ? (
               <SentencePanel
                 // What's typed in it is about this sentence.
@@ -195,34 +202,39 @@ export function LetterView({
                 onClose={() => setOpen(null)}
               />
             ) : null}
-          </LetterText>
-          <Legend letter={letter} />
-          {letter.advice.map((text) => (
-            <p key={text} className="text-sm text-fg-muted">
-              {text}
+          </MarkedText>
+          <Legend text={text} />
+          {text.advice.map((advice) => (
+            <p key={advice} className="text-sm text-fg-muted">
+              {advice}
             </p>
           ))}
 
-          {letter.approved_at ? (
-            <Exports applicationId={applicationId} letter={letter} name={name} />
+          {text.approved_at ? (
+            children
           ) : (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Button
-                  disabled={letter.in_doubt > 0 || approve.isPending}
-                  onClick={() => approve.mutate(undefined, { onSuccess: settle })}
+                  size={isLetter ? "md" : "sm"}
+                  disabled={text.in_doubt > 0 || approve.isPending}
+                  onClick={() => {
+                    // Browsers only allow this right after a click.
+                    if (!isLetter) void navigator.clipboard.writeText(text.body);
+                    approve.mutate(undefined, { onSuccess: settle });
+                  }}
                 >
                   {approve.isPending ? (
                     <LoaderCircle className="animate-spin" aria-hidden="true" />
                   ) : (
                     <Check aria-hidden="true" />
                   )}
-                  Approve
+                  {isLetter ? "Approve" : "Approve and copy"}
                 </Button>
                 <p className="text-sm text-fg-muted">
-                  {letter.in_doubt
+                  {text.in_doubt
                     ? "First settle what's underlined."
-                    : "It's true and you'd send it like this. Then you can download it."}
+                    : `It's true and you'd send it like this.${isLetter ? " Then you can download it." : ""}`}
                 </p>
               </div>
               <FieldError>{messageOf(approve.error)}</FieldError>
@@ -230,14 +242,14 @@ export function LetterView({
           )}
           <FieldError>{messageOf(goBack.error)}</FieldError>
 
-          {letter.steps.length ? (
+          {text.steps.length ? (
             <details className="group">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm text-fg-muted transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
                 <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
                 How it was written
               </summary>
               <div className="mt-4">
-                <WritingSteps steps={letter.steps} />
+                <WritingSteps steps={text.steps} />
               </div>
             </details>
           ) : null}
@@ -261,8 +273,8 @@ export function LetterView({
           setDeleting(next);
           if (!next) remove.reset();
         }}
-        title="Delete this letter?"
-        description={letter.has_previous ? "Both versions of it go. There's no way to get them back." : "There's no way to get it back."}
+        title={isLetter ? "Delete this letter?" : "Delete this question and your answer?"}
+        description={text.has_previous ? "Both versions of it go. There's no way to get them back." : "There's no way to get it back."}
         confirm="Delete"
         pending={remove.isPending}
         error={messageOf(remove.error)}

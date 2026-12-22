@@ -7,14 +7,18 @@ import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
 import { FieldError, Textarea } from "@/components/ui/field";
 import { countOf } from "@/lib/agent";
+import type { WrittenText } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import { countWords } from "@/lib/letters";
+import { cn } from "@/lib/cn";
+import { charsLabel, countChars, countWords } from "@/lib/letters";
 
 const LONGEST = 8000;
 
-/** The whole letter in one box, for people who'd rather type. */
-export function LetterEditor({
+/** The whole letter or answer in one box, for people who'd rather type. */
+export function TextEditor({
+  kind,
   text = "",
+  maxChars = null,
   button,
   hint,
   pending,
@@ -22,7 +26,10 @@ export function LetterEditor({
   onSave,
   onCancel,
 }: {
+  kind: WrittenText["kind"];
   text?: string;
+  /** What the form has room for. */
+  maxChars?: number | null;
   button: string;
   hint?: string;
   pending: boolean;
@@ -41,13 +48,16 @@ export function LetterEditor({
   return (
     <form onSubmit={submit} className="space-y-3">
       <Textarea
-        aria-label="Cover letter"
+        aria-label={kind === "letter" ? "Cover letter" : "Your answer"}
         autoFocus
         value={draft}
         maxLength={LONGEST}
-        placeholder={"Dear Tulva team,\n\nPaste or type your letter here."}
+        placeholder={kind === "letter" ? "Dear Tulva team,\n\nPaste or type your letter here." : "Type or paste your answer here."}
         onChange={(event) => setDraft(event.target.value)}
-        className="min-h-80 px-5! py-5! text-[0.9375rem]! leading-[1.75]! field-sizing-content"
+        className={cn(
+          "text-[0.9375rem]! leading-[1.75]! field-sizing-content",
+          kind === "letter" ? "min-h-80 px-5! py-5!" : "min-h-28 px-4! py-3! sm:px-5! sm:py-4!",
+        )}
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={!draft.trim() || pending}>
@@ -58,7 +68,9 @@ export function LetterEditor({
           Cancel
         </Button>
         {hint ? <p className="text-xs text-fg-muted">{hint}</p> : null}
-        <p className="ml-auto text-xs tabular-nums text-fg-muted">{countOf(countWords(draft), "word")}</p>
+        <p className="ml-auto text-xs tabular-nums text-fg-muted">
+          {kind === "letter" ? countOf(countWords(draft), "word") : charsLabel(countChars(draft), maxChars)}
+        </p>
       </div>
       <FieldError>{messageOf(error)}</FieldError>
     </form>

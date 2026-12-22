@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import AsyncIterator, Iterator, Sequence
+from copy import deepcopy
 from typing import Any
 
 import httpx
@@ -319,11 +320,18 @@ async def test_an_answer_is_cut_to_fit(session: AsyncSession, settings: Settings
     respx.post(GROQ).mock(side_effect=[answer(FIRST, SECOND, THIRD)])
     room = len(f"{FIRST} {SECOND}") + 10
 
-    written = await Writer(session, settings, grounds()).answer(QUESTION, max_chars=room)
+    told: list[Step] = []
+
+    async def tell(steps: Sequence[Step]) -> None:
+        told[:] = deepcopy(steps)
+
+    writer = Writer(session, settings, grounds(), tell=tell)
+    written = await writer.answer(QUESTION, max_chars=room)
 
     assert written.body == f"{FIRST} {SECOND}"
     assert THIRD not in written.named
-    last = written.steps[-1]
+    # What went is there for whoever watches.
+    last = told[-1]
     assert (last.title, last.found) == (f"Cut it to {room} characters", "Left out the last one.")
     assert last.changes == [{"was": THIRD, "now": "", "why": []}]
 

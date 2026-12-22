@@ -52,16 +52,16 @@ function Sentence({
 }
 
 /** What the lines under some sentences mean. */
-export function Legend({ letter }: { letter: WrittenText }) {
-  if (!letter.in_doubt && !letter.could_be_plainer) return null;
+export function Legend({ text }: { text: WrittenText }) {
+  if (!text.in_doubt && !text.could_be_plainer) return null;
   return (
     <ul className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-fg-muted">
-      {letter.in_doubt ? (
+      {text.in_doubt ? (
         <li>
           <span className={cn(MARKS.doubt, "text-fg")}>Underlined</span> says more than your profile or the ad
         </li>
       ) : null}
-      {letter.could_be_plainer ? (
+      {text.could_be_plainer ? (
         <li>
           <span className={cn(MARKS.plainer, "text-fg")}>Dotted</span> sounds like a machine wrote it
         </li>
@@ -71,29 +71,35 @@ export function Legend({ letter }: { letter: WrittenText }) {
 }
 
 /**
- * A letter the way it goes out. Every sentence opens a panel under its paragraph that says what
- * it rests on.
+ * A letter or an answer the way it goes out. Every sentence opens a panel under its paragraph
+ * that says what it rests on.
  */
-export function LetterText({
-  letter,
+export function MarkedText({
+  text,
   open = null,
   panelId = "",
   onOpen,
   children,
 }: {
-  letter: WrittenText;
+  text: WrittenText;
   /** The place of the sentence with its panel open. */
   open?: number | null;
   panelId?: string;
-  /** Left out, the letter is only there to read. */
+  /** Left out, the text is only there to read. */
   onOpen?: (place: number | null) => void;
   /** The panel. */
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-lg bg-input px-5 py-6 text-[0.9375rem] leading-[1.75] text-fg ring-1 ring-line [overflow-wrap:anywhere] sm:px-8 sm:py-8">
-      <div className="mx-auto max-w-[64ch]">
-        {placedLines(letter).map(({ line, first }, index) => {
+    <div
+      className={cn(
+        "rounded-lg bg-input text-[0.9375rem] leading-[1.75] text-fg ring-1 ring-line [overflow-wrap:anywhere]",
+        // A letter looks like a page, and an answer like the box it goes in.
+        text.kind === "letter" ? "px-5 py-6 sm:px-8 sm:py-8" : "px-4 py-3 sm:px-5 sm:py-4",
+      )}
+    >
+      <div className={cn("max-w-[64ch]", text.kind === "letter" && "mx-auto")}>
+        {placedLines(text).map(({ line, first }, index) => {
           const places = line.sentences.map((_, offset) => first + offset);
           return (
             <Fragment key={index}>
