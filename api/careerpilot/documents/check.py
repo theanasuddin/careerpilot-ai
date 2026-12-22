@@ -1,10 +1,12 @@
-"""Do all the models still answer? POST /internal/check-models asks each one to read a CV.
+"""Do all the models still answer? POST /internal/check-models asks each one to read a CV,
+and the embedding models which of three jobs is closest to it.
 
 A model that only steps in when others are busy can be renamed or retired without anyone
 noticing. This finds out before someone's CV does. The person in the sample is made up.
 """
 
 import asyncio
+import math
 import time
 from dataclasses import dataclass, field
 
@@ -13,8 +15,16 @@ import httpx
 from careerpilot.core.config import Settings
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.reader import MIN_OUTPUT, SYSTEM, CvAnswer, build_draft, number_lines
-from careerpilot.llm.providers import TIMEOUT, Model, ModelError, complete, is_configured
-from careerpilot.llm.router import ROUTES
+from careerpilot.llm.providers import (
+    TIMEOUT,
+    Embedder,
+    Model,
+    ModelError,
+    complete,
+    embed,
+    is_configured,
+)
+from careerpilot.llm.router import EMBEDDERS, ROUTES
 from careerpilot.llm.schema import read_answer, strict_schema
 
 SAMPLE = [
@@ -36,6 +46,12 @@ SAMPLE = [
     "Languages",
     "Finnish (native), English (C1), Swedish (basic)",
 ]
+# The first one is the job for her.
+SAMPLE_ADS = (
+    ("Data Engineer", "Build and run data pipelines with Python, SQL and Spark in the cloud."),
+    ("Head Chef", "Lead the kitchen of our restaurant, plan the menus and train new cooks."),
+    ("Account Executive", "Win new customers in the Nordics and look after their contracts."),
+)
 
 
 @dataclass
@@ -59,6 +75,7 @@ async def check_models(settings: Settings) -> list[ModelCheck]:
             uses.setdefault(model, []).append(purpose)
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         checks = [_check(client, settings, model, used_for) for model, used_for in uses.items()]
+        checks += [_check_vectors(client, settings, model) for model in EMBEDDERS]
         return list(await asyncio.gather(*checks))
 
 
@@ -90,6 +107,36 @@ async def _check(
         result.status, result.error = "bad_answer", str(exc)
     result.seconds = round(time.monotonic() - started, 1)
     return result
+
+
+async def _check_vectors(
+    client: httpx.AsyncClient, settings: Settings, model: Embedder
+) -> ModelCheck:
+    used_for = "scores" if model == EMBEDDERS[0] else "comparing models"
+    result = ModelCheck(model=model.label, used_for=[used_for], status="ok")
+    if not is_configured(settings, "cloudflare"):
+        result.status = "not set up"
+        return result
+    started = time.monotonic()
+    texts = [model.search.format(text=" ".join([SAMPLE[1], *SAMPLE[4:]]))]
+    texts += [model.document.format(title=title, text=text) for title, text in SAMPLE_ADS]
+    try:
+        found = await embed(client, settings, model, texts)
+    except ModelError as exc:
+        result.status, result.error = exc.status, str(exc)
+    else:
+        result.input_tokens = found.input_tokens
+        person, *ads = found.vectors
+        close = [_similarity(person, ad) for ad in ads]
+        if close[0] <= max(close[1:]):
+            result.mistakes = ["closest job"]
+    result.seconds = round(time.monotonic() - started, 1)
+    return result
+
+
+def _similarity(one: list[float], other: list[float]) -> float:
+    product = sum(a * b for a, b in zip(one, other, strict=True))
+    return product / (math.hypot(*one) * math.hypot(*other))
 
 
 def _mistakes(draft: Draft) -> list[str]:

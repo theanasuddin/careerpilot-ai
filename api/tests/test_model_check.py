@@ -1,4 +1,4 @@
-"""POST /internal/check-models: every model reads a made-up CV."""
+"""POST /internal/check-models: every model gets a question about a made-up person."""
 
 import json
 from typing import Any
@@ -9,8 +9,9 @@ import respx
 
 from careerpilot.core.config import Settings
 from careerpilot.documents.check import SAMPLE, check_models
-from careerpilot.llm.router import ROUTES
+from careerpilot.llm.router import EMBEDDERS, ROUTES
 from tests.cv_helpers import CLOUDFLARE, GROQ, entry, model_reply
+from tests.matching_helpers import EMBEDDINGS, vectors_reply
 
 RIGHT: dict[str, Any] = {
     "full_name": "Aino Esimerkki",
@@ -59,10 +60,14 @@ async def test_each_model_is_asked_once_and_graded(settings: Settings) -> None:
     groq = respx.post(GROQ).mock(return_value=model_reply(RIGHT))
     wrong = RIGHT | {"full_name": "Aino", "experience": RIGHT["experience"][:1]}
     cloudflare = respx.post(CLOUDFLARE).mock(return_value=model_reply(wrong))
+    respx.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
 
     checks = {check.model: check for check in await check_models(settings)}
 
-    assert set(checks) == {model.label for models in ROUTES.values() for model in models}
+    chat = {model.label for models in ROUTES.values() for model in models}
+    assert set(checks) == chat | {model.label for model in EMBEDDERS}
+    vectors = checks["embeddinggemma-2 on Cloudflare"]
+    assert (vectors.status, vectors.mistakes, vectors.used_for) == ("ok", [], ["scores"])
     assert (groq.call_count, cloudflare.call_count) == (3, 2)
     best = checks["gpt-oss-120b on Groq"]
     assert (best.status, best.mistakes, best.used_for) == ("ok", [], ["read_cv"])
@@ -78,12 +83,19 @@ async def test_each_model_is_asked_once_and_graded(settings: Settings) -> None:
 async def test_failures_say_why(settings: Settings) -> None:
     respx.post(GROQ).respond(404, json={"error": {"code": "model_not_found", "message": "Gone."}})
     respx.post(CLOUDFLARE).mock(return_value=model_reply("I can't do that."))
+    same = {"result": {"data": [[1, 0]] * 4}}
+    embeddings = respx.post(url__startswith=EMBEDDINGS)
+    embeddings.side_effect = [httpx.Response(200, json=same), httpx.Response(403, json={})] * 2
 
     checks = {check.model: check for check in await check_models(settings)}
 
     gone = checks["gpt-oss-20b on Groq"]
     assert (gone.status, gone.error) == ("refused", "404: model_not_found Gone.")
     assert checks["gpt-oss-120b on Cloudflare"].status == "bad_answer"
+    # One can't tell a cook from a data engineer, and the other one doesn't take our key.
+    vectors = [checks[model.label] for model in EMBEDDERS]
+    assert sorted(check.status for check in vectors) == ["ok", "refused"]
+    assert ["closest job"] in [check.mistakes for check in vectors]
     without_keys = settings.model_copy(update={"groq_api_key": None})
     checks = {check.model: check for check in await check_models(without_keys)}
     assert checks["gpt-oss-20b on Groq"].status == "not set up"

@@ -22,6 +22,7 @@ from careerpilot.tasks.tick import TickSummary, run_tick
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.jobs_helpers import add_company, posting
+from tests.matching_helpers import EMBEDDINGS, vectors_reply
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -69,6 +70,7 @@ async def seeded(db: None, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> dic
 
 
 async def tick(app: FastAPI, settings: Settings) -> TickSummary:
+    respx.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
     return await run_tick(app.state.sessionmaker, settings=settings)
 
 

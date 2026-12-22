@@ -45,5 +45,5 @@ async def tick(request: Request) -> dict[str, Any]:
 
 @router.post("/check-models")
 async def check(request: Request) -> list[dict[str, Any]]:
-    """Ask every model to read a made-up CV, and say how each did."""
+    """Ask every model about a made-up person, and say how each did."""
     return [asdict(result) for result in await check_models(request.app.state.settings)]

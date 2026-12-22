@@ -20,6 +20,7 @@ from careerpilot.tasks.queue import (
     prune,
     retry_delay,
 )
+from tests.matching_helpers import EMBEDDINGS, vectors_reply
 from tests.sources_fixtures import ashby_job, greenhouse_job
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
@@ -144,6 +145,7 @@ async def test_tick_follows_the_watchlist_and_fetches_due_boards(
         json={"jobs": [greenhouse_job(1), greenhouse_job(2, title="Analyst")]}
     )
     respx.get("https://api.ashbyhq.com/posting-api/job-board/supercell").respond(status_code=503)
+    respx.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
     headers = {"X-Tick-Secret": await tick_secret(session)}
 
     first = await client.post("/internal/tick", headers=headers)
@@ -153,6 +155,8 @@ async def test_tick_follows_the_watchlist_and_fetches_due_boards(
     summary = first.json()
     assert summary["watchlist_changed"] is True
     assert (summary["queued"], summary["done"], summary["retrying"]) == (2, 1, 1)
+    # Two ads for each of the two embedding models, and nobody to score them for yet.
+    assert (summary["ads_read"], summary["ads_embedded"], summary["people_scored"]) == (2, 4, 0)
     supercell_id = await session.scalar(select(Company.id).where(Company.slug == "supercell"))
     assert summary["errors"] == [
         f"fetch_board {{'company_id': {supercell_id}}}: "

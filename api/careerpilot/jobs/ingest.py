@@ -145,6 +145,7 @@ def _apply_fields(row: Job, item: _Prepared, company: Company) -> None:
 
 
 def _merge_places(row: Job, item: _Prepared) -> None:
+    before = (row.countries, row.cities, row.location_scope)
     row.countries = _union(row.countries, item.countries)
     row.cities = _union(row.cities, item.cities)
     row.location_text = _location_text(
@@ -152,6 +153,9 @@ def _merge_places(row: Job, item: _Prepared) -> None:
     )
     if row.location_scope != item.scope and "europe" in (row.location_scope, item.scope):
         row.location_scope = "europe"
+    if (row.countries, row.cities, row.location_scope) != before:
+        # Scores depend on the place, and every new reading makes them again.
+        row.reader_version = 0
 
 
 async def ingest_board(

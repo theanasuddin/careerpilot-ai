@@ -1,8 +1,8 @@
 """One scheduler run. Supabase Cron calls POST /internal/tick every minute.
 
-Each run follows the watchlist, queues the boards that are due, works through queued tasks
-and then reads what new ads ask for, until its time budget is spent. Whatever is left waits
-for the next minute.
+Each run follows the watchlist, queues the boards that are due, works through queued tasks,
+reads what new ads ask for and brings everyone's scores up to date, until its time budget is
+spent. Whatever is left waits for the next minute.
 """
 
 import logging
@@ -23,6 +23,7 @@ from careerpilot.jobs.refresh import (
     fetch_company,
     sync_watchlist,
 )
+from careerpilot.matching.upkeep import keep_scores_fresh
 from careerpilot.sources.base import make_client
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import expire_abandoned, lease_next, mark_done, mark_failed, prune
@@ -71,6 +72,8 @@ class TickSummary:
     retrying: int = 0
     pruned: int = 0
     ads_read: int = 0
+    ads_embedded: int = 0
+    people_scored: int = 0
     seconds: float = 0.0
     errors: list[str] = field(default_factory=list)
 
@@ -130,6 +133,12 @@ async def run_tick(
             summary.ads_read += read
             if time.monotonic() - started >= budget_seconds:
                 break
+
+        upkeep = await keep_scores_fresh(
+            session, settings, lambda: time.monotonic() - started < budget_seconds
+        )
+        summary.ads_embedded = upkeep.ads_embedded
+        summary.people_scored = upkeep.people_scored
 
         summary.pruned = await prune(session)
         await session.commit()

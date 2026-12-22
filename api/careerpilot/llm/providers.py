@@ -1,8 +1,8 @@
-"""The two providers we use, and how to ask each for JSON.
+"""The two providers we use, how to ask each for JSON, and how to turn text into vectors.
 
 Both speak OpenAI's chat format. They differ in how they limit free use: Groq counts
 requests and tokens per minute and per day for each model, Cloudflare gives the account
-10,000 "neurons" a day.
+10,000 "neurons" a day. Vectors come from Cloudflare.
 """
 
 import json
@@ -131,30 +131,75 @@ async def complete(
         return await _send(client, settings, model, body)
 
 
-def _address(settings: Settings, provider: Provider) -> tuple[str, str]:
-    if provider == "groq":
-        assert settings.groq_api_key is not None
-        return f"{settings.groq_url}/chat/completions", settings.groq_api_key.get_secret_value()
-    assert settings.cloudflare_api_token is not None
-    account = f"{settings.cloudflare_url}/accounts/{settings.cloudflare_account_id}"
-    return f"{account}/ai/v1/chat/completions", settings.cloudflare_api_token.get_secret_value()
+@dataclass(frozen=True)
+class Embedder:
+    """A model that turns text into a vector. Texts about the same thing get close vectors."""
+
+    name: str
+    # The field of the request that takes the texts, and what else to send.
+    takes: str
+    options: dict[str, Any] = field(default_factory=dict, hash=False)
+    # How the model wants to be told that a text is a document or a search.
+    document: str = "{title}\n{text}"
+    search: str = "{text}"
+
+    @property
+    def label(self) -> str:
+        return f"{self.name.rsplit('/', 1)[-1]} on {PROVIDER_NAMES['cloudflare']}"
+
+
+EMBEDDINGGEMMA = Embedder(
+    "@cf/google/embeddinggemma-2",
+    "input",
+    document="title: {title} | text: {text}",
+    search="task: search result | query: {text}",
+)
+BGE_M3 = Embedder("@cf/baai/bge-m3", "text", {"truncate_inputs": True})
+
+
+@dataclass(frozen=True)
+class Embeddings:
+    vectors: list[list[float]]
+    input_tokens: int
+
+
+async def embed(
+    client: httpx.AsyncClient, settings: Settings, model: Embedder, texts: list[str]
+) -> Embeddings:
+    """A vector for each text, in the same order. Raises ModelError when there are none."""
+    url = f"{_cloudflare(settings)}/ai/run/{model.name}"
+    payload = await _post(
+        client, settings, "cloudflare", url, {model.takes: texts, **model.options}
+    )
+    try:
+        # Cloudflare's own envelope. Inside it, some models follow OpenAI's format.
+        result = payload.get("result") or payload
+        rows = [row["embedding"] if isinstance(row, dict) else row for row in result["data"]]
+        vectors = [[float(number) for number in row] for row in rows]
+        tokens = int((result.get("usage") or {}).get("prompt_tokens") or 0)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ModelError("bad_answer", "The response has no vectors") from exc
+    if len(vectors) != len(texts) or not all(any(vector) for vector in vectors):
+        raise ModelError("bad_answer", f"{len(vectors)} vectors for {len(texts)} texts")
+    return Embeddings(vectors, tokens)
+
+
+def _cloudflare(settings: Settings) -> str:
+    return f"{settings.cloudflare_url}/accounts/{settings.cloudflare_account_id}"
+
+
+def _key(settings: Settings, provider: Provider) -> str:
+    key = settings.groq_api_key if provider == "groq" else settings.cloudflare_api_token
+    assert key is not None
+    return key.get_secret_value()
 
 
 async def _send(
     client: httpx.AsyncClient, settings: Settings, model: Model, body: dict[str, Any]
 ) -> Reply:
-    url, key = _address(settings, model.provider)
-    rest = datetime.now(UTC) + REST_AFTER_FAILURE
+    base = settings.groq_url if model.provider == "groq" else f"{_cloudflare(settings)}/ai/v1"
+    payload = await _post(client, settings, model.provider, f"{base}/chat/completions", body)
     try:
-        response = await client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
-    except httpx.TimeoutException as exc:
-        raise ModelError("timeout", "No answer in time", retry_at=rest) from exc
-    except httpx.HTTPError as exc:
-        raise ModelError("unavailable", type(exc).__name__, retry_at=rest) from exc
-    if response.status_code != 200:
-        raise _refusal(model.provider, response)
-    try:
-        payload = response.json()
         choice = payload["choices"][0]
         content = choice["message"].get("content") or ""
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
@@ -167,6 +212,32 @@ async def _send(
         input_tokens=int(usage.get("prompt_tokens") or 0),
         output_tokens=int(usage.get("completion_tokens") or 0),
     )
+
+
+async def _post(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    provider: Provider,
+    url: str,
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    rest = datetime.now(UTC) + REST_AFTER_FAILURE
+    headers = {"Authorization": f"Bearer {_key(settings, provider)}"}
+    try:
+        response = await client.post(url, json=body, headers=headers)
+    except httpx.TimeoutException as exc:
+        raise ModelError("timeout", "No answer in time", retry_at=rest) from exc
+    except httpx.HTTPError as exc:
+        raise ModelError("unavailable", type(exc).__name__, retry_at=rest) from exc
+    if response.status_code != 200:
+        raise _refusal(provider, response)
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise ModelError("bad_answer", "The response isn't JSON") from exc
+    if not isinstance(payload, dict):
+        raise ModelError("bad_answer", "The response isn't an object")
+    return payload
 
 
 def _refusal(provider: Provider, response: httpx.Response) -> ModelError:

@@ -1,6 +1,7 @@
 import { ChevronRight, LockKeyhole } from "lucide-react";
 
-/** Who gets to see a CV. Keep it true: it describes storage.py, redact.py and the providers. */
+/** Who gets to see a CV. Keep it true: it describes storage.py, redact.py, meaning.py and the
+ * model providers. */
 export function PrivacyNote() {
   return (
     <details className="group rounded-xl bg-surface/50 text-sm ring-1 ring-line">
@@ -26,6 +27,11 @@ export function PrivacyNote() {
           The model runs at Groq in the US. When Groq is busy, one at Cloudflare does the work.
           Neither uses your CV to train models. Groq is set to keep nothing from the request, and
           Cloudflare drops it when it&apos;s no longer needed.
+        </p>
+        <p>
+          To compare jobs with your profile, a model at Cloudflare turns your job titles, summary,
+          experience and skills into a list of numbers. Your name, contact details, employers and
+          schools stay out of that text, unless you mention them in the summary or in what you did.
         </p>
         <p>
           Deleting a CV here deletes the file, its text and the draft. What you saved to your profile

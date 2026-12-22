@@ -9,7 +9,7 @@ import logging
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import httpx
@@ -20,17 +20,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.db.models import ModelCall
 from careerpilot.llm.providers import (
+    BGE_M3,
     CLOUDFLARE_GEMMA,
     CLOUDFLARE_GPT_OSS_120B,
+    EMBEDDINGGEMMA,
     GROQ_GPT_OSS_20B,
     GROQ_GPT_OSS_120B,
     GROQ_QWEN,
     TIMEOUT,
     CallStatus,
+    Embedder,
+    Embeddings,
     Model,
     ModelError,
     Reply,
     complete,
+    embed,
     is_configured,
 )
 from careerpilot.llm.schema import read_answer, strict_schema
@@ -38,6 +43,7 @@ from careerpilot.llm.schema import read_answer, strict_schema
 log = logging.getLogger(__name__)
 
 Purpose = Literal["read_cv", "english_ad"]
+EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
 ROUTES: dict[Purpose, tuple[Model, ...]] = {
     # The best reader first. Cloudflare takes long CVs that don't fit Groq's minute.
@@ -45,6 +51,10 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     # Ads are public and there are more of them, so they leave Groq's best model alone.
     "english_ad": (CLOUDFLARE_GEMMA, GROQ_GPT_OSS_20B),
 }
+# Vectors from two models can't be compared with each other, so there's no second choice
+# here. The first one is used for the scores, the others only to compare models.
+EMBEDDERS: tuple[Embedder, ...] = (EMBEDDINGGEMMA, BGE_M3)
+REST_AFTER_REFUSED_TEXTS = timedelta(minutes=15)
 
 
 @dataclass(frozen=True)
@@ -143,6 +153,55 @@ async def ask[T: BaseModel](
             if failure.retry_at is not None:
                 comes_back.append(failure.retry_at)
     raise NoModelAvailable(configured=True, retry_at=min(comes_back, default=None))
+
+
+async def make_vectors(
+    session: AsyncSession,
+    settings: Settings,
+    purpose: EmbeddingPurpose,
+    model: Embedder,
+    texts: list[str],
+    *,
+    user_id: uuid.UUID | None = None,
+) -> Embeddings:
+    """A vector for each text. Commits the session before it asks, as `ask` does."""
+    if not is_configured(settings, "cloudflare"):
+        raise NoModelAvailable(configured=False)
+    until = (await _resting(session)).get(("cloudflare", model.name))
+    await session.commit()
+    if until:
+        raise NoModelAvailable(configured=True, retry_at=until)
+    started = time.monotonic()
+    failure: ModelError | None = None
+    found: Embeddings | None = None
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        try:
+            found = await embed(client, settings, model, texts)
+        except ModelError as exc:
+            failure = exc
+    retry_at: datetime | None = None
+    if failure:
+        # The scheduler would send the same texts again a minute later.
+        retry_at = failure.retry_at or datetime.now(UTC) + REST_AFTER_REFUSED_TEXTS
+    session.add(
+        ModelCall(
+            user_id=user_id,
+            purpose=purpose,
+            provider="cloudflare",
+            model=model.name,
+            status=failure.status if failure else "ok",
+            input_tokens=found.input_tokens if found else 0,
+            milliseconds=round((time.monotonic() - started) * 1000),
+            error=str(failure)[:500] if failure else None,
+            retry_at=retry_at,
+        )
+    )
+    await session.commit()
+    if found is None:
+        assert failure is not None
+        log.warning("%s: %s gave no vectors (%s)", purpose, model.label, failure.status)
+        raise NoModelAvailable(configured=True, retry_at=retry_at)
+    return found
 
 
 async def _resting(session: AsyncSession) -> dict[tuple[str, str], datetime]:
