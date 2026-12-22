@@ -5888,6 +5888,10 @@
             "type": "number",
             "title": "Value"
           },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
           "weight": {
             "type": "integer",
             "title": "Weight"
@@ -5901,6 +5905,7 @@
         "required": [
           "part",
           "value",
+          "points",
           "weight",
           "text"
         ],

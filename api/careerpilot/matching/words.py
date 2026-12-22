@@ -1,11 +1,14 @@
 """The score in plain sentences: what each part rests on, and what holds the total down."""
 
-from collections.abc import Sequence
+import math
+from collections.abc import Mapping, Sequence
+from itertools import cycle
 from typing import Literal
 
 from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.matching.person import Person
 from careerpilot.matching.score import (
+    PARTS,
     POSSIBLE,
     SPEAKS_IT,
     STRONG,
@@ -53,6 +56,34 @@ def strength(score: int) -> Strength:
     return "strong" if score >= STRONG else "possible" if score >= POSSIBLE else "weak"
 
 
+def points_of(person: Person, fit: Fit) -> dict[Part, tuple[int, int]]:
+    """How many points each part brings, and the most it can bring. In whole numbers that add
+    up to the points of the job, and to 100."""
+    weights = {part: max(person.weights.get(part, 0), 0) for part in PARTS}
+    whole = sum(weights.values()) or 1
+    exact = {part: 100 * weight / whole for part, weight in weights.items()}
+    most = _whole_numbers(exact, 100 if any(weights.values()) else 0)
+    brings = {part: fit.values[part] * exact[part] for part in PARTS}
+    points = _whole_numbers(brings, fit.points, most)
+    return {part: (points[part], most[part]) for part in PARTS}
+
+
+def _whole_numbers[Name](
+    exact: Mapping[Name, float], total: int, most: Mapping[Name, int] | None = None
+) -> dict[Name, int]:
+    """Round each number up or down, so that together they make `total`."""
+    whole = {part: math.floor(value) for part, value in exact.items()}
+    missing = total - sum(whole.values())
+    closest_first = sorted(exact, key=lambda part: exact[part] - whole[part], reverse=True)
+    for part in cycle(closest_first):
+        if missing <= 0:
+            break
+        if most is None or whole[part] < most[part]:
+            whole[part] += 1
+            missing -= 1
+    return whole
+
+
 def explain_part(part: Part, fit: Fit, ad: Ad, person: Person) -> str:
     return {
         "skills": _skills,
@@ -65,33 +96,27 @@ def explain_part(part: Part, fit: Fit, ad: Ad, person: Person) -> str:
 
 
 def explain_limit(limit: Limit, fit: Fit) -> str:
-    """Why a score can't be higher than it is."""
+    """What holds a score down."""
     if limit.name == "language":
         verb = "needs" if limit.certain else "probably needs"
-        why = f"The job {verb} {_missing_language(fit)}"
-    elif limit.name == "level":
+        return f"The job {verb} {_missing_language(fit)}."
+    if limit.name == "level":
         if _asks_for_more(fit):
-            why = "The job is far above your level" if limit.certain else "The job is a big step up"
-        else:
-            why = "The job is far below your level"
-    elif limit.name == "role":
-        why = (
-            "This is another line of work than the one you look for"
-            if limit.certain
-            else "This may not be the kind of work you look for"
-        )
-    else:
-        few = "few" if limit.certain else "less than half"
-        why = f"Your profile shows {few} of the skills it must have"
-    return f"{why}, so the score stays at {limit.cap} or below."
+            how = "far above your level" if limit.certain else "a big step up"
+            return f"The job is {how}."
+        return "The job is far below your level."
+    if limit.name == "role":
+        if limit.certain:
+            return "This is another line of work than the one you look for."
+        return "This may not be the kind of work you look for."
+    return f"You have {'few' if limit.certain else 'under half'} of its must-have skills."
 
 
 def limit_label(limit: Limit, fit: Fit) -> str:
     """The same in a few words, for a job in a list."""
     if limit.name == "language":
-        if limit.certain:
-            return "Blocked by language"
-        return f"Probably needs {_missing_language(fit)}"
+        missing = _missing_language(fit)
+        return f"Blocked by language ({missing})" if limit.certain else f"Probably needs {missing}"
     if limit.name == "level":
         if _asks_for_more(fit):
             return "Far above your level" if limit.certain else "A big step up"
@@ -117,26 +142,35 @@ def _skills(fit: Fit, ad: Ad, person: Person) -> str:
     asks = must or more
     if not asks:
         return "The ad names no skills we know."
-    verb = "asks for" if must else "mentions"
     have, close = _count(asks)
     if len(asks) == 1:
         name = catalog().skills[asks[0].skills[0]].name
-        said = "you have it" if have else "you know something close" if close else "you don't"
-        text = (
-            f"It {verb} {name}, and {said}"
-            if have or close
-            else f"It {verb} {name}. You don't have it"
-        )
+        said = f"It {'asks for' if must else 'mentions'} {name}"
+        if have or close:
+            said += ", and you have it." if have else ", and you know something close."
+        else:
+            said += ", which you don't have."
     elif have == len(asks):
-        text = f"You have {'both' if have == 2 else f'all {have}'} skills it {verb}"
+        every = "both" if have == 2 else f"all {have}"
+        # One requirement can name several skills, as in "Azure or AWS".
+        said = f"You meet {every} of its skill requirements."
+        if not must:
+            said = f"You have {every} skills it mentions."
     else:
-        none = "neither" if len(asks) == 2 else "none"
-        text = f"You have {have or none} of the {len(asks)} skills it {verb}"
+        some = have or "none"
+        said = f"You meet {some} of its {len(asks)} skill requirements"
+        near = "come close on"
+        if not must:
+            said = f"You have {some} of the {len(asks)} skills it mentions"
+            near = "know something close to"
         if close:
-            text += f", and something close to {close} more"
+            said += f", and {near} {close} more" if have else f", but {near} {close}"
+        said += "."
     if must and len(more) > 1 and have == len(must):
-        text += f", and {_count(more)[0]} of the {len(more)} it mentions"
-    return f"{text}."
+        said += (
+            f" Of the {len(more)} other skills it mentions, you have {_count(more)[0] or 'none'}."
+        )
+    return said
 
 
 def _count(asks: Sequence[SkillAsk]) -> tuple[int, int]:
@@ -176,8 +210,10 @@ def _role(fit: Fit, ad: Ad, person: Person) -> str:
     else:
         if found.closeness >= 0.95:
             fits = "is what you look for"
-        elif found.closeness >= 0.5:
+        elif found.closeness >= 0.6:
             fits = "is close to what you look for"
+        elif found.closeness >= 0.4:
+            fits = "overlaps with what you look for"
         elif found.closeness >= 0.25:
             fits = "has a little in common with what you look for"
         else:
@@ -273,4 +309,4 @@ def _join(names: Sequence[str], word: str) -> str:
     return f"{', '.join(names[:-1])} {word} {names[-1]}"
 
 
-__all__ = ["explain_limit", "explain_part", "limit_label", "strength"]
+__all__ = ["explain_limit", "explain_part", "limit_label", "points_of", "strength"]

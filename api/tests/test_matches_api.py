@@ -253,7 +253,8 @@ async def test_the_page_of_a_job_explains_its_score(
     assert job["match"] == listed["match"]
     parts = {part["part"]: part for part in job["breakdown"]["parts"]}
     assert [part["weight"] for part in parts.values()] == [35, 20, 15, 15, 10, 5]
-    assert parts["skills"]["text"] == "You have all 4 skills it asks for."
+    assert sum(part["points"] for part in parts.values()) == job["breakdown"]["points"]
+    assert parts["skills"]["text"] == "You meet all 4 of its skill requirements."
     assert parts["place"]["value"] == 1
     assert job["breakdown"]["limits"] == []
     line = job["requirements"]["must"][0]
@@ -271,7 +272,7 @@ async def test_the_page_of_a_job_explains_its_score(
     sales = await get(client, headers, f"/jobs/{jobs['Account Executive']}")
     limits = sales["breakdown"]["limits"]
     assert [limit["name"] for limit in limits] == ["role", "language"]
-    assert limits[1]["text"] == "The job needs Finnish, so the score stays at 40 or below."
+    assert (limits[1]["cap"], limits[1]["text"]) == (40, "The job needs Finnish.")
     assert sales["match"]["score"] < sales["breakdown"]["points"]
 
 

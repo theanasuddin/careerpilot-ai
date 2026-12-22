@@ -1,12 +1,20 @@
 """What the job page says: which line of a profile answers which line of an ad, and why a
 score is what it is."""
 
+from dataclasses import replace
+
 import pytest
 
 from careerpilot.matching.evidence import MAX_QUOTE, Answer, Evidence, Fact
 from careerpilot.matching.person import Person
 from careerpilot.matching.score import PARTS, Ad, score
-from careerpilot.matching.words import explain_limit, explain_part, limit_label, strength
+from careerpilot.matching.words import (
+    explain_limit,
+    explain_part,
+    limit_label,
+    points_of,
+    strength,
+)
 from careerpilot.reading.requirements import years_in
 from tests.matching_helpers import LANGUAGES, ad, item, parts, person
 
@@ -172,7 +180,7 @@ def test_every_part_says_what_it_rests_on() -> None:
     said = sentences(person(), one, meaning=0.9)
 
     assert said == {
-        "skills": "You have 2 of the 3 skills it asks for.",
+        "skills": "You meet 2 of its 3 skill requirements.",
         "experience": "It asks for 5 years, and you have 6 years.",
         "role": "It's data engineering work, which is what you look for. "
         "The text of the ad is close to your profile.",
@@ -180,6 +188,33 @@ def test_every_part_says_what_it_rests_on() -> None:
         "place": "Helsinki is on your list of places.",
         "education": "It asks for a bachelor's degree, and you have a master's degree.",
     }
+
+
+@pytest.mark.parametrize(
+    ("must", "nice", "text"),
+    [
+        (["Python"], [], "It asks for Python, and you have it."),
+        (["Kotlin"], [], "It asks for Kotlin, which you don't have."),
+        (["Python", "SQL"], [], "You meet both of its skill requirements."),
+        (
+            ["Python", "SQL", "AWS"],
+            ["Kotlin", "Docker"],
+            "You meet all 3 of its skill requirements. Of the 2 other skills it mentions, "
+            "you have 1.",
+        ),
+        (["Kotlin", "COBOL"], [], "You meet none of its 2 skill requirements."),
+        (["Azure", "COBOL"], [], "You meet none of its 2 skill requirements, but come close on 1."),
+        (
+            ["Python", "Azure"],
+            [],
+            "You meet 1 of its 2 skill requirements, and come close on 1 more.",
+        ),
+        ([], ["Python", "SQL"], "You have both skills it mentions."),
+        ([], ["Python", "Kotlin"], "You have 1 of the 2 skills it mentions."),
+    ],
+)
+def test_the_sentence_about_skills(must: list[str], nice: list[str], text: str) -> None:
+    assert sentences(person(), ad("Engineer", must, nice))["skills"] == text
 
 
 def test_an_ad_that_says_little() -> None:
@@ -217,28 +252,38 @@ def test_limits_in_words() -> None:
         return [(limit_label(limit, fit), explain_limit(limit, fit)) for limit in fit.limits]
 
     assert limits(ad(must=["Fluent Finnish", "Python"])) == [
-        (
-            "Blocked by language",
-            "The job needs Finnish, so the score stays at 40 or below.",
-        )
+        ("Blocked by language (Finnish)", "The job needs Finnish.")
     ]
     assert limits(ad("Data Engineer", must=["Python"], language="de")) == [
-        (
-            "Probably needs German",
-            "The job probably needs German, so the score stays at 60 or below.",
-        )
+        ("Probably needs German", "The job probably needs German.")
     ]
     assert limits(ad("Head of Data Engineering", must=["Python"], years=12))[0] == (
         "Far above your level",
-        "The job is far above your level, so the score stays at 50 or below.",
+        "The job is far above your level.",
     )
     assert limits(ad("Account Executive", must=["Closing deals"]))[0] == (
         "Another line of work",
-        "This is another line of work than the one you look for, "
-        "so the score stays at 35 or below.",
+        "This is another line of work than the one you look for.",
     )
     few = limits(ad(must=["Kotlin", "COBOL", "C++", "Ruby on Rails"]))
-    assert few[0][0] == "You have few of its skills"
+    assert few[0] == ("You have few of its skills", "You have few of its must-have skills.")
+
+
+def test_points_add_up_to_the_score() -> None:
+    one = ad(must=["5+ years with Python", "Kafka", "Kotlin", "Fluent Finnish"], nice=["Terraform"])
+    for weights in (
+        {"skills": 35, "experience": 20, "role": 15, "languages": 15, "place": 10, "education": 5},
+        dict.fromkeys(PARTS, 10),
+        {"skills": 50, "place": 45, "education": 5},
+    ):
+        someone = replace(person(), weights=weights)
+        for meaning in (None, 0.0, 0.37, 1.0):
+            fit = score(someone, one, meaning)
+            points = points_of(someone, fit)
+
+            assert sum(brings for brings, _ in points.values()) == fit.points
+            assert sum(most for _, most in points.values()) == 100
+            assert all(0 <= brings <= most for brings, most in points.values())
 
 
 def test_strength_words() -> None:

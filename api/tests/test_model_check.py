@@ -70,7 +70,8 @@ async def test_each_model_is_asked_once_and_graded(settings: Settings) -> None:
     assert (vectors.status, vectors.mistakes, vectors.used_for) == ("ok", [], ["scores"])
     assert (groq.call_count, cloudflare.call_count) == (3, 2)
     best = checks["gpt-oss-120b on Groq"]
-    assert (best.status, best.mistakes, best.used_for) == ("ok", [], ["read_cv"])
+    assert (best.status, best.mistakes) == ("ok", [])
+    assert best.used_for == ["read_cv", "explain_match"]
     assert best.input_tokens > 0
     gemma = checks["gemma-4-26b-a4b-it on Cloudflare"]
     assert gemma.mistakes == ["name", "jobs", "job dates", "bullets"]

@@ -21,7 +21,7 @@ from careerpilot.reading.roles import closeness
 from careerpilot.reading.skills import catalog, find_skills
 
 # Raise this when the arithmetic or a table it uses changes, so every score is made again.
-SCORER_VERSION = 1
+SCORER_VERSION = 2
 
 Part = Literal["skills", "experience", "role", "languages", "place", "education"]
 PARTS: tuple[Part, ...] = ("skills", "experience", "role", "languages", "place", "education")

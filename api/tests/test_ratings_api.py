@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Job, JobRating
@@ -109,6 +109,22 @@ async def test_few_jobs_come_from_one_employer(
     first = min(jobs)
     employers = [(job_id - first) // len(KINDS) for job_id in ids]
     assert max(employers.count(employer) for employer in employers) <= PER_EMPLOYER + 1
+
+
+@respx.mock
+async def test_few_employers_give_more_jobs_each(
+    app: FastAPI, settings: Settings, user_id: uuid.UUID, jobs: dict[int, str]
+) -> None:
+    respx.post(url__startswith=EMBEDDINGS).mock(return_value=httpx.Response(503))
+    async with app.state.sessionmaker() as session:
+        kept = sorted(jobs)[: 15 * len(KINDS)]
+        await session.execute(update(Job).where(Job.id.not_in(kept)).values(closed_at=func.now()))
+        assert await make_sample(session, settings, user_id) == SAMPLE
+
+        await session.execute(
+            update(Job).where(Job.id.not_in(kept[:5])).values(closed_at=func.now())
+        )
+        assert await make_sample(session, settings, user_id) == 5
 
 
 @respx.mock

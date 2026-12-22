@@ -29,9 +29,15 @@ from careerpilot.db.models import Company, Job, JobFeedback, JobRequirements, Ma
 from careerpilot.matching import explain
 from careerpilot.matching.evidence import Evidence
 from careerpilot.matching.person import skills_of
-from careerpilot.matching.score import PARTS, Ad, Fit
+from careerpilot.matching.score import Ad, Fit
 from careerpilot.matching.service import Matcher, ad_of, refresh_matches
-from careerpilot.matching.words import explain_limit, explain_part, limit_label, strength
+from careerpilot.matching.words import (
+    explain_limit,
+    explain_part,
+    limit_label,
+    points_of,
+    strength,
+)
 from careerpilot.profile import store
 from careerpilot.reading.language_names import LANGUAGE_NAMES
 from careerpilot.reading.skills import catalog
@@ -202,18 +208,17 @@ async def job_out(session: AsyncSession, job_id: int, user_id: uuid.UUID) -> Job
 
 def _breakdown(fit: Fit, ad: Ad, matcher: Matcher) -> BreakdownOut:
     person = matcher.person
-    weights = {part: max(person.weights.get(part, 0), 0) for part in PARTS}
-    whole = sum(weights.values()) or 1
     return BreakdownOut(
         points=fit.points,
         parts=[
             ScorePartOut(
                 part=part,
-                value=round(value, 3),
-                weight=round(100 * weights[part] / whole),
+                value=round(fit.values[part], 3),
+                points=points,
+                weight=most,
                 text=explain_part(part, fit, ad, person),
             )
-            for part, value in fit.values.items()
+            for part, (points, most) in points_of(person, fit).items()
         ],
         limits=[
             LimitOut(

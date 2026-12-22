@@ -332,7 +332,7 @@ class MatchOut(BaseModel):
 
     score: int
     strength: Strength
-    # What holds the score down the most, and a few words about it: "Blocked by language".
+    # What holds the score down the most, and a few words about it: "Far above your level".
     limited_by: LimitName | None
     note: str | None
     in_my_places: bool
@@ -436,8 +436,10 @@ class EnglishVersionOut(BaseModel):
 
 class ScorePartOut(BaseModel):
     part: Part
-    # How well it fits, from 0 to 1, and how much it counts, in percent of the whole.
+    # How well it fits, from 0 to 1.
     value: float
+    # What that brings to the score, out of the most this part can bring.
+    points: int
     weight: int
     text: str
 
@@ -452,7 +454,7 @@ class LimitOut(BaseModel):
 class BreakdownOut(BaseModel):
     """What a score is made of."""
 
-    # What the parts add up to before the limits.
+    # What the points of the parts add up to, before the limits.
     points: int
     parts: list[ScorePartOut]
     # The strictest first.

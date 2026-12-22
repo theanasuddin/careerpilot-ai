@@ -113,13 +113,14 @@ async def make_sample(
     ).all()
     chosen: dict[int, Any] = {row.id: row for row in rows[:FROM_SCORES]}
     employers = Counter(row.company_name.lower() for row in chosen.values())
+    most = PER_EMPLOYER
 
     def add(candidates: Sequence[Any], count: int = 1) -> None:
         for row in candidates:
             if count == 0:
                 return
             employer = row.company_name.lower()
-            if row.id not in chosen and employers[employer] < PER_EMPLOYER:
+            if row.id not in chosen and employers[employer] < most:
                 chosen[row.id] = row
                 employers[employer] += 1
                 count -= 1
@@ -127,13 +128,16 @@ async def make_sample(
     for name in ("meaning", "other_meaning", "keywords"):
         best_first = sorted(rows, key=lambda row: getattr(row, name) or 0.0, reverse=True)
         add(best_first, FROM_EACH_OTHER_WAY)
-    waiting: dict[Strength, list[Any]] = {kind: [] for kind in SHARES}
-    for row in draw.sample(rows, len(rows)):
-        waiting[strength(row.score)].append(row)
-    while len(chosen) < SAMPLE and any(waiting.values()):
-        taken = Counter(strength(row.score) for row in chosen.values())
-        left: list[Strength] = [kind for kind in SHARES if waiting[kind]]
-        add([waiting[max(left, key=lambda kind: SHARES[kind] - taken[kind])].pop()])
+    while len(chosen) < min(SAMPLE, len(rows)):
+        waiting: dict[Strength, list[Any]] = {kind: [] for kind in SHARES}
+        for row in draw.sample(rows, len(rows)):
+            waiting[strength(row.score)].append(row)
+        while len(chosen) < SAMPLE and any(waiting.values()):
+            taken = Counter(strength(row.score) for row in chosen.values())
+            left: list[Strength] = [kind for kind in SHARES if waiting[kind]]
+            add([waiting[max(left, key=lambda kind: SHARES[kind] - taken[kind])].pop()])
+        # Still too few? Then few employers have jobs in these places, and each gives one more.
+        most += 1
     order = draw.sample(list(chosen), len(chosen))
     await session.execute(delete(JobRating).where(JobRating.user_id == user_id))
     if order:

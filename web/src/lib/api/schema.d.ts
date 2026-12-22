@@ -1573,6 +1573,8 @@ export interface components {
             part: "skills" | "experience" | "role" | "languages" | "place" | "education";
             /** Value */
             value: number;
+            /** Points */
+            points: number;
             /** Weight */
             weight: number;
             /** Text */
