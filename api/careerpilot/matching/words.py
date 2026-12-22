@@ -8,6 +8,7 @@ from typing import Literal
 from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.matching.person import Person
 from careerpilot.matching.score import (
+    FAR_APART,
     PARTS,
     POSSIBLE,
     SPEAKS_IT,
@@ -224,7 +225,7 @@ def _role(fit: Fit, ad: Ad, person: Person) -> str:
     if found.meaning is not None:
         if found.meaning >= 0.7:
             said.append("The text of the ad is close to your profile.")
-        elif found.meaning <= 0.2:
+        elif found.meaning <= FAR_APART:
             said.append("The text of the ad has little in common with your profile.")
     return " ".join(said)
 

@@ -54,8 +54,9 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "explain_match": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
-# here. The first one is used for the scores, the others only to compare models.
-EMBEDDERS: tuple[Embedder, ...] = (EMBEDDINGGEMMA, BGE_M3)
+# here. The first one is used for the scores, because it did better on the first 40 ratings.
+# The other one is there to check that again when more people have rated jobs.
+EMBEDDERS: tuple[Embedder, ...] = (BGE_M3, EMBEDDINGGEMMA)
 REST_AFTER_REFUSED_TEXTS = timedelta(minutes=15)
 
 

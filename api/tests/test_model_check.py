@@ -100,7 +100,7 @@ async def test_each_model_is_asked_and_graded(settings: Settings) -> None:
     assert {model for model, _ in checks} == chat | EMBEDDER_NAMES
     # One CV for each of the five models, and two matches for those that explain them.
     assert (groq.call_count, cloudflare.call_count) == (3 + 2 * 2, 2 + 2)
-    vectors = checks["embeddinggemma-2 on Cloudflare", "scores"]
+    vectors = checks["bge-m3 on Cloudflare", "scores"]
     assert (vectors.status, vectors.mistakes) == ("ok", [])
     best = checks["gpt-oss-120b on Groq", "read_cv"]
     assert (best.status, best.mistakes) == ("ok", [])

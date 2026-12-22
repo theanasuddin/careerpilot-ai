@@ -157,6 +157,17 @@ def test_the_meaning_of_the_text_moves_the_role_part() -> None:
 
 
 @pytest.mark.parametrize(
+    ("meaning", "certain", "most"), [(None, False, 65), (0.4, False, 65), (0.1, True, 35)]
+)
+def test_the_text_settles_what_an_unknown_title_leaves_open(
+    meaning: float | None, certain: bool, most: int
+) -> None:
+    fit = score(person(), ad("Licensed Therapist", ["Fluent English"]), meaning)
+    assert [(limit.name, limit.certain) for limit in fit.limits] == [("role", certain)]
+    assert fit.total <= most
+
+
+@pytest.mark.parametrize(
     ("wanted", "location", "fields", "reason"),
     [
         (["Helsinki"], "Helsinki, Finland", {}, "city"),

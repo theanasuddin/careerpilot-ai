@@ -21,7 +21,7 @@ from careerpilot.reading.roles import closeness
 from careerpilot.reading.skills import catalog, find_skills
 
 # Raise this when the arithmetic or a table it uses changes, so every score is made again.
-SCORER_VERSION = 3
+SCORER_VERSION = 4
 
 Part = Literal["skills", "experience", "role", "languages", "place", "education"]
 PARTS: tuple[Part, ...] = ("skills", "experience", "role", "languages", "place", "education")
@@ -368,6 +368,8 @@ _TITLE_SHARE = 0.6
 _ANOTHER_LINE_OF_WORK = 0.25
 _RELATED_LINE_OF_WORK = 0.5
 _UNKNOWN_WORK = 0.4
+# From here down the text of an ad has little in common with a profile.
+FAR_APART = 0.2
 
 
 def _role(person: Person, ad: Ad, meaning: float | None) -> RoleFit:
@@ -382,7 +384,9 @@ def _role(person: Person, ad: Ad, meaning: float | None) -> RoleFit:
     obstacle: Obstacle = "no"
     if close is None:
         # Without knowing what someone looks for, no job is in the wrong line of work.
-        obstacle = "maybe" if person.wanted and value < _RELATED_LINE_OF_WORK else "no"
+        if person.wanted and value < _RELATED_LINE_OF_WORK:
+            # "Licensed Therapist" isn't a title we know, but the text of the ad settles it.
+            obstacle = "yes" if meaning is not None and meaning <= FAR_APART else "maybe"
     elif close < _RELATED_LINE_OF_WORK:
         obstacle = "yes" if close < _ANOTHER_LINE_OF_WORK else "maybe"
     return RoleFit(value, close, meaning, obstacle)

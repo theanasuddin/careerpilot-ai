@@ -30,9 +30,11 @@ When the ad leaves room for doubt the limit is 20 to 30 points higher. From 75 a
 strong match and from 55 a possible one. Everyone can change the weights and switch limits
 off.
 
-Meaning is compared with vectors from an embedding model, EmbeddingGemma 2 on Cloudflare, and
-decides 6 of the 100 points. It recognises related work that shares no skill names, but it
-can't say why two texts are close, so it doesn't get more than that.
+Meaning is compared with vectors from an embedding model, bge-m3 on Cloudflare, and decides 6
+of the 100 points. It recognises related work that shares no skill names, but it can't say
+why two texts are close, so it doesn't get more than that. It also settles what a title
+leaves open: when the rules don't know the kind of work and the text is far from the profile,
+the job is in another line of work.
 
 Skills bring others along: someone who knows PostgreSQL knows relational databases, and
 someone who writes REST APIs designs them. A related skill counts for part of the points, and

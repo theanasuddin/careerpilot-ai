@@ -169,7 +169,7 @@ async def test_new_ads_and_people_get_vectors_and_scores(
     order = await session.scalars(
         select(JobVector.job_id)
         .join(MatchProfile, MatchProfile.user_id == user_id)
-        .where(JobVector.model == EMBEDDINGGEMMA.name)
+        .where(JobVector.model == BGE_M3.name)
         .order_by(close.desc())
         .limit(1)
     )
@@ -179,7 +179,7 @@ async def test_new_ads_and_people_get_vectors_and_scores(
         select(ModelCall.purpose, ModelCall.model, ModelCall.status, ModelCall.user_id)
     )
     assert {tuple(row) for row in calls} == {
-        ("embed_profile", EMBEDDINGGEMMA.name, "ok", user_id),
+        ("embed_profile", BGE_M3.name, "ok", user_id),
         ("embed_ads", EMBEDDINGGEMMA.name, "ok", None),
         ("embed_ads", BGE_M3.name, "ok", None),
     }
