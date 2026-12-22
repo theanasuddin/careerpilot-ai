@@ -1,48 +1,62 @@
 """What a model may say about a match, and what gets thrown away."""
 
-from typing import Any
-
-import pytest
-
 from careerpilot.db.models import Job, JobRequirements
 from careerpilot.matching.explain import (
     MAX_LINE,
     Explained,
+    Line,
     Point,
-    Source,
+    Review,
     Sources,
-    checked_points,
     read_sources,
+    review,
 )
+from careerpilot.reading.skills import catalog
 from tests.matching_helpers import item, parts, person
 
 SOURCES = Sources(
     ad=(
-        Source("Data Engineer at Acme in Helsinki"),
-        Source("Python and Spark in production", "Must have"),
-        Source("5 years of experience", "Must have"),
-        Source("Kubernetes", "A plus"),
+        Line("Data Engineer at Acme in Helsinki"),
+        Line("Python and Spark in production", "Must have"),
+        Line("5 years of experience", "Must have"),
+        Line("Kubernetes", "A plus"),
+        Line("Build the pipelines that our analysts trust", "The work"),
     ),
     profile=(
-        Source("Data Engineer, Some Company (since 2023-01)"),
-        Source("Built pipelines in Python and Spark", "Data Engineer, Some Company"),
-        Source("Moved 72M+ rows a day", "Data Engineer, Some Company"),
+        Line("Data Engineer, Some Company (since 2023-01)"),
+        Line("Built pipelines in Python and Spark", "Data Engineer, Some Company"),
+        Line("Moved 72M+ rows a day", "Data Engineer, Some Company"),
     ),
+    met=(None, "yes", "partly", "no", None),
 )
 SKILLS = frozenset({"python", "apache-spark"})
+THEY, YOU = "They want Python and Spark", "You built pipelines in Python and Spark"
 
 
-def check(kind: str, text: str, ad: list[int], profile: list[int]) -> list[dict[str, Any]]:
+def ask(
+    kind: str,
+    they: str = THEY,
+    you: str = YOU,
+    *,
+    ad: tuple[int, ...] = (2,),
+    profile: tuple[int, ...] = (2,),
+) -> Review:
+    point = Point(ad=[*ad], they=they, profile=[*profile], you=you)
     lists: dict[str, list[Point]] = {"fits": [], "gaps": [], "lead_with": []}
-    lists[kind].append(Point(text=text, ad=ad, profile=profile))
-    return checked_points(Explained(**lists), SOURCES, SKILLS)
+    lists[kind].append(point)
+    return review(Explained(**lists), SOURCES, SKILLS)
+
+
+def why(found: Review) -> str | None:
+    return found.dropped[0].why if found.dropped else None
 
 
 def test_a_point_keeps_the_lines_it_rests_on() -> None:
-    assert check("fits", "You already run Python and Spark pipelines", [2], [2]) == [
+    assert ask("fits").points == [
         {
             "kind": "fit",
-            "text": "You already run Python and Spark pipelines.",
+            "they": "They want Python and Spark.",
+            "you": "You built pipelines in Python and Spark.",
             "ad": [{"text": "Python and Spark in production", "where": "Must have"}],
             "profile": [
                 {
@@ -54,48 +68,64 @@ def test_a_point_keeps_the_lines_it_rests_on() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    ("text", "ad", "profile"),
-    [
-        # A skill that none of its lines mention.
-        ("You built the pipelines in Scala.", [2], [2]),
-        # A number that isn't there.
-        ("You moved 90M rows a day with Python.", [2], [3]),
-        # No line of the profile, or one that doesn't exist.
-        ("You know Python.", [2], []),
-        ("You know Python.", [2], [9]),
-        ("You know Python.", [0], [2]),
-        ("", [2], [2]),
-        ("word " * 80, [2], [2]),
-    ],
-)
-def test_points_that_do_not_hold_up(text: str, ad: list[int], profile: list[int]) -> None:
-    assert check("fits", text, ad, profile) == []
+def test_points_that_do_not_hold_up() -> None:
+    production = ask("fits", you="You run Python in production")
+    assert why(production) == "not on the profile: production"
+    assert why(ask("fits", you="You built pipelines in Scala")) == "not on the profile: Scala"
+    assert why(ask("lead_with", you="You moved 90M rows a day")) == "not on the profile: 90"
+    assert why(ask("fits", they="They want Kafka")) == "not in the ad: Apache Kafka"
+    assert why(ask("fits", they="They move many rows a day")) == "not in the ad: move, rows"
+    assert why(ask("fits", you="")) == "half of it is missing"
+    assert why(ask("fits", you="You build things. " * 20)) == "too long"
 
 
-def test_numbers_and_skills_may_come_from_either_side() -> None:
-    assert check("fits", "Your 72M+ rows a day are the scale they mean by production.", [2], [3])
-    assert check("gaps", "They ask for 5 years, more than your profile shows.", [3], [])
+def test_points_without_a_line() -> None:
+    # Numbers that don't exist, for sentences with nothing in them to look up.
+    you = ask("fits", you="You like to learn", profile=(9,))
+    assert why(you) == "not on the profile: names no line"
+    assert why(ask("fits", they="They want to grow", ad=(0,))) == "not in the ad: names no line"
 
 
 def test_a_gap_must_be_missing() -> None:
-    assert check("gaps", "They'd like Kubernetes, which your profile doesn't show.", [4], [])
-    assert check("gaps", "Your profile doesn't show Python.", [2], []) == []
+    kubernetes = ask("gaps", they="They'd like Kubernetes", you="", ad=(4,), profile=())
+    assert kubernetes.points[0]["you"] == ""
+    assert kubernetes.points[0]["profile"] == []
+    # What the page calls met can't be missing, and neither can a skill that's on the profile.
+    met = "it's on the profile"
+    assert why(ask("gaps", they="They run it in production", you="", ad=(2,))) == met
+    assert why(ask("gaps", they="They build Python pipelines", you="", ad=(5,))) == met
+
+
+def test_a_gap_can_name_the_closest_thing() -> None:
+    moved = "You moved 72M+ rows a day"
+    closest = ask("gaps", they="They ask for 5 years", you=moved, ad=(3,), profile=(3,))
+    assert [line["text"] for line in closest.points[0]["profile"]] == ["Moved 72M+ rows a day"]
+
+    # Without the half that doesn't hold up, the gap itself still stands.
+    made_up = ask("gaps", they="They ask for 5 years", you="You run Kubernetes", ad=(3,))
+    assert (made_up.points[0]["you"], made_up.dropped) == ("", [])
+
+
+def test_a_reason_needs_more_than_a_line_that_is_missing() -> None:
+    kubernetes = ask("fits", they="They'd like Kubernetes", ad=(4,))
+    assert why(kubernetes) == "the profile has nothing for it"
 
 
 def test_dashes_and_loose_ends_are_tidied() -> None:
-    found = check("fits", "you use Python \u2014 and Spark - every day", [2], [2])
+    found = ask("fits", you="you built pipelines \u2014 in Python - and Spark")
 
-    assert found[0]["text"] == "You use Python, and Spark, every day."
+    assert found.points[0]["you"] == "You built pipelines, in Python, and Spark."
 
 
-def test_only_so_many_points() -> None:
-    point = Point(text="You use Python.", ad=[2], profile=[2])
-    found = checked_points(
-        Explained(fits=[point] * 6, gaps=[], lead_with=[point] * 4), SOURCES, SKILLS
-    )
+def test_only_so_many_points_and_none_twice() -> None:
+    fits = [
+        Point(ad=[2], they=THEY, profile=[2], you=f"You built pipelines in Python {word}")
+        for word in ("well", "once", "again", "often", "once")
+    ]
+    lead = Point(ad=[2], they=THEY, profile=[2], you=YOU)
+    found = review(Explained(fits=fits, gaps=[], lead_with=[lead, lead]), SOURCES, SKILLS)
 
-    assert [kept["kind"] for kept in found] == ["fit"] * 3 + ["lead"] * 2
+    assert [point["kind"] for point in found.points] == ["fit"] * 3 + ["lead"]
 
 
 def test_the_model_gets_no_contact_details_and_no_endless_lines() -> None:
@@ -108,9 +138,13 @@ def test_the_model_gets_no_contact_details_and_no_endless_lines() -> None:
     )
     line = {"skills": [], "optional": [], "any_of": False}
     found = JobRequirements(
-        must=[{"text": "Hyv\u00e4 suomi", **line}, {"text": "x " * 400, **line}],
-        nice=[{"text": "Kafka", **line}],
-        english={"lines": {"Hyv\u00e4 suomi": "Good Finnish"}},
+        must=[
+            {"text": "Hyv\u00e4  suomen kielen taito", **line},
+            {"text": "x " * 400, **line},
+            {"text": "3 years of experience", **line},
+        ],
+        nice=[{"text": "Kafka", **line, "skills": ["apache-kafka"]}],
+        english={"lines": {"Hyv\u00e4  suomen kielen taito": "Good Finnish"}},
     )
     profile_parts = parts(
         jobs=[("Data Engineer", "2023-01", None, ["Ask me at me@example.com or +358 40 1234567"])],
@@ -118,17 +152,31 @@ def test_the_model_gets_no_contact_details_and_no_endless_lines() -> None:
     )
     sources = read_sources(job, found, person(profile_parts=profile_parts), profile_parts)
 
-    assert [line.as_line() for line in sources.ad][:2] == [
+    assert [str(line) for line in sources.ad][:2] == [
         "Data Engineer at Acme in Helsinki",
         "Must have: Good Finnish",
     ]
-    assert sources.ad[-1] == Source("Build pipelines", "The work")
+    assert sources.ad[-1] == Line("Build pipelines", "The work")
     assert max(len(line.text) for line in sources.ad) <= MAX_LINE
-    theirs = "\n".join(line.as_line() for line in sources.profile)
+    # What the rules say about each line: the profile has Finnish at A2 and nothing on Kafka.
+    assert sources.met == (None, "no", None, "yes", "no", None)
+    theirs = "\n".join(str(line) for line in sources.profile)
     assert "Data Engineer, Some Company (since 2023-01)" in theirs
     assert "example.com" not in theirs
     assert "1234567" not in theirs
     assert "Languages: English C1, Finnish A2" in theirs
+
+
+def test_long_lists_of_skills_are_not_cut() -> None:
+    names = [skill.name for skill in list(catalog().skills.values())[:30]]
+    profile_parts = parts(skills=names)
+    job = Job(title="Data Engineer", company_name="Acme", description_html="")
+    found = JobRequirements(must=[], nice=[])
+    sources = read_sources(job, found, person(profile_parts=profile_parts), profile_parts)
+
+    lines = [line.text for line in sources.profile if line.where == "Skills"]
+    assert len(lines) == 3
+    assert ", ".join(lines).split(", ") == names
 
 
 def test_the_hash_follows_the_lines() -> None:

@@ -1,0 +1,162 @@
+"""Holding a sentence to the lines it rests on.
+
+Asked why a job suits someone, models like to describe the person in the ad's words: an ad
+that wants "production systems" turns a hobby project into one. So every sentence we ask for
+is about one side only, the employer or the person, and may only say what that side's lines
+say. Skills and numbers have to be there. Other words may be the model's own, as long as
+they weren't taken from the other side.
+"""
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from functools import lru_cache
+
+from careerpilot.reading.degrees import degrees_in
+from careerpilot.reading.requirements import title_skills
+from careerpilot.reading.skills import find_skills, with_implied
+from careerpilot.sources.text import fold
+
+
+@dataclass(frozen=True)
+class Line:
+    """A numbered line that a model may point at, as it's shown to people."""
+
+    text: str
+    where: str | None = None
+
+    def __str__(self) -> str:
+        return f"{self.where}: {self.text}" if self.where else self.text
+
+
+@dataclass(frozen=True)
+class Basis:
+    # The lines a sentence named, and those it should have named.
+    lines: tuple[Line, ...]
+    # What it says that its side doesn't.
+    unfounded: tuple[str, ...]
+
+
+def basis_of(
+    sentence: str,
+    named: Sequence[Line],
+    own: Sequence[Line],
+    other: Sequence[Line],
+    *,
+    known_skills: frozenset[str] = frozenset(),
+) -> Basis:
+    """Look up a sentence on its own side. `known_skills` count even when no line has them."""
+    lines = list(dict.fromkeys(named))
+    unfounded: list[str] = []
+
+    def look_up(what: str, lines_with: list[Line]) -> None:
+        if not lines_with:
+            unfounded.append(what)
+        elif not set(lines_with) & set(lines):
+            # Models lose count of their lines. The right one is worth more than the number.
+            lines.append(lines_with[0])
+
+    left = _words(sentence).copy()
+    for found in find_skills(sentence):
+        words = _words(sentence[found.start : found.end]).keys()
+        # "Automated tests" is there when a line says "test strategy and automation".
+        lines_with = [
+            line
+            for line in own
+            if found.skill.slug in skills_in(str(line))
+            or (len(words) > 1 and words <= _words(str(line)).keys())
+        ]
+        if lines_with or found.skill.slug not in known_skills:
+            look_up(found.skill.name, lines_with)
+        for word in words:
+            left.pop(word, None)
+    for number in _NUMBER.findall(sentence):
+        look_up(number, [line for line in own if number in _NUMBER.findall(str(line))])
+    ours, theirs = _all_words(own), _all_words(other)
+    for stem, word in left.items():
+        if stem not in _PLAIN and _has(theirs, stem) and not _has(ours, stem):
+            unfounded.append(word)
+    return Basis(tuple(lines), tuple(dict.fromkeys(unfounded)))
+
+
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+@lru_cache(maxsize=4096)
+def skills_in(text: str) -> frozenset[str]:
+    """The skills a line shows, with what they bring along."""
+    found = {match.skill.slug for match in find_skills(text)} | {*title_skills(text)}
+    return frozenset(with_implied(found))
+
+
+# Words
+
+_ENDING = re.compile(r"(?:(?<=at)ions?|ings?|ments?|ies|ied|e[ds]|ers?|(?<!s)s|e|y)$")
+# "Production" says more than "product", however alike they look.
+_WHOLE = {"production"}
+_IRREGULAR = {
+    "led": "lead", "drove": "drive", "grew": "grow", "won": "win", "sold": "sell",
+    "taught": "teach", "oversaw": "oversee",
+}  # fmt: skip
+
+
+def _stem(word: str) -> str:
+    word = _IRREGULAR.get(word, word)
+    if word in _WHOLE:
+        return word
+    short = _ENDING.sub("", word)
+    return short if len(short) > 2 else word
+
+
+@lru_cache(maxsize=4096)
+def _words(text: str) -> dict[str, str]:
+    """The words of a text by their stems: {"operat": "operating"}."""
+    return {_stem(word): word for word in fold(text).split() if len(word) > 2 and word.isalpha()}
+
+
+def _all_words(lines: Iterable[Line]) -> set[str]:
+    stems = {stem for line in lines for stem in _words(str(line))}
+    if any(degrees_in(str(line)) for line in lines):
+        # "MSc" on a CV and "master's degree" in a sentence are the same thing.
+        stems |= _words("bachelor master degree university graduate studied").keys()
+    return stems
+
+
+def _has(stems: set[str], stem: str) -> bool:
+    """Whether a word is there, in any of its forms: "secure" for "security"."""
+    if stem in stems:
+        return True
+    if len(stem) < 5 or stem in _WHOLE:
+        return False
+    long = [other for other in stems if len(other) >= 5 and other not in _WHOLE]
+    return any(other.startswith(stem) or stem.startswith(other) for other in long)
+
+
+# These say nothing that could be made up. "Production", "scale", "lead" and "customers" aren't
+# here on purpose, and neither are words of praise.
+_PLAIN = _words(
+    """
+    the and that this these those with without from into onto for you your they their them has
+    have had was were are been being can could may might would should will not nor but also both
+    either each every all any some such same other another more most less least many much few
+    several one two three first last next new own once only just even still already now today
+    then than when where while which who whom whose what how why since until before after during
+    between within across along around about over under through per via like similar including
+    include includes together well very too here there out off its itself instead rather
+    want wants need needs ask asks look looks expect expects hope get gets give gives take takes
+    make makes made making put puts keep keeps know knows known use uses used using see show
+    shows say says mean means come comes bring brings help helps let set start started fit fits
+    match matches cover covers count counts name named hold holds turn turned
+    work works worked working build builds built building create created develop developed
+    developing write wrote written writing implement implemented add added apply applied solve
+    solved handle handled deliver delivered provide provided support supported improve improved
+    learn learned study studied understand run ran running join involve involves based part
+    experience experienced expertise background knowledge skill skills ability familiarity
+    understanding year years month months time day days week job jobs role roles task tasks
+    project projects person people someone company employer way ways thing things kind type area
+    field example case result problem process practice method level software system systems
+    application applications app apps service services feature features solution solutions tool
+    tools technology technologies technical code data engineer engineers engineering developer
+    developers program programming language languages profile line lines
+    """
+).keys()

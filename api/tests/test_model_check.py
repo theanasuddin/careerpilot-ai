@@ -8,7 +8,7 @@ import pytest
 import respx
 
 from careerpilot.core.config import Settings
-from careerpilot.documents.check import SAMPLE, check_models
+from careerpilot.llm.check import SAMPLE, ModelCheck, check_models
 from careerpilot.llm.router import EMBEDDERS, ROUTES
 from tests.cv_helpers import CLOUDFLARE, GROQ, entry, model_reply
 from tests.matching_helpers import EMBEDDINGS, vectors_reply
@@ -55,29 +55,85 @@ RIGHT: dict[str, Any] = {
 }
 
 
+def reason(**fields: Any) -> dict[str, Any]:
+    return {
+        "ad": [3],
+        "they": "They want strong Python and SQL.",
+        "profile": [4],
+        "you": "You built pipelines in Python that load 40 sources every night.",
+    } | fields
+
+
+FITS = [
+    reason(),
+    reason(they="They replace Excel reports.", ad=[10], profile=[5], you="You moved to Power BI."),
+]
+# The ad's words in a sentence about the person.
+BORROWED = reason(you="You run Python pipelines in production.")
+
+
+def answers(cv: dict[str, Any], explained: list[dict[str, Any]]) -> Any:
+    """A model that reads the CV one way and explains matches another."""
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        question = json.loads(request.content)["messages"][1]["content"]
+        words = {"fits": explained, "gaps": [], "lead_with": []}
+        return model_reply(words if question.startswith("AD") else cv)
+
+    return reply
+
+
+async def checks_of(settings: Settings) -> dict[tuple[str, str], ModelCheck]:
+    return {(check.model, check.used_for[0]): check for check in await check_models(settings)}
+
+
 @respx.mock
-async def test_each_model_is_asked_once_and_graded(settings: Settings) -> None:
-    groq = respx.post(GROQ).mock(return_value=model_reply(RIGHT))
+async def test_each_model_is_asked_and_graded(settings: Settings) -> None:
+    groq = respx.post(GROQ).mock(side_effect=answers(RIGHT, [*FITS, BORROWED]))
     wrong = RIGHT | {"full_name": "Aino", "experience": RIGHT["experience"][:1]}
-    cloudflare = respx.post(CLOUDFLARE).mock(return_value=model_reply(wrong))
+    cloudflare = respx.post(CLOUDFLARE).mock(side_effect=answers(wrong, []))
     respx.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
 
-    checks = {check.model: check for check in await check_models(settings)}
+    checks = await checks_of(settings)
 
     chat = {model.label for models in ROUTES.values() for model in models}
-    assert set(checks) == chat | {model.label for model in EMBEDDERS}
-    vectors = checks["embeddinggemma-2 on Cloudflare"]
-    assert (vectors.status, vectors.mistakes, vectors.used_for) == ("ok", [], ["scores"])
-    assert (groq.call_count, cloudflare.call_count) == (3, 2)
-    best = checks["gpt-oss-120b on Groq"]
+    assert {model for model, _ in checks} == chat | EMBEDDER_NAMES
+    # One CV for each of the five models, and two matches for those that explain them.
+    assert (groq.call_count, cloudflare.call_count) == (3 + 2 * 2, 2 + 2)
+    vectors = checks["embeddinggemma-2 on Cloudflare", "scores"]
+    assert (vectors.status, vectors.mistakes) == ("ok", [])
+    best = checks["gpt-oss-120b on Groq", "read_cv"]
     assert (best.status, best.mistakes) == ("ok", [])
-    assert best.used_for == ["read_cv", "explain_match"]
     assert best.input_tokens > 0
-    gemma = checks["gemma-4-26b-a4b-it on Cloudflare"]
+    gemma = checks["gemma-4-26b-a4b-it on Cloudflare", "english_ad"]
     assert gemma.mistakes == ["name", "jobs", "job dates", "bullets"]
-    sent = json.loads(groq.calls.last.request.content)["messages"][1]["content"]
-    assert sent.startswith(f"1| {SAMPLE[0]}")
-    assert "aino@example.com" not in sent
+    sent = [json.loads(call.request.content)["messages"][1]["content"] for call in groq.calls]
+    cvs = [question for question in sent if not question.startswith("AD")]
+    assert cvs[0].startswith(f"1| {SAMPLE[0]}")
+    assert not any("aino@example.com" in question for question in sent)
+
+
+@respx.mock
+async def test_words_that_do_not_hold_up_are_counted(settings: Settings) -> None:
+    respx.post(GROQ).mock(side_effect=answers(RIGHT, [*FITS, BORROWED]))
+    respx.post(CLOUDFLARE).mock(side_effect=answers(RIGHT, []))
+    respx.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
+
+    checks = await checks_of(settings)
+
+    found = checks["gpt-oss-120b on Groq", "explain_match"]
+    # The first match is the data engineer's, so both reasons hold up there and none do in the
+    # second one.
+    assert found.status == "ok"
+    assert found.mistakes[0] == "fit, not on the profile: production"
+    assert found.mistakes[-1] == "too few reasons"
+    assert found.said[0] == (
+        "fit: They want strong Python and SQL. "
+        "You built pipelines in Python that load 40 sources every night."
+    )
+    assert any(line.startswith("dropped fit: They want") for line in found.said)
+    silent = checks["gpt-oss-120b on Cloudflare", "explain_match"]
+    assert (silent.said, silent.mistakes) == ([], ["too few reasons"] * 2)
 
 
 @respx.mock
@@ -88,18 +144,23 @@ async def test_failures_say_why(settings: Settings) -> None:
     embeddings = respx.post(url__startswith=EMBEDDINGS)
     embeddings.side_effect = [httpx.Response(200, json=same), httpx.Response(403, json={})] * 2
 
-    checks = {check.model: check for check in await check_models(settings)}
+    checks = await checks_of(settings)
 
-    gone = checks["gpt-oss-20b on Groq"]
+    gone = checks["gpt-oss-20b on Groq", "english_ad"]
     assert (gone.status, gone.error) == ("refused", "404: model_not_found Gone.")
-    assert checks["gpt-oss-120b on Cloudflare"].status == "bad_answer"
+    assert checks["gpt-oss-120b on Groq", "explain_match"].status == "refused"
+    for use in ("read_cv", "explain_match"):
+        assert checks["gpt-oss-120b on Cloudflare", use].status == "bad_answer"
     # One can't tell a cook from a data engineer, and the other one doesn't take our key.
-    vectors = [checks[model.label] for model in EMBEDDERS]
+    vectors = [check for (model, _), check in checks.items() if model in EMBEDDER_NAMES]
     assert sorted(check.status for check in vectors) == ["ok", "refused"]
     assert ["closest job"] in [check.mistakes for check in vectors]
-    without_keys = settings.model_copy(update={"groq_api_key": None})
-    checks = {check.model: check for check in await check_models(without_keys)}
-    assert checks["gpt-oss-20b on Groq"].status == "not set up"
+    checks = await checks_of(settings.model_copy(update={"groq_api_key": None}))
+    assert checks["gpt-oss-20b on Groq", "english_ad"].status == "not set up"
+    assert checks["gpt-oss-120b on Groq", "explain_match"].status == "not set up"
+
+
+EMBEDDER_NAMES = {model.label for model in EMBEDDERS}
 
 
 @pytest.mark.db

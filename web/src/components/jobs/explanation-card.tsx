@@ -36,9 +36,12 @@ function Sources({ from, lines }: { from: string; lines: SourceLine[] }) {
 
 function PointItem({ point }: { point: Point }) {
   const count = point.ad.length + point.profile.length;
+  // What's missing starts with what they want. Everything else is about the person first.
+  const [first, second] = point.kind === "gap" ? [point.they, point.you] : [point.you, point.they];
   return (
     <li className="space-y-1">
-      <p className="text-sm leading-relaxed text-fg">{point.text}</p>
+      <p className="text-sm leading-relaxed text-fg">{first}</p>
+      {second ? <p className="text-sm leading-relaxed text-fg-muted">{second}</p> : null}
       <details className="group">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-fg-muted transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
           <ChevronRight className="size-3 transition-transform group-open:rotate-90" aria-hidden="true" />
@@ -97,9 +100,9 @@ export function ExplanationCard({ job }: { job: Job }) {
           return (
             <section key={kind} className="space-y-2.5">
               <h3 className="text-sm font-semibold text-fg">{title}</h3>
-              <ul className="max-w-prose space-y-3">
+              <ul className="max-w-prose space-y-4">
                 {points.map((point) => (
-                  <PointItem key={point.text} point={point} />
+                  <PointItem key={point.they + point.you} point={point} />
                 ))}
               </ul>
             </section>
@@ -107,8 +110,9 @@ export function ExplanationCard({ job }: { job: Job }) {
         })}
       </div>
       <p className="mt-6 text-xs leading-relaxed text-fg-muted">
-        Written by {explanation.made_by} {postedPhrase(explanation.made_at)}. CareerPilot left out points
-        that name a skill or a number their lines don&apos;t have, but read them with care all the same.
+        Written by {explanation.made_by} {postedPhrase(explanation.made_at)}. CareerPilot checks every
+        sentence against its lines and leaves out what they don&apos;t say, but read them with care all
+        the same.
       </p>
     </Card>
   );

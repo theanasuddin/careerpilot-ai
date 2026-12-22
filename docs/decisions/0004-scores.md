@@ -34,11 +34,23 @@ Meaning is compared with vectors from an embedding model, EmbeddingGemma 2 on Cl
 decides 6 of the 100 points. It recognises related work that shares no skill names, but it
 can't say why two texts are close, so it doesn't get more than that.
 
+Skills bring others along: someone who knows PostgreSQL knows relational databases, and
+someone who writes REST APIs designs them. A related skill counts for part of the points, and
+that can go one way only. C++ is most of the way to object-oriented programming, but
+object-oriented programming says nothing about C++.
+
 A language model never sees or sets a score. When someone asks, one writes down why a job
 fits, what's missing and what to put first in an application. It gets the ad and the profile,
-without name and contact details, as numbered lines and has to name the lines behind each
-point. The API looks those lines up, shows them with the point, and drops any point that
-mentions a skill or a number its lines don't have.
+without name and contact details, as numbered lines. Each point has two sentences, one about
+what the employer wants and one about what the person has done, and names the lines behind
+both. The API shows those lines with the point.
+
+Models like to describe people in the words of the ad: asked about an ad that wants
+"production systems", one turned a hobby project into a production system. So the API holds
+each sentence to its own side (`llm/grounding.py`). The skills and numbers in it have to be
+there, and a word that only the other side uses makes the sentence fail. A point with a
+sentence that fails is left out. When fewer than two reasons are left, the next model on the
+list tries too, and the better answer counts.
 
 To check the scores, someone rates 40 jobs without seeing them: the ten best by score, the
 best few by each other way of ranking, and random picks from the rest. The report compares
@@ -52,6 +64,8 @@ the score with its variants and with a plain keyword search.
   is in the wrong country or needs fluent Finnish, and a vector can't say what's missing.
 - Learning the weights from feedback: there are too few people and too few ratings. The
   ratings can still show which weights to change by hand.
+- Having a second model check the first: it costs another request each time, and it can make
+  the same mistake.
 
 ## Consequences
 
@@ -61,6 +75,10 @@ Settings shows at once. The same job and profile always get the same score.
 The arithmetic knows only what the rules found. A requirement they miss doesn't count, and a
 skill that isn't in the catalog can't match. The job page shows every line next to what on
 the profile answers it, so a mistake is easy to spot.
+
+The check on sentences compares words, not meaning. Now and then it leaves out a point that
+was true, and a sentence made only of plain words can still say too much. That's why every
+point can be opened to see its lines.
 
 Raise `SCORER_VERSION` when the arithmetic changes. Every score is then made again the next
 time someone opens the app or the scheduler runs.

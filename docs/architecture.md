@@ -105,7 +105,8 @@ sections by its headings, sort the lines into must-haves and nice-to-haves, find
 from a catalog of 467, and work out which languages, years of experience and permits the
 employer wants. Each finding keeps the line it came from. The result lives in
 `job_requirements`, and `READER_VERSION` marks which rules read an ad: raising it makes the
-scheduler read them all again.
+scheduler read them all again. `NORMALIZER_VERSION` in `jobs/ingest.py` does the same for how
+titles, places and ad texts are cleaned, the next time each board is read.
 
 An ad that isn't in English also gets an English title and summary from a model, which
 translates the requirement lines one by one. A line it leaves out stays in the ad's own
@@ -172,7 +173,8 @@ requirement lines and finds what answers each one: a point in the CV that names 
 years added up from dated jobs, a degree or a language level. `matching/words.py` puts the
 parts and limits into sentences. `matching/explain.py` asks a model to put the match in words,
 only when someone presses the button, and keeps the answer until the ad or the profile
-changes.
+changes. `llm/grounding.py` checks what the model wrote about the person against the profile
+and what it wrote about the job against the ad, and points that say more are left out.
 
 People can call a job a good match or turn it down, which takes it off their lists. They can
 also rate a sample of 40 jobs without seeing the scores. `matching/rating.py` picks the sample

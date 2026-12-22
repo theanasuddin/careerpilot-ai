@@ -313,9 +313,11 @@ async def test_a_model_explains_a_match_once(
     def reply(request: httpx.Request) -> httpx.Response:
         python = numbered(request, "Must have: Python")
         built = numbered(request, "Built pipelines in Python and Spark")
-        good = {"text": "You already build Python pipelines", "ad": [python], "profile": [built]}
-        made_up = {"text": "You know Kafka", "ad": [python], "profile": [built]}
-        return groq_says({"fits": [good, made_up], "gaps": [], "lead_with": [good]})
+        basis = {"ad": [python], "they": "They want Python", "profile": [built]}
+        good = basis | {"you": "You built pipelines in Python and Spark"}
+        other = basis | {"you": "You built Spark pipelines"}
+        made_up = basis | {"you": "You know Kafka"}
+        return groq_says({"fits": [good, made_up, other], "gaps": [], "lead_with": [good]})
 
     groq = respx.post(GROQ).mock(side_effect=reply)
     path = f"/jobs/{jobs['Data Engineer']}"
@@ -325,10 +327,12 @@ async def test_a_model_explains_a_match_once(
     body = said.json()
     assert body["made_by"] == "gpt-oss-120b on Groq"
     # The point about Kafka rests on lines that don't mention it.
-    assert [(point["kind"], point["text"]) for point in body["points"]] == [
-        ("fit", "You already build Python pipelines."),
-        ("lead", "You already build Python pipelines."),
+    assert [(point["kind"], point["you"]) for point in body["points"]] == [
+        ("fit", "You built pipelines in Python and Spark."),
+        ("fit", "You built Spark pipelines."),
+        ("lead", "You built pipelines in Python and Spark."),
     ]
+    assert body["points"][0]["they"] == "They want Python."
     assert body["points"][0]["ad"] == [{"text": "Python", "where": "Must have"}]
     # The page has it from now on, and asking again doesn't ask the model again.
     assert (await get(client, headers, path))["explanation"] == body
@@ -344,20 +348,50 @@ async def test_a_model_explains_a_match_once(
 async def test_answers_that_do_not_hold_up_are_not_kept(
     app: FastAPI, client: httpx.AsyncClient, headers: dict[str, str], jobs: dict[str, int]
 ) -> None:
-    respx.post(GROQ).mock(
-        return_value=groq_says(
-            {
-                "fits": [{"text": "You know Kafka", "ad": [1], "profile": [1]}],
-                "gaps": [],
-                "lead_with": [],
-            }
-        )
-    )
+    made_up = {"ad": [1], "they": "They hire.", "profile": [1], "you": "You know Kafka."}
+    wrong = groq_says({"fits": [made_up], "gaps": [], "lead_with": []})
+    groq = respx.post(GROQ).mock(return_value=wrong)
+    cloudflare = respx.post(CLOUDFLARE_CHAT).mock(return_value=wrong)
     said = await client.post(f"/jobs/{jobs['Data Engineer']}/explanation", headers=headers)
 
     assert (said.status_code, said.json()["error"]["code"]) == (502, "nothing_held_up")
+    # A second model got a chance, and then we stop.
+    assert (groq.call_count, cloudflare.call_count) == (2, 0)
     async with app.state.sessionmaker() as session:
         assert await session.scalar(select(func.count()).select_from(MatchExplanation)) == 0
+
+
+@respx.mock
+async def test_a_second_model_steps_in_when_little_holds_up(
+    client: httpx.AsyncClient, headers: dict[str, str], jobs: dict[str, int]
+) -> None:
+    def fits(*sentences: str) -> httpx.Response:
+        basis = {"ad": [1], "they": "They have an opening.", "profile": [2]}
+        points = [basis | {"you": sentence} for sentence in sentences]
+        return groq_says({"fits": points, "gaps": [], "lead_with": []})
+
+    groq = respx.post(GROQ)
+    groq.side_effect = [
+        fits("You built Spark pipelines.", "You know Kafka."),
+        fits("You built pipelines in Python.", "You built pipelines in Spark."),
+    ]
+    said = await client.post(f"/jobs/{jobs['Data Engineer']}/explanation", headers=headers)
+
+    body = said.json()
+    assert said.status_code == 200, body
+    assert body["made_by"] == "qwen3.8-27b on Groq"
+    assert [point["you"] for point in body["points"]] == [
+        "You built pipelines in Python.",
+        "You built pipelines in Spark.",
+    ]
+
+    # When the second one is busy, what the first one said is better than nothing.
+    groq.side_effect = [fits("You built Spark pipelines.", "You know Kafka."), httpx.Response(503)]
+    respx.post(CLOUDFLARE_CHAT).mock(return_value=httpx.Response(503))
+    said = await client.post(f"/jobs/{jobs['Backend Developer']}/explanation", headers=headers)
+    assert said.status_code == 200, said.text
+    assert said.json()["made_by"] == "gpt-oss-120b on Groq"
+    assert len(said.json()["points"]) == 1
 
 
 @respx.mock
@@ -379,8 +413,9 @@ async def test_busy_models_do_not_use_up_the_day(
 async def test_explanations_have_a_daily_limit(
     client: httpx.AsyncClient, headers: dict[str, str], jobs: dict[str, int]
 ) -> None:
-    nothing = {"fits": [], "gaps": [], "lead_with": []}
-    respx.post(GROQ).mock(return_value=groq_says(nothing))
+    nothing = groq_says({"fits": [], "gaps": [], "lead_with": []})
+    respx.post(GROQ).mock(return_value=nothing)
+    respx.post(CLOUDFLARE_CHAT).mock(return_value=nothing)
     path = f"/jobs/{jobs['Data Engineer']}/explanation"
     codes = [
         (await client.post(path, headers=headers)).status_code

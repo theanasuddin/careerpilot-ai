@@ -4935,9 +4935,13 @@
             ],
             "title": "Kind"
           },
-          "text": {
+          "they": {
             "type": "string",
-            "title": "Text"
+            "title": "They"
+          },
+          "you": {
+            "type": "string",
+            "title": "You"
           },
           "ad": {
             "items": {
@@ -4957,7 +4961,8 @@
         "type": "object",
         "required": [
           "kind",
-          "text",
+          "they",
+          "you",
           "ad",
           "profile"
         ],

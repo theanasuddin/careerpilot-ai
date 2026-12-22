@@ -148,8 +148,9 @@ select policyname, cmd from pg_policies where schemaname = 'storage' and tablena
 You should see one bucket with `public` set to `false`, and three policies for `cvs`: read,
 add and delete.
 
-To see whether every model answers, ask the API to try them on a made-up CV, the two
-embedding models included. The database sends the secret, so you don't have to look it up:
+To see whether every model answers, ask the API to try them all on made-up examples. The chat
+models read a CV, those that explain matches also explain two, and the embedding models look
+for the closest job. The database sends the secret, so you don't have to look it up:
 
 ```sql
 select net.http_post(
@@ -162,14 +163,16 @@ select net.http_post(
 ```
 
 Wait a minute, then read the answer. Each model should have the status `ok` and few or no
-mistakes:
+mistakes. A sentence that was dropped counts as a mistake, and `said` has everything a model
+wrote about the matches:
 
 ```sql
-select r.status_code, c->>'model' as model, c->>'status' as status, c->>'seconds' as seconds,
-       c->>'mistakes' as mistakes, c->>'error' as error
+select c->>'model' as model, c->>'used_for' as used_for, c->>'status' as status,
+       c->>'seconds' as seconds, c->>'mistakes' as mistakes, c->>'error' as error,
+       c->>'said' as said
 from net._http_response r, jsonb_array_elements(r.content::jsonb) c
 where r.content like '[%'
-order by r.created desc limit 7;
+order by r.created desc limit 10;
 ```
 
 How the models are doing day to day:

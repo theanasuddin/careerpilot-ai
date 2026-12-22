@@ -468,8 +468,11 @@ class SourceLineOut(BaseModel):
 
 class PointOut(BaseModel):
     kind: Literal["fit", "gap", "lead"]
-    text: str
-    # The lines it rests on, copied from the ad and the profile.
+    # What the employer wants, and what the person has for it. Empty in a gap when the profile
+    # has nothing close.
+    they: str
+    you: str
+    # The lines each half rests on, copied from the ad and the profile.
     ad: list[SourceLineOut]
     profile: list[SourceLineOut]
 

@@ -13,7 +13,7 @@ from sqlalchemy import select
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db.models import InternalSetting
-from careerpilot.documents.check import check_models
+from careerpilot.llm.check import check_models
 from careerpilot.tasks.tick import run_tick
 
 

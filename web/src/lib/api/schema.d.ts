@@ -1290,8 +1290,10 @@ export interface components {
              * @enum {string}
              */
             kind: "fit" | "gap" | "lead";
-            /** Text */
-            text: string;
+            /** They */
+            they: string;
+            /** You */
+            you: string;
             /** Ad */
             ad: components["schemas"]["SourceLineOut"][];
             /** Profile */
