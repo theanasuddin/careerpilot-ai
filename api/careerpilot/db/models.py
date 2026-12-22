@@ -82,6 +82,8 @@ class Profile(Base):
     city: Mapped[str | None] = mapped_column(Text)
     country: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
+    # Only for letters and CVs. No model ever sees it.
+    phone: Mapped[str | None] = mapped_column(Text)
     links: Mapped[list[str]] = _text_list()
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
@@ -717,6 +719,66 @@ class ApplicationEvent(Base):
     by_agent: Mapped[bool] = _no()
     at: Mapped[datetime] = _created_at()
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+TEXT_KINDS = ("letter", "answer")
+TEXT_STATUSES = ("writing", "draft", "approved", "failed")
+
+
+class ApplicationText(Base):
+    """A cover letter, or an answer to a question in an application form."""
+
+    __tablename__ = "application_texts"
+    __table_args__ = (
+        CheckConstraint(_in_list("kind", TEXT_KINDS), name="kind_known"),
+        CheckConstraint(_in_list("status", TEXT_STATUSES), name="status_known"),
+        CheckConstraint("(kind = 'answer') = (question is not null)", name="answers_a_question"),
+        Index("ix_application_texts_application_id", "application_id", "created_at"),
+        Index(
+            "uq_application_texts_letter",
+            "application_id",
+            unique=True,
+            postgresql_where=text("kind = 'letter'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.applications.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the form asks, and how long an answer it takes.
+    question: Mapped[str | None] = mapped_column(Text)
+    max_chars: Mapped[int | None] = mapped_column(Integer)
+    # What the person said about this job, for the text to build on.
+    own_words: Mapped[str | None] = mapped_column(Text)
+    short: Mapped[bool] = _no()
+    status: Mapped[str] = mapped_column(Text, server_default=text("'writing'"), nullable=False)
+    # As it goes out, with the greeting and the name.
+    body: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    # Sentences the person stands behind although a check found something in them.
+    vouched: Mapped[list[str]] = _text_list()
+    kept: Mapped[list[str]] = _text_list()
+    # The lines a model wrote each sentence from: {sentence: {"ad": [...], "profile": [...]}}
+    rests_on: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb"), nullable=False
+    )
+    # How it was written, from careerpilot.letters.write.Step.
+    steps: Mapped[list[dict[str, Any]]] = _json_list()
+    # The version before this one, with the same names as the columns above.
+    previous: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # "gpt-oss-120b on Groq", or null when the person wrote it.
+    made_by: Mapped[str | None] = mapped_column(Text)
+    # Why there's nothing new: "models_busy", "models_missing" or "broke_off".
+    problem: Mapped[str | None] = mapped_column(Text)
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
 
 
 class Task(Base):

@@ -10,7 +10,6 @@ from fastapi.sse import EventSourceResponse
 from sqlalchemy import select
 
 from careerpilot.agent import runs
-from careerpilot.agent.runs import LiveRun
 from careerpilot.api.agent_views import chat_refs, runs_out, suggestions
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
@@ -24,6 +23,7 @@ from careerpilot.api.schemas import (
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
+from careerpilot.core.live import Live
 from careerpilot.db import repositories
 from careerpilot.db.models import AgentRun
 from careerpilot.db.usage import DAILY_LIMITS, left_today
@@ -117,12 +117,12 @@ async def delete_chat(chat_id: uuid.UUID, user: CurrentUserDep, session: Session
 
 async def _started(
     body: GoalIn, user: CurrentUserDep, session: SessionDep, request: Request
-) -> AsyncIterator[LiveRun]:
+) -> AsyncIterator[Live]:
     await repositories.get_or_create_profile(session, user.id, user.email)
     with _in_plain_words():
         run_id = await runs.begin(session, user.id, body.goal, body.chat_id)
     state = request.app.state
-    async with LiveRun(state.sessionmaker, state.settings, run_id) as live:
+    async with runs.live_run(state.sessionmaker, state.settings, run_id) as live:
         yield live
 
 
@@ -136,7 +136,7 @@ async def _started(
     },
 )
 async def start_run(
-    live: Annotated[LiveRun, Depends(_started)], user: CurrentUserDep, request: Request
+    live: Annotated[Live, Depends(_started)], user: CurrentUserDep, request: Request
 ) -> AsyncIterator[RunOut]:
     """Give the agent a goal. The answer is a stream: the whole run again after every change.
 
@@ -148,7 +148,7 @@ async def start_run(
 
 async def _resumed(
     run_id: uuid.UUID, body: ReplyIn, user: CurrentUserDep, session: SessionDep, request: Request
-) -> AsyncIterator[LiveRun | None]:
+) -> AsyncIterator[Live | None]:
     with _in_plain_words():
         ready = await runs.reply(
             session, user.id, run_id, body.step,
@@ -158,7 +158,7 @@ async def _resumed(
         yield None
         return
     state = request.app.state
-    async with LiveRun(state.sessionmaker, state.settings, run_id) as live:
+    async with runs.live_run(state.sessionmaker, state.settings, run_id) as live:
         yield live
 
 
@@ -169,7 +169,7 @@ async def _resumed(
 )
 async def reply_to_run(
     run_id: uuid.UUID,
-    live: Annotated[LiveRun | None, Depends(_resumed)],
+    live: Annotated[Live | None, Depends(_resumed)],
     user: CurrentUserDep,
     request: Request,
 ) -> AsyncIterator[RunOut]:
@@ -194,7 +194,7 @@ async def stop_run(run_id: uuid.UUID, user: CurrentUserDep, session: SessionDep)
     return state
 
 
-async def _states(request: Request, user_id: uuid.UUID, live: LiveRun) -> AsyncIterator[RunOut]:
+async def _states(request: Request, user_id: uuid.UUID, live: Live) -> AsyncIterator[RunOut]:
     async for _ in live.changes():
         if state := await _state_of(request, user_id, live.id):
             yield state

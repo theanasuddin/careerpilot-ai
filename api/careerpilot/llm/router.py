@@ -41,12 +41,14 @@ from careerpilot.llm.schema import read_answer, strict_schema
 
 log = logging.getLogger(__name__)
 
-Purpose = Literal["read_cv", "english_ad", "explain_match", "run_agent", "check_goal"]
+Purpose = Literal[
+    "read_cv", "english_ad", "explain_match", "run_agent", "check_goal", "write_text", "fix_text"
+]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
 ROUTES: dict[Purpose, tuple[Model, ...]] = {
-    # The best reader first. Cloudflare takes long CVs that don't fit Groq's minute.
-    "read_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # Cloudflare takes the long CVs that don't fit Groq's minute.
+    "read_cv": (GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
     # Ads are public and there are more of them, so they leave Groq's best model alone.
     "english_ad": (CLOUDFLARE_GEMMA, GROQ_GPT_OSS_20B),
     # Someone is waiting for these, and Groq answers in a few seconds.
@@ -55,6 +57,10 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "run_agent": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
+    # A letter or an answer to a form, then the sentences that failed a check. The second
+    # question comes seconds after the first, so it begins with another model.
+    "write_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    "fix_text": (GROQ_QWEN, GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
 # here. The first one is used for the scores, because it did better on the first 40 ratings.
@@ -96,6 +102,7 @@ async def ask[T: BaseModel](
     min_output: int,
     user_id: uuid.UUID | None = None,
     models: tuple[Model, ...] | None = None,
+    temperature: float = 0,
 ) -> Answer[T]:
     """Ask the models for this purpose in turn until one gives a valid answer.
 
@@ -117,11 +124,11 @@ async def ask[T: BaseModel](
             if until := resting.get((model.provider, model.name)):
                 comes_back.append(until)
                 continue
-            room = max_output
+            room = min(max_output, model.answer_limit or max_output)
             if model.request_limit is not None:
-                room = min(max_output, model.request_limit - prompt_tokens)
-                if room < min_output:
-                    continue
+                room = min(room, model.request_limit - prompt_tokens)
+            if room < min_output:
+                continue
             started = time.monotonic()
             reply: Reply | None = None
             failure: ModelError | None = None
@@ -129,7 +136,7 @@ async def ask[T: BaseModel](
             try:
                 reply = await complete(
                     client, settings, model, system=system, user=user, schema=schema,
-                    max_output=room,
+                    max_output=room, temperature=temperature,
                 )  # fmt: skip
                 value = read_answer(reply.text, answer)
             except ModelError as exc:

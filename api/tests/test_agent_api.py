@@ -349,7 +349,7 @@ async def test_closing_the_page_does_not_stop_it(
     script(calls("search_jobs", "c1", **SEARCH), says("None of them fit."))
     async with app.state.sessionmaker() as session:
         run_id = await runs.begin(session, user_id, GOAL)
-    async with runs.LiveRun(app.state.sessionmaker, app.state.settings, run_id) as live:
+    async with runs.live_run(app.state.sessionmaker, app.state.settings, run_id) as live:
         async for _ in live.changes():
             break
     async with app.state.sessionmaker() as session:

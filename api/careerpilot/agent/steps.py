@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from careerpilot.agent.plain import has_link, tidy_line
+from careerpilot.llm.plain import has_link, tidy_line
 
 # "approved" lasts only until the tool gets to work.
 StepStatus = Literal["working", "waiting", "approved", "done", "declined", "failed"]

@@ -8,7 +8,6 @@ lines do is left out. The lines are shown with the point.
 
 import hashlib
 import json
-import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -23,6 +22,7 @@ from careerpilot.core.config import Settings
 from careerpilot.db.models import Job, JobRequirements, MatchExplanation
 from careerpilot.documents.redact import redact
 from careerpilot.llm.grounding import Line, basis_of
+from careerpilot.llm.plain import tidy_sentence
 from careerpilot.llm.router import ROUTES, NoModelAvailable, ask
 from careerpilot.matching.evidence import Evidence, Met, level_name, years_label
 from careerpilot.matching.person import Person
@@ -36,7 +36,7 @@ MAX_LINE = 300
 MAX_AD, MAX_PROFILE = 6_000, 6_000
 MAX_HALF = 220
 SKILLS_IN_A_LINE = 12
-MAX_OUTPUT, MIN_OUTPUT = 2_000, 1_200
+MAX_OUTPUT, MIN_OUTPUT = 2_000, 1_000
 # With fewer reasons than this, one more model gets a try.
 ENOUGH_FITS = 2
 MAX_TRIES = 2
@@ -48,8 +48,6 @@ _HOW_WELL = {
     "advanced", "deep", "demonstrated", "excellent", "extensive", "good", "great", "hands",
     "practical", "proficiency", "proficient", "proven", "relevant", "solid", "strong", "thorough",
 }  # fmt: skip
-# "(ad 3)" or "[lines 3, 4]", which some models add to a sentence.
-_CITED = re.compile(r"\s*[(\[](?:(?:ad|profile|lines?|and|[,;&]|\d{1,2})\s*)+[)\]]", re.IGNORECASE)
 
 
 class Point(BaseModel):
@@ -141,12 +139,12 @@ class NothingToSay(Exception):
 def read_sources(job: Job, found: JobRequirements, person: Person, parts: ProfileParts) -> Sources:
     evidence = Evidence(person, parts)
     met: dict[str, Met | None] = {
-        _in_english(line, found): evidence.answer(line).met for line in [*found.must, *found.nice]
+        in_english(line, found): evidence.answer(line).met for line in [*found.must, *found.nice]
     }
-    ad = _fit(_ad_lines(job, found), MAX_AD)
+    ad = that_fit(_ad_lines(job, found), MAX_AD)
     return Sources(
         ad=ad,
-        profile=_fit(profile_lines(person, parts), MAX_PROFILE),
+        profile=that_fit(profile_lines(person, parts), MAX_PROFILE),
         met=tuple(met.get(line.text) for line in ad),
     )
 
@@ -156,7 +154,7 @@ def _ad_lines(job: Job, found: JobRequirements) -> Iterable[Line]:
     yield Line(f"{job.title} at {job.company_name}{where}")
     for name, lines in (("Must have", found.must), ("A plus", found.nice)):
         for line in lines:
-            yield Line(_in_english(line, found), name)
+            yield Line(in_english(line, found), name)
     for text in duties_of(job, 12):
         yield Line(text, "The work")
 
@@ -171,10 +169,10 @@ def duties_of(job: Job, most: int) -> list[str]:
     ]
 
 
-def _in_english(line: Mapping[str, Any], found: JobRequirements) -> str:
+def in_english(line: Mapping[str, Any], found: JobRequirements) -> str:
     """A requirement line in English when we have it, on one line and not too long."""
     text: str = line["text"]
-    return _short((found.english or {}).get("lines", {}).get(text, text))
+    return shortened((found.english or {}).get("lines", {}).get(text, text))
 
 
 def profile_lines(person: Person, parts: ProfileParts) -> Iterable[Line]:
@@ -204,11 +202,11 @@ def profile_lines(person: Person, parts: ProfileParts) -> Iterable[Line]:
         yield Line(f"{years_label(person.years)} of related work in all", "Experience")
 
 
-def _fit(lines: Iterable[Line], room: int) -> tuple[Line, ...]:
+def that_fit(lines: Iterable[Line], room: int) -> tuple[Line, ...]:
     """As many lines as there's room for, each cut to a readable length."""
     kept: list[Line] = []
     for line in lines:
-        line = Line(_short(line.text), line.where)
+        line = Line(shortened(line.text), line.where)
         room -= len(str(line)) + 5
         if room < 0:
             break
@@ -217,7 +215,7 @@ def _fit(lines: Iterable[Line], room: int) -> tuple[Line, ...]:
     return tuple(kept)
 
 
-def _short(text: str) -> str:
+def shortened(text: str) -> str:
     text = " ".join(text.split())
     if len(text) <= MAX_LINE:
         return text
@@ -314,7 +312,7 @@ def _checked(
     kind: Kind, point: Point, sources: Sources, skills: frozenset[str]
 ) -> dict[str, Any] | str:
     """The point as it's stored, or what's wrong with it."""
-    they, you = _tidy(point.they), _tidy(point.you)
+    they, you = tidy_sentence(point.they), tidy_sentence(point.you)
     if not they or (not you and kind != "gap"):
         return "half of it is missing"
     if max(len(they), len(you)) > MAX_HALF:
@@ -358,17 +356,6 @@ def _as_stored(line: Line) -> dict[str, str | None]:
 def _named(numbers: Sequence[int], lines: Sequence[Line]) -> list[Line]:
     known = dict.fromkeys(number for number in numbers if 1 <= number <= len(lines))
     return [lines[number - 1] for number in known][:3]
-
-
-def _tidy(text: str) -> str:
-    text = " ".join(_CITED.sub("", text).split())
-    # Models like dashes. People who write to a friend use commas.
-    text = text.replace("\u2011", "-")
-    for dash in (" \u2014 ", "\u2014", " \u2013 ", " - "):
-        text = text.replace(dash, ", ")
-    if text and text[-1] not in ".!?":
-        text += "."
-    return text[:1].upper() + text[1:]
 
 
 __all__ = [

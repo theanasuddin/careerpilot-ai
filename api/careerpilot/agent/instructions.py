@@ -7,7 +7,7 @@ remembers how a question begins doesn't count it again.
 from datetime import date
 
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.plain import tidy_line
+from careerpilot.llm.plain import tidy_line
 from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.matching.person import LEVELS, TOP_LEVEL
 from careerpilot.reading.language_names import LANGUAGE_NAMES

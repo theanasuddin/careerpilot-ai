@@ -12,9 +12,9 @@ from dataclasses import dataclass
 
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import read_jobs
-from careerpilot.agent.plain import has_link, without_marks
 from careerpilot.jobs.search import JobRow, Viewer
 from careerpilot.llm.grounding import Line, basis_of, skills_in
+from careerpilot.llm.plain import has_link, without_marks
 from careerpilot.matching.explain import read_sources
 from careerpilot.matching.service import ad_of
 from careerpilot.matching.words import explain_limit, explain_part

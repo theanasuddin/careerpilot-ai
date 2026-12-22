@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Application, ApplicationEvent, Preferences
+from careerpilot.db.models import Application, ApplicationEvent, ApplicationText, Preferences
 
 Stage = Literal["saved", "applied", "interview", "offer", "closed"]
 Outcome = Literal["accepted", "rejected", "no_answer", "withdrawn"]
@@ -102,7 +102,7 @@ async def move(
     if (stage, outcome) == (application.stage, application.outcome):
         return
     came_from = application.stage
-    corrected = await _write_down(session, application, stage, outcome, by_agent=by_agent)
+    corrected = await _write_down_move(session, application, stage, outcome, by_agent=by_agent)
     application.stage, application.outcome = stage, outcome
     if stage == "applied" and not (application.applied_on and (corrected or came_from != "saved")):
         application.applied_on = today
@@ -112,7 +112,7 @@ async def move(
     # has passed by the time they move on.
     if onwards and (came_from == "saved" or passed):
         application.next_step = application.next_on = None
-    await _see_if_started(session, application)
+    await see_if_started(session, application)
 
 
 async def plan(
@@ -120,19 +120,40 @@ async def plan(
 ) -> None:
     """Set what to do next. None when there's nothing to do for now."""
     application.next_step, application.next_on = step, on
-    await _see_if_started(session, application)
+    await see_if_started(session, application)
 
 
-async def _see_if_started(session: AsyncSession, application: Application) -> None:
+async def see_if_started(session: AsyncSession, application: Application) -> None:
     """Someone has started on an application once there's more in it than their bookmark. From
     then on it takes a question to get rid of it."""
     events = await session.scalar(
         select(func.count()).where(ApplicationEvent.application_id == application.id)
     )
-    application.started = application.next_step is not None or (events or 0) > 1
+    texts = await session.scalar(
+        select(func.count()).where(ApplicationText.application_id == application.id)
+    )
+    application.started = application.next_step is not None or (events or 0) > 1 or bool(texts)
 
 
-async def _write_down(
+async def write_down(
+    session: AsyncSession, application: Application, kind: str, text: str | None = None
+) -> None:
+    """Add to the history that a letter or an answer is ready. Doing it again soon after counts
+    as the same event."""
+    now = datetime.now(UTC)
+    await session.execute(
+        delete(ApplicationEvent).where(
+            ApplicationEvent.application_id == application.id,
+            ApplicationEvent.kind == kind,
+            ApplicationEvent.text.is_not_distinct_from(text),
+            ApplicationEvent.at > now - SLIP,
+        )
+    )
+    session.add(ApplicationEvent(application_id=application.id, kind=kind, text=text, at=now))
+    await see_if_started(session, application)
+
+
+async def _write_down_move(
     session: AsyncSession,
     application: Application,
     stage: Stage,
@@ -185,7 +206,7 @@ async def _write_down(
 
 async def add_note(session: AsyncSession, application: Application, text: str) -> None:
     session.add(ApplicationEvent(application_id=application.id, kind="note", text=text))
-    await _see_if_started(session, application)
+    await see_if_started(session, application)
 
 
 async def edit_note(
@@ -198,7 +219,7 @@ async def edit_note(
 
 async def delete_note(session: AsyncSession, application: Application, event_id: int) -> None:
     await session.delete(await _note(session, application, event_id))
-    await _see_if_started(session, application)
+    await see_if_started(session, application)
 
 
 async def _note(session: AsyncSession, application: Application, event_id: int) -> ApplicationEvent:

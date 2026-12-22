@@ -1,0 +1,294 @@
+"""What the two checks find in a letter, and what they leave alone."""
+
+import pytest
+
+from careerpilot.letters.claims import check_claims
+from careerpilot.letters.review import RestsOn, advice_on, review
+from careerpilot.letters.sides import parts_of
+from careerpilot.letters.style import habits_in, same_starts
+from careerpilot.letters.text import lines_of, names_of, sentences_of, words_in
+from careerpilot.llm.grounding import Line
+from tests.letter_helpers import AD, KUURA, PROFILE, grounds
+
+LETTER = """\
+Dear hiring team,
+
+At Kuura Retail I run forty Airflow pipelines every night, and they fill the reports that the \
+sales team reads in the morning. When a number looks wrong, a check I wrote in Python stops the \
+pipeline before anyone sees it.
+
+What drew me to Tulva is the line about agreeing with finance on what each number means. I \
+haven't used Kafka at work, but I'd like to learn it on your payment events.
+
+I live in Tampere and can start in March. The quality check is easy to show, and so are its tests.
+
+Kind regards,
+Mira Lind
+"""
+
+
+# Lines and sentences
+
+
+def test_a_letter_comes_apart_into_its_lines() -> None:
+    lines = lines_of(LETTER)
+    assert [line.kind for line in lines] == ["greeting", *["text"] * 3, *["closing"] * 2]
+    assert [len(line.sentences) for line in lines] == [1, 2, 2, 2, 1, 1]
+    assert [line.gap for line in lines] == [False, True, True, True, True, False]
+
+
+def test_a_text_without_greeting_or_closing_is_all_text() -> None:
+    lines = lines_of("Thank you for asking.\nI build data pipelines.")
+    assert [(line.kind, line.gap) for line in lines] == [("text", False), ("text", False)]
+    assert lines_of(" \n\n") == []
+
+
+@pytest.mark.parametrize(
+    ("line", "count"),
+    [
+        ("I used tools such as dbt, i.e. SQL with tests. It worked.", 2),
+        ("It took 1.5 s, e.g. for one order. Then 0.2 s.", 2),
+        ("Does it scale? Yes! It does.", 3),
+        ("I work with Node.js and .NET at J. Berg Oy. Every day.", 2),
+        ("No full stop here", 1),
+    ],
+)
+def test_sentences_end_where_they_should(line: str, count: int) -> None:
+    found = sentences_of(line)
+    assert len(found) == count and " ".join(found) == line
+
+
+def test_counting_words() -> None:
+    assert words_in("I've cut it from 900 ms to 200 ms, in C++ and Node.js.") == 13
+
+
+def test_what_a_letter_calls_a_company() -> None:
+    assert names_of("Tulva Payments Oy") == ["Tulva Payments Oy", "Tulva Payments", "Tulva"]
+    assert names_of("Acme, Inc.") == ["Acme, Inc.", "Acme"]
+    # Nobody would think of the company.
+    assert names_of("Nordic Solutions Oy") == ["Nordic Solutions Oy", "Nordic Solutions"]
+    assert names_of(" ") == []
+
+
+# Whose thought it is
+
+
+@pytest.mark.parametrize(
+    ("sentence", "parts"),
+    [
+        (
+            "At Kuura I ran forty reports on Airflow, which your data team uses too.",
+            "person: At Kuura I ran forty reports on Airflow / "
+            "employer: which your data team uses too.",
+        ),
+        (
+            "Your ad asks for Kafka, and I ran it for two years at Loimu.",
+            "employer: Your ad asks for Kafka / person: and I ran it for two years at Loimu.",
+        ),
+        (
+            "Because you work with banks, I'd expect the checks I wrote to matter.",
+            "employer: Because you work with banks / wish: I'd expect the checks / "
+            "person: I wrote to matter.",
+        ),
+        ("I'd like to do the same for you.", "wish: I'd like to do the same for you."),
+        (
+            "What I'd bring is five years of Python and a habit of writing tests.",
+            "person: What I'd bring is five years of Python and a habit of writing tests.",
+        ),
+        (
+            "I'm looking for a team where I can use Kafka.",
+            "wish: I'm looking for a team / wish: where I can use Kafka.",
+        ),
+        (
+            "Tulva runs card payments, so a wrong number there costs money.",
+            "employer: Tulva runs card payments, so a wrong number there costs money.",
+        ),
+        ("The checks stop a pipeline.", "nobody: The checks stop a pipeline."),
+    ],
+)
+def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
+    found = parts_of(sentence, "Tulva Payments Oy")
+    sides = ["wish" if part.wish else part.side or "nobody" for part in found]
+    said = [f"{side}: {part.text}" for side, part in zip(sides, found, strict=True)]
+    assert " / ".join(said) == parts
+
+
+# Claims
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "At Kuura I run forty Airflow pipelines every night, and they fill the sales reports.",
+        "When a number looks wrong, a check I wrote in Python stops the pipeline.",
+        "You want someone to own the data platform on AWS and agree with finance what it means.",
+        "At Loimu I built REST APIs in Kotlin, and an index took a search from 900 ms to 200 ms.",
+        "I haven't used Kafka or Terraform, but I'd like to learn them on your payment events.",
+        "I have five years of related work behind me, almost three of them at Kuura Retail.",
+        "My Finnish is at B1, and I use English every day.",
+        "Your pipelines run on dbt and Airflow, which I use too.",
+        "Tulva runs card payments in 16 countries, so a wrong number there costs someone money.",
+        "In my free time I made a map that shows where the buses of Tampere are.",
+        "I have a master's degree in computer science from Tampere University.",
+        "I can start in March and could come to Espoo any day.",
+    ],
+)
+def test_true_sentences_pass(sentence: str) -> None:
+    assert check_claims(sentence, grounds()).doubts == ()
+
+
+@pytest.mark.parametrize(
+    ("sentence", "doubt"),
+    [
+        ("I run streaming pipelines with Kafka.", "Your profile doesn't mention Apache Kafka"),
+        ("I've worked with payments for years.", "Your profile doesn't mention payments."),
+        ("I'd bring ten years of Python.", "Your profile has about 5 years of related work."),
+        ("I spent six years at Loimu.", "Your profile has about 3 years at Loimu."),
+        ("I cut the order search by 80%.", "Your profile doesn't mention 80."),
+        ("I run sixty nightly pipelines.", "Your profile doesn't mention sixty nightly pipelines."),
+        ("At Loimu I ran the pipelines in Airflow.", "under Kuura Retail, not under Loimu."),
+        ("I led a team of engineers.", "doesn't say you led or managed this (\u201cled\u201d)"),
+        ("I mentored developers at Kuura Retail.", "taught or mentored anyone like this"),
+        ("I built the reports from scratch.", "doesn't say this was yours alone"),
+        ("My pipelines made the reports twice as fast.", "doesn't show this result"),
+        ("The courier app I built serves thousands of people.", "doesn't give a number like this"),
+        ("My Python certificate is new.", "doesn't mention this (\u201ccertificate\u201d)."),
+        ("At Nokia I built dashboards.", "Neither the ad nor your profile mentions Nokia."),
+        ("I haven't used Airflow yet.", "Your profile says you know Apache Airflow."),
+        ("You use Kubernetes for all of it.", "The ad doesn't mention Kubernetes."),
+        ("Tulva serves 200 banks.", "The ad doesn't mention 200."),
+        ("My work is at https://example.com/mira.", "It has a link or an address in it."),
+        ("Rust would be a good start.", "Neither the ad nor your profile mentions Rust."),
+    ],
+)  # fmt: skip
+def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:
+    assert doubt in " ".join(check_claims(sentence, grounds()).doubts)
+
+
+def test_a_result_has_to_be_about_the_same_work() -> None:
+    assert not check_claims("I cut the order search to 200 ms.", grounds()).doubts
+    assert check_claims("I cut the time our reports take.", grounds()).doubts
+
+
+def test_what_you_say_about_a_job_counts_for_both_sides() -> None:
+    sentence = "I led a hackathon team that built a payment app on Stripe."
+    said = "At a hackathon I led the team that built a payment app on Stripe."
+    assert check_claims(sentence, grounds()).doubts
+    assert not check_claims(sentence, grounds(said)).doubts
+
+
+def test_a_sentence_without_a_side_belongs_to_the_one_before() -> None:
+    sentence = "That includes the payment events."
+    assert check_claims(sentence, grounds(), "person").doubts
+    assert not check_claims(sentence, grounds(), "employer").doubts
+    assert not check_claims(sentence, grounds()).doubts
+
+
+def test_a_letter_to_a_former_employer() -> None:
+    sentence = "At Kuura Retail I moved the reports from Excel to Power BI."
+    again = grounds()
+    assert not check_claims(
+        sentence, again.__class__(**{**vars(again), "company": "Kuura Retail"})
+    ).doubts
+
+
+# Style
+
+
+@pytest.mark.parametrize(
+    ("sentence", "what"),
+    [
+        ("I am writing to apply for the position.", "\u201cI am writing to\u201d"),
+        ("I'm very excited about data.", "\u201cI'm very excited\u201d"),
+        ("This is a great fit.", "\u201cgreat fit\u201d"),
+        ("I have extensive experience in Python.", "\u201cextensive experience\u201d"),
+        ("I excel at reports.", "\u201cexcel at\u201d"),
+        ("I like your innovative team.", "\u201cinnovative team\u201d"),
+        ("I'd make an immediate impact.", "\u201cimmediate impact\u201d"),
+        ("I look forward to discussing the role.", "\u201clook forward to discussing\u201d"),
+        ("I leveraged Airflow.", "\u201cleveraged\u201d"),
+        ("I run pipelines \u2014 every night.", "the dash"),
+        ("It works!", "the exclamation mark"),
+        ("It isn't just a report.", "\u201cisn't just\u201d"),
+        ("I moved the reports, ensuring they arrive.", "\u201censuring \u2026\u201d"),
+        ("I build scalable, reliable and fast apps.", "\u201cscalable, reliable and fast\u201d"),
+    ],
+)  # fmt: skip
+def test_habits_that_give_a_machine_away(sentence: str, what: str) -> None:
+    assert [habit.what for habit in habits_in(sentence)] == [what]
+
+
+def test_plain_sentences_are_left_alone() -> None:
+    ad = [line.text for line in AD]
+    for sentence in review(LETTER, grounds()).sentences:
+        assert habits_in(sentence.text, ad=ad) == []
+    assert habits_in("The numbers came from Excel at first.") == []
+    # A product may be called what a machine likes to say.
+    assert habits_in("At my last job I installed Robust on every server.") == []
+
+
+def test_one_finding_for_one_phrase() -> None:
+    [habit] = habits_in("That gave me robust experience.")
+    assert habit.what == "\u201crobust experience\u201d"
+
+
+def test_long_sentences() -> None:
+    [habit] = habits_in("I built " + "a report and " * 11 + "a map.")
+    assert habit.what is None and habit.say.startswith("37 words is long")
+
+
+def test_sentences_that_repeat_the_ad() -> None:
+    ad = [line.text for line in AD]
+    [habit] = habits_in(
+        "I work with finance and compliance to agree what each number means.", ad=ad
+    )
+    assert habit.what == f"\u201c{ad[4].replace('Work', 'work')}\u201d"
+    # Lists of tools look the same everywhere.
+    assert habits_in("I know a data platform on AWS, with Snowflake, dbt and Airflow.", ad=ad) == []
+
+
+def test_three_sentences_in_a_row_that_begin_with_i() -> None:
+    assert same_starts(["I run.", "I've built.", "I moved.", "I left."]) == {2}
+    assert same_starts(["I run.", "It works.", "I moved.", "In March I left."]) == set()
+
+
+# Both, over a whole letter
+
+
+def test_a_good_letter_passes_both_checks() -> None:
+    found = review(LETTER, grounds())
+    assert (found.in_doubt, found.could_be_plainer, found.words) == (0, 0, 102)
+    assert advice_on(found, letter=True) == []
+
+
+def test_each_sentence_shows_what_it_rests_on() -> None:
+    first, second, third, *_ = review(LETTER, grounds()).sentences
+    assert first.rests_on.profile[0] == PROFILE[2]
+    assert second.rests_on.profile == (PROFILE[4],)
+    assert [line.where for line in third.rests_on.ad][:1] == ["The work"]
+
+
+def test_the_lines_a_model_names_are_checked_too() -> None:
+    sentence = "My reports are ready when people come to work."
+    named = {sentence: RestsOn(profile=(PROFILE[3], PROFILE[7]))}
+    [found] = review(sentence, grounds(), named=named).sentences
+    # The other line is about something else.
+    assert found.rests_on.profile == (PROFILE[3],)
+    old = Line("Printed the reports.", KUURA)
+    [found] = review(sentence, grounds(), named={sentence: RestsOn(profile=(old,))}).sentences
+    assert old not in found.rests_on.profile
+
+
+def test_the_person_has_the_last_word() -> None:
+    text = "I led a team of analysts, ensuring quality."
+    found = review(text, grounds())
+    assert (found.in_doubt, found.could_be_plainer) == (1, 1)
+    settled = review(text, grounds(), vouched=[text], kept=[text])
+    assert (settled.in_doubt, settled.could_be_plainer) == (0, 0)
+    # What was found stays visible.
+    assert settled.sentences[0].doubts == found.sentences[0].doubts
+
+
+def test_a_letter_can_be_too_long() -> None:
+    [advice] = advice_on(review("I run pipelines. " * 101, grounds()), letter=True)
+    assert advice.startswith("It has 303 words.")

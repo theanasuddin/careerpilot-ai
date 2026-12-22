@@ -8,11 +8,11 @@ from sqlalchemy import update
 
 from careerpilot.agent.answer import check_notes
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.plain import tidy_line
 from careerpilot.applications import board
 from careerpilot.db.models import Preferences
 from careerpilot.db.repositories import get_preferences
 from careerpilot.jobs.search import EmploymentType, WorkMode, read_viewer
+from careerpilot.llm.plain import tidy_line
 
 SAVE_AT_ONCE = 10
 # As many entries as the form in Settings takes.

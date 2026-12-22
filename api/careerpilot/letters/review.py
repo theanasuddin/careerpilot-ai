@@ -1,0 +1,136 @@
+"""Both checks over a whole letter or answer, with what each sentence rests on.
+
+Nothing of this is stored. It's worked out again whenever someone looks, so a sentence is
+fine as soon as the profile says what it says.
+"""
+
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+
+from careerpilot.letters.claims import Grounds, check_claims, in_common
+from careerpilot.letters.sides import Side
+from careerpilot.letters.style import SAME_START_HABIT, Habit, habits_in, same_starts
+from careerpilot.letters.text import LineKind, lines_of, words_in
+from careerpilot.llm.grounding import Line
+
+# How many lines to show under a sentence, from each side.
+MOST_LINES = 2
+LONG_LETTER, SHORT_LETTER = 300, 60
+
+
+@dataclass(frozen=True)
+class RestsOn:
+    ad: tuple[Line, ...] = ()
+    profile: tuple[Line, ...] = ()
+
+
+@dataclass(frozen=True)
+class Sentence:
+    text: str
+    # Claims that nothing backs up. The person can say that one is true all the same.
+    doubts: tuple[str, ...] = ()
+    vouched: bool = False
+    # What sounds like a machine. The person can keep it as it is.
+    habits: tuple[Habit, ...] = ()
+    kept: bool = False
+    rests_on: RestsOn = RestsOn()
+
+    @property
+    def in_doubt(self) -> bool:
+        return bool(self.doubts) and not self.vouched
+
+    @property
+    def could_be_plainer(self) -> bool:
+        return bool(self.habits) and not self.kept
+
+
+@dataclass(frozen=True)
+class ReviewedLine:
+    kind: LineKind
+    # Whether an empty line comes before it.
+    gap: bool
+    sentences: tuple[Sentence, ...]
+
+
+@dataclass(frozen=True)
+class Review:
+    lines: tuple[ReviewedLine, ...]
+    words: int
+
+    @property
+    def sentences(self) -> list[Sentence]:
+        """Those that were checked, which leaves out the greeting and the end."""
+        return [each for line in self.lines if line.kind == "text" for each in line.sentences]
+
+    @property
+    def in_doubt(self) -> int:
+        return sum(sentence.in_doubt for sentence in self.sentences)
+
+    @property
+    def could_be_plainer(self) -> int:
+        return sum(sentence.could_be_plainer for sentence in self.sentences)
+
+
+def review(
+    text: str,
+    grounds: Grounds,
+    *,
+    named: Mapping[str, RestsOn] | None = None,
+    vouched: Collection[str] = (),
+    kept: Collection[str] = (),
+) -> Review:
+    """`named` has the lines that a model said it wrote a sentence from."""
+    lines: list[ReviewedLine] = []
+    for line in lines_of(text):
+        if line.kind != "text":
+            plain = tuple(Sentence(text) for text in line.sentences)
+            lines.append(ReviewedLine(line.kind, line.gap, plain))
+            continue
+        in_a_row = same_starts(line.sentences)
+        side: Side | None = None
+        found: list[Sentence] = []
+        for index, sentence in enumerate(line.sentences):
+            claims = check_claims(sentence, grounds, side)
+            side = claims.side
+            habits = habits_in(sentence, ad=[ad.text for ad in grounds.whole_ad])
+            if index in in_a_row:
+                habits.append(SAME_START_HABIT)
+            basis = (named or {}).get(sentence, RestsOn())
+            found.append(
+                Sentence(
+                    sentence,
+                    doubts=claims.doubts,
+                    vouched=sentence in vouched,
+                    habits=tuple(habits),
+                    kept=sentence in kept,
+                    rests_on=RestsOn(
+                        _best(sentence, basis.ad, claims.ad, grounds.theirs),
+                        _best(sentence, basis.profile, claims.profile, grounds.mine),
+                    ),
+                )
+            )
+        lines.append(ReviewedLine("text", line.gap, tuple(found)))
+    return Review(tuple(lines), words_in(text))
+
+
+def _best(
+    sentence: str, named: Iterable[Line], found: Iterable[Line], every: Sequence[Line]
+) -> tuple[Line, ...]:
+    """The lines behind a sentence, the closest first. A model names lines but loses count of
+    them, and the checks find the first one with the same skill, which isn't always the best."""
+    close = {line: in_common(sentence, line) for line in every}
+    lines = [line for line in dict.fromkeys([*named, *found]) if close.get(line, 0) >= 1]
+    best = max((close[line] for line in lines), default=0.9)
+    closest = max(close, key=lambda line: close[line], default=None)
+    if closest is not None and close[closest] > best:
+        lines.append(closest)
+        best = close[closest]
+    lines.sort(key=lambda line: -close[line])
+    return tuple(line for line in lines if close[line] >= best / 2)[:MOST_LINES]
+
+
+def advice_on(found: Review, *, letter: bool) -> list[str]:
+    """What to say about the whole of it."""
+    if letter and found.words > LONG_LETTER:
+        return [f"It has {found.words} words. Letters under 250 get read to the end more often."]
+    return []

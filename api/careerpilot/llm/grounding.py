@@ -8,7 +8,7 @@ they weren't taken from the other side.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Sequence, Set
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -44,8 +44,10 @@ def basis_of(
     other: Sequence[Line],
     *,
     known_skills: frozenset[str] = frozenset(),
+    also_plain: Set[str] = frozenset(),
 ) -> Basis:
-    """Look up a sentence on its own side. `known_skills` count even when no line has them."""
+    """Look up a sentence on its own side. `known_skills` count even when no line has them, and
+    `also_plain` has stems of more words that nobody could have borrowed."""
     lines = list(dict.fromkeys(named))
     unfounded: list[str] = []
 
@@ -56,15 +58,15 @@ def basis_of(
             # Models lose count of their lines. The right one is worth more than the number.
             lines.append(lines_with[0])
 
-    left = _words(sentence).copy()
+    left = stems_of(sentence).copy()
     for found in find_skills(sentence):
-        words = _words(sentence[found.start : found.end]).keys()
+        words = stems_of(sentence[found.start : found.end]).keys()
         # "Automated tests" is there when a line says "test strategy and automation".
         lines_with = [
             line
             for line in own
             if found.skill.slug in skills_in(str(line))
-            or (len(words) > 1 and words <= _words(str(line)).keys())
+            or (len(words) > 1 and words <= stems_of(str(line)).keys())
         ]
         if lines_with or found.skill.slug not in known_skills:
             look_up(found.skill.name, lines_with)
@@ -72,9 +74,11 @@ def basis_of(
             left.pop(word, None)
     for number in _numbers(sentence):
         look_up(number, [line for line in own if number in _numbers(str(line))])
-    ours, theirs = _all_words(own), _all_words(other)
+    ours, theirs = all_words(own), all_words(other)
     for stem, word in left.items():
-        if stem not in _PLAIN and _has(theirs, stem) and not _has(ours, stem):
+        if stem in PLAIN or stem in also_plain:
+            continue
+        if has_stem(theirs, stem) and not has_stem(ours, stem):
             unfounded.append(word)
     return Basis(tuple(lines), tuple(dict.fromkeys(unfounded)))
 
@@ -115,20 +119,20 @@ def _stem(word: str) -> str:
 
 
 @lru_cache(maxsize=4096)
-def _words(text: str) -> dict[str, str]:
+def stems_of(text: str) -> dict[str, str]:
     """The words of a text by their stems: {"operat": "operating"}."""
     return {_stem(word): word for word in fold(text).split() if len(word) > 2 and word.isalpha()}
 
 
-def _all_words(lines: Iterable[Line]) -> set[str]:
-    stems = {stem for line in lines for stem in _words(str(line))}
+def all_words(lines: Iterable[Line]) -> set[str]:
+    stems = {stem for line in lines for stem in stems_of(str(line))}
     if any(degrees_in(str(line)) for line in lines):
         # "MSc" on a CV and "master's degree" in a sentence are the same thing.
-        stems |= _words("bachelor master degree university graduate studied").keys()
+        stems |= stems_of("bachelor master degree university graduate studied").keys()
     return stems
 
 
-def _has(stems: set[str], stem: str) -> bool:
+def has_stem(stems: set[str], stem: str) -> bool:
     """Whether a word is there, in any of its forms: "secure" for "security"."""
     if stem in stems:
         return True
@@ -140,7 +144,7 @@ def _has(stems: set[str], stem: str) -> bool:
 
 # These say nothing that could be made up. "Production", "scale", "lead" and "customers" aren't
 # here on purpose, and neither are words of praise.
-_PLAIN = _words(
+PLAIN = stems_of(
     """
     the and that this these those with without from into onto for you your they their them has
     have had was were are been being can could may might would should will not nor but also both

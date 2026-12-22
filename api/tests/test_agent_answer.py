@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from careerpilot.agent.answer import NOTHING_LEFT, best_so_far, check_answer
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.plain import has_link, tidy_line, without_marks
+from careerpilot.llm.plain import has_link, tidy_line, without_marks
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,

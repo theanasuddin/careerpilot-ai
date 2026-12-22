@@ -106,13 +106,15 @@ async def complete(
     user: str,
     schema: dict[str, Any],
     max_output: int,
+    temperature: float = 0,
 ) -> Reply:
     """One question to one model. Raises ModelError when there's no answer."""
+    max_output = min(max_output, model.answer_limit or max_output)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     body: dict[str, Any] = {
         "model": model.name,
         "messages": messages,
-        "temperature": 0,
+        "temperature": temperature,
         **model.options,
     }
     shape = {"name": "answer", "strict": True, "schema": schema}

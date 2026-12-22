@@ -98,8 +98,8 @@ async def test_each_model_is_asked_and_graded(settings: Settings) -> None:
 
     chat = {model.label for models in ROUTES.values() for model in models}
     assert {model for model, _ in checks} == chat | EMBEDDER_NAMES
-    # One CV for each of the five models, and two matches for those that explain them.
-    assert (groq.call_count, cloudflare.call_count) == (3 + 2 * 2, 2 + 2)
+    # One CV for each model that reads CVs or ads, and two matches for those that explain them.
+    assert (groq.call_count, cloudflare.call_count) == (2 + 2 * 2, 2 + 2)
     vectors = checks["bge-m3 on Cloudflare", "scores"]
     assert (vectors.status, vectors.mistakes) == ("ok", [])
     best = checks["gpt-oss-120b on Groq", "read_cv"]

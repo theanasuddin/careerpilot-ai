@@ -7,11 +7,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from careerpilot.agent.plain import tidy_line
 from careerpilot.agent.steps import Steps
 from careerpilot.db.models import Preferences
 from careerpilot.db.repositories import get_preferences
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer
+from careerpilot.llm.plain import tidy_line
 from careerpilot.profile.store import ProfileParts, read_parts
 
 

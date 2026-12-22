@@ -79,16 +79,19 @@ async def session(db: None, app: FastAPI) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-async def question(session: AsyncSession, settings: Settings, user: str = "?") -> Answer[Colour]:
+async def question(
+    session: AsyncSession, settings: Settings, user: str = "?", min_output: int = 1_000
+) -> Answer[Colour]:
     return await ask(
         session,
         settings,
-        "read_cv",
+        "explain_match",
         system="Name a colour.",
         user=user,
         answer=Colour,
         max_output=4_000,
-        min_output=2_000,
+        min_output=min_output,
+        temperature=0.5,
     )
 
 
@@ -111,7 +114,7 @@ async def test_the_first_model_answers(session: AsyncSession, settings: Settings
     body = json.loads(request.content)
     assert body["model"] == "openai/gpt-oss-120b"
     assert body["response_format"]["json_schema"]["strict"] is True
-    assert body["max_completion_tokens"] == 4_000
+    assert (body["max_completion_tokens"], body["temperature"]) == (4_000, 0.5)
     call = (await session.scalars(select(ModelCall))).one()
     assert (call.status, call.input_tokens, call.output_tokens) == ("ok", 1500, 700)
 
@@ -246,6 +249,22 @@ async def test_long_questions_skip_models_that_cannot_take_them(
 
     assert answer.model.provider == "cloudflare"
     assert await calls(session) == [("@cf/openai/gpt-oss-120b", "ok")]
+
+
+@pytest.mark.db
+@respx.mock
+async def test_a_model_that_gives_short_answers_is_asked_for_short_ones(
+    session: AsyncSession, settings: Settings
+) -> None:
+    busy = httpx.Response(429, headers={"retry-after": "120"}, json={})
+    route = respx.post(GROQ).mock(side_effect=[busy, model_reply(GOOD)])
+    respx.post(CLOUDFLARE).mock(return_value=model_reply(GOOD))
+
+    assert (await question(session, settings)).model.name == "qwen/qwen3.8-27b"
+    assert json.loads(route.calls.last.request.content)["max_completion_tokens"] == 1_000
+    # That isn't enough for this one, so there's no use in asking.
+    assert (await question(session, settings, min_output=1_500)).model.provider == "cloudflare"
+    assert route.call_count == 2
 
 
 @pytest.mark.db

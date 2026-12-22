@@ -9,18 +9,18 @@ import importlib
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from typing import Any, Self
+from typing import Any
 
-import anyio
 from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.agent.steps import ModelAnswer, Step, Steps
 from careerpilot.core.config import Settings
+from careerpilot.core.live import Live, Tell
 from careerpilot.db.models import AgentRun, AgentStep
 from careerpilot.db.usage import give_back, use_one
 
@@ -179,46 +179,14 @@ async def _steps_of(session: AsyncSession, run_id: uuid.UUID, *statuses: str) ->
 # At work
 
 
-class LiveRun:
-    """A run at work, for the request that started it.
-
-    Whoever leaves this block waits until the run is over. A serverless function stops with
-    its last request, and someone who closes the page still wants the answer later.
-    """
-
-    def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], settings: Settings, run_id: uuid.UUID
-    ) -> None:
-        self.id = run_id
-        self._sessions, self._settings = sessions, settings
-        self._changed = asyncio.Event()
-        self._task: asyncio.Task[None] | None = None
-
-    async def __aenter__(self) -> Self:
-        work = _work(self._sessions, self._settings, self.id, self._changed.set)
-        self._task = asyncio.create_task(work)
-        self._task.add_done_callback(lambda _: self._changed.set())
-        return self
-
-    async def __aexit__(self, *_: object) -> None:
-        assert self._task is not None
-        with anyio.CancelScope(shield=True):
-            await self._task
-
-    async def changes(self) -> AsyncIterator[None]:
-        """Once now, and then whenever something changed, up to the last change."""
-        assert self._task is not None
-        while True:
-            over = self._task.done()
-            self._changed.clear()
-            yield
-            if over:
-                return
-            await self._changed.wait()
+def live_run(
+    sessions: async_sessionmaker[AsyncSession], settings: Settings, run_id: uuid.UUID
+) -> Live:
+    return Live(run_id, lambda tell: _work(sessions, settings, run_id, tell))
 
 
 async def _work(
-    sessions: async_sessionmaker[AsyncSession], settings: Settings, run_id: uuid.UUID, tell: Any
+    sessions: async_sessionmaker[AsyncSession], settings: Settings, run_id: uuid.UUID, tell: Tell
 ) -> None:
     """Start a run, or go on with one that the person has answered."""
     # The agent's library takes a second or two to load, and nothing else here needs it. In a

@@ -147,12 +147,12 @@ def years_of_work(items: Iterable[ProfileItem], wanted: tuple[str, ...], today: 
         worth = 0.5 if close is None else float(close >= RELATED_WORK)
         if _HALF_TIME.search(item.title):
             worth /= 2
-        for month in range(*_months(item, today)):
+        for month in range(*months_of(item, today)):
             months[month] = max(worth, months.get(month, 0))
     return round(sum(months.values()) / 12, 1)
 
 
-def _months(item: ProfileItem, today: date) -> tuple[int, int]:
+def months_of(item: ProfileItem, today: date) -> tuple[int, int]:
     """The first month of a job and the month after its last, counted from year 0."""
     now = today.year * 12 + today.month
     start = _month(item.start_date)
