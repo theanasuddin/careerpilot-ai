@@ -4,8 +4,9 @@ import uuid
 from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Annotated, Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
 
 from careerpilot.api.schemas import (
@@ -27,8 +28,9 @@ from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
-from careerpilot.db.models import Application, ApplicationText
+from careerpilot.db.models import Application, ApplicationText, Job, Profile
 from careerpilot.db.usage import DAILY_LIMITS, Action, left_today
+from careerpilot.documents.extract import MIME_TYPES
 from careerpilot.letters import store
 from careerpilot.letters.claims import Grounds
 from careerpilot.letters.review import Sentence, advice_on
@@ -36,6 +38,8 @@ from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import NoModelAvailable
 
 router = APIRouter(tags=["letters"], responses=ERROR_RESPONSES)
+
+WORD = MIME_TYPES["docx"]
 
 _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
     board.NoSuchApplication: (404, "not_found", "We couldn't find that application."),
@@ -279,6 +283,32 @@ async def approve_text(text_id: uuid.UUID, user: CurrentUserDep, session: Sessio
         grounds = await store.read_grounds(session, application)
         await store.approve(session, application, text, grounds)
     return await _now(session, text, application)
+
+
+@router.get(
+    "/texts/{text_id}/word",
+    response_class=Response,
+    responses={**_NONE, **_NOT_NOW, 200: {"content": {WORD: {}}, "description": "A Word file"}},
+)
+async def as_word(text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep) -> Response:
+    """An approved letter as a Word file."""
+    # It takes a moment to load, and few requests need it.
+    from careerpilot.letters.word import letter_as_word, sender_of
+
+    with _in_plain_words():
+        text, application = await store.find(session, user.id, text_id)
+    if text.status != "approved":
+        raise ApiError(409, "not_approved", "Approve it first, and then you can download it.")
+    job = await session.get_one(Job, application.job_id)
+    sender = sender_of(await session.get_one(Profile, user.id))
+    today = await board.today_for(session, user.id)
+    file = letter_as_word(text.body, sender, job=job.title, company=job.company_name, on=today)
+    name = f"Cover letter, {job.company_name}.docx"
+    return Response(
+        file,
+        media_type=WORD,
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
 
 
 @router.post("/texts/{text_id}/previous", responses={**_NONE, **_NOT_NOW})

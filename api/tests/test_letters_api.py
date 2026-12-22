@@ -1,8 +1,10 @@
 """Letters in the API: writing one, settling its sentences, and approving it."""
 
 import asyncio
+import io
 import json
 import uuid
+import zipfile
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -14,6 +16,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 
 from careerpilot.db.models import ApplicationText, DailyUsage, Profile, ProfileItem
+from careerpilot.documents.extract import extract
 from careerpilot.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
@@ -204,6 +207,38 @@ async def test_settling_what_a_check_found(letters: Letters) -> None:
     assert f"{FIRST} {WORN_OUT} {SECOND}" in letter["body"]
     gone = await letters.ask("POST", f"{path}/sentences", sentence=MADE_UP, decision="vouch")
     assert code(gone) == (409, "changed")
+
+
+async def test_an_approved_letter_as_a_word_file(letters: Letters, app: FastAPI) -> None:
+    letter = await letters.own(LETTER)
+    path = f"/texts/{letter['id']}"
+    assert code(await letters.ask("GET", f"{path}/word")) == (409, "not_approved")
+    await letters.done("POST", f"{path}/approve")
+    async with app.state.sessionmaker() as session:
+        contact = {"phone": "+358 40 123 4567", "links": ["https://www.github.com/test/"]}
+        await session.execute(update(Profile).values(email="test@example.com", **contact))
+        await session.commit()
+
+    answer = await letters.ask("GET", f"{path}/word")
+    assert answer.status_code == 200
+    assert "Cover%20letter%2C%20Acme.docx" in answer.headers["content-disposition"]
+    file = extract(answer.content)
+    assert file.kind == "docx"
+    top, _, rest = file.text.partition("Acme\n")
+    assert top.splitlines()[:2] == [
+        "Test Person",
+        "Helsinki, Finland | +358 40 123 4567 | test@example.com | github.com/test",
+    ]
+    assert str(datetime.now(UTC).year) in top
+    assert rest.startswith("Data Engineer\nDear Acme team,\n")
+    assert rest.endswith(f"{THIRD} {LAST}\nKind regards,\nTest Person")
+    assert [link.url for link in file.links] == [
+        "mailto:test@example.com", "https://www.github.com/test/",
+    ]  # fmt: skip
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as parts:
+        about = parts.read("docProps/core.xml").decode()
+        assert "Test Person" in about and "python-docx" not in about
+        assert 'w:val="en-GB"' in parts.read("word/styles.xml").decode()
 
 
 async def test_an_edit_keeps_what_was_decided(letters: Letters) -> None:
