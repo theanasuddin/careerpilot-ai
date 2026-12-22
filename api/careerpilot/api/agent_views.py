@@ -2,9 +2,9 @@
 
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.api.job_views import summary
@@ -18,10 +18,12 @@ from careerpilot.api.schemas import (
     RunOut,
     StepOut,
 )
-from careerpilot.db.models import AgentRun, AgentStep, Job, Preferences
+from careerpilot.applications.board import Stage
+from careerpilot.db.models import AgentRun, AgentStep, Application, Job, Preferences
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from careerpilot.reading.roles import ROLES
 
+SUGGESTIONS = 4
 # A level of Finnish that covers most jobs that ask for it.
 _GOOD_FINNISH = ("b2", "c1", "c2", "native")
 
@@ -37,7 +39,7 @@ async def runs_out(
     ):
         steps[step.run_id].append(step)
     all_steps = [step for each in steps.values() for step in each]
-    refs = await _refs(session, {job_id for step in all_steps for job_id in step.jobs})
+    refs = await _refs(session, user_id, {job_id for step in all_steps for job_id in step.jobs})
     cards = await _cards(
         session,
         user_id,
@@ -116,13 +118,18 @@ def _noted(jobs: Iterable[tuple[int, str]], cards: dict[int, JobSummaryOut]) -> 
     return [NotedJobOut(job=cards[job_id], note=note) for job_id, note in jobs if job_id in cards]
 
 
-async def _refs(session: AsyncSession, ids: set[int]) -> dict[int, JobRefOut]:
+async def _refs(session: AsyncSession, user_id: uuid.UUID, ids: set[int]) -> dict[int, JobRefOut]:
     if not ids:
         return {}
-    rows = await session.execute(select(Job.id, Job.title, Job.company_name).where(Job.id.in_(ids)))
+    theirs = and_(Application.job_id == Job.id, Application.user_id == user_id)
+    rows = await session.execute(
+        select(Job.id, Job.title, Job.company_name, Application.id)
+        .outerjoin(Application, theirs)
+        .where(Job.id.in_(ids))
+    )
     return {
-        job_id: JobRefOut(id=job_id, title=title, company=company)
-        for job_id, title, company in rows
+        job_id: JobRefOut(id=job_id, title=title, company=company, application_id=application_id)
+        for job_id, title, company, application_id in rows
     }
 
 
@@ -156,8 +163,9 @@ def chat_refs(runs: Iterable[AgentRun]) -> list[ChatRefOut]:
     return sorted(found, key=lambda chat: chat.updated_at, reverse=True)
 
 
-def suggestions(viewer: Viewer, wants: Preferences) -> list[str]:
-    """Goals to begin with, in the words of the person's own preferences."""
+def suggestions(viewer: Viewer, wants: Preferences, board: Mapping[Stage, int]) -> list[str]:
+    """Goals to begin with, in the words of the person's own preferences. What's on their
+    board says which ones make sense."""
     if wants.job_titles:
         work = _in_a_sentence(wants.job_titles[0])
     elif viewer.matcher and viewer.matcher.person.wanted:
@@ -168,6 +176,10 @@ def suggestions(viewer: Viewer, wants: Preferences) -> list[str]:
     place = f" in {wants.locations[0]}" if wants.locations else ""
     finnish = "" if viewer.levels.get("fi") in _GOOD_FINNISH else " that don't need Finnish"
     found = [f"Find new {work} jobs{place}{finnish} and shortlist five"]
+    if viewer.matcher and board.get("saved"):
+        found.append("Draft a letter for the best job I've saved")
+    if board.get("applied"):
+        found.append("Which of my applications need a follow-up?")
     if viewer.matcher:
         found += [
             "What should I learn next to get more strong matches?",
@@ -176,7 +188,7 @@ def suggestions(viewer: Viewer, wants: Preferences) -> list[str]:
         ]
     else:
         found.append(f"Which skills do {work} jobs{place} ask for most?")
-    return found
+    return found[:SUGGESTIONS]
 
 
 # What job titles are made of. Anything else in one is a name, such as Java or Power BI.

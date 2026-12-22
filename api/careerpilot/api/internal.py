@@ -55,16 +55,25 @@ async def check(request: Request) -> list[dict[str, Any]]:
 async def check_the_agent(
     request: Request,
     goal: Annotated[str | None, Body()] = None,
+    board: Annotated[bool, Body()] = False,
     model: Annotated[str | None, Body()] = None,
     effort: Annotated[str | None, Body()] = None,
 ) -> dict[str, Any]:
-    """Give the agent a goal for a made-up person, and tell every step of the way."""
+    """Give the agent a goal for a made-up person, with a few applications on their `board` if
+    it's about those, and tell every step of the way."""
     # The agent's library takes a second or two to load, and nothing else here needs it.
     from careerpilot.agent.check import SAMPLE_GOAL, check_agent
 
     state = request.app.state
     return asdict(
-        await check_agent(state.sessionmaker, state.settings, goal or SAMPLE_GOAL, model, effort)
+        await check_agent(
+            state.sessionmaker,
+            state.settings,
+            goal or SAMPLE_GOAL,
+            with_board=board,
+            model=model,
+            effort=effort,
+        )
     )
 
 

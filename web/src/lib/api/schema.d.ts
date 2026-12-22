@@ -2198,6 +2198,8 @@ export interface components {
             title: string;
             /** Company */
             company: string;
+            /** Application Id */
+            application_id: string | null;
         };
         /** JobSkillOut */
         JobSkillOut: {
@@ -2878,7 +2880,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "search_jobs" | "read_jobs" | "skill_gaps" | "read_profile" | "save_jobs" | "change_preferences" | "wait";
+            kind: "search_jobs" | "read_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "save_jobs" | "update_application" | "change_preferences" | "wait";
             /** Title */
             title: string;
             /** Why */

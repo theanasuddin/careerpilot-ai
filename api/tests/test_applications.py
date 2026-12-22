@@ -395,7 +395,7 @@ async def test_what_the_agent_saved_says_so(
 
     async with app.state.sessionmaker() as session:
         for reason in ("You know Python.", "You built pipelines."):
-            await keep(session, user_id, ids[PIPELINES], reason=reason)
+            await keep(session, user_id, ids[PIPELINES], reason=reason, by_agent=True)
         await session.commit()
         assert await session.scalar(select(func.count()).select_from(Application)) == 1
     [item] = (await board.get("/applications"))["items"]

@@ -355,7 +355,7 @@ def rules_say(row: JobRow, desk: Desk) -> str:
     if row.application and row.application.stage != "saved":
         stands = desk.standing(row)
         step = next_step(row.application, desk.today)
-        return f"{stands[0].upper()}{stands[1:]}." + (f" Next: {step.rstrip('.')}." if step else "")
+        return f"{stands[0].upper()}{stands[1:]}." + (f" Next: {step}." if step else "")
     viewer = desk.viewer
     fit = viewer.fit(row)
     if fit is None or row.found is None or viewer.matcher is None:

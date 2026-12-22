@@ -6,7 +6,7 @@ The web app and the agent both go through here, so the history says who did what
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal
+from typing import Literal, get_args
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, exists, func, select, update
@@ -80,7 +80,8 @@ async def count_stages(session: AsyncSession, user_id: uuid.UUID) -> dict[Stage,
         .group_by(Application.stage)
     )
     counts = {stage: count for stage, count in rows}
-    return {stage: counts[stage] for stage in ORDER if stage in counts}
+    stages: tuple[Stage, ...] = get_args(Stage)
+    return {stage: counts[stage] for stage in stages if stage in counts}
 
 
 async def let_go(session: AsyncSession, user_id: uuid.UUID, job_id: int) -> bool:

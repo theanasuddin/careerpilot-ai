@@ -155,7 +155,7 @@ def _completed(desk: Desk, application: Application | None, update: Update) -> U
     if update.applied_on and not update.stage and (not application or application.stage == "saved"):
         new["stage"] = "applied"
     if step := update.next_step or (update.next_on and application and application.next_step):
-        new["next_step"] = tidy_line(step, MAX_STEP)
+        new["next_step"] = tidy_line(step, MAX_STEP).rstrip(".")
     if update.note:
         new["note"] = tidy_line(update.note, MAX_NOTE)
     return update.model_copy(update=new)
@@ -224,6 +224,7 @@ async def apply_updates(desk: Desk, jobs: Sequence[dict[str, Any]]) -> None:
             if update.note:
                 await board.add_note(session, application, update.note, by_agent=True)
         await session.commit()
+        desk.saw(await read_jobs(session, desk.viewer, [job["id"] for job in jobs]))
 
 
 def updated_title(desk: Desk, ids: Sequence[int]) -> str:

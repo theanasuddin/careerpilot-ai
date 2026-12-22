@@ -137,6 +137,7 @@ async def test_watching_a_run(
     assert search["found"] == "3 jobs, 1 strong and 2 possible. 2 in Tampere, 1 remote"
     assert search["jobs"][0] == {
         "id": ids[SAUNAS], "title": "Backend Engineer", "company": "Borealis",
+        "application_id": None,
     }  # fmt: skip
     assert (read["kind"], read["proposal"]) == ("read_jobs", None)
     # Whoever opens the chat later sees the same.
@@ -212,6 +213,8 @@ async def test_yes_to_some_of_the_jobs(
         ).all()
         assert (row.job_id, row.reason) == (ids[SAUNAS], "You built pipelines in Python.")
         assert row.run_id == uuid.UUID(waiting["id"])
+        # It's on their board now, and the step leads there.
+        assert [job["application_id"] for job in done["jobs"]] == [str(row.id)]
         # What it takes to go on is gone as soon as it isn't needed.
         assert (await session.scalar(select(AgentRun.paused))) is None
     # Answering twice changes nothing.
@@ -408,7 +411,7 @@ async def test_goals_that_make_no_sense(agent: Agent, ids: dict[Opening, int]) -
 
 async def test_goals_to_begin_with(
     agent: Agent, app: FastAPI, client: httpx.AsyncClient, make_token: TokenFactory,
-    ids: dict[Opening, int],
+    ids: dict[Opening, int], user_id: uuid.UUID,
 ) -> None:  # fmt: skip
     home = await agent.get("/agent")
     assert home["suggestions"][0] == (
@@ -422,6 +425,17 @@ async def test_goals_to_begin_with(
     assert (await agent.get("/agent"))["suggestions"][0].startswith(
         "Find new senior Java developer"
     )
+
+    # What's on their board makes for other goals.
+    async with app.state.sessionmaker() as session:
+        for opening, stage in ((SAUNAS, "saved"), (FERRIES, "applied")):
+            session.add(Application(user_id=user_id, job_id=ids[opening], stage=stage))
+        await session.commit()
+    assert (await agent.get("/agent"))["suggestions"][1:] == [
+        "Draft a letter for the best job I've saved",
+        "Which of my applications need a follow-up?",
+        "What should I learn next to get more strong matches?",
+    ]
 
     # Someone who signed in a minute ago.
     newcomer = Agent(client, auth(make_token(user_id=uuid.uuid4())))
@@ -469,3 +483,27 @@ async def test_checking_the_agent(
     async with app.state.sessionmaker() as session:
         assert not (await session.scalars(select(Application))).all()
         assert await session.scalar(select(func.count()).select_from(Profile)) == 1
+
+
+async def test_checking_the_agent_with_a_board(
+    app: FastAPI, client: httpx.AsyncClient, ids: dict[Opening, int], script: Script
+) -> None:
+    """The made-up person has applied here and there, for goals about that."""
+    model = script(calls("list_applications", "c1"), says("You have 2 applications out."))
+    async with app.state.sessionmaker() as session:
+        secret = await session.scalar(
+            select(InternalSetting.value).where(InternalSetting.key == "tick_secret")
+        )
+    response = await client.post(
+        "/internal/check-agent",
+        json={"goal": "Which of my applications need a follow-up?", "board": True},
+        headers={"X-Tick-Secret": secret or ""},
+    )
+    found = response.json()
+    assert (response.status_code, found["answer"]) == (200, "You have 2 applications out.")
+    [step] = found["steps"]
+    assert step["title"] == "Looked at your board"
+    told = str(model.calls[-1].input)
+    assert "applied 19 days ago" in told and "Call Laura about the team, tomorrow" in told
+    async with app.state.sessionmaker() as session:
+        assert not (await session.scalars(select(Application))).all()

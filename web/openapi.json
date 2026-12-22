@@ -8692,13 +8692,26 @@
           "company": {
             "type": "string",
             "title": "Company"
+          },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Id"
           }
         },
         "type": "object",
         "required": [
           "id",
           "title",
-          "company"
+          "company",
+          "application_id"
         ],
         "title": "JobRefOut"
       },
@@ -11057,7 +11070,11 @@
               "read_jobs",
               "skill_gaps",
               "read_profile",
+              "list_applications",
+              "draft_cover_letter",
+              "suggest_cv_changes",
               "save_jobs",
+              "update_application",
               "change_preferences",
               "wait"
             ],

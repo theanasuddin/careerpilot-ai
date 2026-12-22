@@ -20,6 +20,7 @@ from careerpilot.api.schemas import (
     ReplyIn,
     RunOut,
 )
+from careerpilot.applications.board import count_stages
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
@@ -87,6 +88,7 @@ async def read_agent(user: CurrentUserDep, session: SessionDep) -> AgentOut:
         suggestions=suggestions(
             await read_viewer(session, user.id),
             await repositories.get_preferences(session, user.id),
+            await count_stages(session, user.id),
         ),
         runs_left=await left_today(session, user.id, "run_agent"),
         runs_a_day=RUNS_A_DAY,

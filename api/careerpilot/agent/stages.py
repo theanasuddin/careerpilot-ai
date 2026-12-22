@@ -52,7 +52,7 @@ def next_step(application: Application, today: date) -> str:
     """ "Call Laura, on Tue 5 January 2027" """
     if not application.next_step or application.stage == "closed":
         return ""
-    return f"{application.next_step}{when_label(application.next_on, today)}"
+    return f"{application.next_step.rstrip('.')}{when_label(application.next_on, today)}"
 
 
 def day_label(day: date, today: date) -> str:

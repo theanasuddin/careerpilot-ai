@@ -1080,6 +1080,8 @@ class JobRefOut(BaseModel):
     id: int
     title: str
     company: str
+    # The person's application for it, when it's on their board now.
+    application_id: uuid.UUID | None
 
 
 class NotedJobOut(BaseModel):
@@ -1105,14 +1107,18 @@ class StepOut(BaseModel):
         "read_jobs",
         "skill_gaps",
         "read_profile",
+        "list_applications",
+        "draft_cover_letter",
+        "suggest_cv_changes",
         "save_jobs",
+        "update_application",
         "change_preferences",
         "wait",
     ]
     title: str
     # The agent's reason, in its own words.
     why: str | None
-    # What came of it: "14 jobs, 7 strong and 3 possible".
+    # What came of it: "14 jobs, 7 strong and 3 possible". A line for each part of a letter.
     found: str | None
     status: StepStatus
     jobs: list[JobRefOut]

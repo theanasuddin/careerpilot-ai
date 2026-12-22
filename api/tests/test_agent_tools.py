@@ -321,7 +321,8 @@ async def test_saving_what_makes_no_sense(
     assert "something missing" in str(await propose(desk, "save_jobs", {}))
     said = str(await propose(desk, "save_jobs", {"jobs": [{"id": 4}]}))
     assert said.endswith("missing in it. note: Field required.")
-    assert "something missing" in str(await propose(desk, "change_preferences", {"what": "name"}))
+    said = str(await propose(desk, "change_preferences", {"what": "name"}))
+    assert "wrong or missing in it. what: Input should be 'job_titles'" in said
     # Without a yes neither of them does anything.
     assert await call(desk, "save_jobs", jobs=[{"id": 1, "note": ""}]) == "Nothing was saved."
     assert await call(desk, "change_preferences", what="places") == "Nothing was changed."
