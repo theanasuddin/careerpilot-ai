@@ -18,7 +18,7 @@ from careerpilot.agent import run
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.models import ANSWER_NOW, RoutedModel
 from careerpilot.agent.run import OFF_TOPIC, Earlier, Outcome, Reply, pursue
-from careerpilot.agent.steps import Step
+from careerpilot.agent.steps import Step, Steps
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Preferences, SavedJob
 from careerpilot.llm.router import NoModelAvailable
@@ -169,6 +169,19 @@ async def test_saving_waits_for_a_yes(
     step = desk.steps.all[-1]
     assert (step.status, step.title, step.jobs) == ("done", "Saved 1 job", [ids[FERRIES]])
     assert heard(model)[-1] == f"Saved: #{ids[FERRIES]}. They didn't want #{ids[SAUNAS]}."
+
+
+async def test_a_word_with_the_yes_reaches_the_agent(
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, ids: dict[Opening, int]
+) -> None:
+    paused = await ask_to_save(desk, ids)
+    desk.steps.all[-1].comment = "And tell me what they pay"
+    _, _, model = await resume(
+        app, user_id, desk, paused, Reply("c2", yes=True), says("They don't say.")
+    )
+    assert heard(model)[-1] == (
+        f'Saved: #{ids[SAUNAS]}, #{ids[FERRIES]}. They added: "And tell me what they pay"'
+    )
 
 
 @pytest.mark.parametrize(
@@ -414,8 +427,40 @@ async def test_a_model_that_never_gets_to_an_answer(
     outcome = await pursue(desk, settings, GOAL)
 
     assert (outcome.status, outcome.cut_short) == ("done", None)
-    assert len(world.asked) == run.MAX_TURNS
+    assert len(world.asked) == run.MAX_QUESTIONS
     # The last question comes without tools.
     assert world.asked[-1]["messages"][-1]["content"] == ANSWER_NOW
     assert world.asked[-1]["tool_choice"] == "none"
     assert "tool_choice" not in world.asked[-2]
+
+
+async def test_the_questions_before_a_pause_count_too(
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, settings: Settings, ids: dict[Opening, int],
+    providers: Providers,
+) -> None:  # fmt: skip
+    def look(work: str) -> httpx2.Response:
+        return chat(tool="search_jobs", sent=json.dumps({"why": "Look", "work": work}))
+
+    looks = map(look, ("backend", "data", "cloud", "python", "java", "sales", "go"))
+    save = {"why": "For your list", "jobs": [{"id": ids[SAUNAS], "note": "You know Python."}]}
+    providers(gpt=[*looks, chat(tool="save_jobs", sent=json.dumps(save))])
+    waiting = await pursue(desk, settings, GOAL)
+    assert (waiting.status, desk.steps.questions) == ("waiting", 8)
+
+    paused = json.loads(json.dumps(waiting.paused))
+    [call_id] = [step.call_id for step in desk.steps.all if step.call_id]
+    later = await desk_of(app, user_id)
+    later.steps = Steps(
+        earlier=[copy(step) for step in desk.steps.all],
+        questions=paused["questions"], tokens=desk.steps.tokens,
+    )  # fmt: skip
+    # Whoever says something gets a few more, though not a whole run again.
+    world = providers(gpt=[*map(look, ("design", "testing", "security")), chat("I saved one.")])
+    outcome = await pursue(
+        later, settings, GOAL, paused=paused, replies=[Reply(call_id or "", yes=True)]
+    )
+
+    assert (outcome.status, outcome.cut_short) == ("done", None)
+    assert outcome.answer is not None and outcome.answer.text == "I saved one."
+    assert world.asked[-1]["messages"][-1]["content"] == ANSWER_NOW
+    assert (len(world.asked), later.steps.questions) == (run.AFTER_A_REPLY, 12)

@@ -474,6 +474,12 @@ def _facts(answer: Answer) -> str:
 
 # Skills worth learning
 
+# These say what a job is. Nobody can put "learn data engineering" on a list for next week.
+_LINES_OF_WORK = {
+    "back-end-development", "front-end-development", "full-stack-development", "web-development",
+    "data-engineering", "data-science", "platform-engineering", "site-reliability-engineering",
+}  # fmt: skip
+
 
 @dataclass(frozen=True)
 class Gap:
@@ -484,12 +490,22 @@ class Gap:
     opens: int
 
 
+@dataclass(frozen=True)
+class Gaps:
+    """The skills someone lacks that would help most, and how many jobs that's based on."""
+
+    skills: list[Gap]
+    jobs: int
+    # How many of those are strong matches now.
+    strong: int
+    notes: Sequence[str] = ()
+
+
 async def find_gaps(
     session: AsyncSession, viewer: Viewer, work: str | None, places: Sequence[str], most: int = 8
-) -> tuple[list[Gap], int, int]:
-    """The skills someone lacks that would help most, how many jobs that's based on, and how
-    many of those are strong matches now."""
+) -> Gaps:
     assert viewer.matcher is not None
+    notes: list[str] = []
     conditions = [
         Job.closed_at.is_(None),
         visible_to(viewer.user_id),
@@ -511,7 +527,7 @@ async def find_gaps(
             ).where(*conditions, JobRequirements.job_id.is_not(None))
         )
     ).all()
-    in_place = _place_filter(viewer, places, [])
+    in_place = _place_filter(viewer, places, notes)
     matcher = viewer.matcher
     ads: list[tuple[Ad, float | None, frozenset[str], int]] = []
     for row in rows:
@@ -523,7 +539,7 @@ async def find_gaps(
         if not any(limit.certain and limit.name != "skills" for limit in fit.limits):
             missing = frozenset(row.must_skills) - viewer.skills
             ads.append((ad, row.similarity, missing, fit.total))
-    counts = Counter(slug for *_, missing, _ in ads for slug in missing)
+    counts = Counter(slug for *_, missing, _ in ads for slug in missing - _LINES_OF_WORK)
     known = catalog().skills
     gaps: list[Gap] = []
     for slug, asked_by in counts.most_common(most * 2):
@@ -540,4 +556,5 @@ async def find_gaps(
         )
         gaps.append(Gap(known[slug].name, asked_by, opens))
     gaps.sort(key=lambda gap: (gap.opens, gap.asked_by), reverse=True)
-    return gaps[:most], len(ads), sum(total >= STRONG for *_, total in ads)
+    strong = sum(total >= STRONG for *_, total in ads)
+    return Gaps(gaps[:most], len(ads), strong, notes)

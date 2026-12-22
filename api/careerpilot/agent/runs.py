@@ -108,9 +108,10 @@ async def reply(
     if run.status != "waiting" or step is None:
         raise NothingToAnswer
     if approved and jobs is not None and step.proposal and "jobs" in step.proposal:
-        step.proposal = {**step.proposal, "ticked": list(jobs)}
+        ticked = [job["id"] for job in step.proposal["jobs"] if job["id"] in jobs]
+        step.proposal = {**step.proposal, "ticked": ticked}
         # Saving none of them is a no.
-        approved = bool(jobs)
+        approved = bool(ticked)
     step.status = "approved" if approved else "declined"
     step.comment = comment
     if not waiting:
@@ -244,7 +245,12 @@ async def _work(
                 asked = select(AgentRun.stop_asked).where(AgentRun.id == run_id)
                 return bool(await session.scalar(asked))
 
-        steps = Steps(store, earlier=[_step(row) for row in rows])
+        steps = Steps(
+            store,
+            earlier=[_step(row) for row in rows],
+            questions=(run.paused or {}).get("questions", 0),
+            tokens=run.input_tokens + run.output_tokens,
+        )
         desk = await open_desk(sessions, run.user_id, steps, run_id)
         outcome = await pursue(
             desk,
@@ -277,13 +283,15 @@ async def _work(
             "retry_at": outcome.retry_at,
             "paused": outcome.paused,
         }
-        nothing_done = outcome.cut_short in ("models_busy", "models_missing") and not steps.answers
+        nothing_done = (
+            outcome.cut_short in ("models_busy", "models_missing") and not steps.questions
+        )
         if answer and answer.dropped:
             log.info("Left %d sentences out of an answer", len(answer.dropped))
     except Exception:
         log.exception("Run %s broke off", run_id)
         values = {"status": "failed", "paused": None}
-        nothing_done = not steps.answers
+        nothing_done = not steps.questions
     async with sessions() as session:
         if values["status"] != "waiting":
             values["finished_at"] = func.now()

@@ -22,6 +22,7 @@ from careerpilot.db.models import (
     AgentStep,
     DailyUsage,
     InternalSetting,
+    Preferences,
     Profile,
     SavedJob,
 )
@@ -412,6 +413,13 @@ async def test_goals_to_begin_with(
         "Find new data engineer jobs in Helsinki that don't need Finnish and shortlist five"
     )
     assert len(home["suggestions"]) == 4
+    # Names keep their capital letters.
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Preferences).values(job_titles=["Senior Java Developer"]))
+        await session.commit()
+    assert (await agent.get("/agent"))["suggestions"][0].startswith(
+        "Find new senior Java developer"
+    )
 
     # Someone who signed in a minute ago.
     newcomer = Agent(client, auth(make_token(user_id=uuid.uuid4())))

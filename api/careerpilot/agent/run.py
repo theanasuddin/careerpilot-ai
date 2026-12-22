@@ -40,7 +40,9 @@ from careerpilot.llm.router import NoModelAvailable, ask
 log = logging.getLogger(__name__)
 
 # Most runs take four to six questions to a model. These limits are for the ones that wander.
-MAX_TURNS = 9
+MAX_QUESTIONS = 9
+# "No, only remote ones" is new work: look, read, propose and answer.
+AFTER_A_REPLY = 4
 RUN_SECONDS, RUN_TOKENS = 150.0, 45_000
 # With less time than this left, the next question has to be the last.
 LAST_SECONDS = 30.0
@@ -118,12 +120,13 @@ async def pursue(
     """
     steps = desk.steps
     deadline = Deadline(RUN_SECONDS)
+    most = max(MAX_QUESTIONS, steps.questions + AFTER_A_REPLY if paused else 0)
 
     async def before_question() -> bool:
         if await stop_asked():
             raise RunStopped
         return (
-            len(steps.answers) >= MAX_TURNS - 1
+            steps.questions >= most - 1
             or steps.tokens >= RUN_TOKENS * 0.8
             or deadline.left < LAST_SECONDS
         )
@@ -166,14 +169,19 @@ async def pursue(
             else:
                 start = await _with_replies(agent, desk, paused, replies)
             while True:
+                # We count the questions ourselves, and the SDK's limit is only a second net.
                 result = await Runner.run(
-                    agent, start, context=desk, max_turns=MAX_TURNS, run_config=config
+                    agent, start, context=desk, max_turns=5 * MAX_QUESTIONS, run_config=config
                 )
                 if result.interruptions:
                     start = result.to_state()
                     if await _asks_person(desk, start):
-                        kept = start.to_json(context_serializer=lambda _: {})
-                        return Outcome("waiting", paused={"state": kept, "notes": desk.notes()})
+                        kept = {
+                            "state": start.to_json(context_serializer=lambda _: {}),
+                            "notes": desk.notes(),
+                            "questions": steps.questions,
+                        }
+                        return Outcome("waiting", paused=kept)
                     continue
                 first, said = said is None, str(result.final_output)
                 undone = _left_undone(desk, said) if first else None
@@ -191,7 +199,7 @@ async def pursue(
         cut_short = "models_busy" if exc.configured else "models_missing"
         retry_at = exc.retry_at
     except (TimeoutError, MaxTurnsExceeded):
-        log.warning("A run ended after %d questions", len(steps.answers))
+        log.warning("A run ended after %d questions", steps.questions)
     finally:
         await routed.close()
     if said is not None:

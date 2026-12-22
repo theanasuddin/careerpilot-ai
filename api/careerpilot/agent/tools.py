@@ -16,6 +16,7 @@ from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 from careerpilot.agent.changes import Proposal, What, change, propose_change, propose_jobs, save
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
+from careerpilot.agent.steps import Step
 from careerpilot.matching.explain import profile_lines
 
 # The most ads to read in one go, so the answer stays short enough to send along.
@@ -100,7 +101,11 @@ async def search_jobs(
         desk.last_found = step.jobs or desk.last_found
         strong, possible = found.counts["strong"], found.counts["possible"]
         wider = "; ".join(f"with {how}: {count}" for how, count in found.more_with.items())
-        if not found.total:
+        if not found.rows:
+            desk.searches.append((wanted, []))
+            if found.total:
+                step.found = "No more of them"
+                return f"There are no more rows. {_GO_ON}"
             step.found = "No jobs"
             hint = f"More {wider}." if wider else _NOTHING_THERE[bool(employers)]
             return " ".join([*found.notes, "No open jobs match.", hint])
@@ -166,13 +171,22 @@ async def skill_gaps(
         "skill_gaps", "Comparing your skills with the ads", "Compared your skills with the ads", why
     ) as step:
         async with desk.sessions() as session:
-            gaps, jobs, strong = await find_gaps(session, desk.viewer, work, places)
-        step.found = f"{jobs} jobs, {strong} of them strong matches now"
-        if not gaps:
-            return f"{step.found}. No skill stands out."
+            gaps = await find_gaps(session, desk.viewer, work, places)
+        if not gaps.jobs:
+            step.found = "No jobs to compare with"
+            return "No open jobs match. Try another word for the work, or other places."
+        strong = (
+            "1 of them a strong match"
+            if gaps.strong == 1
+            else (f"{gaps.strong or 'none'} of them strong matches")
+        )
+        step.found = f"{_jobs(gaps.jobs)}, {strong} now"
+        said = " ".join([*gaps.notes, f"{step.found}."])
+        if not gaps.skills:
+            return f"{said} No skill stands out."
         lines = ["skill | jobs that ask for it | more strong matches if they knew it"]
-        lines += [f"{gap.skill} | {gap.asked_by} | {gap.opens}" for gap in gaps]
-        return desk.tells(f"{step.found}.\n" + "\n".join(lines))
+        lines += [f"{gap.skill} | {gap.asked_by} | {gap.opens}" for gap in gaps.skills]
+        return desk.tells(f"{said}\n" + "\n".join(lines))
 
 
 @tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
@@ -211,7 +225,7 @@ async def save_jobs(ctx: CallContext, why: Why, jobs: list[JobToSave]) -> str:
         said = f"Saved: {', '.join(f'#{job["id"]}' for job in kept)}."
         if left := [f"#{job['id']}" for job in offered if job not in kept]:
             said += f" They didn't want {', '.join(left)}."
-        return said
+        return said + _their_words(step)
 
 
 @tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
@@ -235,7 +249,11 @@ async def change_preferences(
         await change(desk, step.proposal["change"])
         now = await _strong_matches(desk)
         step.found = f"{now} strong {'match' if now == 1 else 'matches'} now, {before} before"
-        return desk.tells(f"Done. In their places they have {step.found}.")
+        return desk.tells(f"Done. In their places they have {step.found}.") + _their_words(step)
+
+
+def _their_words(step: Step) -> str:
+    return f' They added: "{step.comment}"' if step.comment else ""
 
 
 async def _strong_matches(desk: Desk) -> int:

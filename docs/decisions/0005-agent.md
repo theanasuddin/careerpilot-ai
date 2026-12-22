@@ -48,8 +48,9 @@ A small model decides while the agent begins whether a goal has anything to do w
 request for a recipe costs one short question and gets one sentence back.
 
 A run may ask nine questions, use about 45,000 tokens and take 150 seconds. The last question
-comes without tools, so it ends in an answer. Each person has ten runs a day, and one at a
-time.
+comes without tools, so it ends in an answer. Someone who says yes or no gets at least four more
+questions and a new 150 seconds, enough for "no, only remote ones". Each person has ten runs a
+day, and one at a time.
 
 ## Options we turned down
 

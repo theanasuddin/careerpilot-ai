@@ -161,7 +161,8 @@ def suggestions(viewer: Viewer, wants: Preferences) -> list[str]:
     if wants.job_titles:
         work = _in_a_sentence(wants.job_titles[0])
     elif viewer.matcher and viewer.matcher.person.wanted:
-        work = _in_a_sentence(ROLES[min(viewer.matcher.person.wanted)])
+        name = ROLES[min(viewer.matcher.person.wanted)]
+        work = name if name[:2].isupper() else name[0].lower() + name[1:]
     else:
         work = "software"
     place = f" in {wants.locations[0]}" if wants.locations else ""
@@ -178,6 +179,25 @@ def suggestions(viewer: Viewer, wants: Preferences) -> list[str]:
     return found
 
 
+# What job titles are made of. Anything else in one is a name, such as Java or Power BI.
+_PLAIN_WORDS = {
+    "senior", "junior", "lead", "principal", "staff", "head", "associate", "assistant",
+    "graduate", "trainee", "intern", "developer", "engineer", "programmer", "architect",
+    "analyst", "scientist", "researcher", "manager", "director", "consultant", "specialist",
+    "designer", "tester", "administrator", "technician", "coordinator", "owner", "expert",
+    "software", "backend", "back-end", "frontend", "front-end", "full", "stack", "full-stack",
+    "fullstack", "web", "mobile", "game", "games", "embedded", "firmware", "hardware",
+    "robotics", "system", "systems", "network", "data", "database", "machine", "learning",
+    "analytics", "business", "intelligence", "cloud", "platform", "infrastructure", "site",
+    "reliability", "security", "cybersecurity", "test", "testing", "automation", "quality",
+    "assurance", "product", "project", "program", "technical", "support", "solution",
+    "solutions", "integration", "application", "applications", "applied", "research",
+    "information", "computer", "vision", "language", "and", "of", "for", "in",
+}  # fmt: skip
+
+
 def _in_a_sentence(title: str) -> str:
-    """ "Backend Developer" becomes "backend developer", and "AI Engineer" "AI engineer"."""
-    return " ".join(word.lower() if word.istitle() else word for word in title.split())
+    """ "Backend Developer" becomes "backend developer", and "Java Developer" "Java developer"."""
+    return " ".join(
+        word.lower() if word.lower() in _PLAIN_WORDS else word for word in title.split()
+    )

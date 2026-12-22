@@ -61,9 +61,18 @@ async def _nobody(_: Step) -> None:
 class Steps:
     """What a run has done so far. `listener` hears of every new step and every change."""
 
-    def __init__(self, listener: Listener = _nobody, *, earlier: Iterable[Step] = ()) -> None:
-        # A run that waited for the person goes on with the steps it had.
+    def __init__(
+        self,
+        listener: Listener = _nobody,
+        *,
+        earlier: Iterable[Step] = (),
+        questions: int = 0,
+        tokens: int = 0,
+    ) -> None:
+        # A run that waited for the person goes on with the steps it had, and with what it
+        # had asked and used by then.
         self.all: list[Step] = list(earlier)
+        self._before = questions, tokens
         self.answers: list[ModelAnswer] = []
         self._listener = listener
         self._not_shown: ModelAnswer | None = None
@@ -74,8 +83,14 @@ class Steps:
         self._not_shown = answer
 
     @property
+    def questions(self) -> int:
+        """How many questions to a model the whole run took so far."""
+        return self._before[0] + len(self.answers)
+
+    @property
     def tokens(self) -> int:
-        return sum(answer.input_tokens + answer.output_tokens for answer in self.answers)
+        used = sum(answer.input_tokens + answer.output_tokens for answer in self.answers)
+        return self._before[1] + used
 
     def of_call(self, call_id: str) -> Step | None:
         return next((step for step in self.all if step.call_id == call_id), None)

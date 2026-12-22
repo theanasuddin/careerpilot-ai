@@ -138,6 +138,24 @@ async def test_the_same_search_again(desk: Desk) -> None:
     assert len(desk.steps.all) == 2 and len(other) < len(first)
 
 
+async def test_the_same_search_again_when_it_found_nothing(desk: Desk) -> None:
+    assert "No open jobs match." in await call(desk, "search_jobs", work="chef")
+    assert (await call(desk, "search_jobs", work="chef")).startswith("You did this search already.")
+
+
+async def test_past_the_last_row(desk: Desk) -> None:
+    await call(desk, "search_jobs", work="backend", places=["Tampere"])
+    said = await call(desk, "search_jobs", work="backend", places=["Tampere"], skip=12)
+
+    assert said.startswith("There are no more rows.")
+    step = desk.steps.all[-1]
+    assert (step.title, step.found) == (
+        "Looked for more backend jobs in Tampere", "No more of them",
+    )  # fmt: skip
+    # What the earlier search found still counts, should the run end early.
+    assert desk.last_found
+
+
 async def test_a_call_with_something_wrong_in_it(desk: Desk) -> None:
     said = await call(desk, "search_jobs", work="backend", places=7)
 
@@ -238,9 +256,23 @@ async def test_skills_worth_learning(app: FastAPI, user_id: uuid.UUID) -> None:
     assert lines[1] == "skill | jobs that ask for it | more strong matches if they knew it"
     assert lines[2].startswith("Apache Kafka | 2 | ")
     assert "Scala | 1 | " in said
+    assert lines[0] == "2 jobs, 1 of them a strong match now."
     assert desk.steps.all[0].found == lines[0].rstrip(".")
+    assert (await call(desk, "skill_gaps", places=["Atlantis"])).startswith(
+        "I don't know the place"
+    )
     # An empty shelf of ads says so.
-    assert (await call(desk, "skill_gaps", work="chef")).endswith("No skill stands out.")
+    assert (await call(desk, "skill_gaps", work="chef")).startswith("No open jobs match.")
+    assert desk.steps.all[-1].found == "No jobs to compare with"
+
+
+async def test_a_line_of_work_is_no_skill_to_learn(app: FastAPI, user_id: uuid.UUID) -> None:
+    asks = ("Data engineering", "Data science", "Kafka", "Python")
+    await set_up(app, user_id, Opening("Data Engineer", asks, "Helsinki, Finland"))
+    said = await call(await desk_of(app, user_id), "skill_gaps", work="data")
+
+    assert "Apache Kafka | 1 | " in said
+    assert "Data science" not in said and "Data engineering" not in said
 
 
 async def test_someone_without_a_profile(app: FastAPI, user_id: uuid.UUID) -> None:
