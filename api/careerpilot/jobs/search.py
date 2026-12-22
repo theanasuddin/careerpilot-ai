@@ -135,14 +135,10 @@ class JobFilters:
     fits: list[Strength] = field(default_factory=list)
     feedback: list[Verdict] = field(default_factory=list)
     posted_within: int | None = None
-    # Only the jobs on their own list. Those stay there when the ad closes.
-    saved: bool = False
 
     def conditions(self) -> list[ColumnElement[bool]]:
         """Everything but the person's places, for a query made with `with_details`."""
-        found: list[ColumnElement[bool]] = [
-            Application.id.is_not(None) if self.saved else Job.closed_at.is_(None)
-        ]
+        found: list[ColumnElement[bool]] = [Job.closed_at.is_(None)]
         if self.q:
             query = search_query(self.q)
             found.append(or_(func.numnode(query) == 0, Job.search_vector.op("@@")(query)))
@@ -165,7 +161,7 @@ class JobFilters:
             found.append(Job.employment_type.in_(self.employment_types))
         if self.companies:
             found.append(Company.slug.in_(self.companies))
-        elif self.skipped and not self.saved:
+        elif self.skipped:
             # Someone who picks an employer, or pastes in its ad, does want to see it.
             found.append(or_(Job.added_by.is_not(None), not_(at_companies(self.skipped))))
         if self.languages:
@@ -179,7 +175,7 @@ class JobFilters:
             found.append(or_(*(FITS[fit] for fit in self.fits)))
         if self.feedback:
             found.append(JobFeedback.verdict.in_(self.feedback))
-        elif not self.saved:
+        else:
             found.append(NOT_TURNED_DOWN)
         if self.posted_within:
             found.append(Job.listed_at >= datetime.now(UTC) - timedelta(days=self.posted_within))

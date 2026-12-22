@@ -298,7 +298,6 @@ export interface paths {
          *
          *     Unless `places` says otherwise, jobs outside the person's places stay out, except when they
          *     pick a country themselves. Jobs they turned down only come up when `feedback` asks for them.
-         *     With `saved`, it's the jobs on their list, wherever those are and whether or not they're open.
          */
         get: operations["list_jobs_jobs_get"];
         put?: never;
@@ -639,6 +638,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Texts */
+        get: operations["read_texts_applications__application_id__texts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Own Letter
+         * @description Bring a letter of your own, and see what the checks make of it.
+         */
+        put: operations["save_own_letter_applications__application_id__letter_put"];
+        /**
+         * Write Letter
+         * @description Have a cover letter written. The answer is a stream: the whole letter again after every
+         *     step. A letter that was there before stays until the new one is done.
+         *
+         *     Closing the stream doesn't stop it. GET the texts to see how it went.
+         */
+        post: operations["write_letter_applications__application_id__letter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/texts/{text_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Text */
+        put: operations["edit_text_texts__text_id__put"];
+        post?: never;
+        /** Delete Text */
+        delete: operations["delete_text_texts__text_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/texts/{text_id}/sentences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide On Sentence */
+        post: operations["decide_on_sentence_texts__text_id__sentences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/texts/{text_id}/sentences/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Again
+         * @description Have one sentence written again.
+         */
+        post: operations["say_again_texts__text_id__sentences_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/texts/{text_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Text
+         * @description Say that it's true and ready to send. Every sentence in doubt has to be settled first.
+         */
+        post: operations["approve_text_texts__text_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/texts/{text_id}/previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go Back
+         * @description Go back to the version before this one. Doing it twice changes nothing.
+         */
+        post: operations["go_back_texts__text_id__previous_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent": {
         parameters: {
             query?: never;
@@ -901,6 +1039,11 @@ export interface components {
             /** Long Open */
             long_open: number;
         };
+        /** BodyIn */
+        BodyIn: {
+            /** Body */
+            body: string;
+        };
         /** Body_upload_document_documents_post */
         Body_upload_document_documents_post: {
             /**
@@ -920,6 +1063,15 @@ export interface components {
             parts: components["schemas"]["ScorePartOut"][];
             /** Limits */
             limits: components["schemas"]["LimitOut"][];
+        };
+        /** ChangedSentenceOut */
+        ChangedSentenceOut: {
+            /** Was */
+            was: string;
+            /** Now */
+            now: string;
+            /** Why */
+            why: string[];
         };
         /**
          * ChatOut
@@ -962,6 +1114,23 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** CheckedSentenceOut */
+        CheckedSentenceOut: {
+            /** Text */
+            text: string;
+            /** Doubts */
+            doubts: string[];
+            /** Vouched */
+            vouched: boolean;
+            /** Habits */
+            habits: string[];
+            /** Kept */
+            kept: boolean;
+            /** Ad */
+            ad: components["schemas"]["SourceLineOut"][];
+            /** Profile */
+            profile: components["schemas"]["SourceLineOut"][];
         };
         /** CompanyOut */
         CompanyOut: {
@@ -1014,6 +1183,20 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * DecisionIn
+         * @description What to do about a sentence: "vouch" for what it claims, "keep" it the way it sounds,
+         *     "reopen" either, or "remove" it.
+         */
+        DecisionIn: {
+            /** Sentence */
+            sentence: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "vouch" | "keep" | "reopen" | "remove";
         };
         /** DocumentDetailOut */
         DocumentDetailOut: {
@@ -1114,6 +1297,8 @@ export interface components {
             city?: string | null;
             /** Country */
             country?: string | null;
+            /** Phone */
+            phone?: string | null;
             /** Summary */
             summary?: string | null;
             /**
@@ -1348,6 +1533,8 @@ export interface components {
             city: string | null;
             /** Country */
             country: string | null;
+            /** Phone */
+            phone: string | null;
             /** Summary */
             summary: string | null;
             /** Links */
@@ -1413,8 +1600,6 @@ export interface components {
              * @enum {string}
              */
             places: "mine" | "all";
-            /** Saved */
-            saved: number;
             /** Open Jobs */
             open_jobs: number;
             /** Company Count */
@@ -1497,7 +1682,6 @@ export interface components {
             /** Feedback */
             feedback: ("good" | "bad") | null;
             application: components["schemas"]["ApplicationRefOut"] | null;
-            saved: components["schemas"]["SavedOut"] | null;
             /** Department */
             department: string | null;
             /** Description Html */
@@ -1605,7 +1789,6 @@ export interface components {
             /** Feedback */
             feedback: ("good" | "bad") | null;
             application: components["schemas"]["ApplicationRefOut"] | null;
-            saved: components["schemas"]["SavedOut"] | null;
         };
         /** KindedItemIn */
         KindedItemIn: {
@@ -1668,6 +1851,16 @@ export interface components {
         LanguagesIn: {
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
+        };
+        /** LetterIn */
+        LetterIn: {
+            /** Own Words */
+            own_words?: string | null;
+            /**
+             * Short
+             * @default false
+             */
+            short: boolean;
         };
         /** LimitOut */
         LimitOut: {
@@ -1850,6 +2043,8 @@ export interface components {
             city?: string | null;
             /** Country */
             country?: string | null;
+            /** Phone */
+            phone?: string | null;
             /** Summary */
             summary?: string | null;
             /**
@@ -1924,6 +2119,8 @@ export interface components {
             city: string | null;
             /** Country */
             country: string | null;
+            /** Phone */
+            phone: string | null;
             /** Summary */
             summary: string | null;
             /** Links */
@@ -2100,18 +2297,12 @@ export interface components {
             /** Rating */
             rating: ("strong" | "possible" | "none") | null;
         };
-        /**
-         * SavedOut
-         * @description A job on the person's own list.
-         */
-        SavedOut: {
-            /** Note */
-            note: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
+        /** SayAgainIn */
+        SayAgainIn: {
+            /** Sentence */
+            sentence: string;
+            /** Wish */
+            wish?: string | null;
         };
         /** ScorePartOut */
         ScorePartOut: {
@@ -2224,6 +2415,86 @@ export interface components {
             /** Milliseconds */
             milliseconds: number;
         };
+        /** TextLineOut */
+        TextLineOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "greeting" | "text" | "closing";
+            /** Gap */
+            gap: boolean;
+            /** Sentences */
+            sentences: components["schemas"]["CheckedSentenceOut"][];
+        };
+        /**
+         * TextOut
+         * @description A letter, or an answer to a question in a form, with what the checks found.
+         */
+        TextOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "letter" | "answer";
+            /** Question */
+            question: string | null;
+            /** Max Chars */
+            max_chars: number | null;
+            /** Own Words */
+            own_words: string | null;
+            /** Short */
+            short: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "writing" | "draft" | "approved" | "failed";
+            /** Body */
+            body: string;
+            /** Lines */
+            lines: components["schemas"]["TextLineOut"][];
+            /** Words */
+            words: number;
+            /** In Doubt */
+            in_doubt: number;
+            /** Could Be Plainer */
+            could_be_plainer: number;
+            /** Advice */
+            advice: string[];
+            /** Steps */
+            steps: components["schemas"]["WritingStepOut"][];
+            /** Made By */
+            made_by: string | null;
+            /** Problem */
+            problem: ("models_busy" | "models_missing" | "broke_off") | null;
+            /** Retry At */
+            retry_at: string | null;
+            /** Has Previous */
+            has_previous: boolean;
+            /** Approved At */
+            approved_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TextsOut */
+        TextsOut: {
+            letter: components["schemas"]["TextOut"] | null;
+            /** Can Write */
+            can_write: boolean;
+            /** Letters Left */
+            letters_left: number;
+            /** Letters A Day */
+            letters_a_day: number;
+        };
         /** WayOut */
         WayOut: {
             /**
@@ -2250,6 +2521,29 @@ export interface components {
             place: number;
             /** Education */
             education: number;
+        };
+        /** WritingStepOut */
+        WritingStepOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "read" | "draft" | "check" | "fix";
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "done" | "failed";
+            /** Found */
+            found: string | null;
+            /** Changes */
+            changes: components["schemas"]["ChangedSentenceOut"][];
+            /** Made By */
+            made_by: string | null;
+            /** Milliseconds */
+            milliseconds: number;
         };
     };
     responses: never;
@@ -3074,7 +3368,6 @@ export interface operations {
                 fit?: ("strong" | "possible" | "weak")[];
                 feedback?: ("good" | "bad")[];
                 posted_within?: number | null;
-                saved?: boolean;
                 places?: ("mine" | "all") | null;
                 sort?: ("fit" | "new" | "search") | null;
                 limit?: number;
@@ -4264,6 +4557,564 @@ export interface operations {
             };
             /** @description No such application */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_texts_applications__application_id__texts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_own_letter_applications__application_id__letter_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    write_letter_applications__application_id__letter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    edit_text_texts__text_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_text_texts__text_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    decide_on_sentence_texts__text_id__sentences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    say_again_texts__text_id__sentences_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SayAgainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Every model is busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    approve_text_texts__text_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    go_back_texts__text_id__previous_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

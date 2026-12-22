@@ -373,16 +373,6 @@ class FeedbackOut(FeedbackIn):
     model_config = ConfigDict(from_attributes=True)
 
 
-class SavedOut(BaseModel):
-    """A job on the person's own list."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    # Why it's there, in the agent's words. Null when they saved it themselves.
-    note: str | None
-    created_at: datetime
-
-
 class ApplicationRefOut(BaseModel):
     """Where someone is with a job, for wherever the job is shown."""
 
@@ -423,8 +413,6 @@ class JobSummaryOut(BaseModel):
     match: MatchOut | None
     feedback: Verdict | None
     application: ApplicationRefOut | None
-    # For pages that were opened before there were applications.
-    saved: SavedOut | None
 
 
 class FactOut(BaseModel):
@@ -659,8 +647,6 @@ class JobFiltersOut(BaseModel):
     feedback: list[FacetOut]
     # Whether the counts are for the person's places only. Countries always have them all.
     places: Places
-    # Jobs on the person's own list, closed ones too.
-    saved: int
     open_jobs: int
     company_count: int
     last_refreshed_at: datetime | None

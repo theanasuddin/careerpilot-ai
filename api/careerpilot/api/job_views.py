@@ -21,7 +21,6 @@ from careerpilot.api.schemas import (
     MatchOut,
     RequirementLineOut,
     RequirementsOut,
-    SavedOut,
     ScorePartOut,
 )
 from careerpilot.core.errors import ApiError
@@ -78,9 +77,6 @@ def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
         "match": _match(fit) if fit else None,
         "feedback": feedback.verdict if feedback else None,
         "application": ApplicationRefOut.model_validate(application) if application else None,
-        "saved": SavedOut(note=application.reason, created_at=application.created_at)
-        if application
-        else None,
     }
 
 

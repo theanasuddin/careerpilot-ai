@@ -30,7 +30,6 @@ from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
 from careerpilot.db.models import (
-    Application,
     Company,
     Job,
     JobFeedback,
@@ -108,7 +107,6 @@ async def list_jobs(
     fit: Annotated[list[Strength], Query()] = [],  # noqa: B006
     feedback: Annotated[list[Verdict], Query()] = [],  # noqa: B006
     posted_within: Annotated[int | None, Query(ge=1, le=90)] = None,
-    saved: bool = False,
     places: Places | None = None,
     sort: JobSort | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
@@ -118,7 +116,6 @@ async def list_jobs(
 
     Unless `places` says otherwise, jobs outside the person's places stay out, except when they
     pick a country themselves. Jobs they turned down only come up when `feedback` asks for them.
-    With `saved`, it's the jobs on their list, wherever those are and whether or not they're open.
     """
     viewer = await read_viewer(session, user.id)
     scored = viewer.matcher is not None
@@ -139,9 +136,8 @@ async def list_jobs(
         fits=fit,
         feedback=feedback,
         posted_within=posted_within,
-        saved=saved,
     )
-    if not scored or saved:
+    if not scored:
         places = "all"
     elif places is None:
         places = "all" if country else await _usual_places(session, user.id, scored=scored)
@@ -174,7 +170,7 @@ async def list_jobs(
         offset=offset,
         sort=sort,
         places=places,
-        elsewhere=everything - mine if scored and not saved else 0,
+        elsewhere=everything - mine if scored else 0,
         scored=scored,
     )
 
@@ -256,10 +252,6 @@ async def job_filters(
                 select(func.count()).select_from(Job).where(open_jobs).scalar_subquery(),
                 select(func.count()).select_from(Company).scalar_subquery(),
                 select(func.max(Company.last_success_at)).scalar_subquery(),
-                select(func.count())
-                .select_from(Application)
-                .where(Application.user_id == user.id)
-                .scalar_subquery(),
             )
         )
     ).one()
@@ -286,7 +278,6 @@ async def job_filters(
         open_jobs=stats[0] or 0,
         company_count=stats[1] or 0,
         last_refreshed_at=stats[2],
-        saved=stats[3] or 0,
     )
 
 

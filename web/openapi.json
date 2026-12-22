@@ -1069,7 +1069,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.\nWith `saved`, it's the jobs on their list, wherever those are and whether or not they're open.",
+        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.",
         "operationId": "list_jobs_jobs_get",
         "security": [
           {
@@ -1268,16 +1268,6 @@
                 }
               ],
               "title": "Posted Within"
-            }
-          },
-          {
-            "name": "saved",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Saved"
             }
           },
           {
@@ -2954,6 +2944,794 @@
         }
       }
     },
+    "/applications/{application_id}/texts": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Read Texts",
+        "operationId": "read_texts_applications__application_id__texts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/letter": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Write Letter",
+        "description": "Have a cover letter written. The answer is a stream: the whole letter again after every\nstep. A letter that was there before stays until the new one is done.\n\nClosing the stream doesn't stop it. GET the texts to see how it went.",
+        "operationId": "write_letter_applications__application_id__letter_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/TextOut"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Save Own Letter",
+        "description": "Bring a letter of your own, and see what the checks make of it.",
+        "operationId": "save_own_letter_applications__application_id__letter_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}": {
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Edit Text",
+        "operationId": "edit_text_texts__text_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Delete Text",
+        "operationId": "delete_text_texts__text_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}/sentences": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Decide On Sentence",
+        "operationId": "decide_on_sentence_texts__text_id__sentences_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}/sentences/again": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Say Again",
+        "description": "Have one sentence written again.",
+        "operationId": "say_again_texts__text_id__sentences_again_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SayAgainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every model is busy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}/approve": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Approve Text",
+        "description": "Say that it's true and ready to send. Every sentence in doubt has to be settled first.",
+        "operationId": "approve_text_texts__text_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}/previous": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Go Back",
+        "description": "Go back to the version before this one. Doing it twice changes nothing.",
+        "operationId": "go_back_texts__text_id__previous_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agent": {
       "get": {
         "tags": [
@@ -3898,6 +4676,21 @@
         ],
         "title": "BestMatchesOut"
       },
+      "BodyIn": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "BodyIn"
+      },
       "Body_upload_document_documents_post": {
         "properties": {
           "file": {
@@ -3942,6 +4735,32 @@
         ],
         "title": "BreakdownOut",
         "description": "What a score is made of."
+      },
+      "ChangedSentenceOut": {
+        "properties": {
+          "was": {
+            "type": "string",
+            "title": "Was"
+          },
+          "now": {
+            "type": "string",
+            "title": "Now"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "was",
+          "now",
+          "why"
+        ],
+        "title": "ChangedSentenceOut"
       },
       "ChatOut": {
         "properties": {
@@ -4018,6 +4837,61 @@
           "updated_at"
         ],
         "title": "ChatRefOut"
+      },
+      "CheckedSentenceOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "doubts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Doubts"
+          },
+          "vouched": {
+            "type": "boolean",
+            "title": "Vouched"
+          },
+          "habits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Habits"
+          },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept"
+          },
+          "ad": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLineOut"
+            },
+            "type": "array",
+            "title": "Ad"
+          },
+          "profile": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLineOut"
+            },
+            "type": "array",
+            "title": "Profile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "doubts",
+          "vouched",
+          "habits",
+          "kept",
+          "ad",
+          "profile"
+        ],
+        "title": "CheckedSentenceOut"
       },
       "CompanyOut": {
         "properties": {
@@ -4193,6 +5067,33 @@
           "status"
         ],
         "title": "DatabaseHealthOut"
+      },
+      "DecisionIn": {
+        "properties": {
+          "sentence": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Sentence"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "vouch",
+              "keep",
+              "reopen",
+              "remove"
+            ],
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sentence",
+          "decision"
+        ],
+        "title": "DecisionIn",
+        "description": "What to do about a sentence: \"vouch\" for what it claims, \"keep\" it the way it sounds,\n\"reopen\" either, or \"remove\" it."
       },
       "DocumentDetailOut": {
         "properties": {
@@ -4520,6 +5421,17 @@
               }
             ],
             "title": "Country"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "summary": {
             "anyOf": [
@@ -5255,6 +6167,17 @@
             ],
             "title": "Country"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "summary": {
             "anyOf": [
               {
@@ -5307,6 +6230,7 @@
           "headline",
           "city",
           "country",
+          "phone",
           "summary",
           "links",
           "updated_at",
@@ -5457,10 +6381,6 @@
             ],
             "title": "Places"
           },
-          "saved": {
-            "type": "integer",
-            "title": "Saved"
-          },
           "open_jobs": {
             "type": "integer",
             "title": "Open Jobs"
@@ -5494,7 +6414,6 @@
           "fits",
           "feedback",
           "places",
-          "saved",
           "open_jobs",
           "company_count",
           "last_refreshed_at"
@@ -5779,16 +6698,6 @@
               }
             ]
           },
-          "saved": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SavedOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "department": {
             "anyOf": [
               {
@@ -5930,7 +6839,6 @@
           "match",
           "feedback",
           "application",
-          "saved",
           "department",
           "description_html",
           "url",
@@ -6260,16 +7168,6 @@
                 "type": "null"
               }
             ]
-          },
-          "saved": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SavedOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -6293,8 +7191,7 @@
           "skills",
           "match",
           "feedback",
-          "application",
-          "saved"
+          "application"
         ],
         "title": "JobSummaryOut"
       },
@@ -6586,6 +7483,29 @@
           "languages"
         ],
         "title": "LanguagesIn"
+      },
+      "LetterIn": {
+        "properties": {
+          "own_words": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Words"
+          },
+          "short": {
+            "type": "boolean",
+            "title": "Short",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "LetterIn"
       },
       "LimitOut": {
         "properties": {
@@ -7103,6 +8023,18 @@
             ],
             "title": "Country"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "summary": {
             "anyOf": [
               {
@@ -7389,6 +8321,17 @@
             ],
             "title": "Country"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "summary": {
             "anyOf": [
               {
@@ -7420,6 +8363,7 @@
           "headline",
           "city",
           "country",
+          "phone",
           "summary",
           "links",
           "updated_at"
@@ -7953,32 +8897,32 @@
         ],
         "title": "SampledJobOut"
       },
-      "SavedOut": {
+      "SayAgainIn": {
         "properties": {
-          "note": {
+          "sentence": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Sentence"
+          },
+          "wish": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 300
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Note"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "title": "Wish"
           }
         },
         "type": "object",
         "required": [
-          "note",
-          "created_at"
+          "sentence"
         ],
-        "title": "SavedOut",
-        "description": "A job on the person's own list."
+        "title": "SayAgainIn"
       },
       "ScorePartOut": {
         "properties": {
@@ -8410,6 +9354,257 @@
         ],
         "title": "StepOut"
       },
+      "TextLineOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "greeting",
+              "text",
+              "closing"
+            ],
+            "title": "Kind"
+          },
+          "gap": {
+            "type": "boolean",
+            "title": "Gap"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedSentenceOut"
+            },
+            "type": "array",
+            "title": "Sentences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "gap",
+          "sentences"
+        ],
+        "title": "TextLineOut"
+      },
+      "TextOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "letter",
+              "answer"
+            ],
+            "title": "Kind"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          },
+          "own_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Words"
+          },
+          "short": {
+            "type": "boolean",
+            "title": "Short"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "writing",
+              "draft",
+              "approved",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TextLineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "in_doubt": {
+            "type": "integer",
+            "title": "In Doubt"
+          },
+          "could_be_plainer": {
+            "type": "integer",
+            "title": "Could Be Plainer"
+          },
+          "advice": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advice"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WritingStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "made_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "models_busy",
+                  "models_missing",
+                  "broke_off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "has_previous": {
+            "type": "boolean",
+            "title": "Has Previous"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "question",
+          "max_chars",
+          "own_words",
+          "short",
+          "status",
+          "body",
+          "lines",
+          "words",
+          "in_doubt",
+          "could_be_plainer",
+          "advice",
+          "steps",
+          "made_by",
+          "problem",
+          "retry_at",
+          "has_previous",
+          "approved_at",
+          "updated_at"
+        ],
+        "title": "TextOut",
+        "description": "A letter, or an answer to a question in a form, with what the checks found."
+      },
+      "TextsOut": {
+        "properties": {
+          "letter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_write": {
+            "type": "boolean",
+            "title": "Can Write"
+          },
+          "letters_left": {
+            "type": "integer",
+            "title": "Letters Left"
+          },
+          "letters_a_day": {
+            "type": "integer",
+            "title": "Letters A Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "can_write",
+          "letters_left",
+          "letters_a_day"
+        ],
+        "title": "TextsOut"
+      },
       "WayOut": {
         "properties": {
           "name": {
@@ -8485,6 +9680,77 @@
         ],
         "title": "Weights",
         "description": "How much each part of the score counts, next to the others."
+      },
+      "WritingStepOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "read",
+              "draft",
+              "check",
+              "fix"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedSentenceOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "made_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By"
+          },
+          "milliseconds": {
+            "type": "integer",
+            "title": "Milliseconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "status",
+          "found",
+          "changes",
+          "made_by",
+          "milliseconds"
+        ],
+        "title": "WritingStepOut"
       }
     },
     "securitySchemes": {

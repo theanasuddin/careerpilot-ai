@@ -1,4 +1,4 @@
-"""The person's own list of jobs."""
+"""The bookmark on a job, which puts it on the board and takes it off again."""
 
 import uuid
 from datetime import UTC, datetime
@@ -37,6 +37,11 @@ async def get(client: httpx.AsyncClient, headers: dict[str, str], path: str, **p
     return response.json()
 
 
+async def on_the_board(client: httpx.AsyncClient, headers: dict[str, str]) -> set[int]:
+    items = (await get(client, headers, "/applications"))["items"]
+    return {item["job"]["id"] for item in items}
+
+
 async def test_saving_and_unsaving(
     client: httpx.AsyncClient, headers: dict[str, str], ids: dict[Opening, int]
 ) -> None:
@@ -51,12 +56,12 @@ async def test_saving_and_unsaving(
 
     assert (await get(client, headers, "/jobs"))["items"][0]["application"] == first.json()
     assert (await get(client, headers, f"/jobs/{ids[PIPELINES]}"))["application"] == first.json()
-    assert (await get(client, headers, "/jobs/filters"))["saved"] == 1
+    assert await on_the_board(client, headers) == {ids[PIPELINES]}
     assert (await client.delete(path, headers=headers)).status_code == 204
-    assert (await get(client, headers, "/jobs", saved=True))["total"] == 0
+    assert await on_the_board(client, headers) == set()
 
 
-async def test_the_list_has_every_saved_job(
+async def test_the_board_has_every_saved_job(
     app: FastAPI,
     client: httpx.AsyncClient,
     headers: dict[str, str],
@@ -70,12 +75,7 @@ async def test_the_list_has_every_saved_job(
         await session.commit()
 
     # One is abroad, one at an employer they hide, and one has closed.
-    body = await get(client, headers, "/jobs", saved=True, places="mine")
-    assert {item["id"] for item in body["items"]} == {ids[BERLIN], ids[SAUNAS], ids[SALES]}
-    assert (body["places"], body["elsewhere"]) == ("all", 0)
-    assert [item["id"] for item in body["items"] if item["closed_at"]] == [ids[SALES]]
-    # Other filters still work within it.
-    assert (await get(client, headers, "/jobs", saved=True, country="DE"))["total"] == 1
+    assert await on_the_board(client, headers) == {ids[BERLIN], ids[SAUNAS], ids[SALES]}
 
 
 async def test_saving_and_turning_down_undo_each_other(
@@ -120,8 +120,8 @@ async def test_each_person_has_their_own_list(
     other = auth(make_token())
     path = f"/jobs/{ids[PIPELINES]}/saved"
     assert (await client.put(path, headers=other)).status_code == 200
-    assert (await get(client, headers, "/jobs", saved=True))["total"] == 0
+    assert await on_the_board(client, headers) == set()
     assert (await client.delete(path, headers=headers)).status_code == 204
-    assert (await get(client, other, "/jobs", saved=True))["total"] == 1
+    assert await on_the_board(client, other) == {ids[PIPELINES]}
     assert (await client.put("/jobs/0/saved", headers=headers)).status_code == 404
     assert (await client.put(path)).status_code == 401

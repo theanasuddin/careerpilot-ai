@@ -65,9 +65,9 @@ describe("job filters in the address bar", () => {
 });
 
 describe("a list after someone changed a job in it", () => {
-  const good = { feedback: "good" as const, saved: null };
-  const bad = { feedback: "bad" as const, saved: null };
-  const none = { feedback: null, saved: null };
+  const good = { feedback: "good" as const };
+  const bad = { feedback: "bad" as const };
+  const none = { feedback: null };
 
   it("leaves out jobs that were turned down", () => {
     expect([good, bad, none].map((job) => stillListed(job, NO_FILTERS))).toEqual([true, false, true]);
