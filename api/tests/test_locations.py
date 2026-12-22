@@ -1,6 +1,6 @@
 import pytest
 
-from careerpilot.sources.locations import country_name, place
+from careerpilot.sources.locations import country_name, place, place_job
 
 
 @pytest.mark.parametrize(
@@ -20,6 +20,12 @@ from careerpilot.sources.locations import country_name, place
         ("København", False, ["DK"], ["Copenhagen"], "europe"),
         ("Bergamo", False, [], [], "unknown"),
         ("New South Wales, Australia", False, ["AU"], [], "outside"),
+        ("Vit\u00f3ria", True, ["BR"], [], "outside"),
+        ("Vitoria-Gasteiz", False, ["ES"], ["Vitoria-Gasteiz"], "europe"),
+        # Remote from where? A name we don't know isn't the whole world.
+        ("Remote - Atlantis", True, [], [], "unknown"),
+        ("Remote (LMFT, LPCC)", True, [], [], "unknown"),
+        ("Home based, fully remote", True, [], [], "global"),
     ],
 )
 def test_place(
@@ -30,6 +36,24 @@ def test_place(
     assert placement.countries == countries
     assert placement.cities == cities
     assert placement.scope(remote) == scope
+
+
+@pytest.mark.parametrize(
+    ("locations", "title", "scope"),
+    [
+        (["Remote"], "Technical Support Engineer (APAC)", "outside"),
+        (["Remote"], "DevOps Manager (Brazil, 12-month fixed term)", "outside"),
+        ([], "Solutions Engineer - Nordics", "europe"),
+        (["Remote"], "Solutions Architect", "global"),
+        # The board's own place comes first, and a "global" job isn't a place.
+        (["Helsinki"], "Support Engineer (APAC)", "europe"),
+        (["Atlantis"], "Payroll Manager, Global", "unknown"),
+        # Only what comes after a break: this one isn't in Turkey.
+        (["Remote"], "Turkey Hunter", "global"),
+    ],
+)
+def test_a_title_can_say_where(locations: list[str], title: str, scope: str) -> None:
+    assert place_job(locations, [], title).scope(remote=True) == scope
 
 
 def test_structured_country_codes_count_too() -> None:

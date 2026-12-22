@@ -7,6 +7,7 @@ people see each opening once.
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from difflib import SequenceMatcher
@@ -16,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.db.models import Company, Job, JobPosting
 from careerpilot.sources.base import NormalizedJob
-from careerpilot.sources.locations import place
+from careerpilot.sources.locations import place_job
 from careerpilot.sources.text import (
     fold,
     guess_language,
@@ -35,7 +36,7 @@ REOPEN_GRACE = timedelta(days=2)
 SAME_AD = 0.9
 # Part of every content hash. Raise it when the way we clean ads changes, so the next read
 # of each board rewrites its jobs with the new cleaning.
-NORMALIZER_VERSION = 2
+NORMALIZER_VERSION = 3
 
 
 @dataclass
@@ -87,7 +88,7 @@ def fingerprint(company_id: int, title: str, description_text: str) -> str:
 def _prepare(company: Company, job: NormalizedJob) -> _Prepared:
     description_html = sanitize_html(job.description_html)
     description_text = html_to_text(description_html)
-    placement = place(job.locations, job.country_codes)
+    placement = place_job(job.locations, job.country_codes, job.title)
     return _Prepared(
         job=job,
         title=" ".join(job.title.split()),
@@ -142,6 +143,15 @@ def _apply_fields(row: Job, item: _Prepared, company: Company) -> None:
     row.canonical_url = canonical_url(job.url)
     row.published_at = job.published_at
     row.reader_version = 0  # What the ad asks for may have changed, so read it again.
+
+
+def _set_places(row: Job, item: _Prepared) -> None:
+    """For a job with one posting, which may have moved."""
+    before = (row.countries, row.cities, row.location_scope)
+    row.countries, row.cities, row.location_scope = item.countries, item.cities, item.scope
+    row.location_text = _location_text(item.job.locations)
+    if (row.countries, row.cities, row.location_scope) != before:
+        row.reader_version = 0
 
 
 def _merge_places(row: Job, item: _Prepared) -> None:
@@ -200,6 +210,7 @@ async def ingest_board(
             )
         )
         postings.update({(row.source, row.external_id): row for row in rows})
+    listed = Counter(posting.job_id for posting in postings.values())
 
     job_ids = {posting.job_id for posting in postings.values()}
     fingerprints = [item.fingerprint for item in prepared]
@@ -231,13 +242,20 @@ async def ingest_board(
 
     for item in prepared:
         job = item.job
+        if item.scope == "outside" and job_key(job) not in keep_keys:
+            # A posting that has moved out of Europe is closed below, as if it were gone.
+            result.skipped += 1
+            continue
         posting = postings.get((job.source, job.external_id))
         if posting is not None:
             row = jobs_by_id[posting.job_id]
             if posting.content_hash != item.content_hash:
                 if row.url == posting.url:
                     _apply_fields(row, item, company)
-                _merge_places(row, item)
+                if listed[row.id] == 1:
+                    _set_places(row, item)
+                else:
+                    _merge_places(row, item)
                 posting.url = job.url
                 posting.content_hash = item.content_hash
                 posting.raw = job.raw
@@ -246,10 +264,6 @@ async def ingest_board(
             posting.closed_at = None
             seen_posting_ids.append(posting.id)
             touched_jobs[row.id] = row
-            continue
-
-        if item.scope == "outside" and job_key(job) not in keep_keys:
-            result.skipped += 1
             continue
 
         row = jobs_by_fingerprint.get(item.fingerprint)

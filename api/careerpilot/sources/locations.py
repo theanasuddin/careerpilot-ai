@@ -327,6 +327,10 @@ CITIES: dict[str, str] = {
     "guadalajara": "MX",
     "sao paulo": "BR",
     "rio de janeiro": "BR",
+    "belo horizonte": "BR",
+    "curitiba": "BR",
+    "vitoria": "BR",
+    "vitoria gasteiz": "ES",
     "buenos aires": "AR",
     "santiago": "CL",
     "bogota": "CO",
@@ -409,6 +413,7 @@ CITY_DISPLAY: dict[str, str] = {
     "bucuresti": "Bucharest",
     "cluj": "Cluj-Napoca",
     "cluj napoca": "Cluj-Napoca",
+    "vitoria gasteiz": "Vitoria-Gasteiz",
     "iasi": "Iași",
     "timisoara": "Timișoara",
     "lisboa": "Lisbon",
@@ -523,11 +528,22 @@ def _build_lookup() -> list[tuple[str, str, str]]:
 _LOOKUP = _build_lookup()
 
 
+# What boards write next to a place, or instead of one.
+_NOT_PLACES = {
+    "remote", "remotely", "home", "based", "office", "offices", "hybrid", "fully", "full",
+    "work", "working", "from", "first", "friendly", "flexible", "onsite", "site",
+    "headquarters", "hub", "location", "locations", "multiple", "various", "several", "other",
+    "any", "and", "the", "within", "only", "etatyo", "distans",
+}  # fmt: skip
+
+
 @dataclass
 class Placement:
     countries: list[str] = field(default_factory=list)
     cities: list[str] = field(default_factory=list)
     regions: set[str] = field(default_factory=set)
+    # Whether the board named something that isn't on our lists.
+    unread: bool = False
 
     def scope(self, remote: bool) -> Scope:
         if any(code in EUROPE for code in self.countries) or "europe" in self.regions:
@@ -536,7 +552,11 @@ class Placement:
             return "global"
         if self.countries or "outside" in self.regions:
             return "outside"
-        return "global" if remote else "unknown"
+        return "global" if remote and not self.unread else "unknown"
+
+    @property
+    def is_empty(self) -> bool:
+        return not self.countries and not self.regions
 
 
 def _scan(text: str, placement: Placement) -> None:
@@ -564,6 +584,23 @@ def _scan(text: str, placement: Placement) -> None:
             placement.regions.add(value)
     if _US_STATE_CODE.search(text) and "US" not in placement.countries:
         placement.countries.append("US")
+    if any(len(word) > 2 and word not in _NOT_PLACES for word in padded.split()):
+        placement.unread = True
+
+
+def place_job(locations: list[str], country_codes: list[str], title: str) -> Placement:
+    """Where a job is. When the board only says "Remote", the title may say more: "Support
+    Engineer (APAC)"."""
+    found = place(locations, country_codes)
+    if found.is_empty and (hint := _TITLE_END.search(title)):
+        by_title = place([hint.group()])
+        by_title.regions.discard("global")
+        if not by_title.is_empty:
+            return by_title
+    return found
+
+
+_TITLE_END = re.compile(r"(?:[(\[,|]|\s[-\u2013\u2014]\s).+")
 
 
 def place(locations: list[str], country_codes: list[str] | None = None) -> Placement:

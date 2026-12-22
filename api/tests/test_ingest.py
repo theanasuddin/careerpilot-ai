@@ -145,6 +145,37 @@ async def test_refresh_updates_changes_and_closes_what_is_gone(session: AsyncSes
     assert company.open_jobs == 1
 
 
+async def test_a_job_that_moves_leaves_its_old_place(session: AsyncSession) -> None:
+    company = await add_company(session)
+    two_cities = [posting("2", title="Analyst"), posting("3", title="Analyst", locations=["Oslo"])]
+    await ingest_board(session, company, [posting("1"), *two_cities], now=NOW)
+    await session.commit()
+
+    two_cities[1] = posting("3", title="Analyst", locations=["Bergen"])
+    moved = [posting("1", locations=["Berlin, Germany"]), *two_cities]
+    await ingest_board(session, company, moved, now=NOW + timedelta(hours=4))
+    await session.commit()
+
+    engineer, analyst = await open_jobs(session)
+    assert (engineer.countries, engineer.location_text) == (["DE"], "Berlin, Germany")
+    # With a posting for each city we can't tell which one has gone.
+    assert analyst.countries == ["FI", "NO"]
+
+
+async def test_a_job_that_moves_out_of_europe_is_closed(session: AsyncSession) -> None:
+    company = await add_company(session)
+    await ingest_board(session, company, [posting("1"), posting("2", title="Analyst")], now=NOW)
+    await session.commit()
+
+    later = NOW + timedelta(hours=4)
+    moved = [posting("1", locations=["Toronto, Canada"]), posting("2", title="Analyst")]
+    result = await ingest_board(session, company, moved, now=later)
+    await session.commit()
+
+    assert (result.skipped, result.closed) == (1, 1)
+    assert [job.title for job in await open_jobs(session)] == ["Analyst"]
+
+
 async def test_unchanged_postings_only_get_seen(session: AsyncSession) -> None:
     company = await add_company(session)
     await ingest_board(session, company, [posting("1")], now=NOW)
