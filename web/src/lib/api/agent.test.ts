@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { follow } from "./agent";
+import { followRun } from "./agent";
 import type { AgentStart, Chat, Run } from "./client";
 import { agentKey, chatKey, jobListKey, meKey } from "./keys";
 
@@ -72,7 +72,7 @@ describe("follow", () => {
   it("is done with the first state, and shows the others as they come", async () => {
     const api = connection();
     api.says(run());
-    expect(await follow(queryClient, api.stream)).toEqual(run());
+    expect(await followRun(queryClient, api.stream)).toEqual(run());
     expect(chat()).toEqual({ id: "one", runs: [run()] });
     expect(queryClient.getQueryData<AgentStart>(agentKey)?.chats).toMatchObject([
       { id: "one", goal: "Find data jobs", status: "working", questions: 1 },
@@ -98,7 +98,7 @@ describe("follow", () => {
   ] as const)("looks again at what %s changed", async (kind, old) => {
     const api = connection();
     api.says(run());
-    await follow(queryClient, api.stream);
+    await followRun(queryClient, api.stream);
     api.says(run({ status: "done", steps: [step(kind)] }));
     api.ends();
     await settled();
@@ -108,7 +108,7 @@ describe("follow", () => {
   it("asks how a run is going when the connection breaks", async () => {
     const api = connection();
     api.says(run());
-    await follow(queryClient, api.stream);
+    await followRun(queryClient, api.stream);
     api.breaks();
     await settled();
     expect(chat()?.runs).toEqual([run()]);
@@ -120,7 +120,7 @@ describe("follow", () => {
     queryClient.setQueryData<Chat>(chatKey("one"), { id: "one", runs: [first] });
     const api = connection();
     api.says(second);
-    await follow(queryClient, api.stream);
+    await followRun(queryClient, api.stream);
     expect(chat()?.runs).toEqual([first, second]);
     api.ends();
     await settled();
@@ -129,7 +129,7 @@ describe("follow", () => {
   it("doesn't take one question for the whole chat", async () => {
     const api = connection();
     api.says(run({ id: "two" }));
-    await follow(queryClient, api.stream);
+    await followRun(queryClient, api.stream);
     expect(chat()).toBeUndefined();
     api.ends();
     await settled();
@@ -138,6 +138,6 @@ describe("follow", () => {
   it("fails when nothing comes at all", async () => {
     const api = connection();
     api.ends();
-    await expect(follow(queryClient, api.stream)).rejects.toMatchObject({ status: 0, code: "network" });
+    await expect(followRun(queryClient, api.stream)).rejects.toMatchObject({ status: 0, code: "network" });
   });
 });

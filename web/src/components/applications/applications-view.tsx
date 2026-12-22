@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, SquareKanban, Table2, X } from "lucide-react";
+import { ChevronRight, SquareKanban, Table2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UndoNote } from "@/components/ui/undo-note";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import { useApplications, useChangeApplication } from "@/lib/api/applications";
 import type { Application, ApplicationInput } from "@/lib/api/client";
@@ -97,35 +98,6 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
           {label}
         </button>
       ))}
-    </div>
-  );
-}
-
-/** Where a card has just gone, and a way to take that back. */
-function MovedNote({ moved, onUndo, onClose }: { moved: Application; onUndo: () => void; onClose: () => void }) {
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-5 lg:left-64">
-      <div className="pointer-events-auto flex max-w-lg animate-pop items-center gap-4 rounded-lg bg-fill py-2 pl-4 pr-2 text-sm shadow-2xl ring-1 ring-line">
-        <p role="status" className="min-w-0 text-fg-muted">
-          <span className="font-medium text-fg">{moved.job.title}</span> is under{" "}
-          <span className="text-fg">{whereLabel(moved)}</span> now.
-        </p>
-        <button
-          type="button"
-          onClick={onUndo}
-          className="shrink-0 font-medium text-accent-text underline-offset-4 hover:underline"
-        >
-          Undo
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
-        >
-          <X className="size-4" aria-hidden="true" />
-          <span className="sr-only">Close</span>
-        </button>
-      </div>
     </div>
   );
 }
@@ -258,14 +230,16 @@ export function ApplicationsView() {
             ) : null}
           </div>
           {moved && !problem ? (
-            <MovedNote
-              moved={moved.to}
+            <UndoNote
               onUndo={() => {
                 change.mutate(asItWas(moved.from));
                 setMoved(null);
               }}
               onClose={() => setMoved(null)}
-            />
+            >
+              <span className="font-medium text-fg">{moved.to.job.title}</span> is under{" "}
+              <span className="text-fg">{whereLabel(moved.to)}</span> now.
+            </UndoNote>
           ) : null}
         </>
       )}

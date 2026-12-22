@@ -1,14 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
-import { PulseDot } from "@/components/ui/pulse-dot";
+import { TimelineItem, type DotKind } from "@/components/ui/timeline-item";
 import { countOf, durationLabel, isThinking } from "@/lib/agent";
 import type { Run, RunStep } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 
 import { Approval } from "./approval";
 
-const dotClasses = "absolute left-0 top-[0.3125rem] size-[0.6875rem]";
 const linkClasses = "text-fg underline decoration-field underline-offset-4 hover:text-accent-text hover:decoration-current";
 
 const SAID: Partial<Record<RunStep["status"], string>> = {
@@ -17,19 +16,14 @@ const SAID: Partial<Record<RunStep["status"], string>> = {
   failed: "This didn't work",
 };
 
-function Dot({ status }: { status: RunStep["status"] }) {
-  if (status === "working" || status === "approved") return <PulseDot className={dotClasses} />;
-  return (
-    <span
-      className={cn(
-        dotClasses,
-        "rounded-full",
-        status === "waiting" ? "bg-hue" : status === "done" ? "bg-fg-muted" : "border-2 border-field bg-fill",
-      )}
-      aria-hidden="true"
-    />
-  );
-}
+const DOTS: Record<RunStep["status"], DotKind> = {
+  working: "working",
+  approved: "working",
+  waiting: "waiting",
+  done: "done",
+  declined: "off",
+  failed: "off",
+};
 
 function JobLinks({ jobs }: { jobs: RunStep["jobs"] }) {
   return (
@@ -67,9 +61,7 @@ function StepJobs({ step }: { step: RunStep }) {
 function Step({ run, step, last }: { run: Run; step: RunStep; last: boolean }) {
   const said = SAID[step.status];
   return (
-    <li className="relative pb-6 pl-7 last:pb-0">
-      {last ? null : <span className="absolute left-[0.3125rem] top-3 h-full w-px bg-line" aria-hidden="true" />}
-      <Dot status={step.status} />
+    <TimelineItem dot={DOTS[step.status]} last={last}>
       <div className="space-y-1 text-sm leading-relaxed text-fg-muted">
         <div className="flex items-baseline justify-between gap-4">
           <h3 className="font-medium leading-snug text-fg [overflow-wrap:anywhere]">{step.title}</h3>
@@ -87,7 +79,7 @@ function Step({ run, step, last }: { run: Run; step: RunStep; last: boolean }) {
       {run.status === "waiting" && step.status === "waiting" && step.proposal ? (
         <Approval run={run} position={step.position} proposal={step.proposal} />
       ) : null}
-    </li>
+    </TimelineItem>
   );
 }
 
@@ -101,12 +93,11 @@ export function Timeline({ run }: { run: Run }) {
         <Step key={step.position} run={run} step={step} last={!thinking && index === run.steps.length - 1} />
       ))}
       {thinking ? (
-        <li key="thinking" className="relative pl-7">
-          <PulseDot className={dotClasses} />
+        <TimelineItem key="thinking" dot="working" last>
           <p className="text-sm text-fg-muted">
             {run.steps.length ? "Thinking about the next step" : "Reading your question"}
           </p>
-        </li>
+        </TimelineItem>
       ) : null}
     </ol>
   );

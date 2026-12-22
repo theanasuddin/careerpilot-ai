@@ -17,6 +17,8 @@ export const jobKey = (id: number) => [...jobPagesKey, id] as const;
 export const applicationsKey = ["applications"] as const;
 export const applicationPagesKey = ["application"] as const;
 export const applicationKey = (id: string) => [...applicationPagesKey, id] as const;
+/** The letter of an application. */
+export const textsKey = (applicationId: string) => ["texts", applicationId] as const;
 export const ratingsKey = ["ratings"] as const;
 export const ratingReportKey = ["rating-report"] as const;
 /** What the Agent page starts with. */

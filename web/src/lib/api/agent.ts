@@ -3,13 +3,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { changesOf, isOver, refOf, withRun } from "@/lib/agent";
 
 import { getApi, type AgentStart, type Chat, type GoalInput, type ReplyInput, type Run } from "./client";
-import { ApiError, call, NETWORK_ERROR_MESSAGE } from "./errors";
+import { call } from "./errors";
+import { follow, isFollowed } from "./follow";
 import { agentKey, chatKey, jobPagesKey, jobsKey, meKey } from "./keys";
 import { scoresChanged } from "./queries";
-import { readEvents } from "./stream";
-
-/** Chats this tab hears about as things happen. For the others it asks every other second. */
-const followed = new Set<string>();
 
 /** Earlier chats, goals to begin with, and how many questions are left today. */
 export function useAgent() {
@@ -17,7 +14,7 @@ export function useAgent() {
     queryKey: agentKey,
     queryFn: () => call(getApi().GET("/agent")),
     refetchInterval: ({ state }) =>
-      state.data?.chats.some((chat) => chat.status === "working" && !followed.has(chat.id)) ? 5_000 : false,
+      state.data?.chats.some((chat) => chat.status === "working" && !isFollowed(chat.id)) ? 5_000 : false,
   });
 }
 
@@ -27,7 +24,7 @@ export function useChat(id: string) {
     queryKey: chatKey(id),
     queryFn: () => call(getApi().GET("/agent/chats/{chat_id}", { params: { path: { chat_id: id } } })),
     refetchInterval: ({ state }) =>
-      state.data?.runs.some((run) => run.status === "working") && !followed.has(id) ? 2_000 : false,
+      state.data?.runs.some((run) => run.status === "working") && !isFollowed(id) ? 2_000 : false,
   });
 }
 
@@ -57,28 +54,13 @@ function runEnded(queryClient: QueryClient, run: Run) {
   if (run.status === "working") void queryClient.invalidateQueries({ queryKey: chatKey(run.chat_id) });
 }
 
-/**
- * Follows a run to its end and returns its first state. The rest comes in while people look
- * around in the app, because no page holds the stream.
- */
-export async function follow(queryClient: QueryClient, answer: Promise<ReadableStream<Uint8Array>>): Promise<Run> {
-  const events = readEvents<Run>(await answer);
-  const first = await events.next().catch(() => ({ value: undefined }));
-  if (!first.value) throw new ApiError(0, "network", NETWORK_ERROR_MESSAGE);
-  let run: Run = first.value;
-  const id = run.chat_id;
-  followed.add(id);
-  runChanged(queryClient, run);
-  void (async () => {
-    try {
-      for await (run of events) runChanged(queryClient, run);
-    } catch {
-      // The connection is gone. The run goes on without it.
-    }
-    followed.delete(id);
-    runEnded(queryClient, run);
-  })();
-  return run;
+/** Shows what a run does as it happens, and returns its first state. */
+export function followRun(queryClient: QueryClient, answer: Promise<ReadableStream<Uint8Array> | null>): Promise<Run> {
+  return follow<Run>(answer, {
+    idOf: (run) => run.chat_id,
+    onState: (run) => runChanged(queryClient, run),
+    onEnd: (run) => runEnded(queryClient, run),
+  });
 }
 
 /** Give the agent a goal, or ask something in a chat. Done as soon as it gets to work. */
@@ -86,10 +68,7 @@ export function useAskAgent() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: GoalInput) =>
-      follow(
-        queryClient,
-        call<ReadableStream<Uint8Array> | null>(getApi().POST("/agent/runs", { body, parseAs: "stream" })).then(asStream),
-      ),
+      followRun(queryClient, call<ReadableStream | null>(getApi().POST("/agent/runs", { body, parseAs: "stream" }))),
     // It may have begun all the same, when only the answer got lost.
     onError: () => void queryClient.invalidateQueries({ queryKey: agentKey }),
   });
@@ -100,24 +79,19 @@ export function useReplyToAgent(run: Pick<Run, "id" | "chat_id">) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ReplyInput) =>
-      follow(
+      followRun(
         queryClient,
-        call<ReadableStream<Uint8Array> | null>(
+        call<ReadableStream | null>(
           getApi().POST("/agent/runs/{run_id}/reply", {
             params: { path: { run_id: run.id } },
             body,
             parseAs: "stream",
           }),
-        ).then(asStream),
+        ),
       ),
     // Someone may have answered on another device.
     onError: () => void queryClient.invalidateQueries({ queryKey: chatKey(run.chat_id) }),
   });
-}
-
-function asStream(body: ReadableStream<Uint8Array> | null): ReadableStream<Uint8Array> {
-  if (!body) throw new ApiError(0, "network", NETWORK_ERROR_MESSAGE);
-  return body;
 }
 
 /** The agent stops after the step it's on. */

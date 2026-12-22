@@ -48,6 +48,14 @@ export type ApplicationDetail = Schemas["ApplicationDetailOut"];
 export type ApplicationEvent = Schemas["EventOut"];
 export type ApplicationInput = Schemas["ApplicationIn"];
 export type NextStep = Schemas["NextStep"];
+/** A letter, or an answer to a question in a form, with what the checks found in it. */
+export type WrittenText = Schemas["TextOut"];
+export type WrittenTexts = Schemas["TextsOut"];
+export type CheckedSentence = Schemas["CheckedSentenceOut"];
+export type WritingStep = Schemas["WritingStepOut"];
+export type SourceLine = Schemas["SourceLineOut"];
+export type LetterInput = Schemas["LetterIn"];
+export type SentenceDecision = Schemas["DecisionIn"]["decision"];
 /** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
 export type AgentStart = Schemas["AgentOut"];
 export type ChatRef = Schemas["ChatRefOut"];

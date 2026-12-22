@@ -11,28 +11,15 @@ import { messageOf } from "@/lib/api/errors";
 import { useExplainMatch } from "@/lib/api/queries";
 import { postedPhrase } from "@/lib/jobs";
 
+import { SourceLines } from "./source-lines";
+
 type Point = Explanation["points"][number];
-type SourceLine = Point["ad"][number];
 
 const GROUPS: { kind: Point["kind"]; title: string }[] = [
   { kind: "fit", title: "Why it fits" },
   { kind: "gap", title: "What's missing" },
   { kind: "lead", title: "Put this first when you apply" },
 ];
-
-function Sources({ from, lines }: { from: string; lines: SourceLine[] }) {
-  if (!lines.length) return null;
-  return (
-    <div className="space-y-1">
-      <dt className="text-xs font-medium text-fg">{from}</dt>
-      {lines.map((line) => (
-        <dd key={`${line.where}-${line.text}`} className="text-xs leading-relaxed text-fg-muted [overflow-wrap:anywhere]">
-          &ldquo;{line.text}&rdquo;{line.where ? <span className="text-fg-muted">, {line.where}</span> : null}
-        </dd>
-      ))}
-    </div>
-  );
-}
 
 function PointItem({ point }: { point: Point }) {
   const count = point.ad.length + point.profile.length;
@@ -49,8 +36,8 @@ function PointItem({ point }: { point: Point }) {
           Based on {count === 1 ? "one line" : `${count} lines`}
         </summary>
         <dl className="mt-2 space-y-2.5 border-l border-line pl-3">
-          <Sources from="In the ad" lines={point.ad} />
-          <Sources from="On your profile" lines={point.profile} />
+          <SourceLines from="In the ad" lines={point.ad} />
+          <SourceLines from="On your profile" lines={point.profile} />
         </dl>
       </details>
     </li>

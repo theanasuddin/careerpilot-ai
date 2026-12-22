@@ -122,10 +122,16 @@ export function comingUp(applications: Application[], days: number, now: Date = 
 // The history
 
 const ORDER: Stage[] = [...STAGES, "closed"];
+const EVENT_TITLES: Record<Exclude<ApplicationEvent["kind"], "stage">, string> = {
+  note: "Note",
+  letter: "Cover letter approved",
+  answer: "Answer approved",
+  cv: "CV approved",
+};
 
 /** What happened, in the words of the person's own history. `before` is the move before it. */
 export function eventTitle(event: ApplicationEvent, before?: ApplicationEvent): string {
-  if (event.kind === "note") return "Note";
+  if (event.kind !== "stage") return EVENT_TITLES[event.kind];
   const stage = event.stage ?? "saved";
   if (event.outcome) return event.outcome === "no_answer" ? "Closed without an answer" : OUTCOME_LABELS[event.outcome];
   const label = STAGE_LABELS[stage];
