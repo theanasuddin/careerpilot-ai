@@ -392,16 +392,20 @@ def title_skills(title: str) -> list[str]:
 
 
 def _years(lines: list[Line]) -> int | None:
-    """The most experience any must-have asks for, reading "3-5 years" as 3."""
+    """The most experience any must-have asks for."""
+    return max((years for line in lines if (years := years_in(line.text))), default=None)
+
+
+def years_in(text: str) -> int | None:
+    """The years of experience a line asks for, reading "3-5 years" as 3."""
     found: list[int] = []
-    for line in lines:
-        for match in _YEARS.finditer(line.text):
-            if match["before"] or match["after"]:
-                continue
-            low = match["low"].lower()
-            years = _NUMBER_WORDS.get(low) or int(low) if low else 0
-            if 0 < years <= 20:
-                found.append(years)
+    for match in _YEARS.finditer(text):
+        if match["before"] or match["after"]:
+            continue
+        low = match["low"].lower()
+        years = _NUMBER_WORDS.get(low) or int(low) if low else 0
+        if 0 < years <= 20:
+            found.append(years)
     return max(found, default=None)
 
 

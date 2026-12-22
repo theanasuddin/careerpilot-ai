@@ -9,8 +9,7 @@ import hashlib
 import json
 import logging
 import uuid
-from collections.abc import Iterable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -41,7 +40,7 @@ VERSION = f"{SCORER_VERSION}:"
 # With fewer vectors than this share of the open ads, "close" and "far" aren't known yet.
 _ENOUGH_VECTORS = 0.8
 # An ordinary ad counts as 0 and the closest few as 1.
-_LOW, _HIGH = 0.2, 0.99
+LOW, HIGH = 0.2, 0.99
 
 AD_COLUMNS = (
     Job.id,
@@ -63,9 +62,40 @@ AD_COLUMNS = (
 )
 
 
+_OF_THE_JOB = {column.key for column in AD_COLUMNS if column.class_ is Job}
+
+
 def ad_from(row: Any) -> Ad:
-    """From a row with AD_COLUMNS, or anything with those names."""
+    """From a row with AD_COLUMNS."""
     return Ad(**{name: getattr(row, name) for name in Ad.__dataclass_fields__})
+
+
+def ad_of(job: Job, found: JobRequirements) -> Ad:
+    return Ad(
+        **{
+            name: getattr(job if name in _OF_THE_JOB else found, name)
+            for name in Ad.__dataclass_fields__
+        }
+    )
+
+
+@dataclass(frozen=True)
+class Matcher:
+    """Someone's profile, ready to be compared with ads."""
+
+    person: Person
+    # The similarity of an ordinary ad and of a very close one. None until both are known.
+    low: float | None = None
+    high: float | None = None
+
+    def fit(self, ad: Ad, similarity: float | None) -> Fit:
+        meaning: float | None = None
+        if similarity is not None and self.low is not None and self.high is not None:
+            # The database keeps fewer digits than Python. Without rounding, a score could
+            # differ by one between the list of jobs and the page of a job.
+            place = (round(similarity, 4) - self.low) / (self.high - self.low)
+            meaning = min(max(place, 0.0), 1.0)
+        return score(self.person, ad, meaning)
 
 
 async def read_person(session: AsyncSession, user_id: uuid.UUID) -> Person | None:
@@ -85,9 +115,9 @@ async def read_person(session: AsyncSession, user_id: uuid.UUID) -> Person | Non
     return describe_person(row[0], parts, row[1])
 
 
-async def refresh_matches(session: AsyncSession, user_id: uuid.UUID) -> Person | None:
-    """Score the open jobs whose score is missing or out of date. Returns the person, or None
-    when there's nothing to compare. The caller commits."""
+async def refresh_matches(session: AsyncSession, user_id: uuid.UUID) -> Matcher | None:
+    """Score the open jobs whose score is missing or out of date. Returns None when the
+    profile has nothing to compare. The caller commits, which lets the next refresh begin."""
     person = await read_person(session, user_id)
     if person is None:
         # They may have emptied their profile. Old scores would say something untrue.
@@ -101,15 +131,16 @@ async def refresh_matches(session: AsyncSession, user_id: uuid.UUID) -> Person |
     if known.source != source:
         known.source, known.low, known.high = source, low, high
         await session.flush()
+    matcher = Matcher(person, low, high)
     rows = (await session.execute(_out_of_date(user_id, source))).all()
     if rows:
         # Never before what the scores are based on, whatever that machine's clock said.
         newest = [when for row in rows for when in (row.read_at, row.vector_at) if when]
         now = max(datetime.now(UTC), *newest)
-        values = [_values(user_id, person, row, low, high, source, now) for row in rows]
+        values = [_values(user_id, matcher, row, source, now) for row in rows]
         for start in range(0, len(values), CHUNK):
             await _store(session, values[start : start + CHUNK])
-    return person
+    return matcher
 
 
 async def _match_profile(session: AsyncSession, user_id: uuid.UUID) -> MatchProfile:
@@ -137,8 +168,8 @@ async def _scale(session: AsyncSession, known: MatchProfile) -> tuple[float | No
         await session.execute(
             select(
                 func.count(),
-                func.percentile_cont(_LOW).within_group(close.asc()),
-                func.percentile_cont(_HIGH).within_group(close.asc()),
+                func.percentile_cont(LOW).within_group(close.asc()),
+                func.percentile_cont(HIGH).within_group(close.asc()),
                 open_ads.scalar_subquery(),
             )
             .select_from(JobVector)
@@ -202,22 +233,10 @@ def _out_of_date(user_id: uuid.UUID, source: str) -> Select[*tuple[Any, ...]]:
     )
 
 
-def meaning_of(value: float | None, low: float | None, high: float | None) -> float | None:
-    if value is None or low is None or high is None:
-        return None
-    return min(max((value - low) / (high - low), 0.0), 1.0)
-
-
 def _values(
-    user_id: uuid.UUID,
-    person: Person,
-    row: Row[Any],
-    low: float | None,
-    high: float | None,
-    source: str,
-    now: datetime,
+    user_id: uuid.UUID, matcher: Matcher, row: Row[Any], source: str, now: datetime
 ) -> dict[str, Any]:
-    fit = score(person, ad_from(row), meaning_of(row.similarity, low, high))
+    fit = matcher.fit(ad_from(row), row.similarity)
     return {
         "user_id": user_id,
         "job_id": row.id,
@@ -240,25 +259,3 @@ async def _store(session: AsyncSession, values: list[dict[str, Any]]) -> None:
             set_={name: upsert.excluded[name] for name in values[0] if name not in keys},
         )
     )
-
-
-async def fit_for(
-    session: AsyncSession, user_id: uuid.UUID, person: Person, job_id: int
-) -> Fit | None:
-    """The score of one job with everything it's based on, for the job page."""
-    row = (
-        await session.execute(
-            select(*AD_COLUMNS, Match.similarity, MatchProfile.low, MatchProfile.high)
-            .join(JobRequirements, JobRequirements.job_id == Job.id)
-            .outerjoin(Match, and_(Match.job_id == Job.id, Match.user_id == user_id))
-            .outerjoin(MatchProfile, MatchProfile.user_id == user_id)
-            .where(Job.id == job_id)
-        )
-    ).one_or_none()
-    if row is None:
-        return None
-    return score(person, ad_from(row), meaning_of(row.similarity, row.low, row.high))
-
-
-def by_job(rows: Iterable[Match]) -> dict[int, Match]:
-    return {row.job_id: row for row in rows}

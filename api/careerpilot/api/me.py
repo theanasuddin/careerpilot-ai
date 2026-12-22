@@ -9,12 +9,29 @@ from careerpilot.api.schemas import (
     PreferencesOut,
     ProfileIn,
     ProfileOut,
+    ScoringIn,
+    ScoringOut,
+    Weights,
 )
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.db import repositories
+from careerpilot.db.models import Preferences
+from careerpilot.matching.person import DEFAULT_WEIGHTS
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
+
+
+def _scoring(preferences: Preferences) -> ScoringOut:
+    return ScoringOut(
+        weights=Weights(**(DEFAULT_WEIGHTS | preferences.weights)),
+        limit_language=preferences.limit_language,
+        limit_level=preferences.limit_level,
+        limit_role=preferences.limit_role,
+        limit_skills=preferences.limit_skills,
+        only_my_places=preferences.only_my_places,
+        usual_weights=Weights(**DEFAULT_WEIGHTS),
+    )
 
 
 @router.get("")
@@ -26,6 +43,7 @@ async def read_me(user: CurrentUserDep, session: SessionDep) -> MeOut:
         email=user.email,
         profile=ProfileOut.model_validate(profile),
         preferences=PreferencesOut.model_validate(preferences),
+        scoring=_scoring(preferences),
     )
 
 
@@ -43,3 +61,18 @@ async def replace_preferences(
         session, user.id, user.email, body.model_dump()
     )
     return PreferencesOut.model_validate(preferences)
+
+
+@router.put("/scoring")
+async def replace_scoring(body: ScoringIn, user: CurrentUserDep, session: SessionDep) -> ScoringOut:
+    """How scores are made. Kept apart from the preferences, so that saving one form doesn't
+    undo what another tab saved in the other."""
+    values = body.model_dump()
+    # Only what differs, so that people who changed one weight still get better usual ones.
+    values["weights"] = {
+        part: weight
+        for part, weight in body.weights.model_dump().items()
+        if weight != DEFAULT_WEIGHTS[part]
+    }
+    preferences = await repositories.update_preferences(session, user.id, user.email, values)
+    return _scoring(preferences)

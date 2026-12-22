@@ -23,6 +23,9 @@ async def get_or_create_profile(
     ).scalar_one()
     if email and profile.email != email:
         profile.email = email
+        await session.flush()
+        # The database has set a new time of change, which we don't know yet.
+        await session.refresh(profile)
     await session.commit()
     return profile
 

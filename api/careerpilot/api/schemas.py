@@ -16,6 +16,11 @@ from pydantic import (
 
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
+from careerpilot.matching.evidence import Met
+from careerpilot.matching.measure import Rating
+from careerpilot.matching.rating import WayName
+from careerpilot.matching.score import LimitName, Part
+from careerpilot.matching.words import Strength
 from careerpilot.profile.shapes import (
     MAX_ITEMS,
     MAX_LANGUAGES,
@@ -119,6 +124,41 @@ class PreferencesIn(BaseModel):
         return value
 
 
+Weight = Annotated[int, Field(ge=0, le=100)]
+
+
+class Weights(BaseModel):
+    """How much each part of the score counts, next to the others."""
+
+    skills: Weight
+    experience: Weight
+    role: Weight
+    languages: Weight
+    place: Weight
+    education: Weight
+
+
+class ScoringIn(BaseModel):
+    weights: Weights
+    # What keeps a score low whatever else fits.
+    limit_language: bool
+    limit_level: bool
+    limit_role: bool
+    limit_skills: bool
+    only_my_places: bool
+
+    @field_validator("weights")
+    @classmethod
+    def _something_counts(cls, value: Weights) -> Weights:
+        if not any(value.model_dump().values()):
+            raise ValueError("At least one part has to count")
+        return value
+
+
+class ScoringOut(ScoringIn):
+    usual_weights: Weights
+
+
 class PreferencesOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -140,6 +180,7 @@ class MeOut(BaseModel):
     email: str | None
     profile: ProfileOut
     preferences: PreferencesOut
+    scoring: ScoringOut
 
 
 class ProfileItemOut(BaseModel):
@@ -286,6 +327,31 @@ class JobSkillOut(BaseModel):
     have: bool
 
 
+class MatchOut(BaseModel):
+    """How well a job fits the person."""
+
+    score: int
+    strength: Strength
+    # What holds the score down the most, and a few words about it: "Blocked by language".
+    limited_by: LimitName | None
+    note: str | None
+    in_my_places: bool
+
+
+Verdict = Literal["good", "bad"]
+FeedbackReason = Literal["work", "level", "skills", "language", "place", "employer"]
+
+
+class FeedbackIn(BaseModel):
+    verdict: Verdict
+    # Why it isn't a match, when someone wants to say.
+    reasons: Annotated[list[FeedbackReason], Field(max_length=6)] = []
+
+
+class FeedbackOut(FeedbackIn):
+    model_config = ConfigDict(from_attributes=True)
+
+
 class JobSummaryOut(BaseModel):
     id: int
     title: str
@@ -307,6 +373,22 @@ class JobSummaryOut(BaseModel):
     years: int | None
     # The first few skills the ad asks for.
     skills: list[JobSkillOut]
+    # Null until the ad has been read and the profile has something to compare.
+    match: MatchOut | None
+    feedback: Verdict | None
+
+
+class FactOut(BaseModel):
+    """One thing a line of an ad asks for, and what the profile says about it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    label: str
+    met: Met
+    # The person's own words when `quoted`, and then `where` is the job or project they're from.
+    text: str
+    where: str | None
+    quoted: bool
 
 
 class RequirementLineOut(BaseModel):
@@ -316,6 +398,9 @@ class RequirementLineOut(BaseModel):
     skills: list[JobSkillOut]
     # "Python, Go or similar": one of the skills is enough.
     any_of: bool
+    # Whether the profile has it. Null when the line asks for nothing we can compare.
+    met: Met | None
+    facts: list[FactOut]
 
 
 class LanguageNeedOut(BaseModel):
@@ -349,6 +434,54 @@ class EnglishVersionOut(BaseModel):
     made_by: str
 
 
+class ScorePartOut(BaseModel):
+    part: Part
+    # How well it fits, from 0 to 1, and how much it counts, in percent of the whole.
+    value: float
+    weight: int
+    text: str
+
+
+class LimitOut(BaseModel):
+    name: LimitName
+    cap: int
+    certain: bool
+    text: str
+
+
+class BreakdownOut(BaseModel):
+    """What a score is made of."""
+
+    # What the parts add up to before the limits.
+    points: int
+    parts: list[ScorePartOut]
+    # The strictest first.
+    limits: list[LimitOut]
+
+
+class SourceLineOut(BaseModel):
+    text: str
+    where: str | None
+
+
+class PointOut(BaseModel):
+    kind: Literal["fit", "gap", "lead"]
+    text: str
+    # The lines it rests on, copied from the ad and the profile.
+    ad: list[SourceLineOut]
+    profile: list[SourceLineOut]
+
+
+class ExplanationOut(BaseModel):
+    """Written by a model, and checked against the lines it names."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    points: list[PointOut]
+    made_by: str
+    made_at: datetime
+
+
 class JobOut(JobSummaryOut):
     department: str | None
     description_html: str
@@ -361,6 +494,13 @@ class JobOut(JobSummaryOut):
     english: EnglishVersionOut | None
     # False while the profile has no skills, so "have" says nothing yet.
     compared: bool
+    breakdown: BreakdownOut | None
+    explanation: ExplanationOut | None
+    feedback_reasons: list[FeedbackReason]
+
+
+JobSort = Literal["fit", "new", "search"]
+Places = Literal["mine", "all"]
 
 
 class JobListOut(BaseModel):
@@ -368,6 +508,79 @@ class JobListOut(BaseModel):
     total: int
     limit: int
     offset: int
+    # The order and the places used, which may be the usual ones.
+    sort: JobSort
+    places: Places
+    # How many more there are outside the person's places.
+    elsewhere: int
+    # Whether there are scores at all.
+    scored: bool
+
+
+class BestMatchesOut(BaseModel):
+    scored: bool
+    items: list[JobSummaryOut]
+    # Open jobs in the person's places that they haven't turned down.
+    strong: int
+    possible: int
+    # Strong ones found in the last few days.
+    new_strong: int
+    new_days: int
+
+
+class SampledJobOut(BaseModel):
+    job_id: int
+    rating: Rating | None
+
+
+class RatingsOut(BaseModel):
+    jobs: list[SampledJobOut]
+    # How many ratings it takes before the numbers mean something.
+    enough: int
+
+
+class RatingIn(BaseModel):
+    # Null takes a rating back.
+    rating: Rating | None
+
+
+class QualityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    # Of its ten best, how many they'd apply to, and how many they'd at least consider.
+    top_strong: int
+    top_possible: int
+    ndcg: float
+    # Of all pairs they rated differently, the share where the better one is higher up.
+    right_order: float
+
+
+class WayOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: WayName
+    quality: QualityOut
+
+
+class FarOffOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    job_id: int
+    title: str
+    company: str
+    score: int
+    rating: Rating
+
+
+class RatingReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    rated: int
+    # Jobs where the score and the person used the same word.
+    agree: int
+    far_off: list[FarOffOut]
+    # The scores first, then other ways of ranking the same jobs.
+    ways: list[WayOut]
 
 
 class FacetOut(BaseModel):
@@ -383,6 +596,11 @@ class JobFiltersOut(BaseModel):
     employment_types: list[FacetOut]
     languages: list[FacetOut]
     finnish: list[FacetOut]
+    kinds: list[FacetOut]
+    fits: list[FacetOut]
+    feedback: list[FacetOut]
+    # Whether the counts are for the person's places only. Countries always have them all.
+    places: Places
     open_jobs: int
     company_count: int
     last_refreshed_at: datetime | None

@@ -4,14 +4,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.db.models import DailyUsage
 
-Action = Literal["read_cv", "add_job"]
-DAILY_LIMITS: dict[Action, int] = {"read_cv": 5, "add_job": 20}
+Action = Literal["read_cv", "add_job", "explain_match"]
+DAILY_LIMITS: dict[Action, int] = {"read_cv": 5, "add_job": 20, "explain_match": 15}
 
 
 async def use_one(session: AsyncSession, user_id: uuid.UUID, action: Action) -> bool:
@@ -27,6 +27,21 @@ async def use_one(session: AsyncSession, user_id: uuid.UUID, action: Action) -> 
         .returning(DailyUsage.used)
     )
     return await session.scalar(statement) is not None
+
+
+async def give_back(session: AsyncSession, user_id: uuid.UUID, action: Action) -> None:
+    """Don't count the last use, because nothing came of it."""
+    await session.execute(
+        update(DailyUsage)
+        .where(
+            DailyUsage.user_id == user_id,
+            DailyUsage.action == action,
+            DailyUsage.day == datetime.now(UTC).date(),
+            DailyUsage.used > 0,
+        )
+        .values(used=DailyUsage.used - 1)
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def left_today(session: AsyncSession, user_id: uuid.UUID, action: Action) -> int:

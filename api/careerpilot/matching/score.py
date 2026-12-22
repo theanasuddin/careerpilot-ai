@@ -248,8 +248,8 @@ def _skills(person: Person, ad: Ad) -> SkillsFit:
             return
         seen.update(new)
         importance = max(_GROUP_WEIGHTS.get(known[slug].group, 1.0) for slug in new)
-        met_by, credit = _met_by(new, person.skills)
-        asks.append(SkillAsk(new, weight >= MUST, weight * importance, credit, met_by))
+        answers, credit = met_by(new, person.skills)
+        asks.append(SkillAsk(new, weight >= MUST, weight * importance, credit, answers))
 
     def add_line(line: Mapping[str, Any], weight: float) -> None:
         if line["any_of"]:
@@ -296,8 +296,8 @@ def _named_in(title: str, language: str | None) -> tuple[str, ...]:
     return tuple(found.skill.slug for found in find_skills(title, language, title=True))
 
 
-def _met_by(slugs: tuple[str, ...], skills: frozenset[str]) -> tuple[tuple[str, ...], float]:
-    """Which of someone's skills answer an ask, and how well."""
+def met_by(slugs: tuple[str, ...], skills: frozenset[str]) -> tuple[tuple[str, ...], float]:
+    """Which of someone's skills answer an ask, and how well, from 0 to 1."""
     known = tuple(slug for slug in slugs if slug in skills)
     if known:
         # One of "Python, Java or Go" is all it takes. Of a list of eight, one is a start.
@@ -393,7 +393,8 @@ def _role(person: Person, ad: Ad, meaning: float | None) -> RoleFit:
 _LEVEL_VALUES = {"native": 1.0, "c2": 1.0, "c1": 1.0, "b2": 0.85, "b1": 0.5, "a2": 0.15, "a1": 0.05}
 _IMPLIED_VALUES = {"native": 1.0, "c2": 1.0, "c1": 1.0, "b2": 1.0, "b1": 0.7, "a2": 0.35, "a1": 0.3}
 _IMPLIED_UNKNOWN = 0.3
-_ENOUGH = 0.5
+# From here on someone can work in a language, and from here on with ease.
+SPEAKS_IT, SPEAKS_IT_WELL = 0.5, 0.85
 _MISSED_PLUS = 0.1
 # "Another Nordic language": it may be one they speak, or not.
 _UNNAMED = "other"
@@ -412,28 +413,29 @@ def _languages(person: Person, ad: Ad) -> LanguagesFit:
             # Nothing is known about their languages. Most people here work in English.
             level = "c1" if "en" in codes else None
         if need["need"] == "required":
-            worth = (
-                0.6 if _UNNAMED in codes and level is None else _LEVEL_VALUES.get(level or "", 0)
-            )
-            if worth < _ENOUGH:
+            worth = 0.6 if _UNNAMED in codes and level is None else language_value(level)
+            if worth < SPEAKS_IT:
                 obstacle = "yes"
             value = min(value, worth)
         elif need["need"] == "implied":
             worth = _IMPLIED_VALUES.get(level or "", _IMPLIED_UNKNOWN)
-            if worth < _ENOUGH and obstacle == "no":
+            if worth < SPEAKS_IT and obstacle == "no":
                 obstacle = "maybe"
             value = min(value, worth)
         else:
-            worth = _LEVEL_VALUES.get(level or "", 0)
-            if worth < _ENOUGH:
+            worth = language_value(level)
+            if worth < SPEAKS_IT:
                 value = max(0.0, value - _MISSED_PLUS)
         asks.append(LanguageAsk(codes, need["need"], level, worth))
     return LanguagesFit(value, tuple(asks), obstacle)
 
 
+def language_value(level: str | None) -> float:
+    return _LEVEL_VALUES.get(level or "", 0)
+
+
 def _best_level(spoken: Mapping[str, str], codes: tuple[str, ...]) -> str | None:
-    levels = [spoken[code] for code in codes if code in spoken]
-    return max(levels, key=lambda level: _LEVEL_VALUES.get(level, 0), default=None)
+    return max((spoken[code] for code in codes if code in spoken), key=language_value, default=None)
 
 
 # Place
@@ -472,7 +474,7 @@ def _place_reason(person: Person, ad: Ad) -> PlaceReason:
     cities, countries = set(ad.cities), set(ad.countries)
     if wanted.cities & cities:
         return "city"
-    if any(area & wanted.cities and area & cities for area in _AREAS):
+    if nearby_city(wanted.cities, cities):
         return "nearby"
     if wanted.countries & countries:
         return "country"
@@ -488,6 +490,15 @@ def _place_reason(person: Person, ad: Ad) -> PlaceReason:
     if not cities and wanted.through_cities & countries:
         return "country"
     return "elsewhere"
+
+
+def nearby_city(wanted: Iterable[str], cities: Iterable[str]) -> tuple[str, str] | None:
+    """A job's city and the one of the person's that it's close to."""
+    for area in _AREAS:
+        here, theirs = sorted(area & set(cities)), sorted(area & set(wanted))
+        if here and theirs:
+            return here[0], theirs[0]
+    return None
 
 
 def _open_from(ad: Ad, countries: set[str], wanted: Places, home: Places) -> bool:

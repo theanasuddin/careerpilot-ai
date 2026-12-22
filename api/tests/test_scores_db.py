@@ -26,7 +26,7 @@ from careerpilot.db.models import (
 from careerpilot.db.vectors import similarity
 from careerpilot.llm.providers import BGE_M3, EMBEDDINGGEMMA, ModelError, embed
 from careerpilot.matching.meaning import about_ad, about_person
-from careerpilot.matching.service import fit_for, read_person, refresh_matches
+from careerpilot.matching.service import ad_of, read_person, refresh_matches
 from careerpilot.matching.upkeep import Upkeep, keep_scores_fresh
 from careerpilot.profile.store import replace_skills
 from tests.matching_helpers import (
@@ -344,12 +344,12 @@ async def test_the_job_page_explains_the_same_score(
     jobs = await add_ads(session, DATA, BACKEND, SALES)
     await add_person(session, user_id)
     await upkeep(session, settings)
-    person = await read_person(session, user_id)
-    assert person is not None
-    found = await scores(session)
+    matcher = await refresh_matches(session, user_id)
+    assert matcher is not None
     for job_id in jobs:
-        fit = await fit_for(session, user_id, person, job_id)
-        assert fit is not None
-        assert fit.total == found[job_id]
+        job = await session.get_one(Job, job_id)
+        found = await session.get_one(JobRequirements, job_id)
+        stored = await session.get_one(Match, (user_id, job_id))
+        fit = matcher.fit(ad_of(job, found), stored.similarity)
+        assert fit.total == stored.score
         assert fit.role.meaning is not None
-    assert await fit_for(session, user_id, person, 0) is None

@@ -90,6 +90,19 @@ async def test_invalid_preferences_explain_what_to_fix(
     assert messages["timezone"] == "Pick a time zone from the list"
 
 
+async def test_a_new_email_address_is_picked_up(
+    client: httpx.AsyncClient, make_token: TokenFactory
+) -> None:
+    user_id = uuid.uuid4()
+    await client.get("/me", headers=auth(make_token(user_id=user_id, email="old@example.com")))
+    changed = await client.get(
+        "/me", headers=auth(make_token(user_id=user_id, email="new@example.com"))
+    )
+
+    assert changed.status_code == 200
+    assert changed.json()["profile"]["email"] == "new@example.com"
+
+
 async def test_users_only_see_their_own_data(
     client: httpx.AsyncClient, make_token: TokenFactory
 ) -> None:

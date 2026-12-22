@@ -89,6 +89,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/scoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Scoring
+         * @description How scores are made. Kept apart from the preferences, so that saving one form doesn't
+         *     undo what another tab saved in the other.
+         */
+        put: operations["replace_scoring_me_scoring_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile": {
         parameters: {
             query?: never;
@@ -273,7 +294,10 @@ export interface paths {
         };
         /**
          * List Jobs
-         * @description Open jobs, newest first, or best match first when searching.
+         * @description Open jobs. The best match comes first, or the closest to the words when searching.
+         *
+         *     Unless `places` says otherwise, jobs outside the person's places stay out, except when they
+         *     pick a country themselves. Jobs they turned down only come up when `feedback` asks for them.
          */
         get: operations["list_jobs_jobs_get"];
         put?: never;
@@ -385,10 +409,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/matches/best": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Best Matches
+         * @description The best open jobs that the person hasn't said anything about yet.
+         */
+        get: operations["best_matches_matches_best_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give Feedback
+         * @description Call a job a good match, or say it isn't one. That hides it from the lists.
+         */
+        put: operations["give_feedback_jobs__job_id__feedback_put"];
+        post?: never;
+        /** Take Back Feedback */
+        delete: operations["take_back_feedback_jobs__job_id__feedback_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explain Match
+         * @description Have a model put the match in words. Takes a few seconds the first time.
+         */
+        post: operations["explain_match_jobs__job_id__explanation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Ratings
+         * @description The sample in the order to rate it. Empty until one is made.
+         */
+        get: operations["read_ratings_ratings_get"];
+        put?: never;
+        /**
+         * Start Rating
+         * @description Choose the jobs to rate. This drops an earlier sample and its ratings.
+         */
+        post: operations["start_rating_ratings_post"];
+        /** Drop Ratings */
+        delete: operations["drop_ratings_ratings_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ratings/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate Job */
+        put: operations["rate_job_ratings__job_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ratings/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Report
+         * @description How well the scores agree with the ratings. Null while there are too few.
+         */
+        get: operations["read_report_ratings_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BestMatchesOut */
+        BestMatchesOut: {
+            /** Scored */
+            scored: boolean;
+            /** Items */
+            items: components["schemas"]["JobSummaryOut"][];
+            /** Strong */
+            strong: number;
+            /** Possible */
+            possible: number;
+            /** New Strong */
+            new_strong: number;
+            /** New Days */
+            new_days: number;
+        };
         /** Body_upload_document_documents_post */
         Body_upload_document_documents_post: {
             /**
@@ -396,6 +558,18 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /**
+         * BreakdownOut
+         * @description What a score is made of.
+         */
+        BreakdownOut: {
+            /** Points */
+            points: number;
+            /** Parts */
+            parts: components["schemas"]["ScorePartOut"][];
+            /** Limits */
+            limits: components["schemas"]["LimitOut"][];
         };
         /** CompanyOut */
         CompanyOut: {
@@ -650,6 +824,21 @@ export interface components {
         ErrorOut: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * ExplanationOut
+         * @description Written by a model, and checked against the lines it names.
+         */
+        ExplanationOut: {
+            /** Points */
+            points: components["schemas"]["PointOut"][];
+            /** Made By */
+            made_by: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+        };
         /** FacetOut */
         FacetOut: {
             /** Value */
@@ -658,6 +847,67 @@ export interface components {
             label: string;
             /** Count */
             count: number;
+        };
+        /**
+         * FactOut
+         * @description One thing a line of an ad asks for, and what the profile says about it.
+         */
+        FactOut: {
+            /** Label */
+            label: string;
+            /**
+             * Met
+             * @enum {string}
+             */
+            met: "yes" | "partly" | "no";
+            /** Text */
+            text: string;
+            /** Where */
+            where: string | null;
+            /** Quoted */
+            quoted: boolean;
+        };
+        /** FarOffOut */
+        FarOffOut: {
+            /** Job Id */
+            job_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Score */
+            score: number;
+            /**
+             * Rating
+             * @enum {string}
+             */
+            rating: "strong" | "possible" | "none";
+        };
+        /** FeedbackIn */
+        FeedbackIn: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "good" | "bad";
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: ("work" | "level" | "skills" | "language" | "place" | "employer")[];
+        };
+        /** FeedbackOut */
+        FeedbackOut: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "good" | "bad";
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: ("work" | "level" | "skills" | "language" | "place" | "employer")[];
         };
         /** FieldErrorOut */
         FieldErrorOut: {
@@ -725,6 +975,17 @@ export interface components {
             languages: components["schemas"]["FacetOut"][];
             /** Finnish */
             finnish: components["schemas"]["FacetOut"][];
+            /** Kinds */
+            kinds: components["schemas"]["FacetOut"][];
+            /** Fits */
+            fits: components["schemas"]["FacetOut"][];
+            /** Feedback */
+            feedback: components["schemas"]["FacetOut"][];
+            /**
+             * Places
+             * @enum {string}
+             */
+            places: "mine" | "all";
             /** Open Jobs */
             open_jobs: number;
             /** Company Count */
@@ -747,6 +1008,20 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "fit" | "new" | "search";
+            /**
+             * Places
+             * @enum {string}
+             */
+            places: "mine" | "all";
+            /** Elsewhere */
+            elsewhere: number;
+            /** Scored */
+            scored: boolean;
         };
         /** JobOut */
         JobOut: {
@@ -789,6 +1064,9 @@ export interface components {
             years: number | null;
             /** Skills */
             skills: components["schemas"]["JobSkillOut"][];
+            match: components["schemas"]["MatchOut"] | null;
+            /** Feedback */
+            feedback: ("good" | "bad") | null;
             /** Department */
             department: string | null;
             /** Description Html */
@@ -813,6 +1091,10 @@ export interface components {
             english: components["schemas"]["EnglishVersionOut"] | null;
             /** Compared */
             compared: boolean;
+            breakdown: components["schemas"]["BreakdownOut"] | null;
+            explanation: components["schemas"]["ExplanationOut"] | null;
+            /** Feedback Reasons */
+            feedback_reasons: ("work" | "level" | "skills" | "language" | "place" | "employer")[];
         };
         /** JobPasteIn */
         JobPasteIn: {
@@ -879,6 +1161,9 @@ export interface components {
             years: number | null;
             /** Skills */
             skills: components["schemas"]["JobSkillOut"][];
+            match: components["schemas"]["MatchOut"] | null;
+            /** Feedback */
+            feedback: ("good" | "bad") | null;
         };
         /** KindedItemIn */
         KindedItemIn: {
@@ -942,6 +1227,20 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
         };
+        /** LimitOut */
+        LimitOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "role" | "language" | "level" | "skills";
+            /** Cap */
+            cap: number;
+            /** Certain */
+            certain: boolean;
+            /** Text */
+            text: string;
+        };
         /**
          * LineRange
          * @description Lines of the CV's text, counted from 1.
@@ -951,6 +1250,25 @@ export interface components {
             first: number;
             /** Last */
             last: number;
+        };
+        /**
+         * MatchOut
+         * @description How well a job fits the person.
+         */
+        MatchOut: {
+            /** Score */
+            score: number;
+            /**
+             * Strength
+             * @enum {string}
+             */
+            strength: "strong" | "possible" | "weak";
+            /** Limited By */
+            limited_by: ("role" | "language" | "level" | "skills") | null;
+            /** Note */
+            note: string | null;
+            /** In My Places */
+            in_my_places: boolean;
         };
         /** MeOut */
         MeOut: {
@@ -963,6 +1281,21 @@ export interface components {
             email: string | null;
             profile: components["schemas"]["ProfileOut"];
             preferences: components["schemas"]["PreferencesOut"];
+            scoring: components["schemas"]["ScoringOut"];
+        };
+        /** PointOut */
+        PointOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fit" | "gap" | "lead";
+            /** Text */
+            text: string;
+            /** Ad */
+            ad: components["schemas"]["SourceLineOut"][];
+            /** Profile */
+            profile: components["schemas"]["SourceLineOut"][];
         };
         /** PreferencesIn */
         PreferencesIn: {
@@ -1136,6 +1469,40 @@ export interface components {
              */
             updated_at: string;
         };
+        /** QualityOut */
+        QualityOut: {
+            /** Top Strong */
+            top_strong: number;
+            /** Top Possible */
+            top_possible: number;
+            /** Ndcg */
+            ndcg: number;
+            /** Right Order */
+            right_order: number;
+        };
+        /** RatingIn */
+        RatingIn: {
+            /** Rating */
+            rating: ("strong" | "possible" | "none") | null;
+        };
+        /** RatingReportOut */
+        RatingReportOut: {
+            /** Rated */
+            rated: number;
+            /** Agree */
+            agree: number;
+            /** Far Off */
+            far_off: components["schemas"]["FarOffOut"][];
+            /** Ways */
+            ways: components["schemas"]["WayOut"][];
+        };
+        /** RatingsOut */
+        RatingsOut: {
+            /** Jobs */
+            jobs: components["schemas"]["SampledJobOut"][];
+            /** Enough */
+            enough: number;
+        };
         /** ReadIn */
         ReadIn: {
             /**
@@ -1155,6 +1522,10 @@ export interface components {
             skills: components["schemas"]["JobSkillOut"][];
             /** Any Of */
             any_of: boolean;
+            /** Met */
+            met: ("yes" | "partly" | "no") | null;
+            /** Facts */
+            facts: components["schemas"]["FactOut"][];
         };
         /** RequirementsOut */
         RequirementsOut: {
@@ -1186,6 +1557,56 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
         };
+        /** SampledJobOut */
+        SampledJobOut: {
+            /** Job Id */
+            job_id: number;
+            /** Rating */
+            rating: ("strong" | "possible" | "none") | null;
+        };
+        /** ScorePartOut */
+        ScorePartOut: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "skills" | "experience" | "role" | "languages" | "place" | "education";
+            /** Value */
+            value: number;
+            /** Weight */
+            weight: number;
+            /** Text */
+            text: string;
+        };
+        /** ScoringIn */
+        ScoringIn: {
+            weights: components["schemas"]["Weights"];
+            /** Limit Language */
+            limit_language: boolean;
+            /** Limit Level */
+            limit_level: boolean;
+            /** Limit Role */
+            limit_role: boolean;
+            /** Limit Skills */
+            limit_skills: boolean;
+            /** Only My Places */
+            only_my_places: boolean;
+        };
+        /** ScoringOut */
+        ScoringOut: {
+            weights: components["schemas"]["Weights"];
+            /** Limit Language */
+            limit_language: boolean;
+            /** Limit Level */
+            limit_level: boolean;
+            /** Limit Role */
+            limit_role: boolean;
+            /** Limit Skills */
+            limit_skills: boolean;
+            /** Only My Places */
+            only_my_places: boolean;
+            usual_weights: components["schemas"]["Weights"];
+        };
         /** SkillOut */
         SkillOut: {
             /** Slug */
@@ -1200,6 +1621,13 @@ export interface components {
             /** Skills */
             skills: string[];
         };
+        /** SourceLineOut */
+        SourceLineOut: {
+            /** Text */
+            text: string;
+            /** Where */
+            where: string | null;
+        };
         /** SpokenLanguage */
         SpokenLanguage: {
             /**
@@ -1212,6 +1640,33 @@ export interface components {
              * @enum {string}
              */
             level: "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
+        };
+        /** WayOut */
+        WayOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "score" | "other_model" | "without_meaning" | "meaning" | "other_meaning" | "keywords";
+            quality: components["schemas"]["QualityOut"];
+        };
+        /**
+         * Weights
+         * @description How much each part of the score counts, next to the others.
+         */
+        Weights: {
+            /** Skills */
+            skills: number;
+            /** Experience */
+            experience: number;
+            /** Role */
+            role: number;
+            /** Languages */
+            languages: number;
+            /** Place */
+            place: number;
+            /** Education */
+            education: number;
         };
     };
     responses: never;
@@ -1362,6 +1817,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreferencesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    replace_scoring_me_scoring_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoringIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -1990,7 +2487,12 @@ export interface operations {
                 company?: string[];
                 language?: string[];
                 finnish?: ("not_asked" | "plus" | "needed")[];
+                kind?: ("software" | "data" | "cloud" | "security" | "testing" | "hardware" | "solutions" | "leading" | "design" | "business")[];
+                fit?: ("strong" | "possible" | "weak")[];
+                feedback?: ("good" | "bad")[];
                 posted_within?: number | null;
+                places?: ("mine" | "all") | null;
+                sort?: ("fit" | "new" | "search") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -2031,7 +2533,9 @@ export interface operations {
     };
     job_filters_jobs_filters_get: {
         parameters: {
-            query?: never;
+            query?: {
+                places?: ("mine" | "all") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2299,6 +2803,430 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyOut"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    best_matches_matches_best_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BestMatchesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    give_feedback_jobs__job_id__feedback_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    take_back_feedback_jobs__job_id__feedback_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    explain_match_jobs__job_id__explanation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplanationOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's nothing to compare yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's explanations are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The answer didn't hold up */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Every model is busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_ratings_ratings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_rating_ratings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There are no scores yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    drop_ratings_ratings_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    rate_job_ratings__job_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The job isn't in the sample */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_report_ratings_report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingReportOut"] | null;
                 };
             };
             /** @description Not signed in, or the session has ended */

@@ -42,7 +42,7 @@ from careerpilot.llm.schema import read_answer, strict_schema
 
 log = logging.getLogger(__name__)
 
-Purpose = Literal["read_cv", "english_ad"]
+Purpose = Literal["read_cv", "english_ad", "explain_match"]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
 ROUTES: dict[Purpose, tuple[Model, ...]] = {
@@ -50,6 +50,8 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "read_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # Ads are public and there are more of them, so they leave Groq's best model alone.
     "english_ad": (CLOUDFLARE_GEMMA, GROQ_GPT_OSS_20B),
+    # Someone is waiting for these, and Groq answers in a few seconds.
+    "explain_match": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
 # here. The first one is used for the scores, the others only to compare models.

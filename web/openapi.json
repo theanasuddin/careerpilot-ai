@@ -206,6 +206,63 @@
         ]
       }
     },
+    "/me/scoring": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Replace Scoring",
+        "description": "How scores are made. Kept apart from the preferences, so that saving one form doesn't\nundo what another tab saved in the other.",
+        "operationId": "replace_scoring_me_scoring_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoringIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoringOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/profile": {
       "get": {
         "tags": [
@@ -1012,7 +1069,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "Open jobs, newest first, or best match first when searching.",
+        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.",
         "operationId": "list_jobs_jobs_get",
         "security": [
           {
@@ -1136,6 +1193,66 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "software",
+                  "data",
+                  "cloud",
+                  "security",
+                  "testing",
+                  "hardware",
+                  "solutions",
+                  "leading",
+                  "design",
+                  "business"
+                ],
+                "type": "string"
+              },
+              "default": [],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "fit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "strong",
+                  "possible",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              "default": [],
+              "title": "Fit"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "good",
+                  "bad"
+                ],
+                "type": "string"
+              },
+              "default": [],
+              "title": "Feedback"
+            }
+          },
+          {
             "name": "posted_within",
             "in": "query",
             "required": false,
@@ -1151,6 +1268,47 @@
                 }
               ],
               "title": "Posted Within"
+            }
+          },
+          {
+            "name": "places",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mine",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Places"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "fit",
+                    "new",
+                    "search"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           },
           {
@@ -1220,6 +1378,33 @@
         "summary": "Job Filters",
         "description": "What the filters can offer, with how many open jobs each choice has.",
         "operationId": "job_filters_jobs_filters_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "places",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mine",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Places"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1251,12 +1436,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/jobs/{job_id}": {
@@ -1589,10 +1769,596 @@
           }
         ]
       }
+    },
+    "/matches/best": {
+      "get": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Best Matches",
+        "description": "The best open jobs that the person hasn't said anything about yet.",
+        "operationId": "best_matches_matches_best_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BestMatchesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/jobs/{job_id}/feedback": {
+      "put": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Give Feedback",
+        "description": "Call a job a good match, or say it isn't one. That hides it from the lists.",
+        "operationId": "give_feedback_jobs__job_id__feedback_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Take Back Feedback",
+        "operationId": "take_back_feedback_jobs__job_id__feedback_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/explanation": {
+      "post": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Explain Match",
+        "description": "Have a model put the match in words. Takes a few seconds the first time.",
+        "operationId": "explain_match_jobs__job_id__explanation_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There's nothing to compare yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's explanations are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The answer didn't hold up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every model is busy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ratings": {
+      "get": {
+        "tags": [
+          "ratings"
+        ],
+        "summary": "Read Ratings",
+        "description": "The sample in the order to rate it. Empty until one is made.",
+        "operationId": "read_ratings_ratings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ratings"
+        ],
+        "summary": "Start Rating",
+        "description": "Choose the jobs to rate. This drops an earlier sample and its ratings.",
+        "operationId": "start_rating_ratings_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There are no scores yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ratings"
+        ],
+        "summary": "Drop Ratings",
+        "operationId": "drop_ratings_ratings_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/ratings/{job_id}": {
+      "put": {
+        "tags": [
+          "ratings"
+        ],
+        "summary": "Rate Job",
+        "operationId": "rate_job_ratings__job_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The job isn't in the sample",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ratings/report": {
+      "get": {
+        "tags": [
+          "ratings"
+        ],
+        "summary": "Read Report",
+        "description": "How well the scores agree with the ratings. Null while there are too few.",
+        "operationId": "read_report_ratings_report_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RatingReportOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Report Ratings Report Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "BestMatchesOut": {
+        "properties": {
+          "scored": {
+            "type": "boolean",
+            "title": "Scored"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobSummaryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "strong": {
+            "type": "integer",
+            "title": "Strong"
+          },
+          "possible": {
+            "type": "integer",
+            "title": "Possible"
+          },
+          "new_strong": {
+            "type": "integer",
+            "title": "New Strong"
+          },
+          "new_days": {
+            "type": "integer",
+            "title": "New Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scored",
+          "items",
+          "strong",
+          "possible",
+          "new_strong",
+          "new_days"
+        ],
+        "title": "BestMatchesOut"
+      },
       "Body_upload_document_documents_post": {
         "properties": {
           "file": {
@@ -1607,6 +2373,36 @@
           "file"
         ],
         "title": "Body_upload_document_documents_post"
+      },
+      "BreakdownOut": {
+        "properties": {
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ScorePartOut"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LimitOut"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "parts",
+          "limits"
+        ],
+        "title": "BreakdownOut",
+        "description": "What a score is made of."
       },
       "CompanyOut": {
         "properties": {
@@ -2467,6 +3263,34 @@
         "title": "ErrorOut",
         "description": "Every error the API returns has this shape."
       },
+      "ExplanationOut": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "made_by": {
+            "type": "string",
+            "title": "Made By"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "made_by",
+          "made_at"
+        ],
+        "title": "ExplanationOut",
+        "description": "Written by a model, and checked against the lines it names."
+      },
       "FacetOut": {
         "properties": {
           "value": {
@@ -2489,6 +3313,158 @@
           "count"
         ],
         "title": "FacetOut"
+      },
+      "FactOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "met": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "partly",
+              "no"
+            ],
+            "title": "Met"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          },
+          "quoted": {
+            "type": "boolean",
+            "title": "Quoted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "met",
+          "text",
+          "where",
+          "quoted"
+        ],
+        "title": "FactOut",
+        "description": "One thing a line of an ad asks for, and what the profile says about it."
+      },
+      "FarOffOut": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "possible",
+              "none"
+            ],
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "title",
+          "company",
+          "score",
+          "rating"
+        ],
+        "title": "FarOffOut"
+      },
+      "FeedbackIn": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "good",
+              "bad"
+            ],
+            "title": "Verdict"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "work",
+                "level",
+                "skills",
+                "language",
+                "place",
+                "employer"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "FeedbackIn"
+      },
+      "FeedbackOut": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "good",
+              "bad"
+            ],
+            "title": "Verdict"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "work",
+                "level",
+                "skills",
+                "language",
+                "place",
+                "employer"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "FeedbackOut"
       },
       "FieldErrorOut": {
         "properties": {
@@ -2711,6 +3687,35 @@
             "type": "array",
             "title": "Finnish"
           },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/FacetOut"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "fits": {
+            "items": {
+              "$ref": "#/components/schemas/FacetOut"
+            },
+            "type": "array",
+            "title": "Fits"
+          },
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/FacetOut"
+            },
+            "type": "array",
+            "title": "Feedback"
+          },
+          "places": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "all"
+            ],
+            "title": "Places"
+          },
           "open_jobs": {
             "type": "integer",
             "title": "Open Jobs"
@@ -2740,6 +3745,10 @@
           "employment_types",
           "languages",
           "finnish",
+          "kinds",
+          "fits",
+          "feedback",
+          "places",
           "open_jobs",
           "company_count",
           "last_refreshed_at"
@@ -2781,6 +3790,31 @@
           "offset": {
             "type": "integer",
             "title": "Offset"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "fit",
+              "new",
+              "search"
+            ],
+            "title": "Sort"
+          },
+          "places": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "all"
+            ],
+            "title": "Places"
+          },
+          "elsewhere": {
+            "type": "integer",
+            "title": "Elsewhere"
+          },
+          "scored": {
+            "type": "boolean",
+            "title": "Scored"
           }
         },
         "type": "object",
@@ -2788,7 +3822,11 @@
           "items",
           "total",
           "limit",
-          "offset"
+          "offset",
+          "sort",
+          "places",
+          "elsewhere",
+          "scored"
         ],
         "title": "JobListOut"
       },
@@ -2960,6 +3998,31 @@
             "type": "array",
             "title": "Skills"
           },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "bad"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
           "department": {
             "anyOf": [
               {
@@ -3042,6 +4105,41 @@
           "compared": {
             "type": "boolean",
             "title": "Compared"
+          },
+          "breakdown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BreakdownOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback_reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "work",
+                "level",
+                "skills",
+                "language",
+                "place",
+                "employer"
+              ]
+            },
+            "type": "array",
+            "title": "Feedback Reasons"
           }
         },
         "type": "object",
@@ -3063,6 +4161,8 @@
           "seniority",
           "years",
           "skills",
+          "match",
+          "feedback",
           "department",
           "description_html",
           "url",
@@ -3072,7 +4172,10 @@
           "last_seen_at",
           "requirements",
           "english",
-          "compared"
+          "compared",
+          "breakdown",
+          "explanation",
+          "feedback_reasons"
         ],
         "title": "JobOut"
       },
@@ -3331,6 +4434,31 @@
             },
             "type": "array",
             "title": "Skills"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "bad"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
           }
         },
         "type": "object",
@@ -3351,7 +4479,9 @@
           "finnish",
           "seniority",
           "years",
-          "skills"
+          "skills",
+          "match",
+          "feedback"
         ],
         "title": "JobSummaryOut"
       },
@@ -3644,6 +4774,40 @@
         ],
         "title": "LanguagesIn"
       },
+      "LimitOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "role",
+              "language",
+              "level",
+              "skills"
+            ],
+            "title": "Name"
+          },
+          "cap": {
+            "type": "integer",
+            "title": "Cap"
+          },
+          "certain": {
+            "type": "boolean",
+            "title": "Certain"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "cap",
+          "certain",
+          "text"
+        ],
+        "title": "LimitOut"
+      },
       "LineRange": {
         "properties": {
           "first": {
@@ -3662,6 +4826,65 @@
         ],
         "title": "LineRange",
         "description": "Lines of the CV's text, counted from 1."
+      },
+      "MatchOut": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "strength": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "possible",
+              "weak"
+            ],
+            "title": "Strength"
+          },
+          "limited_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "role",
+                  "language",
+                  "level",
+                  "skills"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limited By"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "in_my_places": {
+            "type": "boolean",
+            "title": "In My Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "strength",
+          "limited_by",
+          "note",
+          "in_my_places"
+        ],
+        "title": "MatchOut",
+        "description": "How well a job fits the person."
       },
       "MeOut": {
         "properties": {
@@ -3686,6 +4909,9 @@
           },
           "preferences": {
             "$ref": "#/components/schemas/PreferencesOut"
+          },
+          "scoring": {
+            "$ref": "#/components/schemas/ScoringOut"
           }
         },
         "type": "object",
@@ -3693,9 +4919,49 @@
           "user_id",
           "email",
           "profile",
-          "preferences"
+          "preferences",
+          "scoring"
         ],
         "title": "MeOut"
+      },
+      "PointOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "fit",
+              "gap",
+              "lead"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "ad": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLineOut"
+            },
+            "type": "array",
+            "title": "Ad"
+          },
+          "profile": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLineOut"
+            },
+            "type": "array",
+            "title": "Profile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "ad",
+          "profile"
+        ],
+        "title": "PointOut"
       },
       "PreferencesIn": {
         "properties": {
@@ -4282,6 +5548,114 @@
         ],
         "title": "ProfileOut"
       },
+      "QualityOut": {
+        "properties": {
+          "top_strong": {
+            "type": "integer",
+            "title": "Top Strong"
+          },
+          "top_possible": {
+            "type": "integer",
+            "title": "Top Possible"
+          },
+          "ndcg": {
+            "type": "number",
+            "title": "Ndcg"
+          },
+          "right_order": {
+            "type": "number",
+            "title": "Right Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "top_strong",
+          "top_possible",
+          "ndcg",
+          "right_order"
+        ],
+        "title": "QualityOut"
+      },
+      "RatingIn": {
+        "properties": {
+          "rating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "possible",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "title": "RatingIn"
+      },
+      "RatingReportOut": {
+        "properties": {
+          "rated": {
+            "type": "integer",
+            "title": "Rated"
+          },
+          "agree": {
+            "type": "integer",
+            "title": "Agree"
+          },
+          "far_off": {
+            "items": {
+              "$ref": "#/components/schemas/FarOffOut"
+            },
+            "type": "array",
+            "title": "Far Off"
+          },
+          "ways": {
+            "items": {
+              "$ref": "#/components/schemas/WayOut"
+            },
+            "type": "array",
+            "title": "Ways"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rated",
+          "agree",
+          "far_off",
+          "ways"
+        ],
+        "title": "RatingReportOut"
+      },
+      "RatingsOut": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/SampledJobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "enough": {
+            "type": "integer",
+            "title": "Enough"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "enough"
+        ],
+        "title": "RatingsOut"
+      },
       "ReadIn": {
         "properties": {
           "method": {
@@ -4324,6 +5698,29 @@
           "any_of": {
             "type": "boolean",
             "title": "Any Of"
+          },
+          "met": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "partly",
+                  "no"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Met"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactOut"
+            },
+            "type": "array",
+            "title": "Facts"
           }
         },
         "type": "object",
@@ -4331,7 +5728,9 @@
           "text",
           "english",
           "skills",
-          "any_of"
+          "any_of",
+          "met",
+          "facts"
         ],
         "title": "RequirementLineOut"
       },
@@ -4441,6 +5840,150 @@
         "title": "ReviewedCvIn",
         "description": "What the person kept and corrected on the review page. Replaces the whole profile."
       },
+      "SampledJobOut": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "possible",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "rating"
+        ],
+        "title": "SampledJobOut"
+      },
+      "ScorePartOut": {
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "skills",
+              "experience",
+              "role",
+              "languages",
+              "place",
+              "education"
+            ],
+            "title": "Part"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part",
+          "value",
+          "weight",
+          "text"
+        ],
+        "title": "ScorePartOut"
+      },
+      "ScoringIn": {
+        "properties": {
+          "weights": {
+            "$ref": "#/components/schemas/Weights"
+          },
+          "limit_language": {
+            "type": "boolean",
+            "title": "Limit Language"
+          },
+          "limit_level": {
+            "type": "boolean",
+            "title": "Limit Level"
+          },
+          "limit_role": {
+            "type": "boolean",
+            "title": "Limit Role"
+          },
+          "limit_skills": {
+            "type": "boolean",
+            "title": "Limit Skills"
+          },
+          "only_my_places": {
+            "type": "boolean",
+            "title": "Only My Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weights",
+          "limit_language",
+          "limit_level",
+          "limit_role",
+          "limit_skills",
+          "only_my_places"
+        ],
+        "title": "ScoringIn"
+      },
+      "ScoringOut": {
+        "properties": {
+          "weights": {
+            "$ref": "#/components/schemas/Weights"
+          },
+          "limit_language": {
+            "type": "boolean",
+            "title": "Limit Language"
+          },
+          "limit_level": {
+            "type": "boolean",
+            "title": "Limit Level"
+          },
+          "limit_role": {
+            "type": "boolean",
+            "title": "Limit Role"
+          },
+          "limit_skills": {
+            "type": "boolean",
+            "title": "Limit Skills"
+          },
+          "only_my_places": {
+            "type": "boolean",
+            "title": "Only My Places"
+          },
+          "usual_weights": {
+            "$ref": "#/components/schemas/Weights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weights",
+          "limit_language",
+          "limit_level",
+          "limit_role",
+          "limit_skills",
+          "only_my_places",
+          "usual_weights"
+        ],
+        "title": "ScoringOut"
+      },
       "SkillOut": {
         "properties": {
           "slug": {
@@ -4489,6 +6032,31 @@
           "skills"
         ],
         "title": "SkillsIn"
+      },
+      "SourceLineOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "where"
+        ],
+        "title": "SourceLineOut"
       },
       "SpokenLanguage": {
         "properties": {
@@ -4604,6 +6172,82 @@
           "level"
         ],
         "title": "SpokenLanguage"
+      },
+      "WayOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "score",
+              "other_model",
+              "without_meaning",
+              "meaning",
+              "other_meaning",
+              "keywords"
+            ],
+            "title": "Name"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/QualityOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quality"
+        ],
+        "title": "WayOut"
+      },
+      "Weights": {
+        "properties": {
+          "skills": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Skills"
+          },
+          "experience": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Experience"
+          },
+          "role": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Role"
+          },
+          "languages": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Languages"
+          },
+          "place": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Place"
+          },
+          "education": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Education"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skills",
+          "experience",
+          "role",
+          "languages",
+          "place",
+          "education"
+        ],
+        "title": "Weights",
+        "description": "How much each part of the score counts, next to the others."
       }
     },
     "securitySchemes": {

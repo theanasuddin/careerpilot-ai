@@ -100,11 +100,11 @@ def describe_person(
 
 
 # Few people list these on a CV, but the frameworks they know say it.
-_BACK_END = {
+BACK_END = {
     "spring-boot", "django", "flask", "fastapi", "nestjs", "express", "nodejs", "dotnet",
     "ruby-on-rails", "laravel", "symfony", "quarkus", "micronaut",
 }  # fmt: skip
-_FRONT_END = {"react", "vue", "angular", "svelte", "nextjs", "nuxt", "remix"}
+FRONT_END = {"react", "vue", "angular", "svelte", "nextjs", "nuxt", "remix"}
 
 
 def skills_of(parts: ProfileParts) -> frozenset[str]:
@@ -115,7 +115,7 @@ def skills_of(parts: ProfileParts) -> frozenset[str]:
         found.update(title_skills(item.title))
         for text in [item.title, *item.highlights]:
             found.update(match.skill.slug for match in find_skills(text))
-    back, front = bool(found & _BACK_END), bool(found & _FRONT_END)
+    back, front = bool(found & BACK_END), bool(found & FRONT_END)
     if back:
         found.add("back-end-development")
     if front:
