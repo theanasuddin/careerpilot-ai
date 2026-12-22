@@ -21,7 +21,7 @@ from careerpilot.reading.roles import roles_in
 from careerpilot.reading.skills import find_skills, slugify
 
 # Raise this when the rules change, so every ad is read again.
-READER_VERSION = 3
+READER_VERSION = 4
 
 MAX_MUST = 16
 MAX_NICE = 10

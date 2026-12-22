@@ -352,7 +352,10 @@ def test_skill_catalog_holds_together() -> None:
     assert skill_named("k8s") is skills["kubernetes"]
     assert skill_named("golang") is skills["go"]
     assert skill_named("Basket weaving") is None
-    assert with_implied({"nextjs"}) == {"nextjs", "react", "javascript"}
+    assert with_implied({"nextjs"}) == {"nextjs", "react", "javascript", "css", "html"}
+    assert with_implied({"postgresql"}) == {"postgresql", "relational-databases", "sql"}
+    # Nothing leads back to itself, or two skills would be one.
+    assert not [slug for slug in skills if slug in with_implied({*skills[slug].implies})]
 
 
 AD = """

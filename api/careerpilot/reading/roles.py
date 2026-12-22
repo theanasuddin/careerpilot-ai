@@ -234,6 +234,7 @@ _ALONE: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"animator\w*", r"illustrator\w*", r"art(?:istic)? director", r"creative \w+",
         r"product design(?: \w+)*", r"design (?:lead|manager|director|system\w*)",
         r"head of design", r"technical (?:writer|author)\w*", r"muotoil\w*",
+        r"(?:\w+ )*(?:design|user|ux) research\w*(?: \w+)*",
     )),
     ("sales", _any(
         r"(?:\w+ )*sales(?: \w+)*",

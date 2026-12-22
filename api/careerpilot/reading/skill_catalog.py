@@ -18,12 +18,12 @@ CATALOG = """
 Python | Python3
 JavaScript | JS | ES6 | ECMAScript
 TypeScript | ~TS > JavaScript
-Java
+Java > Object-oriented programming
 Kotlin
 Scala
 !C | ~C | C programming
 C++ | cpp | Modern C++
-C# | C sharp | csharp > .NET
+C# | C sharp | csharp > .NET, Object-oriented programming
 !Go | Golang | ~Go
 !Rust | =Rust
 !Ruby | =Ruby
@@ -33,11 +33,11 @@ Objective-C
 !R | ~R | R programming
 !Julia | ~Julia
 !Dart | ~Dart
-Elixir
-Erlang
-Haskell
-Clojure
-F#
+Elixir > Functional programming
+Erlang > Functional programming
+Haskell > Functional programming
+Clojure > Functional programming
+F# > Functional programming
 !Perl | =Perl
 !Lua | =Lua
 MATLAB
@@ -53,18 +53,18 @@ COBOL
 VBA
 ABAP > SAP
 HTML | HTML5
-CSS | CSS3
+CSS | CSS3 > HTML
 VHDL
 Verilog | SystemVerilog
 
 # Web and mobile
-!React | =React | React.js | ReactJS | =REACT > JavaScript
+!React | =React | React.js | ReactJS | =REACT > JavaScript, CSS
 React Native > React, JavaScript
 Next.js | NextJS > React, JavaScript
-Vue | Vue.js | VueJS | Vue 3 > JavaScript
+Vue | Vue.js | VueJS | Vue 3 > JavaScript, CSS
 Nuxt | Nuxt.js > Vue, JavaScript
-!Angular | =Angular | AngularJS | Angular.js > TypeScript
-Svelte | SvelteKit > JavaScript
+!Angular | =Angular | AngularJS | Angular.js > TypeScript, CSS
+Svelte | SvelteKit > JavaScript, CSS
 !Remix | ~Remix > React
 Node.js | NodeJS | ~Node | Node js > JavaScript
 !Express | Express.js | ExpressJS | ~Express > Node.js
@@ -73,7 +73,7 @@ NestJS | Nest.js > Node.js, TypeScript
 !Bun | ~Bun > TypeScript
 Django | Django REST Framework > Python
 !Flask | =Flask > Python
-FastAPI | Fast API > Python
+FastAPI | Fast API > Python, REST APIs
 Pydantic > Python
 Celery > Python
 !Spring | Spring Framework | ~Spring > Java
@@ -99,10 +99,10 @@ Material UI | MUI > React
 Redux > React
 Zustand > React
 TanStack Query | React Query > React
-GraphQL
+GraphQL > API design
 Apollo GraphQL | Apollo Client | Apollo Server > GraphQL
-REST APIs | RESTful APIs | REST API | =REST | RESTful | RESTful API | RESTful services | REST interfaces
-gRPC | protobuf | Protocol Buffers
+REST APIs | RESTful APIs | REST API | =REST | RESTful | RESTful API | RESTful services | REST interfaces > API design
+gRPC | protobuf | Protocol Buffers > API design
 WebSockets | WebSocket
 WebAssembly | WASM
 Webpack
@@ -110,7 +110,7 @@ Webpack
 Storybook
 Three.js | ThreeJS
 WebGL | WebGPU
-D3.js | D3
+D3.js | D3 > JavaScript, Data visualisation
 Web accessibility | WCAG | a11y | accessibility standards
 Micro frontends | microfrontends | microfrontend | micro frontend
 Progressive web apps | PWA | PWAs
@@ -126,52 +126,52 @@ Flutter > Dart
 Unreal Engine | Unreal | UE5 | UE4
 Godot
 Web development | web applications | web application development
-Front-end development | frontend development | front end development | frontend engineering | front-end engineering
+Front-end development | frontend development | front end development | frontend engineering | front-end engineering > Web development
 Back-end development | backend development | back end development | backend engineering | back-end engineering
-Full-stack development | fullstack development | full stack development | full-stack engineering | full-stack
+Full-stack development | fullstack development | full stack development | full-stack engineering | full-stack > Front-end development, Back-end development
 
 # Data
-Apache Spark | =Spark | Spark SQL | Spark Streaming
+Apache Spark | =Spark | Spark SQL | Spark Streaming > Big data
 PySpark > Apache Spark, Python
-Apache Kafka | Kafka | Kafka Streams
+Apache Kafka | Kafka | Kafka Streams > Stream processing
 Confluent > Apache Kafka
-Apache Flink | Flink
+Apache Flink | Flink > Stream processing
 Apache Beam | Google Dataflow | Cloud Dataflow | ~Dataflow
-Apache Airflow | Airflow | Cloud Composer > Python
-Dagster > Python
-!Prefect | =Prefect > Python
+Apache Airflow | Airflow | Cloud Composer > Python, Data pipelines
+Dagster > Python, Data pipelines
+!Prefect | =Prefect > Python, Data pipelines
 !dbt | dbt | dbt Core | dbt Cloud | data build tool > SQL
 Databricks > Apache Spark
-Delta Lake
+Delta Lake > Data lakes
 Unity Catalog > Databricks
-Apache Iceberg | Iceberg
-Apache Hudi | Hudi
+Apache Iceberg | Iceberg > Data lakes
+Apache Hudi | Hudi > Data lakes
 Apache Parquet | Parquet
-Snowflake > SQL
-BigQuery | Google BigQuery | Big Query > SQL, Google Cloud
-Amazon Redshift | Redshift > SQL, AWS
-Azure Synapse | Synapse Analytics | Azure Synapse Analytics | ~Synapse > SQL, Azure
+Snowflake > SQL, Data warehousing
+BigQuery | Google BigQuery | Big Query > SQL, Google Cloud, Data warehousing
+Amazon Redshift | Redshift > SQL, AWS, Data warehousing
+Azure Synapse | Synapse Analytics | Azure Synapse Analytics | ~Synapse > SQL, Azure, Data warehousing
 Microsoft Fabric | MS Fabric | ~Fabric
-Azure Data Factory | Data Factory | ~ADF > Azure
-AWS Glue | ~Glue > AWS
+Azure Data Factory | Data Factory | ~ADF > Azure, ETL
+AWS Glue | ~Glue > AWS, ETL
 Amazon Athena | ~Athena > AWS, SQL
-Hadoop | HDFS | MapReduce
+Hadoop | HDFS | MapReduce > Big data
 Apache Hive | ~Hive > SQL
 Trino | Presto | PrestoDB > SQL
 ClickHouse > SQL
 DuckDB > SQL
-Fivetran
-Airbyte
-Informatica
-Talend
-Power BI | PowerBI | MS Power BI | Microsoft Power BI
-Tableau
-Looker | LookML
-Looker Studio | Google Data Studio | Data Studio
-Qlik | QlikView | Qlik Sense
-Metabase
+Fivetran > ETL
+Airbyte > ETL
+Informatica > ETL
+Talend > ETL
+Power BI | PowerBI | MS Power BI | Microsoft Power BI > Business intelligence, Data visualisation
+Tableau > Business intelligence, Data visualisation
+Looker | LookML > Business intelligence, Data visualisation
+Looker Studio | Google Data Studio | Data Studio > Business intelligence, Data visualisation
+Qlik | QlikView | Qlik Sense > Business intelligence, Data visualisation
+Metabase > Business intelligence, Data visualisation
 !Hex | ~Hex
-Apache Superset | ~Superset
+Apache Superset | ~Superset > Business intelligence, Data visualisation
 !Excel | Microsoft Excel | MS Excel | =Excel | advanced Excel
 Google Sheets
 pandas > Python
@@ -179,10 +179,10 @@ NumPy > Python
 Polars > Python
 Jupyter | Jupyter notebooks | Jupyter Notebook > Python
 Streamlit > Python
-Data engineering
+Data engineering > Data pipelines
 Data modelling | data modeling | data models | data model | dimensional modelling | dimensional modeling | star schema | tietomallinnus | datamodellering
 Data Vault | Data Vault 2.0 > Data modelling
-ETL | ELT | ETL/ELT | ETL processes
+ETL | ELT | ETL/ELT | ETL processes > Data pipelines
 Data warehousing | data warehouse | data warehouses | DWH | tietovarasto
 Data lakes | data lake | lakehouse | data lakehouse
 Data pipelines | data pipeline
@@ -194,41 +194,41 @@ Great Expectations > Data quality, Python
 Data visualisation | data visualization | data visualisations | data visualizations
 Big data
 Data analysis | data analytics | data-analytiikka | dataanalys
-Data science
+Data science > Data analysis
 Stream processing | streaming data | real-time data | event streaming
 A/B testing | AB testing | A/B tests | experimentation
 Product analytics
 Statistics | statistical analysis | statistical modelling | statistical modeling | statistical methods
 Business intelligence | =BI | BI tools
 Google Analytics | GA4
-Mixpanel
-!Amplitude | ~Amplitude
-PostHog
+Mixpanel > Product analytics
+!Amplitude | ~Amplitude > Product analytics
+PostHog > Product analytics
 Master data management | ~MDM
 Cognite Data Fusion
 
 # AI and machine learning
 Machine learning | =ML | koneoppiminen | koneoppimisen | maskininlärning
-Deep learning | neural networks
+Deep learning | neural networks > Machine learning
 Generative AI | GenAI | Gen AI | ChatGPT | generatiivinen tekoäly
 Large language models | LLM | LLMs | large language model | kielimallit > Generative AI
 AI agents | AI agent | agentic AI | agentic systems | agentic workflows | agentic workflow | agentic | agentic applications | multi-agent | multi-agent systems | autonomous agents | tekoälyagentit > Large language models
 RAG | retrieval-augmented generation | retrieval augmented generation > Large language models
-Prompt engineering | prompting | prompt design | context engineering
+Prompt engineering | prompting | prompt design | context engineering > Large language models
 Model Context Protocol | =MCP > AI agents
 LLM evaluation | evals | LLM evals | AI evaluation | evaluation frameworks | evaluation pipelines
-Fine-tuning | finetuning | LoRA | RLHF
-Natural language processing | NLP
+Fine-tuning | finetuning | LoRA | RLHF > Machine learning
+Natural language processing | NLP > Machine learning
 Computer vision
-Reinforcement learning
-Recommender systems | recommendation systems | recommendation engines | recommendation system
+Reinforcement learning > Machine learning
+Recommender systems | recommendation systems | recommendation engines | recommendation system > Machine learning
 Time series | time series analysis | time-series forecasting | demand forecasting
 Speech recognition | ASR | text-to-speech | speech-to-text
 MLOps | LLMOps | ML Ops
 PyTorch > Python, Deep learning
 TensorFlow > Python, Deep learning
 Keras > Python, Deep learning
-!JAX | =JAX > Python
+!JAX | =JAX > Python, Deep learning
 scikit-learn | sklearn > Python, Machine learning
 XGBoost | LightGBM > Machine learning
 Hugging Face | HuggingFace > Machine learning
@@ -266,11 +266,11 @@ OpenCV > Computer vision
 Langfuse | LangSmith > LLM evaluation
 
 # Databases
-PostgreSQL | Postgres > SQL
-MySQL > SQL
-MariaDB > SQL
-SQL Server | Microsoft SQL Server | MSSQL | MS SQL | Azure SQL > SQL
-Oracle Database | Oracle DB | ~Oracle > SQL
+PostgreSQL | Postgres > Relational databases
+MySQL > Relational databases
+MariaDB > Relational databases
+SQL Server | Microsoft SQL Server | MSSQL | MS SQL | Azure SQL > Relational databases
+Oracle Database | Oracle DB | ~Oracle > Relational databases
 MongoDB | Mongo > NoSQL
 Redis | Valkey
 Cassandra | ScyllaDB > NoSQL
@@ -279,19 +279,19 @@ Elasticsearch | Elastic Search | ELK | ELK Stack | Elastic Stack | Kibana
 Apache Solr | Solr | Lucene | Apache Lucene
 OpenSearch
 Neo4j | graph databases | graph database
-SQLite > SQL
+SQLite > Relational databases
 Cosmos DB | CosmosDB | Azure Cosmos DB > NoSQL, Azure
 Firebase | Firestore > NoSQL
-Cloud Spanner | Google Spanner | =Spanner > SQL, Google Cloud
+Cloud Spanner | Google Spanner | =Spanner > Relational databases, Google Cloud
 Supabase > PostgreSQL
-CockroachDB > SQL
+CockroachDB > Relational databases
 NoSQL | non-relational databases
 Relational databases | relational database | RDBMS > SQL
 InfluxDB | TimescaleDB | time-series databases
 Prisma > SQL
-SQLAlchemy > Python, SQL
-Flyway > SQL
-Liquibase > SQL
+SQLAlchemy > Python, Relational databases
+Flyway > Relational databases
+Liquibase > Relational databases
 
 # Cloud and DevOps
 AWS | Amazon Web Services | EC2 | S3
@@ -302,7 +302,7 @@ Vercel
 Heroku
 Docker | Dockerfile | Docker Compose > Containers
 Containers | containerisation | containerization | containerized applications | container orchestration
-Kubernetes | K8s | EKS | AKS | GKE | Kubernetesin > Containers
+Kubernetes | K8s | EKS | AKS | GKE | Kubernetesin > Docker
 !Helm | =Helm | Helm charts > Kubernetes
 OpenShift > Kubernetes
 Rancher > Kubernetes
@@ -318,8 +318,8 @@ Ansible > Infrastructure as code
 !Chef | ~Chef
 Infrastructure as code | IaC | infrastructure-as-code | infra-as-code
 CI/CD | CI/CD pipelines | CI/CD pipeline | continuous integration | continuous delivery | continuous deployment | CI-CD | =CI
-GitHub Actions > CI/CD, Git
-GitLab CI | GitLab CI/CD | GitLab pipelines > CI/CD, Git
+GitHub Actions > CI/CD, GitHub
+GitLab CI | GitLab CI/CD | GitLab pipelines > CI/CD, GitLab
 Jenkins > CI/CD
 CircleCI > CI/CD
 Buildkite > CI/CD
@@ -350,7 +350,7 @@ Grafana | =Loki | =Mimir | Grafana Tempo | Grafana Cloud > Observability
 OpenTelemetry | OTel > Observability
 Datadog > Observability
 New Relic > Observability
-Splunk
+Splunk > Observability
 !Sentry | =Sentry > Observability
 Site reliability engineering | =SRE | site reliability | =SLOs | =SLIs
 DevOps
@@ -369,7 +369,7 @@ Device management | Intune | Jamf
 Bazel
 
 # Testing
-Test automation | automated testing | automated tests | testiautomaatio | testautomation
+Test automation | automated testing | automated tests | automation testing | testing automation | test strategy and automation | QA automation | testiautomaatio | testautomation
 Unit testing | unit tests | integration tests | integration testing
 Test-driven development | TDD
 Playwright > Test automation
@@ -386,22 +386,22 @@ Behaviour-driven development | BDD | Cucumber
 Quality assurance | =QA | software testing | ohjelmistotestaus
 
 # Security
-Application security | AppSec | secure coding | secure software development | product security
-Cloud security
+Application security | AppSec | secure coding | secure software development | product security > Cybersecurity
+Cloud security > Cybersecurity
 Cybersecurity | cyber security | information security | infosec | tietoturva | IT security
 OWASP | OWASP Top 10 > Application security
-Penetration testing | pentesting | penetration tests | ethical hacking
-Threat modelling | threat modeling
+Penetration testing | pentesting | penetration tests | ethical hacking > Cybersecurity
+Threat modelling | threat modeling > Cybersecurity
 Identity and access management | =IAM | access management | =RBAC | =SCIM
 HashiCorp Vault | ~Vault | OpenBao
 OAuth | OAuth 2.0 | OAuth2 | OIDC | OpenID Connect
-Single sign-on | =SSO | SAML
-Keycloak
-!Okta | =Okta | Auth0
-Microsoft Entra ID | Entra ID | Azure AD | Active Directory
-SIEM | Microsoft Sentinel
+Single sign-on | =SSO | SAML > Identity and access management
+Keycloak > Single sign-on
+!Okta | =Okta | Auth0 > Single sign-on
+Microsoft Entra ID | Entra ID | Azure AD | Active Directory > Single sign-on
+SIEM | Microsoft Sentinel > Cybersecurity
 Incident response
-Vulnerability management
+Vulnerability management > Cybersecurity
 Cryptography | =PKI | encryption | =TLS
 Zero trust
 SOC 2
@@ -445,15 +445,15 @@ Adobe Creative Suite | Adobe Creative Cloud | Photoshop | Illustrator | InDesign
 Product discovery
 
 # Business tools
-Salesforce | SFDC | Salesforce CRM
-HubSpot
-Pipedrive
+Salesforce | SFDC | Salesforce CRM > CRM
+HubSpot > CRM
+Pipedrive > CRM
 LinkedIn Sales Navigator | Sales Navigator
-!SAP | =SAP
+!SAP | =SAP > ERP
 SAP S/4HANA | S/4HANA | SAP S4 | S/4 HANA | SAP HANA > SAP
-NetSuite
+NetSuite > ERP
 !Workday | =Workday
-Microsoft Dynamics 365 | Dynamics 365 | MS Dynamics | D365
+Microsoft Dynamics 365 | Dynamics 365 | MS Dynamics | D365 > CRM, ERP
 ServiceNow
 Zendesk
 !Intercom | =Intercom

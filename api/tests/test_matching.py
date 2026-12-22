@@ -73,6 +73,9 @@ def test_a_degree_that_is_nearly_done_counts() -> None:
 def test_related_skills_are_worth_a_part() -> None:
     assert nearest("azure", {"aws", "python"}) == ("aws", 0.4)
     assert nearest("google-cloud", {"python"}) is None
+    # Someone who writes C++ knows objects. Someone who knows objects may not write C++.
+    assert nearest("object-oriented-programming", {"cpp"}) == ("cpp", 0.7)
+    assert nearest("cpp", {"object-oriented-programming"}) is None
 
 
 # The score

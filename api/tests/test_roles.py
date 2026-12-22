@@ -23,6 +23,10 @@ from careerpilot.reading.roles import KINDS, ROLES, closeness, roles_in
         ("Technical Recruiter, Data Engineering", ["people"]),
         ("Head of Engineering", ["tech_lead"]),
         ("QA Engineer", ["testing"]),
+        # Research into what people need is design work, not research next to machine learning.
+        ("Senior Design Researcher - User Science", ["design"]),
+        ("UX Researcher", ["design"]),
+        ("AI Research Engineer", ["ml", "research"]),
         ("Senior Data Consultant", ["solutions", "data_engineering"]),
         ("Account Executive, Nordics", ["sales"]),
         # An engineer of something our rules have no word for.
