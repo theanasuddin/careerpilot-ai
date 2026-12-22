@@ -1,6 +1,7 @@
-"""Do letters come out well with the models as they are today? POST /internal/check-letter
-has one written for a made-up person, to a job that's really open, and shows what the checks
-made of the first draft and of the last one.
+"""Do letters and answers come out well with the models as they are today?
+
+POST /internal/check-letter has one written for a made-up person, to a job that's really open,
+and shows what the checks made of the first draft and of the last one.
 """
 
 import time
@@ -23,6 +24,8 @@ from careerpilot.profile.sample import SAMPLE_NAME, calls_of, made_up_person, un
 class LetterCheck:
     job: str
     body: str = ""
+    # What the person would have to say first, when it's an answer.
+    asks: str | None = None
     words: int = 0
     # How many sentences there are, and the ones the person would have to settle.
     sentences: int = 0
@@ -40,11 +43,14 @@ async def check_letter(
     job_id: int | None = None,
     short: bool = False,
     own_words: str | None = None,
+    question: str | None = None,
+    max_chars: int | None = None,
     model: str | None = None,
     effort: str | None = None,
 ) -> LetterCheck | None:
-    """`model` is part of the name of the only model to write the draft, and `effort` how long
-    it thinks. None for the usual ones, and for the newest ad that asks for Python."""
+    """A letter, or an answer when there's a `question`. `model` is part of the name of the
+    only model to write the draft, and `effort` how long it thinks. None for the usual ones,
+    and for the newest ad that asks for Python."""
     # Ads that someone pasted in are theirs alone.
     ads = select(Job).where(Job.added_by.is_(None))
     if job_id is None:
@@ -69,12 +75,16 @@ async def check_letter(
         writer = Writer(session, settings, grounds, user_id=user_id, models=models)
         started = time.monotonic()
         try:
-            written = await writer.letter(SAMPLE_NAME, short=short)
+            if question:
+                written = await writer.answer(question, max_chars=max_chars)
+            else:
+                written = await writer.letter(SAMPLE_NAME, short=short)
         except NoModelAvailable:
             pass
         else:
-            found = review(written.body, grounds, named=written.named)
-            check.body, check.words = written.body, found.words
+            asked = grounds.with_question(question)
+            found = review(written.body, asked, named=written.named)
+            check.body, check.asks, check.words = written.body, written.asks, found.words
             check.sentences = len(found.sentences)
             check.left = [
                 {"text": each.text, "why": problems_of(each)}

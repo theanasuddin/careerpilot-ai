@@ -3220,12 +3220,223 @@
         }
       }
     },
+    "/applications/{application_id}/answers": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Add Question",
+        "description": "A question from the form. POST its draft next, or PUT an answer of your own.",
+        "operationId": "add_question_applications__application_id__answers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}/draft": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Write Answer",
+        "description": "Have a question answered. A stream like the one for a letter. It can end in `asks`, a\nquestion to the person, when the profile doesn't have what the answer needs.",
+        "operationId": "write_answer_texts__text_id__draft_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/TextOut"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such text",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/texts/{text_id}": {
       "put": {
         "tags": [
           "letters"
         ],
         "summary": "Edit Text",
+        "description": "Change a letter or an answer. What only the person can know is approved with that.",
         "operationId": "edit_text_texts__text_id__put",
         "security": [
           {
@@ -4329,6 +4540,25 @@
         ],
         "title": "AgentOut",
         "description": "What the Agent page starts with."
+      },
+      "AnswerIn": {
+        "properties": {
+          "own_words": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Words"
+          }
+        },
+        "type": "object",
+        "title": "AnswerIn",
+        "description": "What the person would say, for an answer to build on."
       },
       "ApplicationDetailOut": {
         "properties": {
@@ -5817,6 +6047,36 @@
           "code"
         ],
         "title": "DraftLanguage"
+      },
+      "EarlierAnswerOut": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "body",
+          "company",
+          "at"
+        ],
+        "title": "EarlierAnswerOut",
+        "description": "What the person told another employer who asked the same."
       },
       "EnglishVersionOut": {
         "properties": {
@@ -8545,6 +8805,34 @@
         ],
         "title": "QualityOut"
       },
+      "QuestionIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Question"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 20.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "QuestionIn"
+      },
       "RatingIn": {
         "properties": {
           "rating": {
@@ -9544,6 +9832,38 @@
             ],
             "title": "Max Chars"
           },
+          "only_you": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only You"
+          },
+          "asks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asks"
+          },
+          "earlier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EarlierAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "own_words": {
             "anyOf": [
               {
@@ -9583,6 +9903,10 @@
           "words": {
             "type": "integer",
             "title": "Words"
+          },
+          "chars": {
+            "type": "integer",
+            "title": "Chars"
           },
           "in_doubt": {
             "type": "integer",
@@ -9673,12 +9997,16 @@
           "kind",
           "question",
           "max_chars",
+          "only_you",
+          "asks",
+          "earlier",
           "own_words",
           "short",
           "status",
           "body",
           "lines",
           "words",
+          "chars",
           "in_doubt",
           "could_be_plainer",
           "advice",
@@ -9705,6 +10033,13 @@
               }
             ]
           },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/TextOut"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
           "can_write": {
             "type": "boolean",
             "title": "Can Write"
@@ -9716,14 +10051,25 @@
           "letters_a_day": {
             "type": "integer",
             "title": "Letters A Day"
+          },
+          "answers_left": {
+            "type": "integer",
+            "title": "Answers Left"
+          },
+          "answers_a_day": {
+            "type": "integer",
+            "title": "Answers A Day"
           }
         },
         "type": "object",
         "required": [
           "letter",
+          "answers",
           "can_write",
           "letters_left",
-          "letters_a_day"
+          "letters_a_day",
+          "answers_left",
+          "answers_a_day"
         ],
         "title": "TextsOut"
       },

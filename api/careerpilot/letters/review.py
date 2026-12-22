@@ -113,6 +113,15 @@ def review(
     return Review(tuple(lines), words_in(text))
 
 
+def unchecked(text: str) -> Review:
+    """For what only the person can know. There's nothing to hold it to."""
+    lines = [
+        ReviewedLine(line.kind, line.gap, tuple(Sentence(each) for each in line.sentences))
+        for line in lines_of(text)
+    ]
+    return Review(tuple(lines), words_in(text))
+
+
 def _best(
     sentence: str, named: Iterable[Line], found: Iterable[Line], every: Sequence[Line]
 ) -> tuple[Line, ...]:

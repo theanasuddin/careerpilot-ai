@@ -1,4 +1,4 @@
-"""Letters: writing them, looking at every sentence, and approving them."""
+"""Letters and answers: writing them, looking at every sentence, and approving them."""
 
 import uuid
 from collections.abc import AsyncIterator, Iterator, Sequence
@@ -11,11 +11,14 @@ from fastapi.sse import EventSourceResponse
 
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
+    AnswerIn,
     BodyIn,
     CheckedSentenceOut,
     DecisionIn,
+    EarlierAnswerOut,
     ErrorOut,
     LetterIn,
+    QuestionIn,
     SayAgainIn,
     SourceLineOut,
     TextLineOut,
@@ -33,6 +36,7 @@ from careerpilot.db.usage import DAILY_LIMITS, Action, left_today
 from careerpilot.documents.extract import MIME_TYPES
 from careerpilot.letters import store
 from careerpilot.letters.claims import Grounds
+from careerpilot.letters.questions import WHY_ONLY_YOU, only_they_know
 from careerpilot.letters.review import Sentence, advice_on
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import NoModelAvailable
@@ -60,6 +64,11 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
         "in_doubt",
         "Some sentences say more than your profile. Settle those first.",
     ),
+    store.TooManyQuestions: (
+        409,
+        "too_many_questions",
+        f"There's room for {store.MAX_QUESTIONS} questions. Delete one you don't need.",
+    ),
     store.NothingBefore: (409, "nothing_before", "There's no version before this one."),
     store.NothingBetter: (
         409,
@@ -74,6 +83,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
 }
 _LIMITS: dict[Action, str] = {
     "write_letter": "You've had today's {limit} letters. Try again tomorrow, or write it yourself.",
+    "write_answer": "You've had today's {limit} answers. Try again tomorrow, or write it yourself.",
     "write_sentence": "You've had {limit} sentences written again today. Edit this one yourself.",
 }
 _NONE: dict[int | str, dict[str, Any]] = {404: {"model": ErrorOut, "description": "No such text"}}
@@ -115,13 +125,19 @@ def _sentence(sentence: Sentence) -> CheckedSentenceOut:
     )
 
 
-def _out(text: ApplicationText, grounds: Grounds) -> TextOut:
+def _out(
+    text: ApplicationText, grounds: Grounds, earlier: store.EarlierAnswer | None = None
+) -> TextOut:
     found = store.look_over(text, grounds)
+    topic = only_they_know(text.question) if text.question else None
     return TextOut(
         id=text.id,
         kind=text.kind,  # type: ignore[arg-type]
         question=text.question,
         max_chars=text.max_chars,
+        only_you=WHY_ONLY_YOU[topic] if topic else None,
+        asks=text.asks,
+        earlier=EarlierAnswerOut.model_validate(earlier) if earlier else None,
         own_words=text.own_words,
         short=text.short,
         status=text.status,  # type: ignore[arg-type]
@@ -133,6 +149,7 @@ def _out(text: ApplicationText, grounds: Grounds) -> TextOut:
             for line in found.lines
         ],
         words=found.words,
+        chars=len(text.body),
         in_doubt=found.in_doubt,
         could_be_plainer=found.could_be_plainer,
         advice=advice_on(found, letter=text.kind == "letter"),
@@ -150,7 +167,17 @@ async def _now(session: SessionDep, text: ApplicationText, application: Applicat
     """The text after a change."""
     await session.commit()
     await session.refresh(text)
-    return _out(text, await store.read_grounds(session, application))
+    grounds = await store.read_grounds(session, application)
+    return _out(text, grounds, await _earlier(session, text, application))
+
+
+async def _earlier(
+    session: SessionDep, text: ApplicationText, application: Application
+) -> store.EarlierAnswer | None:
+    if text.body or not text.question:
+        return None
+    found = await store.earlier_answers(session, application, [text.question])
+    return found.get(text.question)
 
 
 # One application's texts
@@ -164,12 +191,31 @@ async def read_texts(
         application = await board.find(session, user.id, application_id)
     texts = await store.texts_of(session, application)
     grounds = await store.read_grounds(session, application)
+    open_ones = [text.question for text in texts if text.question and not text.body]
+    earlier = await store.earlier_answers(session, application, open_ones)
     return TextsOut(
         letter=next((_out(text, grounds) for text in texts if text.kind == "letter"), None),
+        answers=[
+            _out(text, grounds, None if text.body else earlier.get(text.question))
+            for text in texts
+            if text.question
+        ],
         can_write=bool(grounds.entries),
         letters_left=await left_today(session, user.id, "write_letter"),
         letters_a_day=DAILY_LIMITS["write_letter"],
+        answers_left=await left_today(session, user.id, "write_answer"),
+        answers_a_day=DAILY_LIMITS["write_answer"],
     )
+
+
+async def _states(live: Live, request: Request) -> AsyncIterator[TextOut]:
+    """The whole text again after every step."""
+    async for _ in live.changes():
+        async with request.app.state.sessionmaker() as session:
+            if text := await session.get(ApplicationText, live.id):
+                application = await session.get_one(Application, text.application_id)
+                grounds = await store.read_grounds(session, application)
+                yield _out(text, grounds)
 
 
 async def _begun(
@@ -202,11 +248,8 @@ async def write_letter(
 
     Closing the stream doesn't stop it. GET the texts to see how it went.
     """
-    async for _ in live.changes():
-        async with request.app.state.sessionmaker() as session:
-            if text := await session.get(ApplicationText, live.id):
-                application = await session.get_one(Application, text.application_id)
-                yield _out(text, await store.read_grounds(session, application))
+    async for state in _states(live, request):
+        yield state
 
 
 @router.put("/applications/{application_id}/letter", responses={**_NONE, **_NOT_NOW})
@@ -220,6 +263,48 @@ async def save_own_letter(
     return await _now(session, letter, application)
 
 
+@router.post("/applications/{application_id}/answers", responses={**_NONE, **_NOT_NOW})
+async def add_question(
+    application_id: uuid.UUID, body: QuestionIn, user: CurrentUserDep, session: SessionDep
+) -> TextOut:
+    """A question from the form. POST its draft next, or PUT an answer of your own."""
+    with _in_plain_words():
+        application = await board.find(session, user.id, application_id, to_change=True)
+        text = await store.add_question(session, application, body.question, body.max_chars)
+    return await _now(session, text, application)
+
+
+async def _answer_begun(
+    text_id: uuid.UUID,
+    body: AnswerIn,
+    user: CurrentUserDep,
+    session: SessionDep,
+    request: Request,
+) -> AsyncIterator[Live]:
+    with _in_plain_words():
+        text, application = await store.find(session, user.id, text_id, to_change=True)
+        if not text.question:
+            raise store.NoSuchText
+        await store.begin_answer(session, application, text, body.own_words)
+    state = request.app.state
+    async with store.write(state.sessionmaker, state.settings, text_id) as live:
+        yield live
+
+
+@router.post(
+    "/texts/{text_id}/draft",
+    response_class=EventSourceResponse,
+    responses={**_NONE, **_NOT_NOW, **_LIMIT},
+)
+async def write_answer(
+    live: Annotated[Live, Depends(_answer_begun)], request: Request
+) -> AsyncIterator[TextOut]:
+    """Have a question answered. A stream like the one for a letter. It can end in `asks`, a
+    question to the person, when the profile doesn't have what the answer needs."""
+    async for state in _states(live, request):
+        yield state
+
+
 # One text
 
 
@@ -227,9 +312,10 @@ async def save_own_letter(
 async def edit_text(
     text_id: uuid.UUID, body: BodyIn, user: CurrentUserDep, session: SessionDep
 ) -> TextOut:
+    """Change a letter or an answer. What only the person can know is approved with that."""
     with _in_plain_words():
         text, application = await store.find(session, user.id, text_id, to_change=True)
-    store.change(text, body.body)
+    await store.save_edit(session, application, text, body.body)
     return await _now(session, text, application)
 
 
@@ -297,6 +383,8 @@ async def as_word(text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep)
 
     with _in_plain_words():
         text, application = await store.find(session, user.id, text_id)
+        if text.kind != "letter":
+            raise store.NoSuchText
     if text.status != "approved":
         raise ApiError(409, "not_approved", "Approve it first, and then you can download it.")
     job = await session.get_one(Job, application.job_id)

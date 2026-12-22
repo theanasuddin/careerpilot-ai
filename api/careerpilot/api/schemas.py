@@ -810,13 +810,31 @@ class WritingStepOut(BaseModel):
     milliseconds: int
 
 
+class EarlierAnswerOut(BaseModel):
+    """What the person told another employer who asked the same."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    question: str
+    body: str
+    company: str
+    at: datetime
+
+
 class TextOut(BaseModel):
     """A letter, or an answer to a question in a form, with what the checks found."""
 
     id: uuid.UUID
     kind: Literal["letter", "answer"]
     question: str | None
+    # How long the answer can be, spaces included.
     max_chars: int | None
+    # Why no model should answer this: "Only you know what you'd like to earn."
+    only_you: str | None
+    # What a model needs to hear before it can answer.
+    asks: str | None
+    # Only while there's no answer yet.
+    earlier: EarlierAnswerOut | None
     # What the person said about this job for it to build on.
     own_words: str | None
     short: bool
@@ -824,6 +842,7 @@ class TextOut(BaseModel):
     body: str
     lines: list[TextLineOut]
     words: int
+    chars: int
     # How many sentences have an open question about what they claim, and about how they sound.
     in_doubt: int
     could_be_plainer: int
@@ -842,15 +861,32 @@ class TextOut(BaseModel):
 
 class TextsOut(BaseModel):
     letter: TextOut | None
+    # The oldest question first.
+    answers: list[TextOut]
     # False while there's no work on the profile to write about.
     can_write: bool
     letters_left: int
     letters_a_day: int
+    answers_left: int
+    answers_a_day: int
 
 
 class LetterIn(BaseModel):
     own_words: Text2000 = None
     short: bool = False
+
+
+class QuestionIn(BaseModel):
+    question: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)
+    ]
+    max_chars: Annotated[int | None, Field(ge=20, le=10_000)] = None
+
+
+class AnswerIn(BaseModel):
+    """What the person would say, for an answer to build on."""
+
+    own_words: Text2000 = None
 
 
 class BodyIn(BaseModel):

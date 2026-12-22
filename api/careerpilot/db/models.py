@@ -773,6 +773,8 @@ class ApplicationText(Base):
     previous: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # "gpt-oss-120b on Groq", or null when the person wrote it.
     made_by: Mapped[str | None] = mapped_column(Text)
+    # What a model needs to hear from the person before it can write an answer.
+    asks: Mapped[str | None] = mapped_column(Text)
     # Why there's nothing new: "models_busy", "models_missing" or "broke_off".
     problem: Mapped[str | None] = mapped_column(Text)
     retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

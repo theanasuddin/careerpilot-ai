@@ -27,6 +27,7 @@ from careerpilot.reading.skills import find_skills
 from careerpilot.sources.text import fold
 
 SAID = "Said about this job"
+ASKED = "The question"
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,10 @@ class Grounds:
         lines = [line for line in redact((said or "").splitlines()) if line.strip()]
         own = [sentence for line in lines for sentence in sentences_of(line.strip())]
         return replace(self, own=(*self.own, *(Line(text, SAID) for text in own)))
+
+    def with_question(self, asked: str | None) -> Self:
+        """The employer's words too, but a model gets them apart from the ad."""
+        return replace(self, whole_ad=(*self.whole_ad, Line(asked, ASKED))) if asked else self
 
     @property
     def theirs(self) -> list[Line]:

@@ -16,7 +16,7 @@ from careerpilot.db.models import ModelCall
 from careerpilot.letters.write import Step, Writer
 from careerpilot.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import PROFILE, grounds
+from tests.letter_helpers import BUSY, PROFILE, grounds
 
 pytestmark = pytest.mark.db
 
@@ -33,7 +33,6 @@ OFFER = (
 )
 MADE_UP = "I led the data team there and ran everything on Kubernetes."
 WORN_OUT = "I'm very excited about your company."
-BUSY = httpx.Response(429, headers={"retry-after": "60"}, json={"error": {"message": "slow"}})
 
 
 @pytest.fixture(autouse=True)
@@ -263,3 +262,126 @@ async def test_calls_are_logged_for_the_person(session: AsyncSession, settings: 
 
     [call] = await session.scalars(select(ModelCall))
     assert (call.purpose, call.status) == ("write_text", "ok")
+
+
+# Answers to questions in a form
+
+QUESTION = "Which of your projects says most about you?"
+
+
+def answer(*sentences: str, ask: str = "") -> httpx.Response:
+    return model_reply(
+        {
+            "plan": "The pipelines.",
+            "ask": ask,
+            "sentences": [{"ad": [], "profile": [3], "text": text} for text in sentences],
+        }
+    )
+
+
+async def test_an_answer_has_no_greeting(session: AsyncSession, settings: Settings) -> None:
+    groq = respx.post(GROQ).mock(side_effect=[answer(FIRST, SECOND)])
+
+    written = await Writer(session, settings, grounds()).answer(QUESTION, max_chars=1000)
+
+    assert written.body == f"{FIRST} {SECOND}"
+    assert written.asks is None
+    assert written.named[FIRST].profile == (PROFILE[2],)
+    assert [step.title for step in written.steps] == [
+        "Read the question, the ad and your profile",
+        "Wrote an answer",
+        "Checked 2 sentences",
+    ]
+    [question] = asked(groq)
+    system, user = (message["content"] for message in question["messages"])
+    assert user.startswith(f"QUESTION\n{QUESTION}\n\nAD\n1. ")
+    assert "The answer has 140 words at most" in system
+
+
+async def test_an_answer_that_says_too_much_goes_back(
+    session: AsyncSession, settings: Settings
+) -> None:
+    groq = respx.post(GROQ).mock(
+        side_effect=[
+            answer(FIRST, MADE_UP),
+            fixes(s2="I helped two new developers there."),
+        ]
+    )
+
+    written = await Writer(session, settings, grounds()).answer(QUESTION)
+
+    assert written.body == f"{FIRST} I helped two new developers there."
+    # The one who fixes it has to know what was asked.
+    assert asked(groq)[1]["messages"][1]["content"].startswith(f"QUESTION\n{QUESTION}\n\nAD\n")
+
+
+async def test_an_answer_is_cut_to_fit(session: AsyncSession, settings: Settings) -> None:
+    respx.post(GROQ).mock(side_effect=[answer(FIRST, SECOND, THIRD)])
+    room = len(f"{FIRST} {SECOND}") + 10
+
+    written = await Writer(session, settings, grounds()).answer(QUESTION, max_chars=room)
+
+    assert written.body == f"{FIRST} {SECOND}"
+    assert THIRD not in written.named
+    last = written.steps[-1]
+    assert (last.title, last.found) == (f"Cut it to {room} characters", "Left out the last one.")
+    assert last.changes == [{"was": THIRD, "now": "", "why": []}]
+
+
+async def test_a_question_that_the_profile_does_not_answer(
+    session: AsyncSession, settings: Settings
+) -> None:
+    ask = "When did you last disagree with someone at work, and how did it end?"
+    respx.post(GROQ).mock(side_effect=[answer(ask=ask)])
+
+    written = await Writer(session, settings, grounds()).answer("Tell us about a conflict.")
+
+    assert (written.body, written.asks) == ("", ask)
+    assert [(step.title, step.found) for step in written.steps[1:]] == [
+        ("Has a question for you", ask)
+    ]
+
+
+async def test_nothing_true_is_left_of_an_answer(session: AsyncSession, settings: Settings) -> None:
+    respx.post(GROQ).mock(side_effect=[answer(MADE_UP), fixes(s1="")])
+
+    written = await Writer(session, settings, grounds()).answer(QUESTION)
+
+    assert written.body == ""
+    assert written.asks == "Nothing on your profile answers this yet. What would you say?"
+
+
+async def test_a_model_that_says_nothing_is_passed_over(
+    session: AsyncSession, settings: Settings
+) -> None:
+    respx.post(GROQ).mock(side_effect=[answer(ask="See https://example.com?"), answer(FIRST)])
+
+    written = await Writer(session, settings, grounds()).answer(QUESTION)
+
+    assert written.body == FIRST
+    assert written.made_by == "qwen3.8-27b on Groq"
+
+
+async def test_no_model_has_an_answer(session: AsyncSession, settings: Settings) -> None:
+    respx.post(GROQ).mock(return_value=BUSY)
+    respx.post(CLOUDFLARE).mock(return_value=BUSY)
+    writer = Writer(session, settings, grounds())
+
+    with pytest.raises(NoModelAvailable):
+        await writer.answer(QUESTION)
+
+    assert [step.title for step in writer.steps][-1] == "No answer"
+
+
+async def test_the_question_counts_as_the_employers_words(
+    session: AsyncSession, settings: Settings
+) -> None:
+    """ "What do you like about fintech?" may be answered with that word."""
+    fintech = "Your fintech customers need numbers they can trust."
+    respx.post(GROQ).mock(side_effect=[answer(FIRST, fintech)])
+
+    written = await Writer(session, settings, grounds()).answer(
+        "What do you like about our fintech customers and their numbers they trust?"
+    )
+
+    assert written.body == f"{FIRST} {fintech}"

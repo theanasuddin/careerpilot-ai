@@ -1,8 +1,9 @@
-"""Keeping letters: writing them, what the person decides about a sentence, and approval.
+"""Keeping letters and answers: writing them, what the person decides about a sentence, and
+approval.
 
-The web app and the agent both go through here. A letter is written in a task of its own that
-stores every step, so a page that lost its connection reads the same letter from the database.
-The letter that was there before stays until the new one is done.
+The web app and the agent both go through here. A text is written in a task of its own that
+stores every step, so a page that lost its connection reads the same text from the database.
+The one that was there before stays until the new one is done.
 """
 
 import logging
@@ -29,14 +30,16 @@ from careerpilot.db.models import (
 )
 from careerpilot.db.usage import Action, give_back, use_one
 from careerpilot.letters.claims import Grounds
-from careerpilot.letters.review import RestsOn, Review, review
+from careerpilot.letters.questions import ALIKE, alike, only_they_know
+from careerpilot.letters.review import RestsOn, Review, review, unchecked
 from careerpilot.letters.sources import grounds_of
-from careerpilot.letters.text import lines_of
+from careerpilot.letters.text import lines_of, names_of
 from careerpilot.letters.write import Step, Writer, Written
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import NoModelAvailable
 from careerpilot.matching.person import describe_person
 from careerpilot.profile.store import read_parts
+from careerpilot.sources.text import fold
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +52,9 @@ Problem = Literal["models_busy", "models_missing", "broke_off"]
 # What belongs to one version of a text, next to when it was approved.
 _VERSION = ("body", "vouched", "kept", "rests_on", "steps", "made_by", "own_words", "short")
 _SIDES = ("ad", "profile")
+# Forms with more questions than this are rare, and worth a second thought.
+MAX_QUESTIONS = 25
+_WRITES: dict[str, Action] = {"letter": "write_letter", "answer": "write_answer"}
 
 
 class NoSuchText(Exception):
@@ -77,6 +83,10 @@ class EmptyProfile(Exception):
 
 class InDoubt(Exception):
     """A sentence in it says something that nothing backs up."""
+
+
+class TooManyQuestions(Exception):
+    """One application has room for MAX_QUESTIONS."""
 
 
 class NothingBefore(Exception):
@@ -134,9 +144,11 @@ async def read_grounds(session: AsyncSession, application: Application) -> Groun
 
 def look_over(text: ApplicationText, grounds: Grounds) -> Review:
     """Both checks, with what the person has decided so far."""
+    if text.question and only_they_know(text.question):
+        return unchecked(text.body)
     return review(
         text.body,
-        grounds.with_own_words(text.own_words),
+        grounds.with_question(text.question).with_own_words(text.own_words),
         named={sentence: _from_json(lines) for sentence, lines in text.rests_on.items()},
         vouched=text.vouched,
         kept=text.kept,
@@ -176,6 +188,55 @@ async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID
     return found
 
 
+def _names(question: str, company: str) -> bool:
+    """ "Why Wolt?" has an answer that no one else can use."""
+    said = f" {fold(question)} "
+    return any(f" {fold(name)} " in said for name in names_of(company))
+
+
+@dataclass(frozen=True)
+class EarlierAnswer:
+    """What the person told another employer who asked the same."""
+
+    question: str
+    body: str
+    company: str
+    at: datetime
+
+
+async def earlier_answers(
+    session: AsyncSession, application: Application, questions: Sequence[str]
+) -> dict[str, EarlierAnswer]:
+    """The best answer someone gave before to each question, if they gave one."""
+    if not questions:
+        return {}
+    rows = await session.execute(
+        select(ApplicationText, Job.company_name)
+        .join(Application, Application.id == ApplicationText.application_id)
+        .join(Job, Job.id == Application.job_id)
+        .where(
+            Application.user_id == application.user_id,
+            ApplicationText.application_id != application.id,
+            ApplicationText.kind == "answer",
+            ApplicationText.approved_at.is_not(None),
+        )
+        .order_by(ApplicationText.approved_at.desc())
+        .limit(200)
+    )
+    given = [
+        EarlierAnswer(text.question or "", text.body, company, text.approved_at or text.updated_at)
+        for text, company in rows
+        if only_they_know(text.question or "") or not _names(text.question or "", company)
+    ]
+    found: dict[str, EarlierAnswer] = {}
+    for question in questions:
+        # The newest one comes first, so that's the one when two are equally close.
+        best = max(given, key=lambda each: alike(question, each.question), default=None)
+        if best and alike(question, best.question) >= ALIKE:
+            found[question] = best
+    return found
+
+
 def _from_json(lines: dict[str, list[dict[str, Any]]]) -> RestsOn:
     return RestsOn(*(tuple(Line(**line) for line in lines[side]) for side in _SIDES))
 
@@ -196,26 +257,51 @@ async def begin_letter(
 ) -> uuid.UUID:
     """Get a letter ready to be written. One that's there stays until the new one is done.
     `application` has to be locked. Commits."""
+    await _end_quiet_ones(session, application)
+    letter = await _letter(session, application) or _new_text(application, "letter")
+    return await _begin(session, application, letter, own_words=own_words, short=short)
+
+
+async def begin_answer(
+    session: AsyncSession, application: Application, text: ApplicationText, own_words: str | None
+) -> uuid.UUID:
+    """The same for the answer to a question that's there."""
+    return await _begin(session, application, text, own_words=own_words)
+
+
+async def _begin(
+    session: AsyncSession,
+    application: Application,
+    text: ApplicationText,
+    *,
+    own_words: str | None,
+    short: bool = False,
+) -> uuid.UUID:
     if not (await read_grounds(session, application)).entries:
         raise EmptyProfile
-    await _end_quiet_ones(session, application)
-    letter = await _letter(session, application)
-    if letter and letter.status == "writing":
+    if text.status == "writing":
         raise StillWriting
-    if not await use_one(session, application.user_id, "write_letter"):
-        raise LimitReached("write_letter")
-    if letter is None:
-        letter = ApplicationText(id=uuid.uuid4(), application_id=application.id, kind="letter")
-        session.add(letter)
-    elif letter.body:
-        letter.previous = _version(letter) | {"before": letter.previous}
-    letter.own_words, letter.short = own_words, short
-    letter.status, letter.steps, letter.problem, letter.retry_at = "writing", [], None, None
-    text_id = letter.id
+    action = _WRITES[text.kind]
+    if not await use_one(session, application.user_id, action):
+        raise LimitReached(action)
+    if text.body:
+        text.previous = _version(text) | {"before": text.previous}
+    text.own_words, text.short = own_words, short
+    text.status, text.steps = "writing", []
+    text.problem = text.retry_at = text.asks = None
+    session.add(text)
+    text_id = text.id
     await session.flush()
     await board.see_if_started(session, application)
     await session.commit()
     return text_id
+
+
+def _new_text(application: Application, kind: Literal["letter", "answer"]) -> ApplicationText:
+    return ApplicationText(
+        id=uuid.uuid4(), application_id=application.id, kind=kind, status="draft",
+        body="", vouched=[], kept=[], rests_on={}, steps=[],
+    )  # fmt: skip
 
 
 def write(
@@ -249,7 +335,10 @@ async def _write(
             profile = await session.get_one(Profile, user_id)
             grounds = (await read_grounds(session, application)).with_own_words(text.own_words)
             writer = Writer(session, settings, grounds, user_id=user_id, tell=store)
-            written = await writer.letter(profile.full_name, short=text.short)
+            if text.question:
+                written = await writer.answer(text.question, max_chars=text.max_chars)
+            else:
+                written = await writer.letter(profile.full_name, short=text.short)
         except NoModelAvailable as exc:
             problem = "models_busy" if exc.configured else "models_missing"
             retry_at = exc.retry_at
@@ -268,6 +357,12 @@ async def _write(
 
 
 def _put_in(text: ApplicationText, written: Written) -> None:
+    if written.asks:
+        # A model needs to hear something from them first. What was there before stays.
+        text.status = "draft"
+        _go_on_with_the_one_before(text)
+        text.asks = written.asks
+        return
     text.body, text.made_by = written.body, written.made_by
     text.rests_on = {sentence: _as_json(basis) for sentence, basis in written.named.items()}
     text.vouched, text.kept = [], []
@@ -283,14 +378,18 @@ async def _give_up(
     problem: Problem,
     retry_at: datetime | None = None,
 ) -> None:
-    """Nothing came of it. If there was a letter before, that's the letter again."""
+    """Nothing came of it. If there was one before, that's the text again."""
     text.status = "failed"
+    _go_on_with_the_one_before(text)
+    text.problem, text.retry_at = problem, retry_at
+    await give_back(session, user_id, _WRITES[text.kind])
+
+
+def _go_on_with_the_one_before(text: ApplicationText) -> None:
     if text.body and text.previous:
         before = text.previous["before"]
         _restore(text, text.previous)
         text.previous = before
-    text.problem, text.retry_at = problem, retry_at
-    await give_back(session, user_id, "write_letter")
 
 
 async def _letter(session: AsyncSession, application: Application) -> ApplicationText | None:
@@ -327,7 +426,7 @@ def _restore(text: ApplicationText, version: dict[str, Any]) -> None:
     approved = version["approved_at"]
     text.status = "approved" if approved else "draft"
     text.approved_at = datetime.fromisoformat(approved) if approved else None
-    text.problem = text.retry_at = None
+    text.problem = text.retry_at = text.asks = None
 
 
 # What the person does with it. Each of these leaves the commit to the caller.
@@ -339,10 +438,7 @@ async def save_own(session: AsyncSession, application: Application, body: str) -
     if letter and letter.status == "writing":
         raise StillWriting
     if letter is None:
-        letter = ApplicationText(
-            id=uuid.uuid4(), application_id=application.id, kind="letter", status="draft",
-            vouched=[], kept=[], rests_on={}, steps=[],
-        )  # fmt: skip
+        letter = _new_text(application, "letter")
         session.add(letter)
     elif letter.body and letter.body != _tidy(body):
         letter.previous, letter.approved_at = _version(letter), None
@@ -353,11 +449,45 @@ async def save_own(session: AsyncSession, application: Application, body: str) -
     return letter
 
 
+async def add_question(
+    session: AsyncSession, application: Application, question: str, max_chars: int | None
+) -> ApplicationText:
+    """A question from the form, to be answered. Asking the same again changes how long the
+    answer can be. `application` has to be locked."""
+    there = (
+        await session.scalars(
+            select(ApplicationText).where(
+                ApplicationText.application_id == application.id, ApplicationText.kind == "answer"
+            )
+        )
+    ).all()
+    text = next((each for each in there if fold(each.question or "") == fold(question)), None)
+    if text is None:
+        if len(there) >= MAX_QUESTIONS:
+            raise TooManyQuestions
+        text = _new_text(application, "answer")
+        text.question = question
+        session.add(text)
+    text.max_chars = max_chars
+    await session.flush()
+    await board.see_if_started(session, application)
+    return text
+
+
+async def save_edit(
+    session: AsyncSession, application: Application, text: ApplicationText, body: str
+) -> None:
+    """What the person typed. When only they could know it, there's nothing left to check."""
+    change(text, body)
+    if text.question and only_they_know(text.question):
+        await _approve(session, application, text)
+
+
 def change(text: ApplicationText, body: str) -> None:
     """Save an edit. Decisions about sentences that are still there stay. One that was approved
     is kept as the version before."""
     body = _tidy(body)
-    text.problem = text.retry_at = None
+    text.problem = text.retry_at = text.asks = None
     if body == text.body:
         return
     if text.approved_at:
@@ -393,7 +523,11 @@ async def approve(
     """The person has read it and would send it like this."""
     if look_over(text, grounds).in_doubt or not text.body:
         raise InDoubt
-    text.problem = text.retry_at = None
+    await _approve(session, application, text)
+
+
+async def _approve(session: AsyncSession, application: Application, text: ApplicationText) -> None:
+    text.problem = text.retry_at = text.asks = None
     if text.status != "approved":
         text.status, text.approved_at = "approved", datetime.now(UTC)
         await board.write_down(session, application, text.kind, text.question)
@@ -427,7 +561,7 @@ async def say_again(
     grounds = grounds.with_own_words(text.own_words)
     writer = Writer(session, settings, grounds, user_id=user_id)
     try:
-        new = await writer.again(found, sentence, wish)
+        new = await writer.again(found, sentence, wish, question=text.question)
     except NoModelAvailable:
         await give_back(session, user_id, "write_sentence")
         await session.commit()

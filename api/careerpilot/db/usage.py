@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.db.models import DailyUsage
 
 Action = Literal[
-    "read_cv", "add_job", "explain_match", "run_agent", "write_letter", "write_sentence"
+    "read_cv",
+    "add_job",
+    "explain_match",
+    "run_agent",
+    "write_letter",
+    "write_answer",
+    "write_sentence",
 ]
 DAILY_LIMITS: dict[Action, int] = {
     "read_cv": 5,
@@ -21,6 +27,7 @@ DAILY_LIMITS: dict[Action, int] = {
     "run_agent": 10,
     # Up to three questions each.
     "write_letter": 8,
+    "write_answer": 12,
     "write_sentence": 40,
 }
 

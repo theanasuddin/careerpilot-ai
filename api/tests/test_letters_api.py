@@ -7,7 +7,6 @@ import uuid
 import zipfile
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 import httpx
 import pytest
@@ -28,6 +27,7 @@ from careerpilot.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
+from tests.letter_helpers import BUSY, Letters, code, fix, sentence
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -39,7 +39,6 @@ LAST = "I could walk you through one of the pipelines, from the first line of co
 LETTER = f"Dear Acme team,\n\n{FIRST} {SECOND}\n\n{THIRD} {LAST}\n\nKind regards,\nTest Person"
 MADE_UP = "I led nine people there."
 WORN_OUT = "I'm thrilled to work with Spark."
-BUSY = httpx.Response(429, headers={"retry-after": "60"}, json={"error": {"message": "slow"}})
 
 
 @pytest.fixture(autouse=True)
@@ -58,53 +57,6 @@ def user_id() -> uuid.UUID:
 @pytest.fixture
 async def ids(app: FastAPI, user_id: uuid.UUID) -> dict[Opening, int]:
     return await set_up(app, user_id, PIPELINES)
-
-
-class Letters:
-    """The letters of one application, as a signed-in person's browser sees them."""
-
-    def __init__(self, client: httpx.AsyncClient, headers: dict[str, str]) -> None:
-        self._client, self._headers = client, headers
-        self.application = ""
-
-    async def ask(self, method: str, path: str, **body: Any) -> httpx.Response:
-        return await self._client.request(method, path, headers=self._headers, json=body or None)
-
-    async def done(self, method: str, path: str, **body: Any) -> Any:
-        response = await self.ask(method, path, **body)
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    async def texts(self) -> Any:
-        return await self.done("GET", f"/applications/{self.application}/texts")
-
-    async def now(self) -> Any:
-        return (await self.texts())["letter"]
-
-    async def standing(self) -> str | None:
-        """What a list of applications says about it."""
-        [application] = (await self.done("GET", "/applications"))["items"]
-        return application["letter"] and application["letter"]["state"]
-
-    async def states(self, **body: Any) -> list[Any]:
-        """Every state that comes while a letter is written."""
-        response = await self.ask("POST", f"/applications/{self.application}/letter", **body)
-        assert response.status_code == 200, response.text
-        return [
-            json.loads(line.removeprefix("data: "))
-            for line in response.text.splitlines()
-            if line.startswith("data: ")
-        ]
-
-    async def write(self, **body: Any) -> Any:
-        return (await self.states(short=True, **body))[-1]
-
-    async def own(self, body: str) -> Any:
-        return await self.done("PUT", f"/applications/{self.application}/letter", body=body)
-
-    async def decide(self, letter: Any, sentence: str, decision: str) -> Any:
-        path = f"/texts/{letter['id']}/sentences"
-        return await self.done("POST", path, sentence=sentence, decision=decision)
 
 
 @pytest.fixture
@@ -129,21 +81,7 @@ def draft(*paragraphs: Sequence[str]) -> httpx.Response:
     )
 
 
-def fix(number: int, text: str) -> httpx.Response:
-    return model_reply({"sentences": [{"number": number, "ad": [], "profile": [], "text": text}]})
-
-
 GOOD_DRAFT = draft([FIRST, SECOND], [THIRD, LAST])
-
-
-def code(response: httpx.Response) -> tuple[int, str]:
-    return response.status_code, response.json()["error"]["code"]
-
-
-def sentence(letter: Any, text: str) -> Any:
-    return next(
-        each for line in letter["lines"] for each in line["sentences"] if each["text"] == text
-    )
 
 
 async def test_watching_a_letter_being_written(
@@ -497,6 +435,11 @@ async def test_checking_a_letter(
     assert found["body"].startswith(f"Dear Acme team,\n\n{built} {claim}")
     assert [each["text"] for each in found["left"]] == [claim]
     assert found["steps"][-1]["title"] == "Tried again" and found["tokens"] > 0
+    ask = {"plan": "", "ask": "What makes a day at work a good one?", "sentences": []}
+    models.mock(side_effect=[model_reply(ask)])
+    body = {"question": "What do you like about work?", "max_chars": 300}
+    response = await client.post("/internal/check-letter", json=body, headers=headers)
+    assert (response.json()["body"], response.json()["asks"]) == ("", ask["ask"])
     nobody = await client.post("/internal/check-letter", json={"job_id": 0}, headers=headers)
     assert nobody.status_code == 404
     # The made-up person is gone.

@@ -1,7 +1,13 @@
-"""A made-up person and ad for the tests about letters."""
+"""A made-up person and ad for the tests about letters, and a browser that asks for them."""
+
+import json
+from typing import Any
+
+import httpx
 
 from careerpilot.letters.claims import Entry, Grounds
 from careerpilot.llm.grounding import Line, skills_in
+from tests.cv_helpers import model_reply
 
 KUURA = "Data engineer, Kuura Retail"
 LOIMU = "Backend developer, Loimu"
@@ -56,4 +62,71 @@ def grounds(*own_words: str, company: str = "Tulva Payments Oy") -> Grounds:
         ),
         years=5.0,
         company=company,
+    )
+
+
+# The API
+
+BUSY = httpx.Response(429, headers={"retry-after": "60"}, json={"error": {"message": "slow"}})
+
+
+class Letters:
+    """The texts of one application, as a signed-in person's browser sees them."""
+
+    def __init__(self, client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+        self._client, self._headers = client, headers
+        self.application = ""
+
+    async def ask(self, method: str, path: str, **body: Any) -> httpx.Response:
+        return await self._client.request(method, path, headers=self._headers, json=body or None)
+
+    async def done(self, method: str, path: str, **body: Any) -> Any:
+        response = await self.ask(method, path, **body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    async def texts(self) -> Any:
+        return await self.done("GET", f"/applications/{self.application}/texts")
+
+    async def now(self) -> Any:
+        return (await self.texts())["letter"]
+
+    async def standing(self) -> str | None:
+        """What a list of applications says about it."""
+        [application] = (await self.done("GET", "/applications"))["items"]
+        return application["letter"] and application["letter"]["state"]
+
+    async def states(self, path: str = "", **body: Any) -> list[Any]:
+        """Every state that comes while a letter is written, or an answer."""
+        path = path or f"/applications/{self.application}/letter"
+        response = await self.ask("POST", path, **body)
+        assert response.status_code == 200, response.text
+        return [
+            json.loads(line.removeprefix("data: "))
+            for line in response.text.splitlines()
+            if line.startswith("data: ")
+        ]
+
+    async def write(self, **body: Any) -> Any:
+        return (await self.states(short=True, **body))[-1]
+
+    async def own(self, body: str) -> Any:
+        return await self.done("PUT", f"/applications/{self.application}/letter", body=body)
+
+    async def decide(self, letter: Any, sentence: str, decision: str) -> Any:
+        path = f"/texts/{letter['id']}/sentences"
+        return await self.done("POST", path, sentence=sentence, decision=decision)
+
+
+def fix(number: int, text: str) -> httpx.Response:
+    return model_reply({"sentences": [{"number": number, "ad": [], "profile": [], "text": text}]})
+
+
+def code(response: httpx.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]["code"]
+
+
+def sentence(letter: Any, text: str) -> Any:
+    return next(
+        each for line in letter["lines"] for each in line["sentences"] if each["text"] == text
     )

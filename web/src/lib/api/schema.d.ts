@@ -682,6 +682,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Question
+         * @description A question from the form. POST its draft next, or PUT an answer of your own.
+         */
+        post: operations["add_question_applications__application_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/texts/{text_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Answer
+         * @description Have a question answered. A stream like the one for a letter. It can end in `asks`, a
+         *     question to the person, when the profile doesn't have what the answer needs.
+         */
+        post: operations["write_answer_texts__text_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/texts/{text_id}": {
         parameters: {
             query?: never;
@@ -690,7 +731,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit Text */
+        /**
+         * Edit Text
+         * @description Change a letter or an answer. What only the person can know is approved with that.
+         */
         put: operations["edit_text_texts__text_id__put"];
         post?: never;
         /** Delete Text */
@@ -924,6 +968,14 @@ export interface components {
             runs_left: number;
             /** Runs A Day */
             runs_a_day: number;
+        };
+        /**
+         * AnswerIn
+         * @description What the person would say, for an answer to build on.
+         */
+        AnswerIn: {
+            /** Own Words */
+            own_words?: string | null;
         };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
@@ -1394,6 +1446,23 @@ export interface components {
             code: "af" | "am" | "ar" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "eu" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "ig" | "is" | "it" | "ja" | "ka" | "kk" | "km" | "kn" | "ko" | "ku" | "ky" | "lb" | "lo" | "lt" | "lv" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "ne" | "nl" | "no" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "rw" | "se" | "si" | "sk" | "sl" | "so" | "sq" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "ti" | "tr" | "uk" | "ur" | "uz" | "vi" | "xh" | "yo" | "zh" | "zu";
             /** Level */
             level?: ("a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native") | null;
+        };
+        /**
+         * EarlierAnswerOut
+         * @description What the person told another employer who asked the same.
+         */
+        EarlierAnswerOut: {
+            /** Question */
+            question: string;
+            /** Body */
+            body: string;
+            /** Company */
+            company: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /**
          * EnglishVersionOut
@@ -2190,6 +2259,13 @@ export interface components {
             /** Right Order */
             right_order: number;
         };
+        /** QuestionIn */
+        QuestionIn: {
+            /** Question */
+            question: string;
+            /** Max Chars */
+            max_chars?: number | null;
+        };
         /** RatingIn */
         RatingIn: {
             /** Rating */
@@ -2484,6 +2560,11 @@ export interface components {
             question: string | null;
             /** Max Chars */
             max_chars: number | null;
+            /** Only You */
+            only_you: string | null;
+            /** Asks */
+            asks: string | null;
+            earlier: components["schemas"]["EarlierAnswerOut"] | null;
             /** Own Words */
             own_words: string | null;
             /** Short */
@@ -2499,6 +2580,8 @@ export interface components {
             lines: components["schemas"]["TextLineOut"][];
             /** Words */
             words: number;
+            /** Chars */
+            chars: number;
             /** In Doubt */
             in_doubt: number;
             /** Could Be Plainer */
@@ -2526,12 +2609,18 @@ export interface components {
         /** TextsOut */
         TextsOut: {
             letter: components["schemas"]["TextOut"] | null;
+            /** Answers */
+            answers: components["schemas"]["TextOut"][];
             /** Can Write */
             can_write: boolean;
             /** Letters Left */
             letters_left: number;
             /** Letters A Day */
             letters_a_day: number;
+            /** Answers Left */
+            answers_left: number;
+            /** Answers A Day */
+            answers_a_day: number;
         };
         /** WayOut */
         WayOut: {
@@ -4736,6 +4825,139 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_question_applications__application_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such text */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    write_answer_texts__text_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
             };
         };
         responses: {

@@ -247,7 +247,8 @@ from app.agent_runs where created_at > now() - interval '7 days' group by 1, 2;
 
 This has the real models write a letter for the same made-up person, to the newest ad that asks for
 Python. For another one add its number as `"job_id"`. `"short": true` asks for two paragraphs, and
-`"own_words"` is what the person says about the job. `"model"` and `"effort"` work as in section 9.
+`"own_words"` is what the person says about the job. With a `"question"` you get an answer to that
+instead, no longer than `"max_chars"`. `"model"` and `"effort"` work as in section 9.
 
 ```sql
 select net.http_post(
@@ -265,7 +266,8 @@ Half a minute later, read it with the number that the first query returned as th
 
 ```sql
 select c->>'job' as job, c->>'seconds' as seconds, c->>'tokens' as tokens, c->>'words' as words,
-       c->>'sentences' as sentences, c->>'body' as body, jsonb_pretty(c->'left') as left_over,
+       c->>'sentences' as sentences, c->>'body' as body, c->>'asks' as asks,
+       jsonb_pretty(c->'left') as left_over,
        jsonb_pretty(c->'steps') as steps, jsonb_pretty(c->'unanswered') as unanswered
 from (select content::jsonb as c from net._http_response where id = 1) as answered;
 ```
