@@ -24,8 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <MobileHeader />
         <div className="relative isolate lg:pl-64">
           <Glow />
-          {/* A page that needs room for two columns marks one of its elements with data-wide. */}
-          <main id="main" className="mx-auto w-full max-w-4xl px-5 py-8 has-data-wide:max-w-7xl md:px-10 md:py-12">
+          <main id="main" className="mx-auto w-full max-w-4xl px-5 py-8 wide:max-w-7xl md:px-10 md:py-12">
             {children}
           </main>
         </div>

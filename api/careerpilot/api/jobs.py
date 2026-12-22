@@ -24,18 +24,19 @@ from careerpilot.api.schemas import (
     JobSort,
     Places,
 )
+from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
 from careerpilot.db.models import (
+    Application,
     Company,
     Job,
     JobFeedback,
     JobRequirements,
     Match,
     Preferences,
-    SavedJob,
 )
 from careerpilot.db.usage import DAILY_LIMITS, use_one
 from careerpilot.jobs.pasted import NotAnAd, add_pasted_ad
@@ -256,8 +257,8 @@ async def job_filters(
                 select(func.count()).select_from(Company).scalar_subquery(),
                 select(func.max(Company.last_success_at)).scalar_subquery(),
                 select(func.count())
-                .select_from(SavedJob)
-                .where(SavedJob.user_id == user.id)
+                .select_from(Application)
+                .where(Application.user_id == user.id)
                 .scalar_subquery(),
             )
         )
@@ -359,13 +360,22 @@ async def paste_job(body: JobPasteIn, user: CurrentUserDep, session: SessionDep)
 @router.delete(
     "/jobs/{job_id}",
     status_code=204,
-    responses={404: {"model": ErrorOut, "description": "No such job"}},
+    responses={
+        404: {"model": ErrorOut, "description": "No such job"},
+        409: {"model": ErrorOut, "description": "There's an application for it"},
+    },
 )
 async def delete_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> None:
     """Delete an ad this person pasted in. Jobs from boards can't be deleted."""
     job = await session.scalar(select(Job).where(Job.id == job_id, Job.added_by == user.id))
     if job is None:
         raise ApiError(404, "not_found", "We couldn't find that job among the ads you pasted.")
+    if not await board.let_go(session, user.id, job_id):
+        raise ApiError(
+            409,
+            "started",
+            "You've started an application for this job. Remove that first, if you're sure.",
+        )
     await session.delete(job)
     await session.commit()
 

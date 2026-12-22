@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
 from sqlalchemy import update
-from sqlalchemy.dialects.postgresql import insert
 
 from careerpilot.agent.answer import check_notes
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.plain import tidy_line
-from careerpilot.db.models import Preferences, SavedJob
+from careerpilot.applications import board
+from careerpilot.db.models import Preferences
 from careerpilot.db.repositories import get_preferences
 from careerpilot.jobs.search import EmploymentType, WorkMode, read_viewer
 
@@ -65,12 +65,7 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
 async def save(desk: Desk, jobs: Sequence[dict[str, Any]], run_id: Any = None) -> None:
     async with desk.sessions() as session:
         for job in jobs:
-            values = {"note": job["note"], "run_id": run_id}
-            await session.execute(
-                insert(SavedJob)
-                .values(user_id=desk.user_id, job_id=job["id"], **values)
-                .on_conflict_do_update(index_elements=["user_id", "job_id"], set_=values)
-            )
+            await board.keep(session, desk.user_id, job["id"], reason=job["note"], run_id=run_id)
         await session.commit()
 
 

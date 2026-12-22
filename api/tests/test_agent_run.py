@@ -20,7 +20,7 @@ from careerpilot.agent.models import ANSWER_NOW, RoutedModel
 from careerpilot.agent.run import OFF_TOPIC, Earlier, Outcome, Reply, pursue
 from careerpilot.agent.steps import Step, Steps
 from careerpilot.core.config import Settings
-from careerpilot.db.models import Preferences, SavedJob
+from careerpilot.db.models import Application, Preferences
 from careerpilot.llm.router import NoModelAvailable
 from tests.agent_helpers import (
     FERRIES,
@@ -132,8 +132,8 @@ async def ask_to_save(desk: Desk, ids: dict[Opening, int]) -> dict[str, Any]:
 
 async def saved(app: FastAPI, user_id: uuid.UUID) -> dict[int, str | None]:
     async with app.state.sessionmaker() as session:
-        rows = await session.scalars(select(SavedJob).where(SavedJob.user_id == user_id))
-        return {row.job_id: row.note for row in rows}
+        rows = await session.scalars(select(Application).where(Application.user_id == user_id))
+        return {row.job_id: row.reason for row in rows}
 
 
 async def resume(

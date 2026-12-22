@@ -16,6 +16,7 @@ import { describedBy, Field, FieldError, Input, Textarea } from "@/components/ui
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { Job } from "@/lib/api/client";
 import { ApiError, messageOf } from "@/lib/api/errors";
+import { useAddToBoard } from "@/lib/api/applications";
 import { useImportJob, usePasteJob } from "@/lib/api/queries";
 import { isWebAddress } from "@/lib/profile";
 
@@ -179,15 +180,25 @@ function PasteForm({ onAdded }: { onAdded: (job: Job) => void }) {
   );
 }
 
-export function AddJobDialog() {
+/** With `toBoard` the job is saved too, and its application opens instead of the ad. */
+export function AddJobDialog({ toBoard = false }: { toBoard?: boolean }) {
   const [open, setOpen] = useState(false);
   const [way, setWay] = useState<Way>("link");
   const router = useRouter();
+  const save = useAddToBoard();
   useOnLeave(() => setOpen(false));
 
   function onAdded(job: Job) {
-    setOpen(false);
-    router.push(`/jobs/${job.id}`);
+    const show = (href: string) => {
+      setOpen(false);
+      router.push(href);
+    };
+    if (!toBoard) return show(`/jobs/${job.id}`);
+    save.mutate(job.id, {
+      onSuccess: ({ id }) => show(`/applications/${id}`),
+      // The job is in, so its own page is the next best place. It can be saved from there.
+      onError: () => show(`/jobs/${job.id}`),
+    });
   }
 
   return (
@@ -200,7 +211,11 @@ export function AddJobDialog() {
       </Dialog.Trigger>
       <DialogPanel
         title="Add a job"
-        description="For an ad you found yourself. CareerPilot reads what it asks for right away."
+        description={
+          toBoard
+            ? "For an ad you found yourself, or a job you've applied to already. You can say how far along you are once it's in."
+            : "For an ad you found yourself. CareerPilot reads what it asks for right away."
+        }
         className="max-w-xl"
       >
         <div className="space-y-6">

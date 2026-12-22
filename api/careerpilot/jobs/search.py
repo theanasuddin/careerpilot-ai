@@ -14,7 +14,14 @@ from sqlalchemy.dialects.postgresql import ARRAY, REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
 
-from careerpilot.db.models import Company, Job, JobFeedback, JobRequirements, Match, SavedJob
+from careerpilot.db.models import (
+    Application,
+    Company,
+    Job,
+    JobFeedback,
+    JobRequirements,
+    Match,
+)
 from careerpilot.matching.person import skills_of
 from careerpilot.matching.score import POSSIBLE, STRONG, Fit
 from careerpilot.matching.service import Matcher, ad_of, refresh_matches
@@ -50,6 +57,8 @@ FITS: dict[Strength, ColumnElement[bool]] = {
     "weak": Match.score < POSSIBLE,
 }
 NOT_TURNED_DOWN = JobFeedback.verdict.is_distinct_from("bad")
+# Saving a job is only a first step. From there on it's an application.
+NOT_APPLIED_TO = or_(Application.id.is_(None), Application.stage == "saved")
 
 
 class JobRow(NamedTuple):
@@ -58,7 +67,7 @@ class JobRow(NamedTuple):
     found: JobRequirements | None
     match: Match | None
     feedback: JobFeedback | None
-    saved: SavedJob | None
+    application: Application | None
 
 
 @dataclass(frozen=True)
@@ -100,14 +109,14 @@ def with_details[*Ts](statement: Select[*Ts], user_id: uuid.UUID) -> Select[*Ts]
         .outerjoin(JobRequirements, JobRequirements.job_id == Job.id)
         .outerjoin(Match, and_(Match.job_id == Job.id, Match.user_id == user_id))
         .outerjoin(JobFeedback, and_(JobFeedback.job_id == Job.id, JobFeedback.user_id == user_id))
-        .outerjoin(SavedJob, and_(SavedJob.job_id == Job.id, SavedJob.user_id == user_id))
+        .outerjoin(Application, and_(Application.job_id == Job.id, Application.user_id == user_id))
     )
 
 
 def select_jobs(user_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
     """Rows with everything a JobRow holds, in its order."""
     statement: Select[*tuple[Any, ...]] = select(
-        Job, Company, JobRequirements, Match, JobFeedback, SavedJob
+        Job, Company, JobRequirements, Match, JobFeedback, Application
     )
     return with_details(statement, user_id).where(visible_to(user_id))
 
@@ -132,7 +141,7 @@ class JobFilters:
     def conditions(self) -> list[ColumnElement[bool]]:
         """Everything but the person's places, for a query made with `with_details`."""
         found: list[ColumnElement[bool]] = [
-            SavedJob.job_id.is_not(None) if self.saved else Job.closed_at.is_(None)
+            Application.id.is_not(None) if self.saved else Job.closed_at.is_(None)
         ]
         if self.q:
             query = search_query(self.q)

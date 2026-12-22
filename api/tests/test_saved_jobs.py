@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from careerpilot.db.models import Job, SavedJob
+from careerpilot.db.models import Application, Job
 from tests.agent_helpers import BERLIN, PIPELINES, SALES, SAUNAS, Opening, set_up
 from tests.conftest import TokenFactory, auth
 
@@ -41,15 +41,16 @@ async def test_saving_and_unsaving(
     client: httpx.AsyncClient, headers: dict[str, str], ids: dict[Opening, int]
 ) -> None:
     path = f"/jobs/{ids[PIPELINES]}/saved"
-    assert (await get(client, headers, "/jobs"))["items"][0]["saved"] is None
+    assert (await get(client, headers, "/jobs"))["items"][0]["application"] is None
 
     first = await client.put(path, headers=headers)
-    assert first.status_code == 200 and first.json()["note"] is None
+    assert first.status_code == 200
+    assert (first.json()["stage"], first.json()["reason"]) == ("saved", None)
     # A second click changes nothing.
     assert (await client.put(path, headers=headers)).json() == first.json()
 
-    assert (await get(client, headers, "/jobs"))["items"][0]["saved"] == first.json()
-    assert (await get(client, headers, f"/jobs/{ids[PIPELINES]}"))["saved"] == first.json()
+    assert (await get(client, headers, "/jobs"))["items"][0]["application"] == first.json()
+    assert (await get(client, headers, f"/jobs/{ids[PIPELINES]}"))["application"] == first.json()
     assert (await get(client, headers, "/jobs/filters"))["saved"] == 1
     assert (await client.delete(path, headers=headers)).status_code == 204
     assert (await get(client, headers, "/jobs", saved=True))["total"] == 0
@@ -84,18 +85,18 @@ async def test_saving_and_turning_down_undo_each_other(
     await client.put(f"{job}/saved", headers=headers)
     await client.put(f"{job}/feedback", json={"verdict": "bad"}, headers=headers)
     now = await get(client, headers, job)
-    assert (now["saved"], now["feedback"]) == (None, "bad")
+    assert (now["application"], now["feedback"]) == (None, "bad")
 
     await client.put(f"{job}/saved", headers=headers)
     now = await get(client, headers, job)
-    assert now["saved"] is not None and now["feedback"] is None
+    assert now["application"] is not None and now["feedback"] is None
     # A good word about it stays.
     await client.put(f"{job}/feedback", json={"verdict": "good"}, headers=headers)
     await client.put(f"{job}/saved", headers=headers)
     assert (await get(client, headers, job))["feedback"] == "good"
 
 
-async def test_a_note_from_the_agent_stays(
+async def test_the_agents_reason_stays(
     app: FastAPI,
     client: httpx.AsyncClient,
     headers: dict[str, str],
@@ -103,10 +104,10 @@ async def test_a_note_from_the_agent_stays(
     ids: dict[Opening, int],
 ) -> None:
     async with app.state.sessionmaker() as session:
-        session.add(SavedJob(user_id=user_id, job_id=ids[PIPELINES], note="You know Python."))
+        session.add(Application(user_id=user_id, job_id=ids[PIPELINES], reason="You know Python."))
         await session.commit()
     again = await client.put(f"/jobs/{ids[PIPELINES]}/saved", headers=headers)
-    assert again.json()["note"] == "You know Python."
+    assert again.json()["reason"] == "You know Python."
 
 
 async def test_each_person_has_their_own_list(

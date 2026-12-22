@@ -8,6 +8,7 @@ import { FieldError } from "@/components/ui/field";
 import type { JobSkill, JobSummary } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { useFeedback, useSaveJob } from "@/lib/api/queries";
+import { isGoodNews, whereLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { EMPLOYMENT_LABELS, listedLabel, placeLabel, WORK_MODE_LABELS } from "@/lib/jobs";
 import { languageName } from "@/lib/languages";
@@ -22,9 +23,13 @@ export function JobChips({ job }: { job: JobSummary }) {
   const blocked = note && job.match?.limited_by === "language";
   // "Blocked by language (Finnish)" says it all. A second chip about Finnish would repeat it.
   const finnish = blocked ? null : finnishChip(job.finnish);
+  const { application } = job;
   return (
     <>
-      {job.closed_at ? <Chip tone="warning">Closed</Chip> : null}
+      {application && application.stage !== "saved" ? (
+        <Chip tone={isGoodNews(application) ? "success" : "muted"}>{whereLabel(application)}</Chip>
+      ) : null}
+      {job.closed_at ? <Chip tone="warning">Ad closed</Chip> : null}
       {job.pasted ? <Chip>Added by you</Chip> : null}
       {job.work_mode ? <Chip>{WORK_MODE_LABELS[job.work_mode]}</Chip> : null}
       {job.employment_type ? <Chip>{EMPLOYMENT_LABELS[job.employment_type]}</Chip> : null}

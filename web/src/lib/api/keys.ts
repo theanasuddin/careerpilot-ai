@@ -13,6 +13,10 @@ export const bestMatchesKey = [...jobsKey, "best"] as const;
 /** The pages of single jobs. */
 export const jobPagesKey = ["job"] as const;
 export const jobKey = (id: number) => [...jobPagesKey, id] as const;
+/** The board, and the pages of single applications. */
+export const applicationsKey = ["applications"] as const;
+export const applicationPagesKey = ["application"] as const;
+export const applicationKey = (id: string) => [...applicationPagesKey, id] as const;
 export const ratingsKey = ["ratings"] as const;
 export const ratingReportKey = ["rating-report"] as const;
 /** What the Agent page starts with. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Briefcase, LoaderCircle, Plus, Search, SearchX, X } from "lucide-react";
+import { Briefcase, LoaderCircle, Plus, Search, SearchX, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -33,7 +33,7 @@ import type { Strength, Verdict } from "@/lib/match";
 
 import { AddJobDialog } from "./add-job-dialog";
 import { JOB_BACK_KEY } from "./back-link";
-import { MultiFilterMenu, PlacesToggle, SavedToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
+import { MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
 
 /**
@@ -132,11 +132,8 @@ function NoScoresNote() {
   );
 }
 
-function countLabel(
-  total: number,
-  { filtering, mine, saved }: { filtering: boolean; mine: boolean; saved: boolean },
-): string {
-  const noun = `${saved ? "saved" : filtering ? "matching" : "open"} ${total === 1 ? "job" : "jobs"}`;
+function countLabel(total: number, { filtering, mine }: { filtering: boolean; mine: boolean }): string {
+  const noun = `${filtering ? "matching" : "open"} ${total === 1 ? "job" : "jobs"}`;
   return mine ? `${noun} in your places` : noun;
 }
 
@@ -200,22 +197,12 @@ export function JobsView() {
       <div className="space-y-3">
         <SearchBox value={filters.q} onCommit={commitSearch} />
         <div className="flex flex-wrap items-center gap-2">
-          {facets?.saved || filters.saved ? (
-            <SavedToggle
-              pressed={filters.saved}
-              count={facets?.saved ?? 0}
-              onChange={(saved) => apply({ ...filters, saved })}
-            />
-          ) : null}
           {scored ? (
             <>
-              {/* Someone's own list has jobs from everywhere. */}
-              {filters.saved ? null : (
-                <PlacesToggle
-                  pressed={mine}
-                  onChange={(pressed) => apply({ ...filters, places: pressed ? "mine" : "all" })}
-                />
-              )}
+              <PlacesToggle
+                pressed={mine}
+                onChange={(pressed) => apply({ ...filters, places: pressed ? "mine" : "all" })}
+              />
               <MultiFilterMenu
                 label="Fit"
                 options={facets?.fits ?? []}
@@ -308,7 +295,7 @@ export function JobsView() {
             ) : (
               <>
                 <span className="font-medium text-fg">{total.toLocaleString("en")}</span>{" "}
-                {countLabel(total, { filtering, mine, saved: filters.saved })}
+                {countLabel(total, { filtering, mine })}
               </>
             )}
           </h2>
@@ -331,17 +318,7 @@ export function JobsView() {
         ) : jobs.error ? (
           <LoadError error={jobs.error} onRetry={() => void jobs.refetch()} />
         ) : items.length === 0 ? (
-          filters.saved && activeFilterCount(filters) === 1 && !filters.q.trim() ? (
-            <EmptyState icon={Bookmark} title="No saved jobs">
-              <p>
-                Save a job with the bookmark on its card, or{" "}
-                <Link href="/agent" className="font-medium text-accent-text underline-offset-4 hover:underline">
-                  ask the agent
-                </Link>{" "}
-                for a shortlist.
-              </p>
-            </EmptyState>
-          ) : filtering || elsewhere ? (
+          filtering || elsewhere ? (
             <EmptyState
               icon={SearchX}
               title={elsewhere ? "No jobs in your places match" : "No jobs match"}
@@ -377,7 +354,6 @@ export function JobsView() {
                 <JobCard
                   key={job.id}
                   job={job}
-                  note={filters.saved ? job.saved?.note : null}
                   showTurnedDown={filters.feedback.includes("bad")}
                 />
               ))}

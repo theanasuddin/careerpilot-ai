@@ -3,6 +3,10 @@
 /* Dark mode follows a class on <html>, set by the theme script before first paint. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A page that needs room for two columns marks one of its elements with data-wide. Next keeps
+   the pages someone left in the document, hidden, and those don't count. */
+@custom-variant wide (&:has([data-wide]:not([style*="display: none"], [style*="display: none"] *)));
+
 /*
   Colour tokens. They follow Anas Uddin's portfolio (anas-uddin.vercel.app): near-black and
   off-white fills, a red accent, muted grey text. Two additions for accessibility:

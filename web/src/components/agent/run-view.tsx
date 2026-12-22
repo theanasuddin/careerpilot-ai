@@ -163,8 +163,8 @@ export function RunView({
           ) : null}
           {over && changesOf(run.steps).list ? (
             <p className="text-sm">
-              <Link href="/jobs?saved=yes" className={linkClasses}>
-                See all your saved jobs
+              <Link href="/applications" className={linkClasses}>
+                See everything on your board
               </Link>
             </p>
           ) : null}

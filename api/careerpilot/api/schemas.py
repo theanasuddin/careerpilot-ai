@@ -1,8 +1,8 @@
 """Request and response shapes. The web app's TypeScript types are generated from these."""
 
 import uuid
-from datetime import datetime
-from typing import Annotated, Literal
+from datetime import date, datetime
+from typing import Annotated, Literal, Self
 from zoneinfo import available_timezones
 
 from pydantic import (
@@ -12,9 +12,11 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from careerpilot.agent.steps import StepStatus
+from careerpilot.applications.board import Outcome, Stage
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
@@ -361,6 +363,21 @@ class SavedOut(BaseModel):
     created_at: datetime
 
 
+class ApplicationRefOut(BaseModel):
+    """Where someone is with a job, for wherever the job is shown."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    stage: Stage
+    outcome: Outcome | None
+    # Why the agent picked it, in its own words. Null when they saved it themselves.
+    reason: str | None
+    # Whether there's something in it, such as a date or a note, that would be lost with it.
+    started: bool
+    created_at: datetime
+
+
 class JobSummaryOut(BaseModel):
     id: int
     title: str
@@ -385,6 +402,8 @@ class JobSummaryOut(BaseModel):
     # Null until the ad has been read and the profile has something to compare.
     match: MatchOut | None
     feedback: Verdict | None
+    application: ApplicationRefOut | None
+    # For pages that were opened before there were applications.
     saved: SavedOut | None
 
 
@@ -538,6 +557,8 @@ class BestMatchesOut(BaseModel):
     # Open jobs in the person's places that they haven't turned down.
     strong: int
     possible: int
+    # Strong ones that they haven't rated or put on their board yet.
+    strong_left: int
     # Strong ones found in the last few days.
     new_strong: int
     new_days: int
@@ -660,6 +681,72 @@ class CompanyOut(BaseModel):
     open_jobs: int
     last_success_at: datetime | None
     last_error: str | None
+
+
+# Applications
+
+
+class NextStep(BaseModel):
+    """What someone has to do next: "Interview with Laura", and when."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    on: date | None = None
+
+
+class ApplicationOut(ApplicationRefOut):
+    job: JobSummaryOut
+    applied_on: date | None
+    next: NextStep | None
+    # When it came to this stage.
+    moved_at: datetime
+
+
+class ApplicationListOut(BaseModel):
+    # The one that moved last comes first.
+    items: list[ApplicationOut]
+
+
+class EventOut(BaseModel):
+    """Something that happened to an application, or a note."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: Literal["stage", "note", "letter", "answer", "cv"]
+    stage: Stage | None
+    outcome: Outcome | None
+    text: str | None
+    by_agent: bool
+    at: datetime
+    edited_at: datetime | None
+
+
+class ApplicationDetailOut(ApplicationOut):
+    # Where to send it: the employer's form, or else the ad.
+    apply_url: str | None
+    # The newest first.
+    events: list[EventOut]
+
+
+class ApplicationIn(BaseModel):
+    """What to change. Whatever is left out stays as it is."""
+
+    stage: Stage | None = None
+    # How it ended. Closing an application needs one.
+    outcome: Outcome | None = None
+    applied_on: date | None = None
+    # Null when there's nothing to do for now.
+    next: NextStep | None = None
+
+    @model_validator(mode="after")
+    def _closed_somehow(self) -> Self:
+        if (self.stage == "closed") != (self.outcome is not None):
+            raise ValueError("Say how it ended when you close it, and only then")
+        return self
+
+
+class NoteIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
 class HealthOut(BaseModel):

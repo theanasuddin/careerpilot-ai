@@ -67,6 +67,10 @@ def _yes() -> Mapped[bool]:
     return mapped_column(Boolean, server_default=text("true"), nullable=False)
 
 
+def _no() -> Mapped[bool]:
+    return mapped_column(Boolean, server_default=text("false"), nullable=False)
+
+
 class Profile(Base):
     __tablename__ = "profiles"
 
@@ -205,7 +209,7 @@ class ProfileItem(Base):
     # "2024" or "2024-06": CVs often give only the year.
     start_date: Mapped[str | None] = mapped_column(Text)
     end_date: Mapped[str | None] = mapped_column(Text)
-    is_current: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)
+    is_current: Mapped[bool] = _no()
     url: Mapped[str | None] = mapped_column(Text)
     highlights: Mapped[list[str]] = _text_list()
     created_at: Mapped[datetime] = _created_at()
@@ -599,7 +603,7 @@ class AgentRun(Base):
     retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # What it takes to go on after the person's yes or no. It never leaves the server.
     paused: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
-    stop_asked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)
+    stop_asked: Mapped[bool] = _no()
     # "gpt-oss-120b on Groq"
     models: Mapped[list[str]] = _text_list()
     input_tokens: Mapped[int] = _count()
@@ -642,20 +646,77 @@ class AgentStep(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
-class SavedJob(Base):
-    """A job on someone's list."""
+# Applications
 
-    __tablename__ = "saved_jobs"
+STAGES = ("saved", "applied", "interview", "offer", "closed")
+OUTCOMES = ("accepted", "rejected", "no_answer", "withdrawn")
+EVENT_KINDS = ("stage", "note", "letter", "answer", "cv")
 
-    user_id: Mapped[uuid.UUID] = _person()
-    job_id: Mapped[int] = _job()
-    # Why it's there, in the agent's words or the person's own.
-    note: Mapped[str | None] = mapped_column(Text)
-    # The run that saved it, when the agent did.
+
+class Application(Base):
+    """A job on someone's list, from the day they save it to the last answer they get."""
+
+    __tablename__ = "applications"
+    __table_args__ = (
+        UniqueConstraint("user_id", "job_id", name="uq_applications_user_id_job_id"),
+        CheckConstraint(_in_list("stage", STAGES), name="stage_known"),
+        CheckConstraint(
+            f"outcome is null or {_in_list('outcome', OUTCOMES)}", name="outcome_known"
+        ),
+        CheckConstraint("(stage = 'closed') = (outcome is not null)", name="closed_with_outcome"),
+        CheckConstraint("next_on is null or next_step is not null", name="next_step_named"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = _owner()
+    job_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey(f"{SCHEMA}.jobs.id", ondelete="CASCADE"), nullable=False
+    )
+    stage: Mapped[str] = mapped_column(Text, server_default=text("'saved'"), nullable=False)
+    # How it ended, once it's closed.
+    outcome: Mapped[str | None] = mapped_column(Text)
+    # Why the agent picked it, in its own words, and the run it did so in.
+    reason: Mapped[str | None] = mapped_column(Text)
     run_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.agent_runs.id", ondelete="SET NULL")
     )
+    applied_on: Mapped[date | None] = mapped_column(Date)
+    next_step: Mapped[str | None] = mapped_column(Text)
+    next_on: Mapped[date | None] = mapped_column(Date)
+    # Whether there's anything in it that would be lost with it: a date, a note, a letter.
+    started: Mapped[bool] = _no()
+    # When it came to this stage.
+    moved_at: Mapped[datetime] = _created_at()
     created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class ApplicationEvent(Base):
+    """Something that happened to an application, and the notes someone took along the way."""
+
+    __tablename__ = "application_events"
+    __table_args__ = (
+        CheckConstraint(_in_list("kind", EVENT_KINDS), name="kind_known"),
+        Index("ix_application_events_application_id", "application_id", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.applications.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # Where it went, for a change of stage.
+    stage: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(Text)
+    # What a note says.
+    text: Mapped[str | None] = mapped_column(Text)
+    by_agent: Mapped[bool] = _no()
+    at: Mapped[datetime] = _created_at()
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Task(Base):

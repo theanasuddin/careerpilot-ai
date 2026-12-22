@@ -20,11 +20,11 @@ from careerpilot.agent.run import pursue
 from careerpilot.db.models import (
     AgentRun,
     AgentStep,
+    Application,
     DailyUsage,
     InternalSetting,
     Preferences,
     Profile,
-    SavedJob,
 )
 from careerpilot.llm.router import NoModelAvailable
 from tests.agent_helpers import FERRIES, SAUNAS, Opening, calls, says, set_up
@@ -207,8 +207,10 @@ async def test_yes_to_some_of_the_jobs(
     done = states[-1]["steps"][-1]
     assert (done["title"], done["status"], done["proposal"]) == ("Saved 1 job", "done", None)
     async with app.state.sessionmaker() as session:
-        [row] = (await session.scalars(select(SavedJob).where(SavedJob.user_id == user_id))).all()
-        assert (row.job_id, row.note) == (ids[SAUNAS], "You built pipelines in Python.")
+        [row] = (
+            await session.scalars(select(Application).where(Application.user_id == user_id))
+        ).all()
+        assert (row.job_id, row.reason) == (ids[SAUNAS], "You built pipelines in Python.")
         assert row.run_id == uuid.UUID(waiting["id"])
         # What it takes to go on is gone as soon as it isn't needed.
         assert (await session.scalar(select(AgentRun.paused))) is None
@@ -391,7 +393,7 @@ async def test_deleting_a_chat_keeps_the_saved_jobs(
     assert (await agent.ask("GET", f"/agent/chats/{waiting['chat_id']}")).status_code == 404
     async with app.state.sessionmaker() as session:
         assert await session.scalar(select(func.count()).select_from(AgentStep)) == 0
-        saved = (await session.scalars(select(SavedJob))).one()
+        saved = (await session.scalars(select(Application))).one()
         assert (saved.job_id, saved.run_id) == (ids[SAUNAS], None)
 
 
@@ -465,5 +467,5 @@ async def test_checking_the_agent(
     ]
     # The made-up person is gone, and so is what they saved.
     async with app.state.sessionmaker() as session:
-        assert not (await session.scalars(select(SavedJob))).all()
+        assert not (await session.scalars(select(Application))).all()
         assert await session.scalar(select(func.count()).select_from(Profile)) == 1

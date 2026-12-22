@@ -462,11 +462,15 @@ export interface paths {
         get?: never;
         /**
          * Save Job
-         * @description Put a job on the person's own list. One that's there already keeps its note.
+         * @description Put a job on the person's list, as an application they haven't sent. One that's there
+         *     already stays as it is.
          */
         put: operations["save_job_jobs__job_id__saved_put"];
         post?: never;
-        /** Unsave Job */
+        /**
+         * Unsave Job
+         * @description Take a job off the list. One with anything in its application has to be removed there.
+         */
         delete: operations["unsave_job_jobs__job_id__saved_delete"];
         options?: never;
         head?: never;
@@ -550,6 +554,86 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Applications
+         * @description Every job on the person's list, wherever it is and whether or not the ad is still open.
+         */
+        get: operations["list_applications_applications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Application */
+        get: operations["read_application_applications__application_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Application
+         * @description Delete an application with its notes and its history. The job itself stays.
+         */
+        delete: operations["remove_application_applications__application_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Application
+         * @description Move it to another stage, or change its dates. Whatever is left out stays.
+         */
+        patch: operations["change_application_applications__application_id__patch"];
+        trace?: never;
+    };
+    "/applications/{application_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Note */
+        post: operations["add_note_applications__application_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Note */
+        put: operations["edit_note_applications__application_id__notes__note_id__put"];
+        post?: never;
+        /** Delete Note */
+        delete: operations["delete_note_applications__application_id__notes__note_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -683,6 +767,121 @@ export interface components {
             /** Runs A Day */
             runs_a_day: number;
         };
+        /** ApplicationDetailOut */
+        ApplicationDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "saved" | "applied" | "interview" | "offer" | "closed";
+            /** Outcome */
+            outcome: ("accepted" | "rejected" | "no_answer" | "withdrawn") | null;
+            /** Reason */
+            reason: string | null;
+            /** Started */
+            started: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            job: components["schemas"]["JobSummaryOut"];
+            /** Applied On */
+            applied_on: string | null;
+            next: components["schemas"]["NextStep"] | null;
+            /**
+             * Moved At
+             * Format: date-time
+             */
+            moved_at: string;
+            /** Apply Url */
+            apply_url: string | null;
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+        };
+        /**
+         * ApplicationIn
+         * @description What to change. Whatever is left out stays as it is.
+         */
+        ApplicationIn: {
+            /** Stage */
+            stage?: ("saved" | "applied" | "interview" | "offer" | "closed") | null;
+            /** Outcome */
+            outcome?: ("accepted" | "rejected" | "no_answer" | "withdrawn") | null;
+            /** Applied On */
+            applied_on?: string | null;
+            next?: components["schemas"]["NextStep"] | null;
+        };
+        /** ApplicationListOut */
+        ApplicationListOut: {
+            /** Items */
+            items: components["schemas"]["ApplicationOut"][];
+        };
+        /** ApplicationOut */
+        ApplicationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "saved" | "applied" | "interview" | "offer" | "closed";
+            /** Outcome */
+            outcome: ("accepted" | "rejected" | "no_answer" | "withdrawn") | null;
+            /** Reason */
+            reason: string | null;
+            /** Started */
+            started: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            job: components["schemas"]["JobSummaryOut"];
+            /** Applied On */
+            applied_on: string | null;
+            next: components["schemas"]["NextStep"] | null;
+            /**
+             * Moved At
+             * Format: date-time
+             */
+            moved_at: string;
+        };
+        /**
+         * ApplicationRefOut
+         * @description Where someone is with a job, for wherever the job is shown.
+         */
+        ApplicationRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "saved" | "applied" | "interview" | "offer" | "closed";
+            /** Outcome */
+            outcome: ("accepted" | "rejected" | "no_answer" | "withdrawn") | null;
+            /** Reason */
+            reason: string | null;
+            /** Started */
+            started: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** BestMatchesOut */
         BestMatchesOut: {
             /** Scored */
@@ -693,6 +892,8 @@ export interface components {
             strong: number;
             /** Possible */
             possible: number;
+            /** Strong Left */
+            strong_left: number;
             /** New Strong */
             new_strong: number;
             /** New Days */
@@ -1016,6 +1217,34 @@ export interface components {
             error: components["schemas"]["ErrorBody"];
         };
         /**
+         * EventOut
+         * @description Something that happened to an application, or a note.
+         */
+        EventOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stage" | "note" | "letter" | "answer" | "cv";
+            /** Stage */
+            stage: ("saved" | "applied" | "interview" | "offer" | "closed") | null;
+            /** Outcome */
+            outcome: ("accepted" | "rejected" | "no_answer" | "withdrawn") | null;
+            /** Text */
+            text: string | null;
+            /** By Agent */
+            by_agent: boolean;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Edited At */
+            edited_at: string | null;
+        };
+        /**
          * ExplanationOut
          * @description Written by a model, and checked against the lines it names.
          */
@@ -1267,6 +1496,7 @@ export interface components {
             match: components["schemas"]["MatchOut"] | null;
             /** Feedback */
             feedback: ("good" | "bad") | null;
+            application: components["schemas"]["ApplicationRefOut"] | null;
             saved: components["schemas"]["SavedOut"] | null;
             /** Department */
             department: string | null;
@@ -1374,6 +1604,7 @@ export interface components {
             match: components["schemas"]["MatchOut"] | null;
             /** Feedback */
             feedback: ("good" | "bad") | null;
+            application: components["schemas"]["ApplicationRefOut"] | null;
             saved: components["schemas"]["SavedOut"] | null;
         };
         /** KindedItemIn */
@@ -1493,6 +1724,21 @@ export interface components {
             profile: components["schemas"]["ProfileOut"];
             preferences: components["schemas"]["PreferencesOut"];
             scoring: components["schemas"]["ScoringOut"];
+        };
+        /**
+         * NextStep
+         * @description What someone has to do next: "Interview with Laura", and when.
+         */
+        NextStep: {
+            /** Text */
+            text: string;
+            /** On */
+            on?: string | null;
+        };
+        /** NoteIn */
+        NoteIn: {
+            /** Text */
+            text: string;
         };
         /** NotedJobOut */
         NotedJobOut: {
@@ -2994,6 +3240,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description There's an application for it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Some fields need fixing */
             422: {
                 headers: {
@@ -3309,7 +3564,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedOut"];
+                    "application/json": components["schemas"]["ApplicationRefOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -3361,6 +3616,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's something in its application */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3656,6 +3920,350 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_applications_applications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationListOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_application_applications__application_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    remove_application_applications__application_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    change_application_applications__application_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_note_applications__application_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    edit_note_applications__application_id__notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_note_applications__application_id__notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such application */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

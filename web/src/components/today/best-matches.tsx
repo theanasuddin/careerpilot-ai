@@ -10,8 +10,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { BestMatches as Best } from "@/lib/api/client";
 import { useBestMatches } from "@/lib/api/queries";
 
-function countLabel({ strong, possible, new_strong: fresh, new_days: days, long_open: old }: Best): string {
+type Counts = Pick<Best, "strong" | "strong_left" | "possible" | "new_strong" | "new_days" | "long_open">;
+
+export function countLabel(counts: Counts): string {
+  const { strong, possible, new_strong: fresh, new_days: days, long_open: old } = counts;
   if (!strong) return possible === 1 ? "One possible match so far." : `${possible} possible matches so far.`;
+  if (!counts.strong_left) {
+    return `You've been through ${strong === 1 ? "the one strong match" : `all ${strong} strong matches`}. These come next.`;
+  }
   const matches = strong === 1 ? "One strong match" : `${strong} strong matches`;
   const which = !fresh
     ? `${matches} so far.`

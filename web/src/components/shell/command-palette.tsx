@@ -3,7 +3,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import {
-  Bookmark,
   Bot,
   Check,
   FileUp,
@@ -187,14 +186,6 @@ function Palette({ close }: { close: () => void }) {
           >
             <Target aria-hidden="true" />
             See your strong matches
-          </Item>
-          <Item
-            value="See your saved jobs"
-            keywords={["shortlist", "bookmarks", "list", "later"]}
-            onSelect={() => run(() => router.push("/jobs?saved=yes"))}
-          >
-            <Bookmark aria-hidden="true" />
-            See your saved jobs
           </Item>
           <Item
             value="Upload a CV"

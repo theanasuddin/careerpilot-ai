@@ -18,6 +18,7 @@ from sqlalchemy.types import Text
 
 from careerpilot.db.models import Job, JobRequirements, Match, Preferences
 from careerpilot.jobs.search import (
+    NOT_APPLIED_TO,
     NOT_TURNED_DOWN,
     JobRow,
     Viewer,
@@ -177,6 +178,7 @@ async def _candidates(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> 
         Job.closed_at.is_(None),
         visible_to(viewer.user_id),
         NOT_TURNED_DOWN,
+        NOT_APPLIED_TO,
     ]
     if wanted.work and (work := _FILLER.sub(" ", wanted.work).strip()):
         named, anywhere = _work(work)

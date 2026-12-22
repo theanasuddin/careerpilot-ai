@@ -1,28 +1,28 @@
 """What people say about their matches, and what a model says about one."""
 
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import Delete, and_, case, delete, func, not_, or_, select
+from sqlalchemy import and_, case, delete, func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from careerpilot.api.job_views import find_job, summary
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
+    ApplicationRefOut,
     BestMatchesOut,
     ErrorOut,
     ExplanationOut,
     FeedbackIn,
     FeedbackOut,
-    SavedOut,
 )
+from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
-from careerpilot.db.models import Job, JobFeedback, Match, Preferences, SavedJob
+from careerpilot.db.models import Application, Job, JobFeedback, Match, Preferences
 from careerpilot.db.usage import DAILY_LIMITS, give_back, use_one
 from careerpilot.jobs.search import (
     FITS,
@@ -57,8 +57,8 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
     viewer = await read_viewer(session, user.id)
     if viewer.matcher is None:
         return BestMatchesOut(
-            scored=False, items=[], strong=0, possible=0, new_strong=0, new_days=NEW_DAYS,
-            long_open=0,
+            scored=False, items=[], strong=0, possible=0, strong_left=0, new_strong=0,
+            new_days=NEW_DAYS, long_open=0,
         )  # fmt: skip
     skipped, only_mine = (
         await session.execute(
@@ -80,6 +80,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
     strong = FITS["strong"]
     now = datetime.now(UTC)
     recent = Job.first_seen_at >= now - timedelta(days=NEW_DAYS)
+    unseen = and_(JobFeedback.job_id.is_(None), Application.id.is_(None))
     long_open = Job.listed_at < now - LONG_OPEN
     counts = (
         await session.execute(
@@ -87,6 +88,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
                 select(
                     func.count().filter(strong),
                     func.count().filter(FITS["possible"]),
+                    func.count().filter(and_(strong, unseen)),
                     func.count().filter(and_(strong, recent)),
                     func.count().filter(and_(strong, long_open)),
                 ),
@@ -113,7 +115,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
             ),
             user.id,
         )
-        .where(*worth_a_look, JobFeedback.job_id.is_(None))
+        .where(*worth_a_look, unseen)
         .subquery()
     )
     rows = await session.execute(
@@ -128,9 +130,10 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
         items=[summary(JobRow(*row), viewer) for row in rows],
         strong=counts[0],
         possible=counts[1],
-        new_strong=counts[2],
+        strong_left=counts[2],
+        new_strong=counts[3],
         new_days=NEW_DAYS,
-        long_open=counts[3],
+        long_open=counts[4],
     )
 
 
@@ -152,7 +155,7 @@ async def give_feedback(
         )
     )
     if body.verdict == "bad":
-        await session.execute(_off_the_list(user.id, job_id))
+        await board.let_go(session, user.id, job_id)
     await session.commit()
     return FeedbackOut.model_validate(values)
 
@@ -166,13 +169,12 @@ async def take_back_feedback(job_id: int, user: CurrentUserDep, session: Session
 
 
 @router.put("/jobs/{job_id}/saved", responses=_NO_JOB)
-async def save_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> SavedOut:
-    """Put a job on the person's own list. One that's there already keeps its note."""
+async def save_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> ApplicationRefOut:
+    """Put a job on the person's list, as an application they haven't sent. One that's there
+    already stays as it is."""
     await repositories.get_or_create_profile(session, user.id, user.email)
     await find_job(session, job_id, user.id)
-    await session.execute(
-        insert(SavedJob).values(user_id=user.id, job_id=job_id).on_conflict_do_nothing()
-    )
+    application = await board.keep(session, user.id, job_id)
     # Someone who saves a job they had turned down has changed their mind.
     await session.execute(
         delete(JobFeedback).where(
@@ -181,19 +183,25 @@ async def save_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> Sa
             JobFeedback.verdict == "bad",
         )
     )
-    saved = await session.get_one(SavedJob, (user.id, job_id))
     await session.commit()
-    return SavedOut.model_validate(saved)
+    return ApplicationRefOut.model_validate(application)
 
 
-@router.delete("/jobs/{job_id}/saved", status_code=204)
+@router.delete(
+    "/jobs/{job_id}/saved",
+    status_code=204,
+    responses={409: {"model": ErrorOut, "description": "There's something in its application"}},
+)
 async def unsave_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> None:
-    await session.execute(_off_the_list(user.id, job_id))
+    """Take a job off the list. One with anything in its application has to be removed there."""
+    off = await board.let_go(session, user.id, job_id)
     await session.commit()
-
-
-def _off_the_list(user_id: uuid.UUID, job_id: int) -> Delete:
-    return delete(SavedJob).where(SavedJob.user_id == user_id, SavedJob.job_id == job_id)
+    if not off:
+        raise ApiError(
+            409,
+            "started",
+            "You've started on this application. Remove it from its own page if you're sure.",
+        )
 
 
 @router.post(

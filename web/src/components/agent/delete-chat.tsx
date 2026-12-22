@@ -40,7 +40,7 @@ export function DeleteChat({
           if (!next) remove.reset();
         }}
         title="Delete this chat?"
-        description="The questions, the steps and the answers will be gone. Jobs it saved stay with your saved jobs."
+        description="The questions, the steps and the answers will be gone. Jobs it saved stay on your board."
         confirm="Delete"
         pending={remove.isPending}
         error={messageOf(remove.error)}

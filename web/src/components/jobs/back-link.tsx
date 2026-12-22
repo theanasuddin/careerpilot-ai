@@ -15,9 +15,15 @@ export function useJobBack(): string {
   return useClientValue(readBack, "/jobs");
 }
 
+const PLACES = [
+  ["/agent/", "the agent"],
+  ["/today", "today"],
+  ["/applications/", "your application"],
+] as const;
+
 export function JobBackLink() {
   const href = useJobBack();
-  const place = href.startsWith("/agent/") ? "the agent" : href.startsWith("/today") ? "today" : "jobs";
+  const place = PLACES.find(([start]) => href.startsWith(start))?.[1] ?? "jobs";
   return (
     <Link
       href={href}

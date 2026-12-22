@@ -25,7 +25,7 @@ export const MAIN_NAV: NavItem[] = [
     href: "/applications",
     label: "Applications",
     icon: SquareKanban,
-    keywords: ["tracker", "pipeline", "applied"],
+    keywords: ["tracker", "board", "applied", "saved jobs", "shortlist", "bookmarks"],
   },
   { href: "/documents", label: "Documents", icon: FileText, keywords: ["cv", "resume", "letters"] },
   {

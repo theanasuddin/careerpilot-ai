@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from careerpilot.agent.changes import Proposal
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.tools import TOOLS, propose
-from careerpilot.db.models import Job, SavedJob
+from careerpilot.db.models import Application, Job
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,
@@ -325,7 +325,7 @@ async def test_saving_what_makes_no_sense(
     assert await call(desk, "save_jobs", jobs=[{"id": 1, "note": ""}]) == "Nothing was saved."
     assert await call(desk, "change_preferences", what="places") == "Nothing was changed."
     async with app.state.sessionmaker() as session:
-        assert not (await session.scalars(select(SavedJob))).all()
+        assert not (await session.scalars(select(Application))).all()
 
 
 @pytest.mark.parametrize(

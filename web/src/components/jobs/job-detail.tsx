@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowUpRight, CircleAlert, Trash2 } from "lucide-react";
+import { CircleAlert, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -23,21 +23,12 @@ import { FeedbackPanel } from "./feedback";
 import { JobAd } from "./job-ad";
 import { JobChips } from "./job-card";
 import { RequirementsCard } from "./requirements-card";
-import { SaveButton, SavedNote } from "./save-button";
+import { ApplicationNote, SaveButton } from "./save-button";
 import { ScorePanel } from "./score";
+import { ExternalLink, SendIt } from "./send-it";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-}
-
-function ExternalLink({ href, variant, children }: { href: string; variant: "primary" | "secondary"; children: string }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={buttonClasses(variant)}>
-      {children}
-      <ArrowUpRight aria-hidden="true" />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
-  );
 }
 
 function DeleteButton({ job, backHref }: { job: Job; backHref: string }) {
@@ -105,35 +96,17 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
         {job.department ? <Chip>{job.department}</Chip> : null}
       </div>
       {facts.length ? <p className="text-sm text-fg-muted">{facts.join(" ")}</p> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        {job.pasted ? (
-          <>
-            {job.url ? (
-              <ExternalLink href={job.url} variant="primary">
-                Open the ad
-              </ExternalLink>
-            ) : null}
-            <SaveButton job={job} save={save} />
-            <DeleteButton job={job} backHref={backHref} />
-          </>
-        ) : (
-          <>
-            {!job.closed_at && (job.apply_url ?? job.url) ? (
-              <ExternalLink href={(job.apply_url ?? job.url)!} variant="primary">
-                Apply on the employer&apos;s site
-              </ExternalLink>
-            ) : null}
-            {job.url ? (
-              <ExternalLink href={job.url} variant="secondary">
-                Original ad
-              </ExternalLink>
-            ) : null}
-            <SaveButton job={job} save={save} />
-          </>
-        )}
-      </div>
+      <SendIt job={job} applyUrl={job.closed_at ? null : (job.apply_url ?? job.url)}>
+        {job.url && !job.pasted ? (
+          <ExternalLink href={job.url} variant="secondary">
+            Original ad
+          </ExternalLink>
+        ) : null}
+        <SaveButton job={job} save={save} />
+        {job.pasted ? <DeleteButton job={job} backHref={backHref} /> : null}
+      </SendIt>
       <FieldError>{messageOf(save.error)}</FieldError>
-      {job.saved ? <SavedNote saved={job.saved} /> : null}
+      {job.application ? <ApplicationNote application={job.application} /> : null}
     </header>
   );
 }

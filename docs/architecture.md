@@ -218,6 +218,30 @@ What a paused run needs to go on is in `agent_runs.paused`: the state that the S
 the jobs the agent has seen. It never leaves the server and is deleted when the run is over.
 Someone who deletes a chat deletes its runs and steps. Jobs they saved stay on their list.
 
+## Applications
+
+A job someone saves becomes an application in the stage "saved". From there it goes to applied,
+interview and offer, and ends as closed with an outcome: they took the job, they were turned down,
+nobody answered, or they withdrew. `applications` has one row for each person and job, with the
+stage, the day they applied and the next step. `application_events` has the history: every move,
+and the notes they write.
+
+`applications/board.py` holds the rules, and both the API and the agent go through it, so the
+history says who did what.
+
+- Going back within ten minutes of a move corrects it, so a card dropped in the wrong column leaves
+  no trace. Going on always adds to the history, because that's how someone fills in a job they
+  applied to a while ago.
+- The day they applied is today unless they say otherwise. It stays when the application moves back
+  from an interview, and starts again when they hadn't sent it after all.
+- What they planned to do before applying is done once they apply, and so is a step whose day has
+  passed when they move on.
+- The bookmark on a job takes it off the board only while there's nothing more in it. After that,
+  removing it takes a question, because notes would go too.
+
+The best matches leave out every job on the board. The agent's search leaves out the ones they've
+applied to.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
@@ -233,5 +257,6 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M2 (done) | Job sources: public ATS feeds (Greenhouse, Lever, Ashby, Recruitee, Teamtailor), collected by a task queue in Postgres that Supabase Cron drives every minute |
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
-| M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything. A list of saved jobs |
-| M6 to M9 | Applications board, cover letters, email digests, insights, the public demo and launch |
+| M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
+| M6 (under way) | The applications board (done), cover letters, CV changes and answers for one job, export |
+| M7 to M9 | Email digests, insights, the public demo and launch |

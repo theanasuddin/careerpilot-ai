@@ -40,7 +40,14 @@ export type Scoring = Schemas["ScoringOut"];
 export type ScoringInput = Schemas["ScoringIn"];
 export type Ratings = Schemas["RatingsOut"];
 export type RatingReport = Schemas["RatingReportOut"];
-export type Saved = Schemas["SavedOut"];
+/** Where someone is with a job, for wherever the job is shown. */
+export type ApplicationRef = Schemas["ApplicationRefOut"];
+export type Application = Schemas["ApplicationOut"];
+export type ApplicationList = Schemas["ApplicationListOut"];
+export type ApplicationDetail = Schemas["ApplicationDetailOut"];
+export type ApplicationEvent = Schemas["EventOut"];
+export type ApplicationInput = Schemas["ApplicationIn"];
+export type NextStep = Schemas["NextStep"];
 /** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
 export type AgentStart = Schemas["AgentOut"];
 export type ChatRef = Schemas["ChatRefOut"];

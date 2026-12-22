@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.api.schemas import (
+    ApplicationRefOut,
     BreakdownOut,
     CompanyRef,
     EnglishVersionOut,
@@ -50,7 +51,7 @@ def summary(row: JobRow, viewer: Viewer) -> JobSummaryOut:
 
 
 def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
-    job, company, found, _, feedback, saved = row
+    job, company, found, _, feedback, application = row
     return {
         "id": job.id,
         "title": job.title,
@@ -76,7 +77,10 @@ def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
         "skills": _skills(found.must_skills[:CARD_SKILLS], viewer) if found else [],
         "match": _match(fit) if fit else None,
         "feedback": feedback.verdict if feedback else None,
-        "saved": SavedOut.model_validate(saved) if saved else None,
+        "application": ApplicationRefOut.model_validate(application) if application else None,
+        "saved": SavedOut(note=application.reason, created_at=application.created_at)
+        if application
+        else None,
     }
 
 

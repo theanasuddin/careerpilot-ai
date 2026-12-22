@@ -11,6 +11,7 @@ import { useBestMatches, useMe, useProfile } from "@/lib/api/queries";
 
 import { AgentNotice } from "./agent-notice";
 import { BestMatches } from "./best-matches";
+import { ComingUp } from "./coming-up";
 import { RatePrompt } from "./rate-prompt";
 import { SetupChecklist } from "./setup-checklist";
 
@@ -53,6 +54,7 @@ export function TodayView() {
         <div className="space-y-8">
           <AgentNotice />
           <SetupChecklist profile={profile.data} preferences={me.data.preferences} />
+          <ComingUp />
           <BestMatches />
           {best.data?.scored ? <RatePrompt /> : null}
         </div>
