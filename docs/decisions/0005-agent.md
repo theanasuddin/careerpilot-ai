@@ -1,0 +1,80 @@
+# 5. One agent with six tools, which asks before it changes anything
+
+Date: 2026-12-22. Status: accepted.
+
+## Context
+
+People should be able to say what they want in their own words, such as "find new backend
+jobs in Tampere that don't need Finnish and shortlist five", and watch how the app gets there.
+That takes several steps: search, look again with other words, read the ads, choose. Every
+step of an agent sends all earlier steps to the model again, and the free models take 8,000
+tokens a minute each. A run of four to six questions comes to 6,000 to 18,000.
+
+## Decision
+
+One agent, built with the OpenAI Agents SDK, has six tools and can do nothing else:
+
+| Tool | What it does |
+| --- | --- |
+| `search_jobs` | searches the open jobs the way the Jobs page does, and returns a short table |
+| `read_jobs` | reads up to five ads next to the profile |
+| `skill_gaps` | counts which missing skills the ads ask for, and what each would change |
+| `read_profile` | returns the profile without name and contact details |
+| `save_jobs` | puts jobs on the person's list, with a note on each |
+| `change_preferences` | changes places, job titles, ways of working and hidden employers |
+
+The last two wait for a yes. The run stops there and stores what it needs to go on, so the
+answer can come days later and from another device. The person sees exactly what would change
+and can tick only some of the jobs. No tool takes SQL or a web address, and none of them sends
+anything to anyone.
+
+What people watch is what happened. A tool writes the title and the result of its step, and
+the model only adds its reason in one sentence.
+
+Each question goes to the first model on the list with room for it: gpt-oss-120b on Groq, then
+Qwen on Groq, then gpt-oss-120b on Cloudflare. They speak the same format, so one carries on
+where another stopped. When they're all busy for more than half a minute the run ends early,
+and our own rules answer from the jobs it had found by then.
+
+An answer is checked before anyone reads it. It can only name jobs that a tool returned in
+this run or in the question before. Each sentence about a job is held to the ad and to the
+profile as in decision 4, and the rest of the answer to what the tools said. A sentence that
+says more is left out, and a job with nothing left gets a note from our rules.
+
+Models take shortcuts. If an answer recommends an ad that the agent hasn't read, or if someone
+asked for a shortlist and nothing was proposed, the agent is sent back once.
+
+A small model decides while the agent begins whether a goal has anything to do with work. A
+request for a recipe costs one short question and gets one sentence back.
+
+A run may ask nine questions, use about 45,000 tokens and take 150 seconds. The last question
+comes without tools, so it ends in an answer. Each person has ten runs a day, and one at a
+time.
+
+## Options we turned down
+
+- Several agents that hand work to each other: every hand-over is another question, with all
+  of the context again. One agent with six tools gets by without.
+- A loop of our own instead of the SDK: asking a model again is easy, but stopping for a yes and
+  going on days later isn't, and the SDK does that well.
+- A tool that reads the job boards during a run: the scheduler reads all of them every four
+  hours, so people would wait for jobs that are there already.
+- Streaming the answer word by word: it's checked as a whole first. The steps stream instead,
+  and those take most of the time.
+- The SDK's own tracing: it sends every question to OpenAI, and those hold parts of people's
+  profiles. The steps are in our database with their model, tokens and time.
+
+## Consequences
+
+The first tries took 4 to 23 seconds on Groq's best model, 37 on Qwen and 100 on Cloudflare.
+
+A run works inside the request that started it, because a serverless function stops with its
+last request. Closing the page doesn't stop the run: the function works on until it's over,
+and the page reads the rest from the database. A run whose server went away is called failed
+after three quiet minutes.
+
+The check compares words, not meaning. Now and then it takes out a sentence that was true.
+
+When a tool's description changes, the agent may choose differently in ways no unit test shows.
+`POST /internal/check-agent` gives it a goal for a made-up person over the real jobs, and
+returns every step, what the model wrote and what was left out. Use it after such a change.

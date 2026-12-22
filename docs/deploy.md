@@ -202,3 +202,43 @@ Both projects build a preview for every branch. To let web previews call the API
 `CORS_ALLOWED_ORIGIN_REGEX` to the API project, for example
 `https://careerpilot-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app`, and add
 `https://*-anas-uddins-projects-424c2cce.vercel.app/auth/confirm` to the Supabase Redirect URLs.
+
+## 9. Check the agent
+
+This gives the agent a goal for a made-up person, over the real jobs and with the real models.
+The person says yes to everything and is deleted afterwards. A `goal` of `null` is the usual
+one, about backend jobs in Tampere. To try a single model add `"model": "Qwen"`, and to have
+them think longer `"effort": "medium"`.
+
+```sql
+select net.http_post(
+  url := (select replace(value, '/tick', '/check-agent') from app.internal_settings where key = 'tick_url'),
+  body := '{"goal": null}'::jsonb,
+  headers := jsonb_build_object(
+    'Content-Type', 'application/json',
+    'X-Tick-Secret', (select value from app.internal_settings where key = 'tick_secret')
+  ),
+  timeout_milliseconds := 200000
+);
+```
+
+Wait for a minute or two, then read how it went, with the number that the first query returned
+as the `id`:
+
+```sql
+select c->>'status' as status, c->>'seconds' as seconds, c->>'tokens' as tokens,
+       c->>'answer' as answer, jsonb_pretty(c->'jobs') as jobs, jsonb_pretty(c->'steps') as steps,
+       jsonb_pretty(c->'dropped') as dropped, jsonb_pretty(c->'unanswered') as unanswered
+from (select content::jsonb as c from net._http_response where id = 1) as answered;
+```
+
+The status should be `done`. `dropped` lists what the model wrote and the check took out, and
+`unanswered` the models that were busy or failed on the way.
+
+How people's runs are doing:
+
+```sql
+select status, cut_short, count(*), avg(input_tokens + output_tokens)::int as tokens,
+       avg(milliseconds)::int as ms
+from app.agent_runs where created_at > now() - interval '7 days' group by 1, 2;
+```

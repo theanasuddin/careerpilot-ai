@@ -11,7 +11,7 @@ flowchart LR
   api -->|SQL over the pooler| db[(Supabase Postgres)]
   api -->|check token signature| jwks[Supabase signing keys]
   api -->|CV files, with the person's token| storage[Supabase Storage]
-  api -->|CV text without contact details| models[Groq, then Cloudflare]
+  api -->|CVs, ads and goals, without contact details| models[Groq, then Cloudflare]
   api -->|ads and profiles, for vectors| embeddings[Cloudflare Workers AI]
 ```
 
@@ -181,6 +181,43 @@ also rate a sample of 40 jobs without seeing the scores. `matching/rating.py` pi
 and `matching/measure.py` compares the ratings with the scores and with other ways of ranking
 the same jobs, among them a second embedding model that's only there for this comparison.
 
+## The agent
+
+`agent/` holds the CareerAssistantAgent. Decision 5 has its tools and the reasons behind them.
+
+```mermaid
+flowchart LR
+  goal[A goal] --> run[A run]
+  run -->|what was said so far| models[Free models in turn]
+  models -->|the next call| tools[Six tools]
+  tools -->|what they found| run
+  tools -->|a change| person{Yes or no}
+  person --> run
+  run --> check[Check each sentence]
+  check --> answer[Answer with its jobs]
+  run --> rows[(agent_runs and agent_steps)]
+  rows -->|server-sent events| page[Agent page]
+```
+
+| File | What's in it |
+| --- | --- |
+| `run.py` | one run from the goal to the answer, and its limits |
+| `instructions.py` | what the agent is told about its work and about the person |
+| `tools.py`, `jobs.py`, `changes.py` | the tools, what they look up and what they may change |
+| `models.py` | the model behind the SDK, which asks ours in turn |
+| `answer.py` | the check on what the model wrote |
+| `runs.py` | who may start a run, storing its steps, and going on after a yes |
+| `check.py` | a trial with a made-up person |
+
+The browser posts a goal to `/agent/runs` and gets a stream back: after every change the whole
+run once more, as it stands in the database. A page that was reloaded, or another device, asks
+for the same thing every two seconds until the run is over. A yes or no goes to
+`/agent/runs/{id}/reply` and answers with a stream too.
+
+What a paused run needs to go on is in `agent_runs.paused`: the state that the SDK writes and
+the jobs the agent has seen. It never leaves the server and is deleted when the run is over.
+Someone who deletes a chat deletes its runs and steps. Jobs they saved stay on their list.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
@@ -196,5 +233,5 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M2 (done) | Job sources: public ATS feeds (Greenhouse, Lever, Ashby, Recruitee, Teamtailor), collected by a task queue in Postgres that Supabase Cron drives every minute |
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
-| M5 | The agent: OpenAI Agents SDK over the same models, streamed to the browser, asking before it changes anything |
+| M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything. A list of saved jobs |
 | M6 to M9 | Applications board, cover letters, email digests, insights, the public demo and launch |

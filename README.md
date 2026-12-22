@@ -10,7 +10,11 @@ what CareerPilot read from it and save it as your profile. The Jobs page has ope
 the career sites of 47 employers, read every four hours, with the best fit first. Each job
 shows how its score is made and what on your profile answers each requirement, and a language
 model can put the match in words. You decide how much each part of the score counts. You can
-add ads from other sites by link or by pasting them in. The agent comes next.
+add ads from other sites by link or by pasting them in.
+
+You can also give the agent a goal, such as "find new backend jobs in Tampere that don't need
+Finnish and shortlist five". It searches, reads the ads, and shows every step as it happens. It
+asks before it saves a job or changes your preferences.
 
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
