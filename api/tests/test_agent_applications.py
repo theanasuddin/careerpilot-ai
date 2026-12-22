@@ -35,6 +35,7 @@ from tests.agent_helpers import (
     call,
     calls,
     desk_of,
+    last_day,
     says,
     set_up,
 )
@@ -169,6 +170,22 @@ async def test_the_board_begins_with_what_needs_them(there: Board) -> None:
     [step] = desk.steps.all
     assert (step.title, step.found, step.status) == ("Looked at your board", found, "done")
     assert desk.stands[there.ids[PIPELINES]].endswith("; Call Laura, tomorrow")
+
+
+async def test_saved_jobs_that_close(app: FastAPI, there: Board) -> None:
+    await there.put(SAUNAS)
+    await there.put(PIPELINES)
+    await there.put(FERRIES, "applied", days_ago=2)
+    today = (await there.desk()).today
+    soon = await last_day(app, there.ids[SAUNAS], 3)
+    over = await last_day(app, there.ids[PIPELINES], -3)
+    await last_day(app, there.ids[FERRIES], 3)
+    said = await call(await there.desk(), "list_applications")
+
+    assert f"saved today, applications close on {on(soon, today)}" in said
+    assert f"saved today, applications closed on {on(over, today)}" in said
+    # They've sent theirs, so it doesn't matter any more.
+    assert said.count("applications close") == 2
 
 
 async def test_one_stage_of_the_board(there: Board) -> None:

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import read_jobs
-from careerpilot.agent.stages import next_step
+from careerpilot.agent.stages import closing_label, next_step
 from careerpilot.cv.rules import listing
 from careerpilot.jobs.search import JobRow
 from careerpilot.llm.grounding import Line, basis_of, skills_in
@@ -169,6 +169,9 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
         person = desk.viewer.matcher.person
         sources = read_sources(row.job, row.found, person, desk.parts)
         ad, profile, skills = sources.ad, [*sources.profile, *profile], person.skills
+        if row.found.closing_text:
+            closing = closing_label(row, desk.today)
+            ad = [*ad, Line(row.found.closing_text), Line(closing)]
     elif not stands:
         return "", [text] if text else []
     kept: list[str] = []

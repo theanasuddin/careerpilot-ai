@@ -108,6 +108,11 @@ employer wants. Each finding keeps the line it came from. The result lives in
 scheduler read them all again. `NORMALIZER_VERSION` in `jobs/ingest.py` does the same for how
 titles, places and ad texts are cleaned, the next time each board is read.
 
+About one ad in fifty names the last day to apply. `reading/closing.py` finds it in English,
+Finnish, Swedish, Danish and German, and fills in the year when the ad leaves it out. Many of
+these ads stay up after that day. The best matches and the agent's searches then leave the job
+out, while the Jobs page still lists it with the date.
+
 An ad that isn't in English also gets an English title and summary from a model, which
 translates the requirement lines one by one. A line it leaves out stays in the ad's own
 language, and the original words are one click away. Raise `ENGLISH_VERSION` in

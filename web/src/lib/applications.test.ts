@@ -11,6 +11,7 @@ import {
   followUpDay,
   inOrder,
   isGoodNews,
+  lastDay,
   momentLabel,
   papersLabel,
   pastLabel,
@@ -69,7 +70,13 @@ describe("days", () => {
 
 function application(id: string, moved: string, on?: string | null): Application {
   const next = on === undefined ? null : { text: "Call them", on };
-  return { id, stage: "applied", outcome: null, moved_at: moved, next } as unknown as Application;
+  const job = { closed_at: null, closes_on: null };
+  return { id, stage: "applied", outcome: null, moved_at: moved, next, job } as unknown as Application;
+}
+
+function saved(id: string, closes_on: string | null, more: { closed_at?: string; on?: string } = {}): Application {
+  const known = application(id, "2026-12-01T10:00:00Z", more.on);
+  return { ...known, stage: "saved", job: { ...known.job, closes_on, closed_at: more.closed_at ?? null } };
 }
 
 describe("the CV and the letter on a card", () => {
@@ -101,8 +108,36 @@ describe("the order on the board", () => {
   });
 
   it("finds what's coming up, and what's late", () => {
-    expect(comingUp(list, 7, now).map(({ id }) => id)).toEqual(["late"]);
-    expect(comingUp(list, 30, now).map(({ id }) => id)).toEqual(["late", "later"]);
+    expect(comingUp(list, 7, now).map(({ application }) => application.id)).toEqual(["late"]);
+    expect(comingUp(list, 30, now).map(({ application }) => application.id)).toEqual(["late", "later"]);
+  });
+
+  it("counts the last day to apply for a job they've saved", () => {
+    const jobs = [
+      saved("no date", null),
+      saved("in time", "2026-12-28"),
+      saved("today", "2026-12-22"),
+      saved("too late", "2026-12-21"),
+      saved("off their site", "2026-12-24", { closed_at: "2026-12-20T10:00:00Z" }),
+      { ...saved("sent", "2026-12-23"), stage: "applied" as const },
+    ];
+    expect(comingUp(jobs, 7, now)).toMatchObject([
+      { application: { id: "today" }, kind: "closing", on: "2026-12-22", text: "Last day to apply" },
+      { application: { id: "in time" }, kind: "closing", on: "2026-12-28", text: "Last day to apply" },
+    ]);
+    expect(lastDay(jobs[1], now)).toBe("2026-12-28");
+    expect(lastDay(jobs[3], now)).toBeNull();
+  });
+
+  it("lists a step and a last day for the same job", () => {
+    const both = saved("both", "2026-12-28", { on: "2026-12-23" });
+    expect(comingUp([both], 7, now).map(({ kind, on }) => [kind, on])).toEqual([
+      ["step", "2026-12-23"],
+      ["closing", "2026-12-28"],
+    ]);
+    // On the board, whichever comes first counts.
+    const soon = saved("soon", "2026-12-24");
+    expect(inOrder([soon, both], now).map(({ id }) => id)).toEqual(["both", "soon"]);
   });
 });
 

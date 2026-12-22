@@ -411,6 +411,9 @@ class JobRequirements(Base):
     roles: Mapped[list[str]] = _text_list()
     # {"level", "required", "or_experience", "text"}, or null when the ad doesn't ask for one.
     degree: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The last day to apply and the sentence that says so, when the ad has one.
+    closes_on: Mapped[date | None] = mapped_column(Date)
+    closing_text: Mapped[str | None] = mapped_column(Text)
     # For ads in other languages: {"title", "summary", "lines": {original: English}}.
     english: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     english_by: Mapped[str | None] = mapped_column(Text)

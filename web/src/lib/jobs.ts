@@ -1,4 +1,5 @@
 import type { JobQuery, JobSummary } from "@/lib/api/client";
+import { dateLabel, daysUntil, pastPhrase } from "@/lib/applications";
 import type { Strength, Verdict } from "@/lib/match";
 
 export type WorkMode = "onsite" | "hybrid" | "remote";
@@ -220,6 +221,19 @@ export function postedLabel(iso: string, now: Date = new Date()): string {
 export function listedLabel(iso: string, now: Date = new Date()): string {
   const month = openSince(iso, now);
   return month ? `Open since ${month}` : postedLabel(iso, now);
+}
+
+/** "Closes today", "Closes in 4 days", "Closes on 15 Jan", or "Closed on 20 Dec". */
+export function closingLabel(iso: string, now: Date = new Date()): string {
+  const days = daysUntil(iso, now);
+  if (days < 0) return `Closed ${pastPhrase(iso, now)}`;
+  if (days < 2) return days ? "Closes tomorrow" : "Closes today";
+  return days < 8 ? `Closes in ${days} days` : `Closes on ${dateLabel(iso, now)}`;
+}
+
+/** Whether to say so in amber: there are only a few days left, or none. */
+export function closesSoon(iso: string, now: Date = new Date()): boolean {
+  return daysUntil(iso, now) < 4;
 }
 
 /** "June 2021" for an ad that has been open for over a year, else null. */

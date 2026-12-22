@@ -116,6 +116,33 @@ async def test_the_scheduler_reads_new_ads(
 
 
 @respx.mock
+async def test_the_last_day_to_apply(
+    app: FastAPI,
+    settings: Settings,
+    client: httpx.AsyncClient,
+    make_token: TokenFactory,
+    seeded: dict[str, int],
+) -> None:
+    respx.post(CLOUDFLARE).mock(return_value=model_reply(IN_ENGLISH))
+    job_id = seeded["Senior Full-stack Developer"]
+    says_so = "Send your application by 31 January 2027."
+    async with app.state.sessionmaker() as session:
+        job = await session.get_one(Job, job_id)
+        job.description_html = f"{ENGLISH}<p>{says_so}</p>"
+        await session.commit()
+    await tick(app, settings)
+
+    token = make_token()
+    job = await get(client, token, f"/jobs/{job_id}")
+    assert (job["closes_on"], job["closing_text"]) == ("2027-01-31", says_so)
+    listed = (await get(client, token, "/jobs"))["items"]
+    assert {item["title"]: item["closes_on"] for item in listed} == {
+        "Senior Full-stack Developer": "2027-01-31",
+        "Datakehittäjä": None,
+    }
+
+
+@respx.mock
 async def test_skills_are_compared_with_the_profile(
     app: FastAPI,
     settings: Settings,

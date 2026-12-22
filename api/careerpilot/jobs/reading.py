@@ -19,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Job, JobRequirements
 from careerpilot.llm.router import NoModelAvailable, ask
+from careerpilot.reading.blocks import parse_blocks
+from careerpilot.reading.closing import read_closing
 from careerpilot.reading.requirements import READER_VERSION, read_requirements
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import enqueue
@@ -89,10 +91,11 @@ async def read_ads(
 def _read(job: Job) -> dict[str, Any]:
     try:
         found = read_requirements(job.title, job.description_html, job.language, job.company_name)
+        closing = read_closing(parse_blocks(job.description_html), job.listed_at.date())
     except Exception:
         # One odd ad shouldn't stop the others. It counts as read, with nothing found.
         log.exception("Could not read the ad of job %s", job.id)
-        found = read_requirements(job.title, "", job.language)
+        found, closing = read_requirements(job.title, "", job.language), None
     by_need: dict[str, list[str]] = {"must": [], "nice": [], "mentioned": []}
     for slug, need in found.skills.items():
         by_need[need].append(slug)
@@ -111,6 +114,8 @@ def _read(job: Job) -> dict[str, Any]:
         "seniority": found.seniority,
         "roles": list(found.roles),
         "degree": asdict(found.degree) if found.degree else None,
+        "closes_on": closing.on if closing else None,
+        "closing_text": closing.text if closing else None,
         "read_at": datetime.now(UTC),
     }
 

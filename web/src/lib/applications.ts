@@ -73,7 +73,8 @@ function nearDay(iso: string, now: Date): string | undefined {
   return { "-1": "Yesterday", "0": "Today", "1": "Tomorrow" }[String(daysUntil(iso, now))];
 }
 
-function dateLabel(iso: string, now: Date, more: Intl.DateTimeFormatOptions = {}): string {
+/** "14 Jan", with the year when it's another one. */
+export function dateLabel(iso: string, now: Date = new Date(), more: Intl.DateTimeFormatOptions = {}): string {
   const date = dayOf(iso);
   const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric";
   // Some versions of ICU put a comma after the weekday.
@@ -120,17 +121,32 @@ export function papersLabel({ stage, letter, cv }: Pick<Application, "stage" | "
   return said ? said.charAt(0).toUpperCase() + said.slice(1) : null;
 }
 
-/** What has a date comes first, the soonest on top. After that, whatever moved last. */
-export function inOrder(applications: Application[]): Application[] {
-  return applications.toSorted((a, b) => {
-    const [first, second] = [a.next?.on ?? "9999", b.next?.on ?? "9999"];
-    return first.localeCompare(second) || b.moved_at.localeCompare(a.moved_at);
-  });
+/** The last day to apply for a job that someone has saved, unless it's too late already. */
+export function lastDay({ stage, job }: Application, now: Date = new Date()): string | null {
+  const open = stage === "saved" && !job.closed_at && job.closes_on;
+  return open && daysUntil(open, now) >= 0 ? open : null;
 }
 
+/** What has a date comes first, the soonest on top. After that, whatever moved last. */
+export function inOrder(applications: Application[], now: Date = new Date()): Application[] {
+  const due = (each: Application) =>
+    [each.next?.on, lastDay(each, now)].filter((on) => on != null).toSorted()[0] ?? "9999";
+  return applications.toSorted((a, b) => due(a).localeCompare(due(b)) || b.moved_at.localeCompare(a.moved_at));
+}
+
+export type Due = { application: Application; kind: "step" | "closing"; on: string; text: string };
+
 /** What someone has to do in the coming days, and what they should have done by now. */
-export function comingUp(applications: Application[], days: number, now: Date = new Date()): Application[] {
-  return inOrder(applications.filter(({ next }) => next?.on && daysUntil(next.on, now) <= days));
+export function comingUp(applications: Application[], days: number, now: Date = new Date()): Due[] {
+  const due = applications.flatMap((application): Due[] => {
+    const { next } = application;
+    const closes = lastDay(application, now);
+    return [
+      ...(next?.on ? [{ application, kind: "step" as const, on: next.on, text: next.text }] : []),
+      ...(closes ? [{ application, kind: "closing" as const, on: closes, text: "Last day to apply" }] : []),
+    ];
+  });
+  return due.filter(({ on }) => daysUntil(on, now) <= days).toSorted((a, b) => a.on.localeCompare(b.on));
 }
 
 // The history

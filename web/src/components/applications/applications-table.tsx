@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ClosingChip } from "@/components/jobs/job-card";
 import { Chip } from "@/components/ui/chip";
 import type { Application } from "@/lib/api/client";
 import { inOrder, isGoodNews, pastLabel, STAGES, whereLabel, type Stage } from "@/lib/applications";
@@ -70,7 +71,7 @@ export function ApplicationsTable({ applications, onMove }: { applications: Appl
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((application) => {
-            const { job, next, applied_on: appliedOn } = application;
+            const { job, stage, next, applied_on: appliedOn } = application;
             return (
               <tr key={application.id} className="align-top transition-colors hover:bg-surface">
                 <th scope="row" className="max-w-72 px-4 py-3 font-normal">
@@ -88,7 +89,10 @@ export function ApplicationsTable({ applications, onMove }: { applications: Appl
                 <td className="whitespace-nowrap px-4 py-3 text-xs leading-5 text-fg-muted">
                   {appliedOn ? pastLabel(appliedOn) : null}
                 </td>
-                <td className="max-w-64 px-4 py-3">{next ? <NextLine next={next} /> : null}</td>
+                <td className="max-w-64 space-y-1.5 px-4 py-3">
+                  {next ? <NextLine next={next} /> : null}
+                  {stage === "saved" ? <ClosingChip job={job} /> : null}
+                </td>
                 <td className="px-4 py-3">
                   {job.match ? (
                     <span

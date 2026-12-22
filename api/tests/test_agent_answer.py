@@ -1,6 +1,7 @@
 """Holding the agent's answer to what its tools and the profile say."""
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -16,6 +17,7 @@ from tests.agent_helpers import (
     Opening,
     call,
     desk_of,
+    last_day,
     set_up,
 )
 
@@ -99,6 +101,20 @@ async def test_what_may_be_said_about_a_job(
         assert note.text.startswith("You meet 2 of its 3 skill requirements")
     else:
         assert (note.text, note.by_model) == (kept, True)
+
+
+@pytest.mark.db
+async def test_what_may_be_said_about_the_last_day_to_apply(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    day = await last_day(app, ids[SAUNAS], 12)
+    desk = await desk_of(app, user_id)
+    await call(desk, "read_jobs", ids=[ids[SAUNAS]])
+
+    for on, kept in ((day, True), (day + timedelta(days=1), False)):
+        said = f"You know Python and Docker. Apply by {on:%-d %B}."
+        [note] = (await check_answer(desk, f"One fits.\n#{ids[SAUNAS]}: {said}", GOAL)).jobs
+        assert note.text == (said if kept else "You know Python and Docker.")
 
 
 @pytest.mark.db

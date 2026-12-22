@@ -24,6 +24,7 @@ function application(id: string, title: string, stage: Application["stage"], mor
     location_text: null,
     work_mode: "hybrid",
     closed_at: null,
+    closes_on: null,
     match: { score: 82, strength: "strong" },
   } as unknown as Application["job"];
   return {
@@ -51,6 +52,22 @@ describe("Board", () => {
     expect(within(column("Saved")).getByRole("link").getAttribute("href")).toBe("/applications/a");
     expect(within(column("Applied")).getByText("Applied on 4 Mar 2020")).toBeTruthy();
     expect(within(column("Offer")).getByText("For when they want you.")).toBeTruthy();
+  });
+
+  it("says on saved jobs until when someone can apply", () => {
+    const ending = (id: string, title: string, stage: Application["stage"]) => {
+      const known = application(id, title, stage);
+      return { ...known, job: { ...known.job, closes_on: "2020-03-04" } };
+    };
+    render(
+      <Board
+        applications={[ending("c", "Data Analyst", "saved"), ending("d", "Tester", "applied")]}
+        shown="saved"
+        onMove={onMove}
+      />,
+    );
+    expect(within(card("Data Analyst")).getByText("Closed on 4 Mar 2020")).toBeTruthy();
+    expect(within(card("Tester")).queryByText(/^Closed/)).toBeNull();
   });
 
   it("moves a card to the column it's dropped on", async () => {

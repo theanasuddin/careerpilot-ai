@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -255,6 +255,26 @@ async def test_ads_open_for_years_come_after_the_other_strong_ones(
     assert (body["strong"], body["long_open"]) == (2, 1)
     # The list of all jobs goes by fit alone.
     assert (await get(client, headers, "/jobs"))["items"][0]["id"] == old
+
+
+async def test_ads_that_are_up_after_the_last_day_to_apply(
+    app: FastAPI, client: httpx.AsyncClient, headers: dict[str, str], jobs: dict[str, int]
+) -> None:
+    async def last_day(day: date) -> list[str]:
+        async with app.state.sessionmaker() as session:
+            await session.execute(
+                update(JobRequirements)
+                .where(JobRequirements.job_id == jobs["Data Engineer"])
+                .values(closes_on=day)
+            )
+            await session.commit()
+        return titles(await get(client, headers, "/matches/best"))
+
+    today = datetime.now(UTC).date()
+    assert "Data Engineer" in await last_day(today)
+    assert "Data Engineer" not in await last_day(today - timedelta(days=1))
+    # Someone who looks for it can still find it.
+    assert "Data Engineer" in titles(await get(client, headers, "/jobs"))
 
 
 async def test_employers_to_skip_are_no_best_match(

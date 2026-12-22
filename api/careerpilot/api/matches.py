@@ -27,6 +27,7 @@ from careerpilot.db.usage import DAILY_LIMITS, give_back, use_one
 from careerpilot.jobs.search import (
     FITS,
     NOT_TURNED_DOWN,
+    TAKES_APPLICATIONS,
     JobRow,
     at_companies,
     read_viewer,
@@ -69,6 +70,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
     ).one()
     worth_a_look = [
         Job.closed_at.is_(None),
+        TAKES_APPLICATIONS,
         visible_to(user.id),
         NOT_TURNED_DOWN,
         Match.score >= POSSIBLE,

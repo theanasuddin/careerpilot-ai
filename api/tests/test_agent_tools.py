@@ -24,6 +24,7 @@ from tests.agent_helpers import (
     Opening,
     call,
     desk_of,
+    last_day,
     set_up,
 )
 from tests.matching_helpers import add_empty_person
@@ -188,6 +189,22 @@ async def test_hidden_employers_and_jobs_that_were_turned_down(
     # Unless they ask for that employer by name.
     await call(desk, "search_jobs", employers=["Cargo"], places=["Tampere"])
     assert set(desk.last_found) == {ids[FINNISH], ids[OLD]}
+
+
+async def test_the_last_day_to_apply(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    await last_day(app, ids[SAUNAS], 1)
+    await last_day(app, ids[FERRIES], -1)
+    desk = await desk_of(app, user_id)
+    said = await call(desk, "search_jobs", work="backend", places=["Tampere"])
+
+    # Nobody can apply to that one any more, even though the ad is still up.
+    assert ids[FERRIES] not in desk.last_found
+    assert rows(said)[0].endswith(" | applications close tomorrow")
+    said = await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[FERRIES]])
+    assert "Listed 3 days ago. Applications close tomorrow." in said
+    assert "Listed 5 days ago. Applications closed on " in said
 
 
 # Reading

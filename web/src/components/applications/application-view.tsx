@@ -16,12 +16,34 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApplication } from "@/lib/api/applications";
 import type { ApplicationDetail } from "@/lib/api/client";
-import { placeLabel } from "@/lib/jobs";
+import { dateLabel, dayLabel, daysUntil } from "@/lib/applications";
+import { cn } from "@/lib/cn";
+import { closesSoon, placeLabel } from "@/lib/jobs";
 
 import { HistoryCard } from "./history";
 import { NextStepCard } from "./next-step";
 import { RemoveDialog } from "./remove-dialog";
 import { StageSteps } from "./stage-steps";
+
+/** Until when they can apply, or that they can't any more. */
+function LastDay({ job }: { job: ApplicationDetail["job"] }) {
+  if (job.closed_at) {
+    return (
+      <p className="text-sm text-warning">
+        This ad is no longer on the employer&apos;s site, so it&apos;s probably too late to apply.
+      </p>
+    );
+  }
+  if (!job.closes_on) return null;
+  const over = daysUntil(job.closes_on) < 0;
+  return (
+    <p className={cn("text-sm", closesSoon(job.closes_on) ? "text-warning" : "text-fg-muted")}>
+      {over
+        ? `The last day to apply was ${dateLabel(job.closes_on)}. The ad is still up, so it may be worth asking.`
+        : `Last day to apply: ${dayLabel(job.closes_on)}`}
+    </p>
+  );
+}
 
 function Header({ application }: { application: ApplicationDetail }) {
   const { job } = application;
@@ -49,9 +71,7 @@ function Header({ application }: { application: ApplicationDetail }) {
           Remove
         </Button>
       </SendIt>
-      {application.stage === "saved" && job.closed_at ? (
-        <p className="text-sm text-warning">This ad is no longer on the employer&apos;s site, so it&apos;s probably too late to apply.</p>
-      ) : null}
+      {application.stage === "saved" ? <LastDay job={job} /> : null}
       <RemoveDialog
         application={application}
         open={removing}

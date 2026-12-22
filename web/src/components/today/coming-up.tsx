@@ -10,7 +10,8 @@ import { cn } from "@/lib/cn";
 const DAYS = 7;
 const MOST = 5;
 
-/** What someone planned to do about their applications this week, and what they missed. */
+/** What someone planned to do about their applications this week, what they missed, and which of
+ * the jobs they saved close soon. */
 export function ComingUp() {
   const { data } = useApplications();
   const planned = comingUp(data?.items ?? [], DAYS);
@@ -27,15 +28,10 @@ export function ComingUp() {
         </Link>
       </div>
       <ul className="divide-y divide-line rounded-xl bg-surface/50 px-4 ring-1 ring-line md:px-5">
-        {planned.slice(0, MOST).map(({ id, job, next }) => (
-          <li key={id} className="group relative flex gap-x-6 gap-y-0.5 py-3 text-sm max-sm:flex-col">
-            <span
-              className={cn(
-                "shrink-0 font-medium sm:w-24",
-                daysUntil(next!.on!) < 0 ? "text-warning" : "text-fg",
-              )}
-            >
-              {dayLabel(next!.on!)}
+        {planned.slice(0, MOST).map(({ application: { id, job }, kind, on, text }) => (
+          <li key={`${id}-${kind}`} className="group relative flex gap-x-6 gap-y-0.5 py-3 text-sm max-sm:flex-col">
+            <span className={cn("shrink-0 font-medium sm:w-24", daysUntil(on) < 0 ? "text-warning" : "text-fg")}>
+              {dayLabel(on)}
             </span>
             <div className="min-w-0 space-y-0.5 [overflow-wrap:anywhere]">
               <h3 className="text-fg group-hover:text-accent-text">
@@ -43,7 +39,7 @@ export function ComingUp() {
                   href={`/applications/${id}`}
                   className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-hue"
                 >
-                  {next!.text}
+                  {text}
                 </Link>
               </h3>
               <p className="text-xs text-fg-muted">

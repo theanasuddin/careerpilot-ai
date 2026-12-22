@@ -43,8 +43,9 @@ def how_it_stands(row: JobRow, today: date, timezone: str) -> str:
         said += f", {ENDED[application.outcome]}"  # type: ignore[index]
     if applied_on and stage not in ("saved", "applied"):
         said += f", applied on {day_label(applied_on, today)}"
-    if row.job.closed_at and stage == "saved":
-        said += ", but the ad is closed"
+    if stage == "saved":
+        closing = "but the ad is closed" if row.job.closed_at else closing_label(row, today)
+        said += f", {closing}" if closing else ""
     return said
 
 
@@ -53,6 +54,17 @@ def next_step(application: Application, today: date) -> str:
     if not application.next_step or application.stage == "closed":
         return ""
     return f"{application.next_step.rstrip('.')}{when_label(application.next_on, today)}"
+
+
+def closing_label(row: JobRow, today: date) -> str:
+    """ "applications close on 3 January", when the ad says so"""
+    on = row.found.closes_on if row.found else None
+    if on is None:
+        return ""
+    if on < today:
+        return f"applications closed on {day_label(on, today)}"
+    when = {0: "today", 1: "tomorrow"}.get((on - today).days, f"on {day_label(on, today)}")
+    return f"applications close {when}"
 
 
 def day_label(day: date, today: date) -> str:

@@ -4,7 +4,7 @@ import { CalendarDays, PenLine } from "lucide-react";
 import Link from "next/link";
 import type { DragEvent } from "react";
 
-import { Chip } from "@/components/ui/chip";
+import { ClosingChip } from "@/components/jobs/job-card";
 import type { Application } from "@/lib/api/client";
 import { appliedLabel, dayLabel, daysUntil, papersLabel, type Outcome, type Stage } from "@/lib/applications";
 import { cn } from "@/lib/cn";
@@ -111,7 +111,7 @@ export function ApplicationCard({
         </p>
       ) : null}
       {appliedOn ? <p className="text-xs text-fg-muted">{appliedLabel(appliedOn)}</p> : null}
-      {stage === "saved" && job.closed_at ? <Chip tone="warning">Ad closed</Chip> : null}
+      {stage === "saved" ? <ClosingChip job={job} /> : null}
     </li>
   );
 }

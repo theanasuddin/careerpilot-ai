@@ -57,6 +57,10 @@ FITS: dict[Strength, ColumnElement[bool]] = {
     "weak": Match.score < POSSIBLE,
 }
 NOT_TURNED_DOWN = JobFeedback.verdict.is_distinct_from("bad")
+# Some employers leave an ad up after the last day to apply.
+TAKES_APPLICATIONS = or_(
+    JobRequirements.closes_on.is_(None), JobRequirements.closes_on >= func.current_date()
+)
 # Saving a job is only a first step. From there on it's an application.
 NOT_APPLIED_TO = or_(Application.id.is_(None), Application.stage == "saved")
 

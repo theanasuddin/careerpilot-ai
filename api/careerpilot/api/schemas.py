@@ -402,6 +402,8 @@ class JobSummaryOut(BaseModel):
     language: str | None
     listed_at: datetime
     closed_at: datetime | None
+    # The last day to apply, when the ad names one. It can be over while the ad is still up.
+    closes_on: date | None
     # An ad this person pasted in. Only they see it.
     pasted: bool
     # Null until the ad has been read, about a minute after it's found.
@@ -533,6 +535,8 @@ class JobOut(JobSummaryOut):
     published_at: datetime | None
     first_seen_at: datetime
     last_seen_at: datetime
+    # The ad's own words about the last day to apply.
+    closing_text: str | None
     requirements: RequirementsOut | None
     english: EnglishVersionOut | None
     # False while the profile has no skills, so "have" says nothing yet.

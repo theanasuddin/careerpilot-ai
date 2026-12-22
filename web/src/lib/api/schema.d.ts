@@ -2132,6 +2132,8 @@ export interface components {
             listed_at: string;
             /** Closed At */
             closed_at: string | null;
+            /** Closes On */
+            closes_on: string | null;
             /** Pasted */
             pasted: boolean;
             /** Finnish */
@@ -2166,6 +2168,8 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+            /** Closing Text */
+            closing_text: string | null;
             requirements: components["schemas"]["RequirementsOut"] | null;
             english: components["schemas"]["EnglishVersionOut"] | null;
             /** Compared */
@@ -2241,6 +2245,8 @@ export interface components {
             listed_at: string;
             /** Closed At */
             closed_at: string | null;
+            /** Closes On */
+            closes_on: string | null;
             /** Pasted */
             pasted: boolean;
             /** Finnish */

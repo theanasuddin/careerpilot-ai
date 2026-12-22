@@ -68,6 +68,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
   const places = allPlacesLabel(job);
   const facts = [
     job.pasted || job.closed_at ? null : listedSentence(job),
+    job.closing_text && !job.closed_at ? `The ad says: \u201c${job.closing_text}\u201d` : null,
     places ? `The job is in ${places}.` : null,
   ].filter(Boolean);
   return (

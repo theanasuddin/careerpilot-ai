@@ -10,13 +10,27 @@ import { messageOf } from "@/lib/api/errors";
 import { useFeedback, useSaveJob } from "@/lib/api/queries";
 import { isGoodNews, whereLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
-import { EMPLOYMENT_LABELS, listedLabel, placeLabel, WORK_MODE_LABELS } from "@/lib/jobs";
+import {
+  closesSoon,
+  closingLabel,
+  EMPLOYMENT_LABELS,
+  listedLabel,
+  placeLabel,
+  WORK_MODE_LABELS,
+} from "@/lib/jobs";
 import { languageName } from "@/lib/languages";
 import { finnishChip } from "@/lib/requirements";
 
 import { FeedbackIcons, TurnedDown } from "./feedback";
 import { SaveIcon } from "./save-button";
 import { ScoreMark } from "./score";
+
+/** Until when someone can apply, if the ad says so. */
+export function ClosingChip({ job }: { job: Pick<JobSummary, "closed_at" | "closes_on"> }) {
+  if (job.closed_at) return <Chip tone="warning">Ad closed</Chip>;
+  if (!job.closes_on) return null;
+  return <Chip tone={closesSoon(job.closes_on) ? "warning" : "muted"}>{closingLabel(job.closes_on)}</Chip>;
+}
 
 export function JobChips({ job }: { job: JobSummary }) {
   const note = job.match?.note;
@@ -29,7 +43,7 @@ export function JobChips({ job }: { job: JobSummary }) {
       {application && application.stage !== "saved" ? (
         <Chip tone={isGoodNews(application) ? "success" : "muted"}>{whereLabel(application)}</Chip>
       ) : null}
-      {job.closed_at ? <Chip tone="warning">Ad closed</Chip> : null}
+      <ClosingChip job={job} />
       {job.pasted ? <Chip>Added by you</Chip> : null}
       {job.work_mode ? <Chip>{WORK_MODE_LABELS[job.work_mode]}</Chip> : null}
       {job.employment_type ? <Chip>{EMPLOYMENT_LABELS[job.employment_type]}</Chip> : null}

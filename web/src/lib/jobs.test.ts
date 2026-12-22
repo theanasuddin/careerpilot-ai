@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeFilterCount,
   allPlacesLabel,
+  closesSoon,
+  closingLabel,
   filtersToSearch,
   minutesAgoLabel,
   NO_FILTERS,
@@ -143,6 +145,17 @@ describe("dates", () => {
     expect(listedLabel("2021-06-15T12:00:00Z", now)).toBe("Open since June 2021");
     expect(openSince("2025-12-21T12:00:00Z", now)).toBe("December 2025");
     expect(openSince("2026-03-01T12:00:00Z", now)).toBeNull();
+  });
+
+  it("says until when someone can apply", () => {
+    expect(closingLabel("2026-12-21", now)).toBe("Closes today");
+    expect(closingLabel("2026-12-22", now)).toBe("Closes tomorrow");
+    expect(closingLabel("2026-12-28", now)).toBe("Closes in 7 days");
+    expect(closingLabel("2026-12-29", now)).toBe("Closes on 29 Dec");
+    expect(closingLabel("2027-01-15", now)).toBe("Closes on 15 Jan 2027");
+    expect(closingLabel("2026-12-20", now)).toBe("Closed yesterday");
+    expect(closingLabel("2026-12-01", now)).toBe("Closed on 1 Dec");
+    expect(["2026-12-20", "2026-12-24", "2026-12-25"].map((day) => closesSoon(day, now))).toEqual([true, true, false]);
   });
 
   it("says when the feeds were last read", () => {

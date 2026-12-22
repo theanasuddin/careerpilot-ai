@@ -4,7 +4,7 @@ import json
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx2
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.agent.desk import Desk, open_desk
 from careerpilot.agent.steps import Step, Steps
 from careerpilot.agent.tools import TOOLS
-from careerpilot.db.models import Job
+from careerpilot.db.models import Job, JobRequirements
 from careerpilot.jobs.ingest import ingest_board
 from careerpilot.jobs.reading import read_ads
 from tests.jobs_helpers import add_company, posting
@@ -87,6 +87,17 @@ async def set_up(
         ids = await add_openings(session, *(openings or OPENINGS))
         await add_person(session, user_id, **wants)
     return ids
+
+
+async def last_day(app: FastAPI, job_id: int, in_days: int) -> date:
+    """As if the ad said until when someone can apply."""
+    day = datetime.now(UTC).date() + timedelta(days=in_days)
+    async with app.state.sessionmaker() as session:
+        found = await session.get_one(JobRequirements, job_id)
+        found.closes_on = day
+        found.closing_text = f"Send your application by {day:%-d %B %Y}."
+        await session.commit()
+    return day
 
 
 async def desk_of(

@@ -8,7 +8,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, cast, false, func, not_, or_, select
@@ -16,10 +16,12 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
 
+from careerpilot.agent.stages import closing_label
 from careerpilot.db.models import Application, Job, JobRequirements, Match, Preferences
 from careerpilot.jobs.search import (
     NOT_APPLIED_TO,
     NOT_TURNED_DOWN,
+    TAKES_APPLICATIONS,
     JobRow,
     Viewer,
     at_companies,
@@ -176,6 +178,7 @@ async def _candidates(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> 
     named = false()
     conditions: list[ColumnElement[bool]] = [
         Job.closed_at.is_(None),
+        TAKES_APPLICATIONS,
         visible_to(viewer.user_id),
         NOT_TURNED_DOWN,
         NOT_APPLIED_TO,
@@ -360,6 +363,8 @@ def note(row: JobRow, fit: Fit | None) -> str:
         said.append(limit_label(fit.limits[0], fit))
     elif row.found and row.found.finnish == "plus":
         said.append("Finnish is a plus")
+    if closing := closing_label(row, _today()):
+        said.append(closing)
     if row.application:
         said.append("on their board already")
     return ", ".join(said)
@@ -371,6 +376,10 @@ def place_label(job: Job) -> str:
         where = "Europe" if job.location_scope == "europe" else "anywhere"
     mode = {"remote": "remote", "hybrid": "hybrid"}.get(job.work_mode or "")
     return " ".join(filter(None, [where or "place unknown", mode and f"({mode})"]))
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
 
 
 def age_label(when: datetime) -> str:
@@ -425,6 +434,8 @@ def describe(row: JobRow, viewer: Viewer, parts: ProfileParts) -> str:
     ]
     if found is None:
         return f"{lines[0]} We haven't read this ad yet."
+    if closing := closing_label(row, _today()):
+        lines[0] += f" {closing[0].upper()}{closing[1:]}."
     fit = viewer.fit(row)
     evidence: Evidence | None = None
     if fit and viewer.matcher:

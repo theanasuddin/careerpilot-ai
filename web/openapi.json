@@ -8364,6 +8364,18 @@
             ],
             "title": "Closed At"
           },
+          "closes_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes On"
+          },
           "pasted": {
             "type": "boolean",
             "title": "Pasted"
@@ -8516,6 +8528,17 @@
             "format": "date-time",
             "title": "Last Seen At"
           },
+          "closing_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing Text"
+          },
           "requirements": {
             "anyOf": [
               {
@@ -8590,6 +8613,7 @@
           "language",
           "listed_at",
           "closed_at",
+          "closes_on",
           "pasted",
           "finnish",
           "seniority",
@@ -8605,6 +8629,7 @@
           "published_at",
           "first_seen_at",
           "last_seen_at",
+          "closing_text",
           "requirements",
           "english",
           "compared",
@@ -8848,6 +8873,18 @@
             ],
             "title": "Closed At"
           },
+          "closes_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes On"
+          },
           "pasted": {
             "type": "boolean",
             "title": "Pasted"
@@ -8956,6 +8993,7 @@
           "language",
           "listed_at",
           "closed_at",
+          "closes_on",
           "pasted",
           "finnish",
           "seniority",
