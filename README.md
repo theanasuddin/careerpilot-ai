@@ -23,6 +23,11 @@ that sounds like a machine. You settle what's marked and approve the letter, and
 download it for Word or print it. Questions from the application form get answers the same way, cut
 to fit the box. Your salary request and your start date stay yours to answer.
 
+The CV gets ready for each job too. What the ad asks for goes on top, and a model suggests a
+headline, a summary and a few clearer lines. Every suggestion stands in its place on the CV, with
+what was there before and the reason for it. You say yes or no, or write the line yourself, and
+download the result for Word or save it as a PDF. Your profile stays as it is.
+
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
 

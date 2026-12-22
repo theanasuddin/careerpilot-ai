@@ -287,6 +287,39 @@ An answer is written, checked and approved like a letter, in the same table. It 
 - An approved answer is offered again when another employer asks the same. One that names the
   employer it was for isn't.
 
+## CVs for one job
+
+The profile is the CV. `cv/document.py` puts it in the order employers expect, with studies first
+for someone who's still a student. For one job it also takes a list of changes: a text in other
+words, the same things in another order, or an entry this CV does without. `application_cvs` has the
+changes of each application and what the person said to them. The profile never changes.
+
+Someone who asks for suggestions gets them like this (`cv/tailor.py`):
+
+1. `rules.py` compares the profile with what the ad asks for. The skills it names go first, and
+   those that the person has and didn't list join them. In each job the point that answers the ad
+   best goes on top, and so does the best project. When the CV runs past two pages, projects and
+   certificates that have nothing to do with the ad can go.
+2. A model writes a headline, a summary and up to five lines in other words. A line only counts when
+   it brings a skill or a word the ad looks for.
+3. The two checks from the letters look at every text. A line of the CV is held to what stands under
+   the same job, so a tool from another job can't slip in.
+4. What has a problem goes back to a model once, with the reason. If it still has one, it's left out.
+5. Some things only the person can tell. Those changes come with a question, such as "Your profile
+   lists PostgreSQL, but not here. Did you use it here too?"
+
+`cv/store.py` keeps it all, and like a letter, the work goes on when the page is closed. What someone
+accepted or skipped stays when they look again. A line is known by what it says on the profile, so
+when it's edited there, a change to it has no place any more and isn't shown.
+
+The page at `/applications/[id]/cv` shows the CV with every change in its place. The Word file
+(`cv/word.py`) and the print page (`/print/cv/[id]`) have only what was accepted. All of them come
+from the same function, so they can't say different things. The file has one column, real headings
+and no tables, text boxes or headers, because many employers have a program read it first.
+
+A person can look for changes 8 times a day. Without a job, `/profile/cv` gives the whole profile as
+a CV.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
@@ -303,5 +336,5 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
-| M6 (under way) | The applications board, cover letters and answers to forms (done), CV changes for one job, export |
+| M6 (under way) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs (done). Next, the agent learns to use them |
 | M7 to M9 | Email digests, insights, the public demo and launch |

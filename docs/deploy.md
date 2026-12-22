@@ -243,7 +243,7 @@ select status, cut_short, count(*), avg(input_tokens + output_tokens)::int as to
 from app.agent_runs where created_at > now() - interval '7 days' group by 1, 2;
 ```
 
-## 10. Check the letters
+## 10. Check the letters and CVs
 
 This has the real models write a letter for the same made-up person, to the newest ad that asks for
 Python. For another one add its number as `"job_id"`. `"short": true` asks for two paragraphs, and
@@ -274,3 +274,16 @@ from (select content::jsonb as c from net._http_response where id = 1) as answer
 
 `left_over` has the sentences with a mark that two more tries couldn't get rid of. One or none is
 fine. The steps show what the first draft had.
+
+For the same person's CV, post to `/check-cv`. It takes `"job_id"`, `"model"` and `"effort"`. This
+shows what came of it:
+
+```sql
+select c->>'job' as job, c->>'seconds' as seconds, c->>'tokens' as tokens,
+       jsonb_pretty(c->'changes') as changes, jsonb_pretty(c->'gaps') as gaps,
+       jsonb_pretty(c->'steps') as steps, jsonb_pretty(c->'unanswered') as unanswered
+from (select content::jsonb as c from net._http_response where id = 1) as answered;
+```
+
+Read every change next to its `before`. A new line should say what the old one said, with the ad's
+name for it. The last step has the texts that were left out, and why.

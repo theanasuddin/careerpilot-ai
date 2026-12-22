@@ -39,6 +39,10 @@ every mark says what's behind it. The rules can't know what's true, only what th
 "Yes, it's true" is always there. A letter with an open claim can't be approved, and only an approved
 one can be downloaded or printed. A worn-out phrase doesn't stop anyone.
 
+Answers to questions in application forms go through the same checks. When the profile has nothing
+to answer with, the model asks the person, because the alternative is a story that never happened.
+Salary, start date and work permit never reach a model at all.
+
 The rules raise few false alarms. I tried 25 true sentences against 300 real ads, and 460 of the 7,500
 pairs got a mark. One sentence makes up 300 of them: "That check has saved us from sending out a wrong
 report more than once", on a profile that doesn't say so.
