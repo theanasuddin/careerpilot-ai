@@ -70,8 +70,8 @@ def basis_of(
             look_up(found.skill.name, lines_with)
         for word in words:
             left.pop(word, None)
-    for number in _NUMBER.findall(sentence):
-        look_up(number, [line for line in own if number in _NUMBER.findall(str(line))])
+    for number in _numbers(sentence):
+        look_up(number, [line for line in own if number in _numbers(str(line))])
     ours, theirs = _all_words(own), _all_words(other)
     for stem, word in left.items():
         if stem not in _PLAIN and _has(theirs, stem) and not _has(ours, stem):
@@ -80,6 +80,12 @@ def basis_of(
 
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+# A job that ended in "2022-12" doesn't make it twelve years of anything.
+_MONTH = re.compile(r"(?<=\b(?:19|20)\d\d)-(?:0[1-9]|1[0-2])\b")
+
+
+def _numbers(text: str) -> list[str]:
+    return _NUMBER.findall(_MONTH.sub("", text))
 
 
 @lru_cache(maxsize=4096)

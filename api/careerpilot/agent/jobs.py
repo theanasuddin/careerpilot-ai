@@ -29,7 +29,7 @@ from careerpilot.jobs.search import (
     with_details,
 )
 from careerpilot.matching.evidence import Answer, Evidence
-from careerpilot.matching.person import Person, places_of
+from careerpilot.matching.person import Person, Places, places_of
 from careerpilot.matching.score import POSSIBLE, STRONG, Ad, Fit, place_reason
 from careerpilot.matching.service import AD_COLUMNS, ad_from
 from careerpilot.matching.words import Strength, limit_label, points_of, strength
@@ -144,20 +144,30 @@ def _more_with(
     """What would bring up more jobs, in the words of the tool, and how many there'd be."""
     if total >= ENOUGH or wanted.skip:
         return {}
-    looser: dict[str, Wanted] = {}
+    looser: dict[str, dict[str, Any]] = {}
     if wanted.within_days:
-        looser["no listed_within_days"] = replace(wanted, within_days=None)
+        looser["no listed_within_days"] = {"within_days": None}
     if wanted.at_least != "weak" and viewer.matcher:
-        looser["at_least weak"] = replace(wanted, at_least="weak")
-    countries = [country_name(code) for code in sorted(places_of(wanted.places).through_cities)]
-    if countries:
-        looser[f"places {', '.join(countries)}"] = replace(wanted, places=countries)
-    if len(looser) > 1 and wanted.within_days and countries:
-        looser[f"places {', '.join(countries)} and no listed_within_days"] = replace(
-            wanted, places=countries, within_days=None
-        )
-    counts = {name: len(_those(candidates, viewer, other, [])) for name, other in looser.items()}
-    return {name: count for name, count in counts.items() if count > total}
+        looser["at_least weak"] = {"at_least": "weak"}
+    if places := _wider(wanted.places):
+        wider = f"places {', '.join(places)}"
+        looser[wider] = {"places": places}
+        if wanted.within_days:
+            looser[f"{wider} and no listed_within_days"] = {"places": places, "within_days": None}
+    counts: dict[str, int] = {}
+    for how, change in looser.items():
+        count = len(_those(candidates, viewer, replace(wanted, **change), []))
+        # Two changes at once have to bring more than either of them alone.
+        if count > (max(counts.values(), default=total) if len(change) > 1 else total):
+            counts[how] = count
+    return counts
+
+
+def _wider(places: Sequence[str]) -> list[str]:
+    """The countries of these cities, or anywhere instead of the person's own places."""
+    if not places:
+        return ["anywhere"]
+    return [country_name(code) for code in sorted(places_of(places).through_cities)]
 
 
 async def _candidates(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Sequence[Any]:
@@ -296,7 +306,8 @@ def _place_filter(
         notes.append(f"I don't know the place {', '.join(named)}, so these are from everywhere.")
         return lambda row: "anywhere"
     person = viewer.matcher.person if viewer.matcher else Person()
-    there = replace(person, places=places)
+    # Remote work has to be open to someone there, wherever they live now.
+    there = replace(person, places=places, home=Places())
 
     def reason(row: Any) -> str | None:
         why = place_reason(there, ad_from(row))

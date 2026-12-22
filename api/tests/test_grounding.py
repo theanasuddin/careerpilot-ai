@@ -13,7 +13,7 @@ AD = (
     Line("Mentor two engineers and lead our security reviews", "The work"),
 )
 PROFILE = (
-    Line("Software Engineer, Some Company (2021-05 to 2024-01)"),
+    Line("Software Engineer, Some Company (2021-05 to 2024-10)"),
     Line("Tuned PostgreSQL queries for 40 customers.", "Software Engineer, Some Company"),
     Line("Owned test strategy and automation, about 500 tests.", "Course project"),
     Line("MSc Computer Science, Some University (2019 to 2021)"),
@@ -37,6 +37,8 @@ def about_person(sentence: str, *numbers: int, skills: frozenset[str] = frozense
         ("You use Docker and Kubernetes.", ("Kubernetes",)),
         ("You tuned queries for 5 years.", ("5",)),
         ("You led security work at Acme.", ("led", "security", "acme")),
+        # That job ended in October, which isn't ten years.
+        ("You tuned queries for 10 years.", ("10",)),
     ],
 )
 def test_words_from_the_other_side_are_found(sentence: str, borrowed: tuple[str, ...]) -> None:
@@ -50,6 +52,7 @@ def test_words_from_the_other_side_are_found(sentence: str, borrowed: tuple[str,
         # The model's own words are fine when they aren't the ad's.
         ("You made slow PostgreSQL queries faster.", [2]),
         ("You worked as a software engineer at Some Company.", [1]),
+        ("You were at Some Company from 2021-05 to 2024.", [1]),
         # Another form of the same words.
         ("You wrote about 500 automated tests and owned the test strategy.", [3]),
         ("You have a master's degree in computer science.", [4]),

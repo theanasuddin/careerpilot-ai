@@ -102,7 +102,7 @@ async def search_jobs(
         wider = "; ".join(f"with {how}: {count}" for how, count in found.more_with.items())
         if not found.total:
             step.found = "No jobs"
-            hint = f"More {wider}." if wider else "Try another word for the work, or fewer skills."
+            hint = f"More {wider}." if wider else _NOTHING_THERE[bool(employers)]
             return " ".join([*found.notes, "No open jobs match.", hint])
         step.found = _count(found.total, strong, possible)
         if found.where:
@@ -119,6 +119,11 @@ async def search_jobs(
 
 
 _GO_ON = "Read the ads you may recommend, look for something else, or answer."
+# By whether they asked for employers.
+_NOTHING_THERE = {
+    False: "Try another word for the work, or fewer skills.",
+    True: "We may not follow this employer. They can add one of its jobs on the Jobs page.",
+}
 
 
 @tool(name_override="read_jobs", strict_mode=False, timeout=TOOL_SECONDS,
@@ -229,7 +234,7 @@ async def change_preferences(
         before = await _strong_matches(desk)
         await change(desk, step.proposal["change"])
         now = await _strong_matches(desk)
-        step.found = f"{now} strong matches now, {before} before"
+        step.found = f"{now} strong {'match' if now == 1 else 'matches'} now, {before} before"
         return desk.tells(f"Done. In their places they have {step.found}.")
 
 

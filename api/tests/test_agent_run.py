@@ -1,0 +1,421 @@
+"""A run from the goal to the answer, with a model that follows a script."""
+
+import json
+import uuid
+from collections.abc import Callable
+from copy import copy
+from functools import partial
+from typing import Any
+
+import httpx2
+import pytest
+import respx
+from agents.testing import ScriptedModel
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from careerpilot.agent import run
+from careerpilot.agent.desk import Desk
+from careerpilot.agent.models import ANSWER_NOW, RoutedModel
+from careerpilot.agent.run import OFF_TOPIC, Earlier, Outcome, Reply, pursue
+from careerpilot.agent.steps import Step
+from careerpilot.core.config import Settings
+from careerpilot.db.models import Preferences, SavedJob
+from careerpilot.llm.router import NoModelAvailable
+from tests.agent_helpers import (
+    FERRIES,
+    SAUNAS,
+    Opening,
+    World,
+    calls,
+    chat,
+    desk_of,
+    refused,
+    says,
+    set_up,
+)
+from tests.cv_helpers import GROQ, model_reply
+
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
+
+GOAL = "Find backend jobs in Tampere"
+SEARCH = {"work": "backend", "places": ["Tampere"], "without_finnish": True}
+NO_KEYS = Settings(environment="test", supabase_url="https://test-project.supabase.co")
+
+
+@pytest.fixture
+def user_id() -> uuid.UUID:
+    return uuid.uuid4()
+
+
+@pytest.fixture
+async def ids(app: FastAPI, user_id: uuid.UUID) -> dict[Opening, int]:
+    return await set_up(app, user_id)
+
+
+@pytest.fixture
+async def desk(app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]) -> Desk:
+    return await desk_of(app, user_id)
+
+
+async def follow(desk: Desk, *script: Any, goal: str = GOAL, **values: Any) -> tuple[Outcome, Any]:
+    """A run whose model follows the script. The small model that checks goals isn't there."""
+    model = ScriptedModel(script)
+    outcome = await pursue(desk, NO_KEYS, goal, model=model, **values)
+    model.assert_complete()
+    return outcome, model
+
+
+def heard(model: ScriptedModel) -> list[str]:
+    """What the tools told the model, up to its last question."""
+    assert model.last_call is not None
+    return [
+        str(item["output"])  # type: ignore[index]
+        for item in model.last_call.input
+        if isinstance(item, dict) and item.get("type") == "function_call_output"
+    ]
+
+
+async def test_from_a_goal_to_an_answer(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    seen: list[Step] = []
+
+    async def listener(step: Step) -> None:
+        seen.append(copy(step))
+
+    desk = await desk_of(app, user_id, listener)
+    outcome, model = await follow(
+        desk,
+        calls("search_jobs", "c1", why="Start with Tampere", **SEARCH),
+        calls("read_jobs", "c2", ids=[ids[SAUNAS]]),
+        says(f"One of them fits.\n#{ids[SAUNAS]}: They run a booking service. You know Python."),
+    )
+
+    assert (outcome.status, outcome.cut_short) == ("done", None)
+    assert outcome.answer is not None and outcome.answer.text == "One of them fits."
+    [note] = outcome.answer.jobs
+    assert (note.job_id, note.by_model) == (ids[SAUNAS], True)
+    # Each step is there before its tool begins, and again when it's done.
+    assert [(step.kind, step.status) for step in seen] == [
+        ("search_jobs", "working"),
+        ("search_jobs", "done"),
+        ("read_jobs", "working"),
+        ("read_jobs", "done"),
+    ]
+    assert seen[0].title == "Looking for backend jobs in Tampere that don't need Finnish"
+    first = model.first_call
+    assert "You are CareerPilot." in first.system_instructions
+    assert "Level: senior, 6 years of related work, master's degree" in first.system_instructions
+    assert "Test Person" not in first.system_instructions
+    assert first.input == [{"role": "user", "content": GOAL}]
+
+
+# Asking the person
+
+
+async def ask_to_save(desk: Desk, ids: dict[Opening, int]) -> dict[str, Any]:
+    """A run up to the question whether to save two jobs. Returns what it paused with."""
+    jobs = [
+        {"id": ids[SAUNAS], "note": "You built pipelines in Python."},
+        {"id": ids[FERRIES], "note": "You know Docker."},
+    ]
+    outcome, _ = await follow(
+        desk,
+        calls("search_jobs", "c1", **SEARCH),
+        calls("save_jobs", "c2", why="For your list", jobs=jobs),
+    )
+    assert (outcome.status, outcome.answer) == ("waiting", None)
+    # It goes to the database and back.
+    return json.loads(json.dumps(outcome.paused))
+
+
+async def saved(app: FastAPI, user_id: uuid.UUID) -> dict[int, str | None]:
+    async with app.state.sessionmaker() as session:
+        rows = await session.scalars(select(SavedJob).where(SavedJob.user_id == user_id))
+        return {row.job_id: row.note for row in rows}
+
+
+async def resume(
+    app: FastAPI, user_id: uuid.UUID, before: Desk, paused: Any, reply: Reply, *script: Any
+) -> tuple[Desk, Outcome, Any]:
+    """Later, on another server: only the steps and what the run paused with are left."""
+    desk = await desk_of(app, user_id)
+    desk.steps.all = [copy(step) for step in before.steps.all]
+    outcome, model = await follow(desk, *script, paused=paused, replies=[reply])
+    return desk, outcome, model
+
+
+async def test_saving_waits_for_a_yes(
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, ids: dict[Opening, int]
+) -> None:
+    paused = await ask_to_save(desk, ids)
+
+    step = desk.steps.all[-1]
+    assert (step.kind, step.status, step.title) == ("save_jobs", "waiting", "Save 2 jobs")
+    assert (step.why, step.jobs) == ("For your list", [ids[SAUNAS], ids[FERRIES]])
+    assert not await saved(app, user_id)
+    # Nothing of the profile or the desk goes along in the state of the run.
+    assert "Some Company" not in json.dumps(paused["state"])
+
+    # They tick one of the two.
+    reply = Reply("c2", yes=True, jobs=[ids[FERRIES]])
+    desk, outcome, model = await resume(
+        app, user_id, desk, paused, reply, says("I saved one of them.")
+    )
+
+    assert outcome.status == "done"
+    assert await saved(app, user_id) == {ids[FERRIES]: "You know Docker."}
+    step = desk.steps.all[-1]
+    assert (step.status, step.title, step.jobs) == ("done", "Saved 1 job", [ids[FERRIES]])
+    assert heard(model)[-1] == f"Saved: #{ids[FERRIES]}. They didn't want #{ids[SAUNAS]}."
+
+
+@pytest.mark.parametrize(
+    ("reply", "told"),
+    [
+        (Reply("c2", yes=False), "They said no. Don't propose the same thing again."),
+        (Reply("c2", yes=False, comment="Only remote ones"),
+         'They said no. They said: "Only remote ones" Don\'t propose the same thing again.'),
+        # A yes without any job ticked.
+        (Reply("c2", yes=True, jobs=[]), "They said no. Don't propose the same thing again."),
+    ],
+)  # fmt: skip
+async def test_a_no_changes_nothing(
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, ids: dict[Opening, int], reply: Reply, told: str
+) -> None:
+    paused = await ask_to_save(desk, ids)
+    _, outcome, model = await resume(app, user_id, desk, paused, reply, says("I saved nothing."))
+
+    assert outcome.status == "done"
+    assert heard(model)[-1] == told
+    assert not await saved(app, user_id)
+
+
+@pytest.mark.parametrize(
+    ("wanted", "after", "found"),
+    [
+        ({"what": "places", "add": ["Berlin"], "remove": ["Helsinki"]},
+         (["Berlin"], []), "2 strong matches now, 2 before"),
+        ({"what": "hidden_employers", "add": ["Acme"]},
+         (["Helsinki"], ["Acme"]), "1 strong match now, 2 before"),
+    ],
+)  # fmt: skip
+async def test_changing_preferences(
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, wanted: Any, after: Any, found: str
+) -> None:
+    outcome, _ = await follow(desk, calls("change_preferences", "c1", **wanted), goal="Change it")
+    assert outcome.status == "waiting"
+    paused = json.loads(json.dumps(outcome.paused))
+    desk, outcome, model = await resume(
+        app, user_id, desk, paused, Reply("c1", yes=True), says("Done.")
+    )
+
+    async with app.state.sessionmaker() as session:
+        now = await session.get_one(Preferences, user_id)
+        assert (now.locations, now.excluded_companies) == after
+    # The scores are up to date with it already.
+    assert (desk.steps.all[-1].status, desk.steps.all[-1].found) == ("done", found)
+    assert heard(model)[-1] == f"Done. In their places they have {found}."
+
+
+async def test_the_person_never_sees_a_proposal_that_makes_no_sense(
+    desk: Desk, ids: dict[Opening, int]
+) -> None:
+    outcome, model = await follow(
+        desk,
+        calls("change_preferences", "c1", what="places", add=["Helsinki"]),
+        says("That's how it is already."),
+    )
+    assert outcome.status == "done"
+    assert not desk.steps.all
+    assert heard(model) == ["That changes nothing. Their places now: Helsinki."]
+
+
+# When the model takes a shortcut
+
+
+async def test_a_job_it_has_not_read_sends_it_back_once(
+    desk: Desk, ids: dict[Opening, int]
+) -> None:
+    line = f"One fits.\n#{ids[SAUNAS]}: You know Python."
+    outcome, model = await follow(
+        desk, calls("search_jobs", "c1", **SEARCH), says(line), says(f"{line} And Docker.")
+    )
+
+    asked = model.last_call.input[-1]
+    assert asked["content"] == (
+        f"(Not yet. First read the ads you haven't read yet (#{ids[SAUNAS]}). "
+        "Then write the whole answer again.)"
+    )
+    # The second answer counts, even though it still hasn't read the ad.
+    assert outcome.answer is not None
+    assert outcome.answer.jobs[0].text == "You know Python. And Docker."
+
+
+@respx.mock
+async def test_it_saves_the_jobs_when_they_asked_for_that(
+    desk: Desk, settings: Settings, ids: dict[Opening, int]
+) -> None:
+    respx.post(GROQ).mock(return_value=model_reply({"about_work": True, "wants_jobs_saved": True}))
+    jobs = [{"id": ids[SAUNAS], "note": "You know Python."}]
+    model = ScriptedModel(
+        [
+            calls("search_jobs", "c1", **SEARCH),
+            says("Here they are."),
+            calls("save_jobs", "c2", jobs=jobs),
+        ]
+    )
+    outcome = await pursue(desk, settings, "Shortlist one job", model=model)
+
+    assert outcome.status == "waiting"
+    assert "call save_jobs with the jobs you chose" in str(model.last_call)
+
+
+@respx.mock
+async def test_a_goal_that_has_nothing_to_do_with_work(desk: Desk, settings: Settings) -> None:
+    route = respx.post(GROQ).mock(
+        return_value=model_reply({"about_work": False, "wants_jobs_saved": False})
+    )
+    earlier = Earlier(GOAL, "None fit.")
+    model = ScriptedModel([says("Boil the potatoes first.")])
+    outcome = await pursue(desk, settings, "A salmon soup recipe", earlier=earlier, model=model)
+
+    assert outcome.answer is not None
+    assert (outcome.status, outcome.answer.text) == ("done", OFF_TOPIC)
+    question = json.loads(route.calls.last.request.content)["messages"][1]["content"]
+    assert question == f"EARLIER QUESTION\n{GOAL}\n\nMESSAGE\nA salmon soup recipe"
+
+
+async def test_a_question_about_the_answer_before(desk: Desk, ids: dict[Opening, int]) -> None:
+    answer = f"One fits.\n#{ids[SAUNAS]} Backend Engineer at Borealis: You know SQL."
+    desk.earlier = frozenset([ids[SAUNAS]])
+    outcome, model = await follow(
+        desk, says("It's remote."), goal="Why?", earlier=Earlier(GOAL, answer)
+    )
+
+    assert [item["role"] for item in model.first_call.input] == ["user", "assistant", "user"]
+    assert outcome.answer is not None and outcome.answer.text == "It's remote."
+
+
+# Real models, with stand-ins for the providers
+
+
+type Providers = Callable[..., World]
+
+
+@pytest.fixture
+def providers(monkeypatch: pytest.MonkeyPatch) -> Providers:
+    def set_up(**replies: Any) -> World:
+        world = World(**replies)
+        client = httpx2.AsyncClient(transport=httpx2.MockTransport(world))
+        monkeypatch.setattr(run, "RoutedModel", partial(RoutedModel, http_client=client))
+        # The small model says yes to every goal.
+        monkeypatch.setattr(run, "ask", _no_model)
+        return world
+
+    return set_up
+
+
+async def _no_model(*_: Any, **__: Any) -> Any:
+    raise NoModelAvailable(configured=False)
+
+
+async def test_every_step_knows_what_it_cost(
+    desk: Desk, settings: Settings, providers: Providers
+) -> None:
+    sent = json.dumps({"why": "Look", **SEARCH})
+    providers(gpt=[
+        chat(tool="search_jobs", sent=sent, tokens=(1_000, 0, 50)),
+        chat("None of them fit.", tokens=(1_500, 1_000, 20)),
+    ])  # fmt: skip
+    outcome = await pursue(desk, settings, GOAL)
+
+    assert outcome.answer is not None and outcome.answer.text == "None of them fit."
+    [step] = desk.steps.all
+    assert step.asked is not None
+    assert (step.asked.input_tokens, step.asked.model) == (1_000, "gpt-oss-120b on Groq")
+    assert (len(desk.steps.answers), desk.steps.tokens) == (2, 2_570)
+
+
+async def test_someone_stops_it(desk: Desk, settings: Settings, providers: Providers) -> None:
+    world = providers(gpt=[chat(tool="search_jobs", sent=json.dumps({"why": "Look"} | SEARCH))])
+
+    async def stop_asked() -> bool:
+        return bool(desk.steps.all)
+
+    outcome = await pursue(desk, settings, GOAL, stop_asked=stop_asked)
+
+    assert (outcome.status, outcome.answer) == ("stopped", None)
+    assert len(world.asked) == 1
+
+
+async def test_waiting_for_a_free_model_is_a_step(
+    desk: Desk, settings: Settings, providers: Providers
+) -> None:
+    busy = refused(429, "Slow down", retry_after="3")
+    providers(gpt=[busy, chat("None fit.")], qwen=[busy], cloudflare=[refused(500, "Down")])
+    pauses: list[float] = []
+
+    async def pause(seconds: float) -> None:
+        pauses.append(seconds)
+
+    outcome = await pursue(desk, settings, GOAL, pause=pause)
+
+    # The clock didn't move, so it waited as long as it may and gave up.
+    assert outcome.cut_short in (None, "models_busy", "time")
+    step = desk.steps.all[0]
+    assert (step.kind, step.title) == ("wait", "Waited for a free model")
+    assert sum(pauses) > 3 and max(pauses) <= 2
+
+
+async def test_when_every_model_is_busy_the_rules_answer(
+    desk: Desk, settings: Settings, ids: dict[Opening, int], providers: Providers
+) -> None:
+    busy = refused(429, "Slow down", retry_after="900")
+    providers(
+        gpt=[chat(tool="search_jobs", sent=json.dumps({"why": "Look"} | SEARCH)), busy],
+        qwen=[busy], cloudflare=[busy],
+    )  # fmt: skip
+    outcome = await pursue(desk, settings, GOAL)
+
+    assert (outcome.status, outcome.cut_short) == ("done", "models_busy")
+    assert outcome.retry_at is not None and outcome.answer is not None
+    assert outcome.answer.text == (
+        "The free models are all busy, so the agent had to stop early. "
+        "These are the best jobs it had found by then."
+    )
+    assert outcome.answer.jobs[0].job_id == ids[SAUNAS]
+    assert "You meet 2 of its 3 skill requirements" in outcome.answer.jobs[0].text
+
+
+async def test_without_models_or_time(
+    desk: Desk, settings: Settings, providers: Providers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    missing = await pursue(desk, NO_KEYS, GOAL)
+    assert missing.cut_short == "models_missing" and missing.answer is not None
+    assert missing.answer.text.startswith("No language model is set up here")
+
+    providers(gpt=[chat()])
+    monkeypatch.setattr(run, "RUN_SECONDS", 0.0)
+    late = await pursue(desk, settings, GOAL)
+    assert late.cut_short == "time" and late.answer is not None
+    assert late.answer.text == "The agent ran out of time before it was done."
+
+
+async def test_a_model_that_never_gets_to_an_answer(
+    desk: Desk, settings: Settings, providers: Providers
+) -> None:
+    looks = [
+        chat(tool="search_jobs", sent=json.dumps({"why": "Look", "work": work}))
+        for work in ("backend", "data", "cloud", "python", "java", "sales", "go", "design")
+    ]
+    world = providers(gpt=[*looks, chat("None of them fit.")])
+    outcome = await pursue(desk, settings, GOAL)
+
+    assert (outcome.status, outcome.cut_short) == ("done", None)
+    assert len(world.asked) == run.MAX_TURNS
+    # The last question comes without tools.
+    assert world.asked[-1]["messages"][-1]["content"] == ANSWER_NOW
+    assert world.asked[-1]["tool_choice"] == "none"
+    assert "tool_choice" not in world.asked[-2]

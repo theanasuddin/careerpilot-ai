@@ -93,4 +93,4 @@ def redact(lines: list[str]) -> list[str]:
     joined = _BIRTH_DATE.sub(
         lambda match: "[birth date]" + "\n" * match.group().count("\n"), "\n".join(result)
     )
-    return joined.split("\n")
+    return joined.split("\n") if lines else []

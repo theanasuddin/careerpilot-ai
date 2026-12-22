@@ -1,0 +1,170 @@
+"""Holding the agent's answer to what its tools and the profile say."""
+
+import uuid
+
+import pytest
+from fastapi import FastAPI
+
+from careerpilot.agent.answer import NOTHING_LEFT, best_so_far, check_answer
+from careerpilot.agent.desk import Desk
+from careerpilot.agent.plain import has_link, tidy_line, without_marks
+from tests.agent_helpers import (
+    BERLIN,
+    FERRIES,
+    PIPELINES,
+    SAUNAS,
+    Opening,
+    call,
+    desk_of,
+    set_up,
+)
+
+GOAL = "Find backend jobs in Tampere"
+
+
+@pytest.fixture
+def user_id() -> uuid.UUID:
+    return uuid.uuid4()
+
+
+@pytest.fixture
+async def ids(db: None, app: FastAPI, user_id: uuid.UUID) -> dict[Opening, int]:
+    return await set_up(app, user_id)
+
+
+@pytest.fixture
+async def desk(app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]) -> Desk:
+    """After a search in Tampere, and a look at the ads it brought up."""
+    desk = await desk_of(app, user_id)
+    await call(desk, "search_jobs", work="backend", places=["Tampere"], without_finnish=True)
+    await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[FERRIES]])
+    return desk
+
+
+@pytest.mark.db
+async def test_an_answer_as_models_write_it(desk: Desk, ids: dict[Opening, int]) -> None:
+    saunas, ferries = ids[SAUNAS], ids[FERRIES]
+    said = (
+        "**Two** of these fit you \u2014 one is remote.\n\n"
+        f"- **#{saunas}**: Backend Engineer at Borealis: They keep a booking service running. "
+        "You built pipelines in Python and Spark. Kubernetes isn\u2019t on your profile.\n"
+        f"* #{ferries} \u2013 They want Python, SQL and Docker. You wrote dbt models.\n"
+        "#999999: They want magic.\n\n"
+        "The rest need Finnish."
+    )
+
+    answer = await check_answer(desk, said, GOAL)
+
+    assert answer.text == "Two of these fit you, one is remote.\n\nThe rest need Finnish."
+    assert [(note.job_id, note.text, note.by_model) for note in answer.jobs] == [
+        (saunas, "They keep a booking service running. You built pipelines in Python and Spark. "
+         "Kubernetes isn't on your profile.", True),
+        (ferries, "They want Python, SQL and Docker. You wrote dbt models.", True),
+    ]  # fmt: skip
+    # A job that never came up can't be recommended.
+    assert answer.dropped == ("#999999: They want magic.",)
+    assert answer.said == said
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("sentence", "kept"),
+    [
+        ("You built pipelines in Python and Spark.", "You built pipelines in Python and Spark."),
+        # Without the praise it's a fact.
+        ("You have strong Python and SQL skills.", "You have Python and SQL skills."),
+        ("They want strong Python skills.", "They want strong Python skills."),
+        ("They ask for Kubernetes, which you haven't used.",
+         "They ask for Kubernetes, which you haven't used."),
+        # The ad's skill, given to the person.
+        ("You have used Kubernetes.", None),
+        # Neither side says so.
+        ("They want Rust.", None),
+        ("You have 12 years of experience.", None),
+        ("You know Python, but you lack Docker.", None),
+        ("You can apply at https://example.com/jobs.", None),
+        # Says nothing about either side.
+        ("A great match!", None),
+    ],
+)  # fmt: skip
+async def test_what_may_be_said_about_a_job(
+    desk: Desk, ids: dict[Opening, int], sentence: str, kept: str | None
+) -> None:
+    answer = await check_answer(desk, f"One fits.\n#{ids[SAUNAS]}: {sentence}", GOAL)
+
+    [note] = answer.jobs
+    if kept is None:
+        assert not note.by_model
+        # Our own rules say how well it fits instead.
+        assert note.text.startswith("You meet 2 of its 3 skill requirements")
+    else:
+        assert (note.text, note.by_model) == (kept, True)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("sentence", "kept"),
+    [
+        ("I found 3 jobs, and 2 of them are in Tampere.", True),
+        ("You know Python and Docker.", True),
+        # Advice may name a skill they don't have, when an ad asks for it.
+        ("You could learn Kubernetes next.", True),
+        ("You know Kubernetes.", False),
+        ("Kubernetes isn't on your profile.", True),
+        ("Docker isn't on your profile.", False),
+        ("I found 17 jobs in Tampere.", False),
+        ("Learn Terraform next.", False),
+        ("Write to jobs@example.com today.", False),
+        ("The first one, #{saunas}, is remote.", "The first one, Backend Engineer at Borealis, "
+         "is remote."),
+        ("The best is #{berlin}.", False),
+    ],
+)  # fmt: skip
+async def test_what_may_be_said_around_the_jobs(
+    desk: Desk, ids: dict[Opening, int], sentence: str, kept: bool | str
+) -> None:
+    sentence = sentence.format(saunas=ids[SAUNAS], berlin=ids[BERLIN])
+    answer = await check_answer(desk, sentence, GOAL)
+
+    if kept is False:
+        assert (answer.text, answer.dropped) == (NOTHING_LEFT, (sentence,))
+    else:
+        assert answer.text == (sentence if kept is True else kept)
+
+
+@pytest.mark.db
+async def test_an_early_end_shows_the_best_there_is(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    desk = await desk_of(app, user_id)
+    assert (await best_so_far(desk, "Too busy.")).text == "Too busy."
+
+    await call(desk, "search_jobs", places=["anywhere"])
+    answer = await best_so_far(desk, "Too busy.", most=2)
+
+    assert answer.text == "Too busy. These are the best jobs it had found by then."
+    assert [note.job_id for note in answer.jobs] == [ids[PIPELINES], ids[BERLIN]]
+    assert not any(note.by_model for note in answer.jobs)
+
+
+# Plain words
+
+
+@pytest.mark.parametrize(
+    ("written", "plain"),
+    [
+        ("**Two** `new` jobs", "Two new jobs"),
+        ("Remote \u2014 from Finland", "Remote, from Finland"),
+        ("3\u20135 years", "3-5 years"),
+        ("Ask them \u2013 it\u2019s open", "Ask them, it's open"),
+        ("back\u2011end\u00a0work", "back-end work"),
+    ],
+)
+def test_marks_and_dashes_go(written: str, plain: str) -> None:
+    assert without_marks(written) == plain
+
+
+def test_links_and_long_lines() -> None:
+    assert has_link("See www.example.com") and has_link("a@b.fi") and has_link("[here](/jobs)")
+    assert not has_link("Node.js and CI/CD at 10 a.m.")
+    assert tidy_line("Looking for\n  backend work in Tampere", 22) == "Looking for backend\u2026"

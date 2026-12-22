@@ -189,6 +189,7 @@ class RoutedModel(SdkModel):
                 system_instructions, input, self._options(model, room, last), tools, None, [],
                 tracing,
             )  # fmt: skip
+            _with_own_ids(response, input)
             names = set() if last else {tool.name for tool in tools}
             if response.usage.output_tokens >= room:
                 failure = ModelError("bad_answer", "The answer was cut off")
@@ -277,6 +278,16 @@ def _with_text(input: Any) -> Any:
             )
         messages.append(item)
     return messages
+
+
+def _with_own_ids(response: ModelResponse, input: Any) -> None:
+    """Some models call every call "call_0". The SDK goes by these IDs, so each needs its own."""
+    used = {item.get("call_id") for item in input} if isinstance(input, list) else set()
+    for item in response.output:
+        if isinstance(item, ResponseFunctionToolCall):
+            if item.call_id in used:
+                item.call_id = f"call_{uuid.uuid4().hex[:16]}"
+            used.add(item.call_id)
 
 
 def _size(system: str | None, input: Any, tools: Sequence[Any]) -> int:

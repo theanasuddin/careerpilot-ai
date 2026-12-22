@@ -234,6 +234,7 @@ def test_contact_details_are_taken_out(line: str, expected: str) -> None:
 def test_taking_out_details_keeps_the_line_numbers() -> None:
     lines = ["Date of birth", "14 March 1991", "Helsinki"]
     assert redact(lines) == ["[birth date]", "", "Helsinki"]
+    assert redact([]) == []
 
 
 def test_a_home_page_counts_only_in_the_header() -> None:
