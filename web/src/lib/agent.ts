@@ -74,13 +74,22 @@ export function writtenBy({ kind, status, jobs: [job] }: Pick<RunStep, "kind" | 
   const found = WRITTEN[kind];
   if (!found || status !== "done" || !job?.application_id) return null;
   const { path, ...words } = found;
-  return { ...words, job: `${job.title}, ${job.company}`, href: `/applications/${job.application_id}${path}` };
+  return { ...words, job: `${job.title} at ${job.company}`, href: `/applications/${job.application_id}${path}` };
 }
 
 /** Everything a run wrote. A letter that it wrote twice is there once. */
 export function writtenIn(steps: Pick<RunStep, "kind" | "status" | "jobs">[]): Written[] {
   const found = steps.map(writtenBy).filter((written) => written !== null);
   return [...new Map(found.map((written) => [written.href, written])).values()];
+}
+
+/** What someone might say next, for the box under an answer. */
+export function nextHint(steps: Pick<RunStep, "kind" | "status">[]): string {
+  const did = (kind: RunStep["kind"]) => steps.some((step) => step.kind === kind && step.status === "done");
+  if (did("draft_cover_letter")) return "Write it again, but shorter";
+  if (did("suggest_cv_changes")) return "Do the same for the next one";
+  if (did("list_applications")) return "Which one should I ask about first?";
+  return "Why is the first one better than the second?";
 }
 
 /** An answer's paragraphs, and its lists as lists of points. */

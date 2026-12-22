@@ -52,9 +52,8 @@ function JobLinks({ step: { kind, jobs } }: { step: RunStep }) {
 }
 
 function StepJobs({ step }: { step: RunStep }) {
-  if (!step.jobs.length) return null;
-  // What the person has to say yes or no to shows them already.
-  if (step.status === "waiting") return null;
+  // Until it's over, the title says which job it's about, or the list to say yes or no to.
+  if (!step.jobs.length || !["done", "declined", "failed"].includes(step.status)) return null;
   const written = writtenBy(step);
   if (written) {
     return (

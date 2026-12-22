@@ -10,6 +10,7 @@ import {
   isOver,
   isThinking,
   justDone,
+  nextHint,
   nextDay,
   refOf,
   withRun,
@@ -120,12 +121,24 @@ describe("what a run is up to", () => {
   });
 });
 
+describe("nextHint", () => {
+  it("goes on from what the run did", () => {
+    expect(nextHint([step()])).toBe("Why is the first one better than the second?");
+    const looked = step({ kind: "list_applications" });
+    expect(nextHint([looked])).toBe("Which one should I ask about first?");
+    expect(nextHint([looked, step({ kind: "draft_cover_letter" })])).toBe("Write it again, but shorter");
+    expect(nextHint([looked, step({ kind: "draft_cover_letter", status: "failed" })])).toBe(
+      "Which one should I ask about first?",
+    );
+  });
+});
+
 describe("what a run wrote", () => {
   const job = { id: 7, title: "Data Engineer", company: "Acme", application_id: "a7" };
   const letter = step({ kind: "draft_cover_letter", jobs: [job] });
 
   it("is on the application's page", () => {
-    expect(writtenBy(letter)).toMatchObject({ name: "Cover letter", job: "Data Engineer, Acme", href: "/applications/a7#letter" });
+    expect(writtenBy(letter)).toMatchObject({ name: "Cover letter", job: "Data Engineer at Acme", href: "/applications/a7#letter" });
     expect(writtenBy({ ...letter, kind: "suggest_cv_changes" })).toMatchObject({ name: "CV", href: "/applications/a7/cv" });
   });
 

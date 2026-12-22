@@ -152,8 +152,11 @@ async def propose_updates(desk: Desk, updates: Iterable[Update]) -> Proposal | s
 def _completed(desk: Desk, application: Application | None, update: Update) -> Update:
     """With what goes without saying, and in plain words."""
     new: dict[str, Any] = {}
-    if update.applied_on and not update.stage and (not application or application.stage == "saved"):
+    saved = application is None or application.stage == "saved"
+    if saved and update.applied_on and not update.stage:
         new["stage"] = "applied"
+    if saved and update.stage == "applied" and not update.applied_on:
+        new["applied_on"] = desk.today
     if step := update.next_step or (update.next_on and application and application.next_step):
         new["next_step"] = tidy_line(step, MAX_STEP).rstrip(".")
     if update.note:
@@ -184,7 +187,7 @@ def _problem_with(desk: Desk, application: Application | None, update: Update) -
 
 
 def _in_words(application: Application | None, update: Update, today: date) -> str:
-    """ "From Applied to Interview. Next: Call Laura, on Tue 5 January 2027." """
+    """ "From Saved to Applied on 3 December. Next: Call Laura, on Tue 5 January 2027." """
     said: list[str] = []
     if application is None:
         said.append(f"New on your board, as {STAGES[update.stage or 'saved']}")
@@ -195,7 +198,11 @@ def _in_words(application: Application | None, update: Update, today: date) -> s
     if said and update.outcome:
         said[0] += f", {ENDED[update.outcome]}"
     if update.applied_on and update.applied_on != (application and application.applied_on):
-        said.append(f"Applied on {day_label(update.applied_on, today)}")
+        day = f"on {day_label(update.applied_on, today)}"
+        if said and update.stage == "applied":
+            said[0] += f" {day}"
+        else:
+            said.append(f"Applied {day}")
     planned = application and (application.next_step, application.next_on)
     if update.next_step and (update.next_step, update.next_on) != planned:
         said.append(f"Next: {update.next_step}{when_label(update.next_on, today)}")

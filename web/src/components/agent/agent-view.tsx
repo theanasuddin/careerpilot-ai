@@ -70,7 +70,7 @@ export function AgentView() {
     <>
       <PageHeader
         title="Agent"
-        description="Give it a goal and watch every step it takes. It asks before it changes anything of yours, and it can't send anything to anyone."
+        description="Give it a goal and watch every step. It asks before it changes anything of yours, and it never sends anything."
       />
       <div className="space-y-10">
         <div className="space-y-8">

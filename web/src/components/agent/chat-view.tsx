@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isOver } from "@/lib/agent";
+import { isOver, nextHint } from "@/lib/agent";
 import { useAskAgent, useChat } from "@/lib/api/agent";
 
 import { DeleteChat } from "./delete-chat";
@@ -73,7 +73,7 @@ export function ChatView({ id }: { id: string }) {
           {latest && isOver(latest.status) ? (
             <GoalBox
               label="Ask about this, or give it the next goal"
-              placeholder="Why is the first one better than the second?"
+              placeholder={nextHint(latest.steps)}
               button="Send"
               pending={ask.isPending}
               error={ask.error}

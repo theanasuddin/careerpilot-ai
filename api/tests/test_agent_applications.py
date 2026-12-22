@@ -259,7 +259,11 @@ async def test_only_the_ones_they_ticked(app: FastAPI, there: Board, user_id: uu
     outcome, _ = await follow(
         desk, calls("update_application", updates=updates), goal="I applied to both today"
     )
-    assert desk.steps.all[-1].title == "Update 2 applications"
+    step = desk.steps.all[-1]
+    assert step.title == "Update 2 applications" and step.proposal is not None
+    # They applied today, unless they say something else.
+    today = f"From Saved to Applied on {on(desk.today, desk.today)}."
+    assert [job["note"] for job in step.proposal["jobs"]] == [today, today]
     later, _, model = await resume(
         app, user_id, desk, outcome.paused, Reply("call_1", yes=True, jobs=ids[:1]), says("Done.")
     )
@@ -276,7 +280,7 @@ async def test_a_job_they_applied_to_without_us(app: FastAPI, there: Board) -> N
     proposal = await propose(desk, "update_application", sent)
     assert isinstance(proposal, Proposal)
     [job] = proposal.data["jobs"]
-    assert job["note"] == (f"New on your board, as Applied. Applied on {on(before, desk.today)}.")
+    assert job["note"] == f"New on your board, as Applied on {on(before, desk.today)}."
     assert job["update"]["stage"] == "applied"
 
 

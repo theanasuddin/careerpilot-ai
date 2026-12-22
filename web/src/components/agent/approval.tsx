@@ -17,30 +17,39 @@ import { placeLabel } from "@/lib/jobs";
 function ProposedJob({
   proposed: { job, note },
   update,
+  only,
   ticked,
   onChange,
 }: {
   proposed: NotedJob;
   update: boolean;
+  /** Then the two buttons are all it takes. */
+  only: boolean;
   ticked: boolean;
   onChange: (ticked: boolean) => void;
 }) {
   const id = useId();
   const application = update ? job.application : null;
   return (
-    <li className="relative flex items-start gap-3 px-4 py-4 transition-colors hover:bg-surface md:px-5">
-      <input
-        id={id}
-        type="checkbox"
-        checked={ticked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="relative z-10 mt-1 size-4 shrink-0 accent-accent-fill"
-      />
+    <li className={cn("relative flex items-start gap-3 px-4 py-4 md:px-5", !only && "transition-colors hover:bg-surface")}>
+      {only ? null : (
+        <input
+          id={id}
+          type="checkbox"
+          checked={ticked}
+          onChange={(event) => onChange(event.target.checked)}
+          className="relative z-10 mt-1 size-4 shrink-0 accent-accent-fill"
+        />
+      )}
       <div className={cn("min-w-0 flex-1 space-y-1 transition-opacity", !ticked && "opacity-60")}>
-        {/* The label covers the whole row, except for the link. */}
-        <label htmlFor={id} className="cursor-pointer font-semibold leading-snug text-fg after:absolute after:inset-0">
-          {job.title}
-        </label>
+        {only ? (
+          <p className="font-semibold leading-snug text-fg">{job.title}</p>
+        ) : (
+          // The label covers the whole row, except for the link.
+          <label htmlFor={id} className="cursor-pointer font-semibold leading-snug text-fg after:absolute after:inset-0">
+            {job.title}
+          </label>
+        )}
         <p className="text-sm text-fg-muted">
           <span className="text-fg">{job.company.name}</span>
           <span aria-hidden="true"> · </span>
@@ -109,6 +118,7 @@ export function Approval({
               key={proposed.job.id}
               proposed={proposed}
               update={update}
+              only={jobs.length === 1}
               ticked={!left.includes(proposed.job.id)}
               onChange={(ticked) =>
                 setLeft(ticked ? left.filter((job) => job !== proposed.job.id) : [...left, proposed.job.id])

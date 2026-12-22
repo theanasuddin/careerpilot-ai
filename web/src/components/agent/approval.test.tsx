@@ -73,6 +73,7 @@ describe("Approval", () => {
   it("says what would change in one application", () => {
     render(<Approval run={run} step={update} proposal={{ jobs: [noted(7, "Data Engineer", "a7")], changes: [] }} />);
     expect(screen.getByRole("list", { name: "Applications to change" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByRole("link", { name: "Look at the application: Data Engineer" }).getAttribute("href")).toBe(
       "/applications/a7",
     );

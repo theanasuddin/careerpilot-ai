@@ -44,14 +44,14 @@ const link = (name: string | RegExp) => screen.queryByRole("link", { name })?.ge
 describe("RunView", () => {
   it("leads to the letter that it wrote", () => {
     show({ answer: { text: "I drafted a letter.", jobs: [] } });
-    expect(link(/^Cover letter for Data Engineer, Acme/)).toBe("/applications/a7#letter");
+    expect(link(/^Cover letter for Data Engineer at Acme/)).toBe("/applications/a7#letter");
     // The steps are folded in, and the link stays.
     expect(link("Read the letter")).toBeUndefined();
   });
 
   it("does so when the run ended before the answer", () => {
     show({ status: "stopped", answer: null });
-    expect(link(/^Cover letter for Data Engineer, Acme/)).toBe("/applications/a7#letter");
+    expect(link(/^Cover letter for Data Engineer at Acme/)).toBe("/applications/a7#letter");
   });
 
   it("waits with that until the run is over", () => {

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/client";
 import { useMe } from "@/lib/api/queries";
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
@@ -155,6 +156,8 @@ function Letters({
 export function LetterCard({ application }: { application: ApplicationDetail }) {
   const titleId = useId();
   const { data: texts, error, refetch } = useTexts(application.id);
+  // Before the letter is there, the page is too short to bring it to the top.
+  useScrollToHash(texts !== undefined);
   return (
     <Card id="letter" aria-labelledby={titleId} className="scroll-mt-24">
       {texts ? (
