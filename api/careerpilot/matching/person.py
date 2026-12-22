@@ -90,8 +90,8 @@ def describe_person(
         level_given=given is not None,
         languages={language.code: language.level for language in parts.languages},
         degree=highest_degree(parts.items, today),
-        places=_places(preferences.locations),
-        home=_places([", ".join(filter(None, [profile.city, profile.country]))]),
+        places=places_of(preferences.locations),
+        home=places_of([", ".join(filter(None, [profile.city, profile.country]))]),
         work_modes=frozenset(preferences.work_modes),
         employment_types=frozenset(preferences.employment_types),
         weights=DEFAULT_WEIGHTS | (preferences.weights or {}),
@@ -201,7 +201,8 @@ def _nearly_done(item: ProfileItem, today: date) -> bool:
     return True
 
 
-def _places(texts: Iterable[str]) -> Places:
+def places_of(texts: Iterable[str]) -> Places:
+    """What a list of cities and countries stands for."""
     cities: set[str] = set()
     countries: set[str] = set()
     through_cities: set[str] = set()

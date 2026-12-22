@@ -463,7 +463,7 @@ _PLACE_VALUES: dict[PlaceReason, float] = {
 
 
 def _place(person: Person, ad: Ad) -> PlaceFit:
-    reason = _place_reason(person, ad)
+    reason = place_reason(person, ad)
     mode_fits = not (person.work_modes and ad.work_mode) or ad.work_mode in person.work_modes
     type_fits = (
         not (person.employment_types and ad.employment_type)
@@ -473,7 +473,7 @@ def _place(person: Person, ad: Ad) -> PlaceFit:
     return PlaceFit(value, reason, mode_fits, type_fits)
 
 
-def _place_reason(person: Person, ad: Ad) -> PlaceReason:
+def place_reason(person: Person, ad: Ad) -> PlaceReason:
     wanted, home = person.places, person.home
     cities, countries = set(ad.cities), set(ad.countries)
     if wanted.cities & cities:

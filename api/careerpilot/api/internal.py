@@ -7,7 +7,7 @@ import hmac
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Body, Depends, Header, Request
 from sqlalchemy import select
 
 from careerpilot.core.db import SessionDep
@@ -47,3 +47,17 @@ async def tick(request: Request) -> dict[str, Any]:
 async def check(request: Request) -> list[dict[str, Any]]:
     """Ask every model about a made-up person, and say how each did."""
     return [asdict(result) for result in await check_models(request.app.state.settings)]
+
+
+@router.post("/check-agent")
+async def check_the_agent(
+    request: Request,
+    goal: Annotated[str | None, Body()] = None,
+    model: Annotated[str | None, Body()] = None,
+) -> dict[str, Any]:
+    """Give the agent a goal for a made-up person, and tell every step of the way."""
+    # The agent's library takes a second or two to load, and nothing else here needs it.
+    from careerpilot.agent.check import SAMPLE_GOAL, check_agent
+
+    state = request.app.state
+    return asdict(await check_agent(state.sessionmaker, state.settings, goal or SAMPLE_GOAL, model))

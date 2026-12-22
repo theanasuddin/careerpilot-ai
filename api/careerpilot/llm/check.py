@@ -154,10 +154,9 @@ class ModelCheck:
 async def check_models(settings: Settings) -> list[ModelCheck]:
     """Ask every model on our lists at once. Each has its own limits, so they don't clash."""
     uses: dict[Model, list[str]] = {}
-    for purpose, models in ROUTES.items():
-        if purpose != "explain_match":
-            for model in models:
-                uses.setdefault(model, []).append(purpose)
+    for purpose in ("read_cv", "english_ad"):
+        for model in ROUTES[purpose]:
+            uses.setdefault(model, []).append(purpose)
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         checks = [_check(client, settings, model, used_for) for model, used_for in uses.items()]
         checks += [_check_words(client, settings, model) for model in ROUTES["explain_match"]]

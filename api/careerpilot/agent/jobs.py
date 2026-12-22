@@ -1,0 +1,449 @@
+"""What the agent can look up about jobs, in as few words as a model needs.
+
+Every step of a run sends all earlier steps to the model again, so a table with short
+columns saves a lot. The person sees the same jobs as cards.
+"""
+
+import re
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import ColumnElement, and_, cast, false, func, not_, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.types import Text
+
+from careerpilot.db.models import Job, JobRequirements, Match, Preferences
+from careerpilot.jobs.search import (
+    NOT_TURNED_DOWN,
+    JobRow,
+    Viewer,
+    at_companies,
+    of_kinds,
+    search_query,
+    select_jobs,
+    visible_to,
+    with_details,
+)
+from careerpilot.matching.evidence import Answer, Evidence
+from careerpilot.matching.explain import duties_of
+from careerpilot.matching.person import Person, places_of
+from careerpilot.matching.score import POSSIBLE, STRONG, Ad, Fit, place_reason
+from careerpilot.matching.service import AD_COLUMNS, ad_from
+from careerpilot.matching.words import Strength, limit_label, points_of, strength
+from careerpilot.profile.store import ProfileParts
+from careerpilot.reading.roles import KINDS, ROLES, roles_in
+from careerpilot.reading.skills import catalog, find_skills, with_implied
+from careerpilot.sources.locations import country_name
+
+ROWS = 12
+# Someone with dozens of open jobs would otherwise fill the table alone.
+ROWS_PER_EMPLOYER = 3
+# How much better a job has to fit to come before one whose title is what was asked for.
+_TITLE_COUNTS_FOR = 12
+_AT_LEAST: dict[Strength, int] = {"strong": STRONG, "possible": POSSIBLE, "weak": 0}
+_ANYWHERE = {"anywhere", "any", "everywhere", "worldwide", "global"}
+_FILLER = re.compile(
+    r"\b(?:jobs?|roles?|positions?|openings?|work|vacanc(?:y|ies)|new|open|in|the|a|an)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """A search, in the words of whoever asks."""
+
+    work: str | None = None
+    skills: Sequence[str] = ()
+    about: str | None = None
+    # Empty for the person's own places.
+    places: Sequence[str] = ()
+    employers: Sequence[str] = ()
+    without_finnish: bool = False
+    remote_only: bool = False
+    within_days: int | None = None
+    at_least: Strength = "weak"
+    newest_first: bool = False
+    skip: int = 0
+
+
+@dataclass(frozen=True)
+class Found:
+    """The jobs of one page, and how many there are in all."""
+
+    rows: list[JobRow]
+    counts: Mapping[Strength, int]
+    total: int
+    # Employers with more jobs than a page shows, and how many more.
+    more_at: Mapping[str, int]
+    # What we couldn't make sense of in the search.
+    notes: Sequence[str] = ()
+
+
+async def find_jobs(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Found:
+    notes: list[str] = []
+    named = false()
+    conditions: list[ColumnElement[bool]] = [
+        Job.closed_at.is_(None),
+        visible_to(viewer.user_id),
+        NOT_TURNED_DOWN,
+    ]
+    if wanted.work and (work := _FILLER.sub(" ", wanted.work).strip()):
+        named, anywhere = _work(work)
+        conditions.append(or_(named, anywhere))
+    for skill in wanted.skills:
+        conditions.append(_asks_for(skill))
+    if wanted.about:
+        conditions.append(_mentions(wanted.about))
+    if wanted.employers:
+        conditions.append(at_companies(wanted.employers))
+    else:
+        skipped = await session.scalar(
+            select(Preferences.excluded_companies).where(Preferences.user_id == viewer.user_id)
+        )
+        if skipped:
+            conditions.append(or_(Job.added_by.is_not(None), not_(at_companies(skipped))))
+    if wanted.without_finnish:
+        conditions.append(
+            func.coalesce(JobRequirements.finnish, "not_mentioned").not_in(("required", "likely"))
+        )
+    if wanted.remote_only:
+        conditions.append(Job.work_mode == "remote")
+    if wanted.within_days:
+        since = datetime.now(UTC) - timedelta(days=wanted.within_days)
+        conditions.append(Job.listed_at >= since)
+    if viewer.matcher and wanted.at_least != "weak":
+        conditions.append(Match.score >= _AT_LEAST[wanted.at_least])
+
+    rows = (
+        await session.execute(
+            with_details(
+                select(
+                    *AD_COLUMNS,
+                    Job.company_name,
+                    Job.listed_at,
+                    Match.score,
+                    or_(Match.in_my_places, Job.added_by.is_not(None)).label("in_my_places"),
+                    named.label("named"),
+                ),
+                viewer.user_id,
+            ).where(*conditions)
+        )
+    ).all()
+    fits_place = _place_filter(viewer, wanted.places, notes)
+    rows = [row for row in rows if fits_place(row)]
+    if wanted.newest_first:
+        rows.sort(key=lambda row: (row.listed_at, row.id), reverse=True)
+    else:
+        rows.sort(
+            key=lambda row: (
+                (row.score or 0) + (_TITLE_COUNTS_FOR if row.named else 0),
+                row.listed_at,
+                row.id,
+            ),
+            reverse=True,
+        )
+    page, more_at = _page(rows, wanted)
+    full = {
+        row[0].id: JobRow(*row)
+        for row in await session.execute(
+            select_jobs(viewer.user_id).where(Job.id.in_([row.id for row in page]))
+        )
+    }
+    counts = Counter(strength(row.score) for row in rows if row.score is not None)
+    return Found(
+        rows=[full[row.id] for row in page if row.id in full],
+        counts={name: counts.get(name, 0) for name in _AT_LEAST},
+        total=len(rows),
+        more_at=more_at,
+        notes=notes,
+    )
+
+
+def _page(rows: list[Any], wanted: Wanted) -> tuple[list[Any], dict[str, int]]:
+    """The rows to show, with only a few of each employer."""
+    if wanted.employers:
+        return rows[wanted.skip : wanted.skip + ROWS], {}
+    shown: Counter[str] = Counter()
+    kept: list[Any] = []
+    left_out: Counter[str] = Counter()
+    for row in rows:
+        if shown[row.company_name] < ROWS_PER_EMPLOYER:
+            shown[row.company_name] += 1
+            kept.append(row)
+        else:
+            left_out[row.company_name] += 1
+    page = kept[wanted.skip : wanted.skip + ROWS]
+    on_page = {row.company_name for row in page}
+    return page, {name: count for name, count in left_out.most_common(3) if name in on_page}
+
+
+def _work(text: str) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    """Jobs whose title is this kind of work, and those whose ad asks for it."""
+    roles = _roles(text)
+    slugs = {match.skill.slug for match in find_skills(text)}
+    title = func.to_tsvector("english", Job.title).op("@@")(search_query(text))
+    named = or_(of_kinds(roles), title) if roles else title
+    if slugs:
+        # "Python developer" is backend work with Python in the ad.
+        asked = and_(*(_has_skill(slug) for slug in slugs))
+        return (and_(named, asked) if roles else named), asked
+    if roles == ("backend",):
+        return named, _has_skill("back-end-development")
+    if roles:
+        return named, false()
+    return named, Job.search_vector.op("@@")(search_query(text))
+
+
+def _roles(text: str) -> tuple[str, ...]:
+    """ "Backend", "AI" and "data" name a kind of work without being a job title."""
+    key = text.strip().lower()
+    for kind, (label, roles) in KINDS.items():
+        if key in (kind, label.lower()):
+            return roles
+    if found := roles_in(text) or roles_in(f"{text} engineer"):
+        return found if found != ("software",) or "software" in key else ()
+    return tuple(role for role, label in ROLES.items() if key == label.lower())
+
+
+def _asks_for(skill: str) -> ColumnElement[bool]:
+    slugs = [match.skill.slug for match in find_skills(skill)]
+    return and_(*(_has_skill(slug) for slug in slugs)) if slugs else _mentions(skill)
+
+
+def _has_skill(slug: str) -> ColumnElement[bool]:
+    wanted = cast([slug], ARRAY(Text))
+    return or_(
+        JobRequirements.must_skills.op("@>")(wanted),
+        JobRequirements.nice_skills.op("@>")(wanted),
+        JobRequirements.mentioned_skills.op("@>")(wanted),
+    )
+
+
+def _mentions(text: str) -> ColumnElement[bool]:
+    query = search_query(text)
+    return or_(func.numnode(query) == 0, Job.search_vector.op("@@")(query))
+
+
+def _place_filter(viewer: Viewer, names: Sequence[str], notes: list[str]) -> Any:
+    named = [name for name in names if name.strip()]
+    if not named:
+        return lambda row: row.in_my_places is not False
+    if any(name.strip().lower() in _ANYWHERE for name in named):
+        return lambda row: True
+    places = places_of(named)
+    if not places:
+        notes.append(f"I don't know the place {', '.join(named)}, so these are from everywhere.")
+        return lambda row: True
+    person = viewer.matcher.person if viewer.matcher else Person()
+    there = replace(person, places=places)
+    return lambda row: place_reason(there, ad_from(row)) not in ("elsewhere", "unknown")
+
+
+# As text for the model
+
+COLUMNS = "id | title | employer | place | listed | fit | must-haves you lack | note"
+
+
+def table(found: Found, viewer: Viewer) -> str:
+    lines = [COLUMNS]
+    for row in found.rows:
+        fit = viewer.fit(row)
+        cells = [
+            str(row.job.id),
+            _short(row.job.title, 70),
+            row.job.company_name,
+            place_label(row.job),
+            age_label(row.job.listed_at),
+            str(fit.total) if fit else "?",
+            ", ".join(lacking(row, viewer)) or "none",
+            note(row, fit) or "",
+        ]
+        lines.append(" | ".join(cell.replace("|", "/") for cell in cells).rstrip(" |"))
+    for name, more in found.more_at.items():
+        lines.append(f"{name} has {more} more.")
+    return "\n".join([*found.notes, *lines])
+
+
+def lacking(row: JobRow, viewer: Viewer, most: int = 3) -> list[str]:
+    known = catalog().skills
+    missing = [
+        known[slug].name
+        for slug in (row.found.must_skills if row.found else [])
+        if slug in known and slug not in viewer.skills
+    ]
+    return missing[:most]
+
+
+def note(row: JobRow, fit: Fit | None) -> str | None:
+    """What stands in the way, or what else to know about a job."""
+    if fit and fit.limits:
+        return limit_label(fit.limits[0], fit)
+    if row.found and row.found.finnish == "plus":
+        return "Finnish is a plus"
+    return None
+
+
+def place_label(job: Job) -> str:
+    where = ", ".join(job.cities[:2]) or ", ".join(country_name(code) for code in job.countries[:2])
+    if not where and job.location_scope in ("europe", "global"):
+        where = "Europe" if job.location_scope == "europe" else "anywhere"
+    mode = {"remote": "remote", "hybrid": "hybrid"}.get(job.work_mode or "")
+    return " ".join(filter(None, [where or "place unknown", mode and f"({mode})"]))
+
+
+def age_label(when: datetime) -> str:
+    days = (datetime.now(UTC) - when).days
+    if days < 1:
+        return "today"
+    for size, name in ((365, "year"), (30, "month"), (7, "week"), (1, "day")):
+        if days >= size * (2 if size == 7 else 1):
+            count = days // size
+            return f"{count} {name}{'s' if count > 1 else ''}"
+    return f"{days} days"
+
+
+def _short(text: str, room: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= room else text[: room - 1].rsplit(" ", 1)[0] + "\u2026"
+
+
+_MARKS = {"yes": "+", "partly": "~", "no": "-", None: "?"}
+# Lines that rules can compare say more than "a team player", so only a few of those get in.
+LINES, VAGUE_LINES, DUTIES = 7, 2, 3
+
+
+async def read_jobs(session: AsyncSession, viewer: Viewer, ids: Iterable[int]) -> list[JobRow]:
+    """These jobs, in the order asked for. Closed ones and other people's are left out."""
+    wanted = list(dict.fromkeys(ids))
+    rows = await session.execute(
+        select_jobs(viewer.user_id).where(Job.id.in_(wanted), Job.closed_at.is_(None))
+    )
+    by_id = {row[0].id: JobRow(*row) for row in rows}
+    return [by_id[job_id] for job_id in wanted if job_id in by_id]
+
+
+def describe(row: JobRow, viewer: Viewer, parts: ProfileParts) -> str:
+    """What an ad asks for, and what the profile has for it."""
+    job, found = row.job, row.found
+    age = age_label(job.listed_at)
+    lines = [
+        f"#{job.id} {job.title} at {job.company_name}. {place_label(job)}. "
+        f"Listed {age if age == 'today' else f'{age} ago'}."
+    ]
+    if found is None:
+        return f"{lines[0]} We haven't read this ad yet."
+    fit = viewer.fit(row)
+    evidence: Evidence | None = None
+    if fit and viewer.matcher:
+        person = viewer.matcher.person
+        points = points_of(person, fit)
+        lines.append(
+            f"Fit {fit.total} ({strength(fit.total)}): "
+            + ", ".join(f"{part} {got}/{most}" for part, (got, most) in points.items())
+        )
+        if fit.limits:
+            lines.append(f"Held down: {limit_label(fit.limits[0], fit)}")
+        evidence = Evidence(person, parts)
+    for name, asked, room in (("Must have", found.must, LINES), ("A plus", found.nice, 3)):
+        answers = [
+            (line, evidence.answer(line) if evidence else Answer(None, ())) for line in asked
+        ]
+        told = [answer for answer in answers if answer[1].met]
+        shown = (told + [answer for answer in answers if not answer[1].met][:VAGUE_LINES])[:room]
+        if shown:
+            lines.append(f"{name}:")
+        for line, answer in shown:
+            lines.append(f"{_MARKS[answer.met]} {_line(line, found)}{_facts(answer)}")
+        if len(asked) > len(shown):
+            lines.append(f"and {len(asked) - len(shown)} more")
+    if duties := duties_of(job, DUTIES):
+        lines.append("The work: " + "; ".join(_short(text, 120).rstrip(".") for text in duties))
+    return "\n".join(lines)
+
+
+def _line(line: Mapping[str, Any], found: JobRequirements) -> str:
+    text: str = line["text"]
+    return _short((found.english or {}).get("lines", {}).get(text, text), 150)
+
+
+def _facts(answer: Answer) -> str:
+    said = [
+        f"{fact.label}: {_short(fact.text, 90)}" + (f" ({fact.where})" if fact.where else "")
+        for fact in answer.facts[:2]
+    ]
+    return f" [you: {'; '.join(said)}]" if said else ""
+
+
+# Skills worth learning
+
+
+@dataclass(frozen=True)
+class Gap:
+    skill: str
+    # Jobs that ask for it as a must, among those looked at.
+    asked_by: int
+    # How many more of them would be strong matches with it.
+    opens: int
+
+
+async def find_gaps(
+    session: AsyncSession, viewer: Viewer, work: str | None, places: Sequence[str], most: int = 8
+) -> tuple[list[Gap], int, int]:
+    """The skills someone lacks that would help most, how many jobs that's based on, and how
+    many of those are strong matches now."""
+    assert viewer.matcher is not None
+    conditions = [
+        Job.closed_at.is_(None),
+        visible_to(viewer.user_id),
+        NOT_TURNED_DOWN,
+    ]
+    if work and (text := _FILLER.sub(" ", work).strip()):
+        named, anywhere = _work(text)
+        conditions.append(or_(named, anywhere))
+    rows = (
+        await session.execute(
+            with_details(
+                select(
+                    *AD_COLUMNS,
+                    JobRequirements.must_skills,
+                    Match.similarity,
+                    or_(Match.in_my_places, Job.added_by.is_not(None)).label("in_my_places"),
+                ),
+                viewer.user_id,
+            ).where(*conditions, JobRequirements.job_id.is_not(None))
+        )
+    ).all()
+    fits_place = _place_filter(viewer, places, [])
+    matcher = viewer.matcher
+    ads: list[tuple[Ad, float | None, frozenset[str], int]] = []
+    for row in rows:
+        if not fits_place(row):
+            continue
+        ad = ad_from(row)
+        fit = matcher.fit(ad, row.similarity)
+        # Learning a skill doesn't help with a job in another line of work.
+        if not any(limit.certain and limit.name != "skills" for limit in fit.limits):
+            missing = frozenset(row.must_skills) - viewer.skills
+            ads.append((ad, row.similarity, missing, fit.total))
+    counts = Counter(slug for *_, missing, _ in ads for slug in missing)
+    known = catalog().skills
+    gaps: list[Gap] = []
+    for slug, asked_by in counts.most_common(most * 2):
+        if slug not in known:
+            continue
+        learned = replace(
+            matcher,
+            person=replace(matcher.person, skills=viewer.skills | with_implied({slug})),
+        )
+        opens = sum(
+            learned.fit(ad, similarity).total >= STRONG
+            for ad, similarity, missing, total in ads
+            if slug in missing and total < STRONG
+        )
+        gaps.append(Gap(known[slug].name, asked_by, opens))
+    gaps.sort(key=lambda gap: (gap.opens, gap.asked_by), reverse=True)
+    return gaps[:most], len(ads), sum(total >= STRONG for *_, total in ads)

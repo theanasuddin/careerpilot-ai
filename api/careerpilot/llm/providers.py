@@ -6,9 +6,10 @@ requests and tokens per minute and per day for each model, Cloudflare gives the 
 """
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import httpx
 
@@ -188,17 +189,22 @@ def _cloudflare(settings: Settings) -> str:
     return f"{settings.cloudflare_url}/accounts/{settings.cloudflare_account_id}"
 
 
-def _key(settings: Settings, provider: Provider) -> str:
+def key_for(settings: Settings, provider: Provider) -> str:
     key = settings.groq_api_key if provider == "groq" else settings.cloudflare_api_token
     assert key is not None
     return key.get_secret_value()
 
 
+def chat_url(settings: Settings, provider: Provider) -> str:
+    """Where a provider speaks OpenAI's chat format."""
+    return settings.groq_url if provider == "groq" else f"{_cloudflare(settings)}/ai/v1"
+
+
 async def _send(
     client: httpx.AsyncClient, settings: Settings, model: Model, body: dict[str, Any]
 ) -> Reply:
-    base = settings.groq_url if model.provider == "groq" else f"{_cloudflare(settings)}/ai/v1"
-    payload = await _post(client, settings, model.provider, f"{base}/chat/completions", body)
+    url = f"{chat_url(settings, model.provider)}/chat/completions"
+    payload = await _post(client, settings, model.provider, url, body)
     try:
         choice = payload["choices"][0]
         content = choice["message"].get("content") or ""
@@ -222,7 +228,7 @@ async def _post(
     body: dict[str, Any],
 ) -> dict[str, Any]:
     rest = datetime.now(UTC) + REST_AFTER_FAILURE
-    headers = {"Authorization": f"Bearer {_key(settings, provider)}"}
+    headers = {"Authorization": f"Bearer {key_for(settings, provider)}"}
     try:
         response = await client.post(url, json=body, headers=headers)
     except httpx.TimeoutException as exc:
@@ -230,7 +236,7 @@ async def _post(
     except httpx.HTTPError as exc:
         raise ModelError("unavailable", type(exc).__name__, retry_at=rest) from exc
     if response.status_code != 200:
-        raise _refusal(provider, response)
+        raise refusal(provider, response)
     try:
         payload = response.json()
     except ValueError as exc:
@@ -240,7 +246,20 @@ async def _post(
     return payload
 
 
-def _refusal(provider: Provider, response: httpx.Response) -> ModelError:
+class Response(Protocol):
+    """An HTTP response, from httpx or from the client that OpenAI's library uses."""
+
+    @property
+    def status_code(self) -> int: ...
+    @property
+    def headers(self) -> Mapping[str, str]: ...
+    @property
+    def text(self) -> str: ...
+    def json(self) -> Any: ...
+
+
+def refusal(provider: Provider, response: Response) -> ModelError:
+    """Why a provider didn't answer, and when to ask it again."""
     status = response.status_code
     detail = f"{status}: {_error_text(response)}"[:500]
     now = datetime.now(UTC)
@@ -257,7 +276,7 @@ def _refusal(provider: Provider, response: httpx.Response) -> ModelError:
     return ModelError("unavailable", detail, retry_at=now + REST_AFTER_FAILURE)
 
 
-def _error_text(response: httpx.Response) -> str:
+def _error_text(response: Response) -> str:
     try:
         payload = response.json()
     except ValueError:
@@ -272,7 +291,7 @@ def _error_text(response: httpx.Response) -> str:
     return "no details"
 
 
-def _retry_at(provider: Provider, response: httpx.Response, now: datetime) -> datetime:
+def _retry_at(provider: Provider, response: Response, now: datetime) -> datetime:
     if provider == "cloudflare" and "3036" in _error_text(response):
         # The daily allowance is used up. It starts again at midnight UTC.
         return (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)

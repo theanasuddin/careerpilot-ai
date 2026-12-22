@@ -146,7 +146,7 @@ def read_sources(job: Job, found: JobRequirements, person: Person, parts: Profil
     ad = _fit(_ad_lines(job, found), MAX_AD)
     return Sources(
         ad=ad,
-        profile=_fit(_profile_lines(person, parts), MAX_PROFILE),
+        profile=_fit(profile_lines(person, parts), MAX_PROFILE),
         met=tuple(met.get(line.text) for line in ad),
     )
 
@@ -157,10 +157,18 @@ def _ad_lines(job: Job, found: JobRequirements) -> Iterable[Line]:
     for name, lines in (("Must have", found.must), ("A plus", found.nice)):
         for line in lines:
             yield Line(_in_english(line, found), name)
-    for section in split_sections(parse_blocks(job.description_html)):
-        if section.kind == "duties":
-            for block in section.blocks[:12]:
-                yield Line(block.text, "The work")
+    for text in duties_of(job, 12):
+        yield Line(text, "The work")
+
+
+def duties_of(job: Job, most: int) -> list[str]:
+    """The first lines of each part of an ad that says what the work is."""
+    return [
+        block.text
+        for section in split_sections(parse_blocks(job.description_html))
+        if section.kind == "duties"
+        for block in section.blocks[:most]
+    ]
 
 
 def _in_english(line: Mapping[str, Any], found: JobRequirements) -> str:
@@ -169,7 +177,7 @@ def _in_english(line: Mapping[str, Any], found: JobRequirements) -> str:
     return _short((found.english or {}).get("lines", {}).get(text, text))
 
 
-def _profile_lines(person: Person, parts: ProfileParts) -> Iterable[Line]:
+def profile_lines(person: Person, parts: ProfileParts) -> Iterable[Line]:
     order = ("experience", "project", "education", "certificate", "publication", "volunteering")
     for kind in order:
         for item in parts.items:

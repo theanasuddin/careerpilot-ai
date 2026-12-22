@@ -28,7 +28,6 @@ from careerpilot.llm.providers import (
     GROQ_GPT_OSS_120B,
     GROQ_QWEN,
     TIMEOUT,
-    CallStatus,
     Embedder,
     Embeddings,
     Model,
@@ -42,7 +41,7 @@ from careerpilot.llm.schema import read_answer, strict_schema
 
 log = logging.getLogger(__name__)
 
-Purpose = Literal["read_cv", "english_ad", "explain_match"]
+Purpose = Literal["read_cv", "english_ad", "explain_match", "run_agent", "check_goal"]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
 ROUTES: dict[Purpose, tuple[Model, ...]] = {
@@ -52,6 +51,10 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "english_ad": (CLOUDFLARE_GEMMA, GROQ_GPT_OSS_20B),
     # Someone is waiting for these, and Groq answers in a few seconds.
     "explain_match": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # A run asks several times within a minute, so it often needs more than one of these.
+    "run_agent": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # One small question before each run, for small models.
+    "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
 # here. The first one is used for the scores, because it did better on the first 40 ratings.
@@ -106,7 +109,7 @@ async def ask[T: BaseModel](
         raise NoModelAvailable(configured=False)
     schema = strict_schema(answer)
     prompt_tokens = estimate_tokens(f"{system}{user}{schema}")
-    resting = await _resting(session)
+    resting = await models_at_rest(session)
     await session.commit()
     comes_back: list[datetime] = []
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
@@ -133,26 +136,18 @@ async def ask[T: BaseModel](
                 failure = exc
             except ValueError as exc:
                 failure = ModelError("bad_answer", str(exc))
-            status: CallStatus = failure.status if failure else "ok"
             session.add(
-                ModelCall(
-                    user_id=user_id,
-                    purpose=purpose,
-                    provider=model.provider,
-                    model=model.name,
-                    status=status,
+                call_made(
+                    purpose, model, started, user_id=user_id, failure=failure,
                     input_tokens=reply.input_tokens if reply else 0,
                     output_tokens=reply.output_tokens if reply else 0,
-                    milliseconds=round((time.monotonic() - started) * 1000),
-                    error=str(failure)[:500] if failure else None,
-                    retry_at=failure.retry_at if failure else None,
                 )
-            )
+            )  # fmt: skip
             await session.commit()
             if value is not None:
                 return Answer(value, model)
             assert failure is not None
-            log.warning("%s: %s gave no answer (%s)", purpose, model.label, status)
+            log.warning("%s: %s gave no answer (%s)", purpose, model.label, failure.status)
             if failure.retry_at is not None:
                 comes_back.append(failure.retry_at)
     raise NoModelAvailable(configured=True, retry_at=min(comes_back, default=None))
@@ -170,7 +165,7 @@ async def make_vectors(
     """A vector for each text. Commits the session before it asks, as `ask` does."""
     if not is_configured(settings, "cloudflare"):
         raise NoModelAvailable(configured=False)
-    until = (await _resting(session)).get(("cloudflare", model.name))
+    until = (await models_at_rest(session)).get(("cloudflare", model.name))
     await session.commit()
     if until:
         raise NoModelAvailable(configured=True, retry_at=until)
@@ -186,19 +181,12 @@ async def make_vectors(
     if failure:
         # The scheduler would send the same texts again a minute later.
         retry_at = failure.retry_at or datetime.now(UTC) + REST_AFTER_REFUSED_TEXTS
-    session.add(
-        ModelCall(
-            user_id=user_id,
-            purpose=purpose,
-            provider="cloudflare",
-            model=model.name,
-            status=failure.status if failure else "ok",
-            input_tokens=found.input_tokens if found else 0,
-            milliseconds=round((time.monotonic() - started) * 1000),
-            error=str(failure)[:500] if failure else None,
-            retry_at=retry_at,
-        )
-    )
+    row = call_made(
+        purpose, model, started, user_id=user_id, failure=failure,
+        input_tokens=found.input_tokens if found else 0,
+    )  # fmt: skip
+    row.retry_at = retry_at
+    session.add(row)
     await session.commit()
     if found is None:
         assert failure is not None
@@ -207,7 +195,32 @@ async def make_vectors(
     return found
 
 
-async def _resting(session: AsyncSession) -> dict[tuple[str, str], datetime]:
+def call_made(
+    purpose: Purpose | EmbeddingPurpose,
+    model: Model | Embedder,
+    started: float,
+    *,
+    user_id: uuid.UUID | None,
+    failure: ModelError | None = None,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+) -> ModelCall:
+    """A row for the log of model calls. `started` is what `time.monotonic()` said before it."""
+    return ModelCall(
+        user_id=user_id,
+        purpose=purpose,
+        provider=model.provider if isinstance(model, Model) else "cloudflare",
+        model=model.name,
+        status=failure.status if failure else "ok",
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        milliseconds=round((time.monotonic() - started) * 1000),
+        error=str(failure)[:500] if failure else None,
+        retry_at=failure.retry_at if failure else None,
+    )
+
+
+async def models_at_rest(session: AsyncSession) -> dict[tuple[str, str], datetime]:
     """Models to leave alone, and until when."""
     rows = await session.execute(
         select(ModelCall.provider, ModelCall.model, func.max(ModelCall.retry_at))

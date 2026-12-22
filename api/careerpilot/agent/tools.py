@@ -1,0 +1,297 @@
+"""The tools: everything the agent can do, and nothing else.
+
+None of them takes SQL or a web address, or sends anything to anyone. They work with one
+person's own data, and the two that change something wait for that person's yes.
+"""
+
+from collections.abc import Sequence
+from typing import Annotated, Any, Literal
+
+from agents import FunctionTool, RunContextWrapper
+from agents.decorators import tool
+from agents.tool_context import ToolContext
+from pydantic import BaseModel, Field, ValidationError
+
+from careerpilot.agent.changes import Proposal, What, change, propose_change, propose_jobs, save
+from careerpilot.agent.desk import Desk
+from careerpilot.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
+from careerpilot.matching.explain import profile_lines
+
+# The most ads to read in one go, so the answer stays short enough to send along.
+READ_AT_ONCE = 5
+TOOL_SECONDS = 20.0
+
+# Not `type` statements: the SDK has to see that these are the context.
+Context = RunContextWrapper[Desk]
+CallContext = ToolContext[Desk]
+Why = Annotated[str, Field(description="Why you do this now, in under 12 words. Shown to them.")]
+
+
+def _tool_failed(_: RunContextWrapper[Desk], error: Exception) -> str:
+    """What the model hears when a tool breaks. The details are in our log."""
+    return "That didn't work because of a fault on our side. Go on with what you have."
+
+
+@tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
+async def search_jobs(
+    ctx: Context,
+    why: Why,
+    work: Annotated[
+        str | None, Field(description="Kind of work or job title, such as backend developer")
+    ] = None,
+    skills: Annotated[list[str], Field(description="Skills the ad has to name, all of them")] = [],  # noqa: B006
+    about: Annotated[
+        str | None, Field(description="Other words to look for in the ad, such as payments")
+    ] = None,
+    places: Annotated[
+        list[str],
+        Field(description="Cities or countries. Empty for their own places, anywhere for all"),
+    ] = [],  # noqa: B006
+    employers: list[str] = [],  # noqa: B006
+    without_finnish: Annotated[bool, Field(description="Leave out jobs that need Finnish")] = False,
+    remote_only: bool = False,
+    listed_within_days: int | None = None,
+    at_least: Annotated[
+        Literal["strong", "possible", "weak"], Field(description="The lowest fit to include")
+    ] = "weak",
+    newest_first: bool = False,
+    skip: Annotated[int, Field(description="Rows to skip, to see more of the same", ge=0)] = 0,
+) -> str:
+    """Search the open jobs. Returns up to 12 rows, best fit first, and the total."""
+    desk = ctx.context
+    wanted = Wanted(
+        work=work,
+        skills=skills,
+        about=about,
+        places=places,
+        employers=employers,
+        without_finnish=without_finnish,
+        remote_only=remote_only,
+        within_days=listed_within_days,
+        at_least=at_least,
+        newest_first=newest_first,
+        skip=skip,
+    )
+    what = _in_words(wanted)
+    async with desk.steps.working(
+        "search_jobs", f"Looking for {what}", f"Looked for {what}", why
+    ) as step:
+        async with desk.sessions() as session:
+            found = await find_jobs(session, desk.viewer, wanted)
+        step.jobs = desk.saw(found.rows)
+        desk.last_found = step.jobs or desk.last_found
+        strong, possible = found.counts["strong"], found.counts["possible"]
+        if not found.total:
+            step.found = "No jobs"
+            return " ".join([*found.notes, "No open jobs match. Try fewer conditions."])
+        step.found = _count(found.total, strong, possible)
+        first = wanted.skip + 1
+        return desk.tells(
+            f"{step.found}. Rows {first} to {wanted.skip + len(found.rows)}:\n"
+            f"{table(found, desk.viewer)}"
+        )
+
+
+@tool(name_override="read_jobs", strict_mode=False, timeout=TOOL_SECONDS,
+      failure_error_function=_tool_failed)  # fmt: skip
+async def read_ads(
+    ctx: Context,
+    why: Why,
+    ids: Annotated[list[int], Field(description=f"Up to {READ_AT_ONCE} job ids", min_length=1)],
+) -> str:
+    """Read ads closely: what each asks for and what they have for it (+ met, ~ partly, - no)."""
+    desk = ctx.context
+    wanted = list(dict.fromkeys(ids))[:READ_AT_ONCE]
+    ads = "an ad" if len(wanted) == 1 else f"{len(wanted)} ads"
+    async with desk.steps.working("read_jobs", f"Reading {ads}", f"Read {ads}", why) as step:
+        async with desk.sessions() as session:
+            rows = await read_jobs(session, desk.viewer, wanted)
+        step.jobs = desk.saw(rows)
+        desk.read += [job_id for job_id in step.jobs if job_id not in desk.read]
+        if not rows:
+            step.found = "Not open any more"
+            return "None of these are open jobs. Use ids from search_jobs."
+        texts = [describe(row, desk.viewer, desk.parts) for row in rows]
+        if left := len(set(ids)) - len(wanted):
+            texts.append(f"{left} more not read: at most {READ_AT_ONCE} at once.")
+        return desk.tells("\n\n".join(texts))
+
+
+@tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
+async def skill_gaps(
+    ctx: Context,
+    why: Why,
+    work: Annotated[str | None, Field(description="Kind of work or job title")] = None,
+    places: Annotated[list[str], Field(description="Empty for their own places")] = [],  # noqa: B006
+) -> str:
+    """Skills they lack that open jobs ask for most, and what learning each would change."""
+    desk = ctx.context
+    if desk.viewer.matcher is None:
+        return "Their profile is empty, so there's nothing to compare."
+    async with desk.steps.working(
+        "skill_gaps", "Comparing your skills with the ads", "Compared your skills with the ads", why
+    ) as step:
+        async with desk.sessions() as session:
+            gaps, jobs, strong = await find_gaps(session, desk.viewer, work, places)
+        step.found = f"{jobs} jobs, {strong} of them strong matches now"
+        if not gaps:
+            return f"{step.found}. No skill stands out."
+        lines = ["skill | jobs that ask for it | more strong matches if they knew it"]
+        lines += [f"{gap.skill} | {gap.asked_by} | {gap.opens}" for gap in gaps]
+        return desk.tells(f"{step.found}.\n" + "\n".join(lines))
+
+
+@tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
+async def read_profile(ctx: Context, why: Why) -> str:
+    """The person's whole profile: every job, project, degree and skill, in their own words."""
+    desk = ctx.context
+    async with desk.steps.working("read_profile", "Reading your profile", "Read your profile", why):
+        if desk.viewer.matcher is None:
+            return "Their profile is empty. They can upload a CV on the Documents page."
+        return "\n".join(
+            str(line) for line in profile_lines(desk.viewer.matcher.person, desk.parts)
+        )
+
+
+class JobToSave(BaseModel):
+    id: int
+    note: Annotated[str, Field(description="Why this one, in a sentence that starts with You")]
+
+
+@tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
+      failure_error_function=_tool_failed)  # fmt: skip
+async def save_jobs(ctx: CallContext, why: Why, jobs: list[JobToSave]) -> str:
+    """Put jobs on their list. They see the jobs with your notes first and tick which to keep."""
+    desk = ctx.context
+    step = desk.steps.of_call(ctx.tool_call_id)
+    if step is None or step.proposal is None:
+        return "Nothing was saved."
+    offered = step.proposal["jobs"]
+    ticked = desk.ticked.get(ctx.tool_call_id)
+    kept = [job for job in offered if ticked is None or job["id"] in ticked]
+    async with desk.steps.working(
+        "save_jobs", "Saving jobs", f"Saved {_jobs(len(kept))}", approved=step
+    ):
+        await save(desk, kept, desk.run_id)
+        step.jobs = [job["id"] for job in kept]
+        said = f"Saved: {', '.join(f'#{job["id"]}' for job in kept)}."
+        if left := [f"#{job['id']}" for job in offered if job not in kept]:
+            said += f" They didn't want {', '.join(left)}."
+        return said
+
+
+@tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
+      failure_error_function=_tool_failed)  # fmt: skip
+async def change_preferences(
+    ctx: CallContext,
+    why: Why,
+    what: What,
+    add: list[str] = [],  # noqa: B006
+    remove: list[str] = [],  # noqa: B006
+) -> str:
+    """Change what they look for, or hide an employer. They see the change first."""
+    desk = ctx.context
+    step = desk.steps.of_call(ctx.tool_call_id)
+    if step is None or step.proposal is None:
+        return "Nothing was changed."
+    async with desk.steps.working(
+        "change_preferences", "Changing your preferences", step.title, approved=step
+    ):
+        before = await _strong_matches(desk)
+        await change(desk, step.proposal["change"])
+        now = await _strong_matches(desk)
+        step.found = f"{now} strong matches now, {before} before"
+        return desk.tells(f"Done. In their places they have {step.found}.")
+
+
+async def _strong_matches(desk: Desk) -> int:
+    async with desk.sessions() as session:
+        found = await find_jobs(session, desk.viewer, Wanted(at_least="strong"))
+    return found.total
+
+
+async def propose(desk: Desk, name: str, sent: dict[str, Any]) -> Proposal | str:
+    """What to ask the person before one of these two runs, or what's wrong with the call."""
+    try:
+        if name == "save_jobs":
+            jobs = [JobToSave.model_validate(job) for job in sent["jobs"]]
+            return await propose_jobs(desk, [(job.id, job.note) for job in jobs])
+        change = _Change.model_validate(sent)
+        return propose_change(desk, change.what, change.add, change.remove)
+    except (KeyError, TypeError, ValidationError):
+        return "That call has something missing. Look at the tool again."
+
+
+class _Change(BaseModel):
+    what: What
+    add: list[str] = []
+    remove: list[str] = []
+
+
+def _short_schema(schema: Any) -> Any:
+    """Without what a model has no use for. These go along with every question."""
+    if isinstance(schema, list):
+        return [_short_schema(part) for part in schema]
+    if not isinstance(schema, dict):
+        return schema
+    if choices := schema.get("anyOf"):
+        # "A text or null": whoever has nothing to say can leave it out.
+        [kind] = [choice for choice in choices if choice.get("type") != "null"]
+        schema = {**kind, **{key: value for key, value in schema.items() if key != "anyOf"}}
+    return {
+        key: {name: _short_schema(part) for name, part in value.items()}
+        if key == "properties"
+        else _short_schema(value)
+        for key, value in schema.items()
+        if key not in ("title", "default", "additionalProperties")
+    }
+
+
+TOOLS: list[FunctionTool] = [
+    search_jobs, read_ads, skill_gaps, read_profile, save_jobs, change_preferences,
+]  # fmt: skip
+for each in TOOLS:
+    each.params_json_schema = _short_schema(each.params_json_schema)
+
+
+def _in_words(wanted: Wanted) -> str:
+    """ "backend developer jobs in Tampere that don't need Finnish" """
+    said = [
+        {"strong": "strong matches among", "possible": "good matches among"}.get(wanted.at_least)
+    ]
+    said.append("remote" if wanted.remote_only else None)
+    work = (wanted.work or "").strip()
+    said.append(work if work.lower().endswith("jobs") else f"{work} jobs".strip())
+    if wanted.employers:
+        said.append(f"at {_join(wanted.employers)}")
+    if wanted.places:
+        everywhere = any(place.lower() in ("anywhere", "any") for place in wanted.places)
+        said.append("anywhere" if everywhere else f"in {_join(wanted.places)}")
+    if wanted.skills:
+        said.append(f"that ask for {_join(wanted.skills)}")
+    if wanted.about:
+        said.append(f"about {wanted.about}")
+    if wanted.without_finnish:
+        said.append("that don't need Finnish")
+    if wanted.within_days:
+        days = wanted.within_days
+        said.append("listed today" if days == 1 else f"listed in the last {days} days")
+    return " ".join(filter(None, said))
+
+
+def _join(names: Sequence[str]) -> str:
+    names = [name.strip() for name in names if name.strip()][:4]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _jobs(count: int) -> str:
+    return "1 job" if count == 1 else f"{count} jobs"
+
+
+def _count(total: int, strong: int, possible: int) -> str:
+    said = _jobs(total)
+    parts = [f"{strong} strong" if strong else "", f"{possible} possible" if possible else ""]
+    kinds = " and ".join(filter(None, parts))
+    if not kinds:
+        return f"{said}, none of them a good match"
+    return f"{said}, {kinds}"
