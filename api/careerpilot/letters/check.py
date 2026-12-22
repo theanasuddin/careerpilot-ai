@@ -36,6 +36,24 @@ class LetterCheck:
     unanswered: list[str] = field(default_factory=list)
 
 
+async def an_ad(sessions: async_sessionmaker[AsyncSession], job_id: int | None) -> Job | None:
+    """One to try things on: the newest that asks for Python, unless it's a certain one."""
+    # Ads that someone pasted in are theirs alone.
+    ads = select(Job).where(Job.added_by.is_(None))
+    if job_id is None:
+        ads = (
+            ads.join(JobRequirements, JobRequirements.job_id == Job.id)
+            .where(Job.closed_at.is_(None), Job.language == "en")
+            .where(literal("python") == any_(JobRequirements.must_skills))
+            .order_by(Job.listed_at.desc(), Job.id)
+            .limit(1)
+        )
+    else:
+        ads = ads.where(Job.id == job_id)
+    async with sessions() as session:
+        return await session.scalar(ads)
+
+
 async def check_letter(
     sessions: async_sessionmaker[AsyncSession],
     settings: Settings,
@@ -51,21 +69,7 @@ async def check_letter(
     """A letter, or an answer when there's a `question`. `model` is part of the name of the
     only model to write the draft, and `effort` how long it thinks. None for the usual ones,
     and for the newest ad that asks for Python."""
-    # Ads that someone pasted in are theirs alone.
-    ads = select(Job).where(Job.added_by.is_(None))
-    if job_id is None:
-        ads = (
-            ads.join(JobRequirements, JobRequirements.job_id == Job.id)
-            .where(Job.closed_at.is_(None), Job.language == "en")
-            .where(literal("python") == any_(JobRequirements.must_skills))
-            .order_by(Job.listed_at.desc(), Job.id)
-            .limit(1)
-        )
-    else:
-        ads = ads.where(Job.id == job_id)
-    async with sessions() as session:
-        job = await session.scalar(ads)
-    if job is None:
+    if (job := await an_ad(sessions, job_id)) is None:
         return None
     check = LetterCheck(f"{job.title}, {job.company_name}")
     async with made_up_person(sessions) as user_id, sessions() as session:

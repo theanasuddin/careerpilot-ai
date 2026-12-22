@@ -12,12 +12,19 @@ import pytest
 import respx
 from docx import Document
 from fastapi import FastAPI
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
-from careerpilot.db.models import ApplicationCv, DailyUsage, Profile, ProfileItem
+from careerpilot.db.models import (
+    ApplicationCv,
+    DailyUsage,
+    InternalSetting,
+    Job,
+    Profile,
+    ProfileItem,
+)
 from tests.agent_helpers import Opening, set_up
 from tests.conftest import TokenFactory, auth
-from tests.cv_helpers import CLOUDFLARE, GROQ
+from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.letter_helpers import BUSY, Letters, code
 from tests.tailor_helpers import tailored
 
@@ -360,3 +367,40 @@ async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID)
     assert general.headers["content-disposition"].endswith("''CV.docx")
     assert ("Normal", "Data engineer") in paper(general)
     assert ("List Bullet", LINE) in paper(general)
+
+
+# The check with real models, on a made-up person
+
+
+async def test_checking_a_cv(
+    client: httpx.AsyncClient, app: FastAPI, cvs: Cvs, models: respx.Route
+) -> None:
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Job).values(language="en"))
+        await session.commit()
+        secret = await session.scalar(
+            select(InternalSetting.value).where(InternalSetting.key == "tick_secret")
+        )
+    headers = {"X-Tick-Secret": secret or ""}
+    headline = "Software developer, Python and FastAPI"
+    claim = "I have led nine people since 2024."
+    models.mock(side_effect=[tailored(headline, [claim], {}), model_reply({"wordings": []})])
+    assert (await client.post("/internal/check-cv", json={})).status_code == 403
+    response = await client.post("/internal/check-cv", json={}, headers=headers)
+
+    found = response.json()
+    assert (response.status_code, found["job"]) == (200, "Data Engineer, Acme")
+    assert found["changes"][0] == {
+        "kind": "headline",
+        "before": ["Software developer"],
+        "after": [headline],
+        "why": "It names Python, which the ad asks for.",
+    }
+    # What isn't true about them is out, and the steps tell why.
+    assert not [change for change in found["changes"] if change["kind"] == "summary"]
+    assert found["steps"][-1]["changes"][0]["was"] == claim
+    assert "Apache Kafka" in found["gaps"] and found["tokens"] > 0
+    nobody = await client.post("/internal/check-cv", json={"job_id": 0}, headers=headers)
+    assert nobody.status_code == 404
+    async with app.state.sessionmaker() as session:
+        assert await session.scalar(select(func.count()).select_from(Profile)) == 1

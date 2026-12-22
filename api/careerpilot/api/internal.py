@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
+from careerpilot.cv.check import check_cv
 from careerpilot.db.models import InternalSetting
 from careerpilot.letters.check import check_letter
 from careerpilot.llm.check import check_models
@@ -85,6 +86,23 @@ async def check_a_letter(
         state.sessionmaker, state.settings, job_id=job_id, short=short, own_words=own_words,
         question=question, max_chars=max_chars, model=model, effort=effort,
     )  # fmt: skip
+    if found is None:
+        raise ApiError(404, "not_found", "There's no ad like that.")
+    return asdict(found)
+
+
+@router.post("/check-cv")
+async def check_a_cv(
+    request: Request,
+    job_id: Annotated[int | None, Body()] = None,
+    model: Annotated[str | None, Body()] = None,
+    effort: Annotated[str | None, Body()] = None,
+) -> dict[str, Any]:
+    """Get a made-up person's CV ready for a job, and show every change."""
+    state = request.app.state
+    found = await check_cv(
+        state.sessionmaker, state.settings, job_id=job_id, model=model, effort=effort
+    )
     if found is None:
         raise ApiError(404, "not_found", "There's no ad like that.")
     return asdict(found)

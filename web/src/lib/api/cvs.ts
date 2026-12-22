@@ -70,9 +70,8 @@ function useChangingCv<Said>(applicationId: string, say: (said: Said) => Promise
     scope: { id: workOn(applicationId) },
     mutationFn: say,
     onSuccess: (cv) => {
-      const before = queryClient.getQueryData<CvForJob>(cvKey(applicationId));
       queryClient.setQueryData(cvKey(applicationId), cv);
-      if (!before || before.open !== cv.open || before.status !== cv.status) standingChanged(queryClient, applicationId);
+      standingChanged(queryClient, applicationId);
     },
     // Another tab may have changed it, or the profile.
     onError: () => void queryClient.invalidateQueries({ queryKey: cvKey(applicationId) }),
