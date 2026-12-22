@@ -14,7 +14,9 @@ add ads from other sites by link or by pasting them in.
 
 You can also give the agent a goal, such as "find new backend jobs in Tampere that don't need
 Finnish and shortlist five". It searches, reads the ads, and shows every step as it happens. It
-asks before it saves a job or changes your preferences.
+can also draft a letter for a job, suggest changes to your CV, and tell you which applications
+need a follow-up. It asks before it saves a job, updates an application or changes your
+preferences, and it never sends anything to anyone.
 
 Jobs you save go on a board, from saved to offer. For each one you can have a cover letter
 written. A model drafts it, and rules hold every sentence to the ad and your profile: a skill

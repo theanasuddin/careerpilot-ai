@@ -163,7 +163,7 @@ async def _watch(desk: Desk, step: Step, live: Live, steps: Select[Any]) -> None
         async for _ in live.changes():
             async with desk.sessions() as session:
                 parts: Sequence[Mapping[str, Any]] = await session.scalar(steps) or ()
-            if (found := "\n".join(map(_in_a_line, parts))) != step.found:
+            if (found := "\n".join(map(_in_a_line, parts)) or None) != step.found:
                 step.found = found
                 await desk.steps.changed(step)
     desk.deadline.leave_out(time.monotonic() - began)

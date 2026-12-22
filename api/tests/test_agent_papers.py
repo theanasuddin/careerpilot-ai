@@ -1,5 +1,6 @@
 """Letters and CV changes that the agent has made, with the models that write them."""
 
+import asyncio
 import json
 import uuid
 from collections.abc import Iterator
@@ -71,13 +72,21 @@ async def test_a_letter_in_a_run(
     app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int], models: respx.Route
 ) -> None:
     seen: list[tuple[str, str | None, str]] = []
+    writing = asyncio.Event()
 
     async def listener(step: Step) -> None:
         seen.append((step.title, step.found, step.status))
+        if step.found and step.found.endswith("Writing a first draft"):
+            writing.set()
+
+    async def answer(_: httpx.Request) -> httpx.Response:
+        # They can read what it's doing before the model is done with it.
+        await asyncio.wait_for(writing.wait(), 10)
+        return GOOD_DRAFT
 
     desk = await desk_of(app, user_id, listener)
     desk.they_wrote = ["Write a letter to Acme. The ferries got me to school!"]
-    models.mock(return_value=GOOD_DRAFT)
+    models.mock(side_effect=answer)
     words = "The ferries got me to school! I love boats."
     said = await call(desk, "draft_cover_letter", id=ids[PIPELINES], their_words=words, short=True)
 
@@ -102,8 +111,7 @@ async def test_a_letter_in_a_run(
     assert parts[1:] == [
         "Wrote a first draft: 60 words", "Checked 4 sentences: all of them hold up.",
     ]  # fmt: skip
-    # Each part shows as soon as it's there.
-    assert (title, parts[0], "working") in seen
+    assert (title, f"{parts[0]}\nWriting a first draft", "working") in seen
     assert desk.steps.all[-1].jobs == [ids[PIPELINES]]
 
 

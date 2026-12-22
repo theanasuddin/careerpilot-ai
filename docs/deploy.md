@@ -208,7 +208,9 @@ Both projects build a preview for every branch. To let web previews call the API
 This gives the agent a goal for a made-up person, over the real jobs and with the real models.
 The person says yes to everything and is deleted afterwards. A `goal` of `null` is the usual
 one, about backend jobs in Tampere. To try a single model add `"model": "Qwen"`, and to have
-them think longer `"effort": "medium"`.
+them think longer `"effort": "medium"`. With `"board": true` they have five applications: two
+sent, one at interview and two saved. Use it for goals such as "Draft a letter for the best job
+I've saved" and "Which of my applications need a follow-up?".
 
 ```sql
 select net.http_post(

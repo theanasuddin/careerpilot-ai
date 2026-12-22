@@ -189,7 +189,7 @@ the same jobs, among them a second embedding model that's only there for this co
 flowchart LR
   goal[A goal] --> run[A run]
   run -->|what was said so far| models[Free models in turn]
-  models -->|the next call| tools[Six tools]
+  models -->|the next call| tools[Ten tools]
   tools -->|what they found| run
   tools -->|a change| person{Yes or no}
   person --> run
@@ -204,6 +204,9 @@ flowchart LR
 | `run.py` | one run from the goal to the answer, and its limits |
 | `instructions.py` | what the agent is told about its work and about the person |
 | `tools.py`, `jobs.py`, `changes.py` | the tools, what they look up and what they may change |
+| `applications.py`, `stages.py` | the board as the agent sees it, and updates to it |
+| `papers.py` | letters and CV changes, made by the same code as on the application's page |
+| `desk.py`, `deadline.py` | what a run knows about the person and the jobs, and how long it has |
 | `models.py` | the model behind the SDK, which asks ours in turn |
 | `answer.py` | the check on what the model wrote |
 | `runs.py` | who may start a run, storing its steps, and going on after a yes |
@@ -216,7 +219,12 @@ for the same thing every two seconds until the run is over. A yes or no goes to
 
 What a paused run needs to go on is in `agent_runs.paused`: the state that the SDK writes and
 the jobs the agent has seen. It never leaves the server and is deleted when the run is over.
-Someone who deletes a chat deletes its runs and steps. Jobs they saved stay on their list.
+Someone who deletes a chat deletes its runs and steps. Jobs they saved stay on their list, and
+letters stay with their application.
+
+While a letter is being written, the step in the run has a line for each part of it: the draft,
+what the checks found, the sentences written again. `papers.py` reads them from the letter's own
+row. When someone stops the run halfway, the letter is finished first and stays on its page.
 
 ## Applications
 
@@ -263,7 +271,7 @@ Writing goes like this (`letters/write.py`):
 5. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
    the way they want it.
 
-`letters/store.py` keeps it all, for the web app and later the agent. The writing runs in a task of
+`letters/store.py` keeps it all, for the web app and the agent. The writing runs in a task of
 its own and stores every step, so the page can be closed. The letter from before stays until the new
 one is done, and a change to an approved letter keeps the approved one as the other version. Nobody
 can approve a letter while a claim in it is open. Only an approved one can be downloaded for Word
@@ -336,5 +344,5 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
-| M6 (under way) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs (done). Next, the agent learns to use them |
+| M6 (live, being tried out) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
 | M7 to M9 | Email digests, insights, the public demo and launch |

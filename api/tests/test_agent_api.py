@@ -176,6 +176,24 @@ async def test_a_question_in_the_same_chat(
     assert len((await agent.get(f"/agent/chats/{chat['id']}"))["runs"]) == 2
 
 
+async def test_a_question_about_what_it_did(
+    agent: Agent, ids: dict[Opening, int], script: Script
+) -> None:
+    """The answer doesn't list the job, so the next run hears which one it was."""
+    updates = [{"id": ids[SAUNAS], "stage": "applied"}]
+    script(calls("update_application", "c1", updates=updates), says("Good luck with it."))
+    waiting = await agent.give("I applied to Borealis")
+    states = await agent.states(f"/agent/runs/{waiting['id']}/reply", step=1, approved=True)
+    assert states[-1]["answer"] == {"text": "Good luck with it.", "jobs": []}
+
+    model = script(says("That was today."))
+    await agent.give("When was that?", chat_id=waiting["chat_id"])
+    assert model.first_call is not None
+    assert model.first_call.input[1]["content"] == (  # type: ignore[index]
+        f"Good luck with it.\n#{ids[SAUNAS]} Backend Engineer at Borealis"
+    )
+
+
 async def test_yes_to_some_of_the_jobs(
     agent: Agent, app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int], script: Script
 ) -> None:

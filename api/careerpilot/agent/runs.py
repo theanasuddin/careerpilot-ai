@@ -318,6 +318,10 @@ def _step(row: AgentStep) -> Step:
     return Step(**values)
 
 
+# Steps that did something for certain jobs, and didn't just look at them.
+_ABOUT_THESE = ("draft_cover_letter", "suggest_cv_changes", "save_jobs", "update_application")
+
+
 async def _earlier(sessions: async_sessionmaker[AsyncSession], desk: Any, run: AgentRun) -> Any:
     """The answer before this one in the same chat, for questions like "why the second?"."""
     from careerpilot.agent.jobs import read_jobs
@@ -339,10 +343,14 @@ async def _earlier(sessions: async_sessionmaker[AsyncSession], desk: Any, run: A
         if before is None or before.answer is None:
             return None
         said = {job["job_id"]: job["text"] for job in before.answer["jobs"]}
+        # "Make it shorter" is about a job that the answer only named in passing.
+        for step in await _steps_of(session, before.id, "done"):
+            if step.kind in _ABOUT_THESE:
+                said |= {job_id: "" for job_id in step.jobs if job_id not in said}
         rows = await read_jobs(session, desk.viewer, said)
     desk.earlier = frozenset(desk.saw(rows))
     lines = [
-        f"#{row.job.id} {row.job.title} at {row.job.company_name}: {said[row.job.id]}"
+        f"#{row.job.id} {row.job.title} at {row.job.company_name}: {said[row.job.id]}".rstrip(": ")
         for row in rows
     ]
     return Earlier(before.goal, "\n".join([before.answer["text"], *lines]))
