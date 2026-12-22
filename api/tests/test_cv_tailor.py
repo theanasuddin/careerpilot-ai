@@ -96,7 +96,7 @@ async def test_a_headline_a_summary_and_a_clearer_line(
     assert [each.where for each in headline.ad] == ["The work"]
     assert (summary.before, summary.text) == ((), " ".join(SUMMARY))
     assert (line.was, line.text, line.entry) == (NIGHTLY, CHECKS, key_of(KUURA))
-    assert line.why == "It names Data quality, which the ad asks for."
+    assert line.why == "It names data quality, which the ad asks for."
     assert line.doubts == (
         "Your profile doesn't say \u201cdata quality\u201d. Is that what this was?",
     )

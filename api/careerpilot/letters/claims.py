@@ -23,7 +23,7 @@ from careerpilot.llm.grounding import (
     stems_of,
 )
 from careerpilot.llm.plain import has_link
-from careerpilot.reading.skills import find_skills
+from careerpilot.reading.skills import find_skills, is_a_kind_of_work
 from careerpilot.sources.text import fold
 
 SAID = "Said about this job"
@@ -149,10 +149,13 @@ def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
     quoted = " ".join(wrong)
     for what in basis.unfounded:
         if match := skills.get(what):
-            if match.skill.slug in grounds.skills:
-                unsure.append(f"Your profile has {what}, but not under this. Did you use it here?")
-            elif _names_a_kind_of_work(what):
-                said = f"\u201c{text[match.start : match.end]}\u201d"
+            said = f"\u201c{text[match.start : match.end]}\u201d"
+            elsewhere, a_kind = match.skill.slug in grounds.skills, is_a_kind_of_work(what)
+            if elsewhere and a_kind:
+                unsure.append(f"Your profile has {said} elsewhere. Is that what this was too?")
+            elif elsewhere:
+                unsure.append(f"Your profile lists {what}, but not here. Did you use it here too?")
+            elif a_kind:
                 unsure.append(f"Your profile doesn't say {said}. Is that what this was?")
             else:
                 wrong.append(f"Your profile doesn't mention {what}.")
@@ -196,17 +199,6 @@ def taken_up(old: str, new: str, ad: Iterable[Line]) -> list[str]:
 
 
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
-# Short names for kinds of work. The longer ones show by their small letters: "Data pipelines".
-_KINDS_OF_WORK = {
-    "Agile", "CI/CD", "Containers", "DevOps", "DevSecOps", "Embeddings", "ETL", "Fine-tuning",
-    "Generative AI", "GitOps", "Kanban", "Microservices", "MLOps", "Networking", "NoSQL",
-    "Observability", "Prototyping", "RAG", "REST APIs", "Scrum", "Serverless", "Statistics",
-}  # fmt: skip
-
-
-def _names_a_kind_of_work(skill: str) -> bool:
-    """Whether it's a word for what someone did, rather than a product they used."""
-    return skill in _KINDS_OF_WORK or re.search(r" [a-z]{3}", skill) is not None
 
 
 # The person

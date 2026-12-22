@@ -124,7 +124,7 @@ async def test_suggestions_come_step_by_step(cvs: Cvs) -> None:
         {"kind": "same", "text": "pipelines in Python and Spark"},
     ]
     assert (better["why"], better["ad"]) == (
-        "It names Data pipelines, which the ad asks for.",
+        "It names data pipelines, which the ad asks for.",
         [{"text": "Data pipelines in production", "where": "Must have"}],
     )
     # The CV has them in their places, and the finished one doesn't have them yet.

@@ -234,9 +234,21 @@ def test_an_ad_that_names_no_skills_suggests_nothing() -> None:
 
 
 def test_what_the_profile_does_not_show() -> None:
-    must = ["Python and Snowflake", "Kafka or RabbitMQ", "Airflow or Dagster", "Data engineering"]
+    must = [
+        "Python and Snowflake",
+        "Kafka or RabbitMQ",
+        "Airflow or Dagster",
+        "Data engineering",
+        "Data platforms (AWS, Azure)",
+        "Databases (MongoDB, PostgreSQL)",
+    ]
     both = sides(must=must)
-    assert gaps(both.found, both.person) == ["Snowflake", "Apache Kafka or RabbitMQ"]
+    assert gaps(both.found, both.person) == [
+        "Snowflake",
+        "Apache Kafka or RabbitMQ",
+        "Data platforms",
+        "AWS or Azure",
+    ]
 
 
 def test_lists_in_a_sentence() -> None:
@@ -268,7 +280,12 @@ def test_lists_in_a_sentence() -> None:
         (
             "Ran 40 nightly Airflow pipelines on PostgreSQL.",
             [],
-            ["Your profile has PostgreSQL, but not under this. Did you use it here?"],
+            ["Your profile lists PostgreSQL, but not here. Did you use it here too?"],
+        ),
+        (
+            "Ran 40 nightly Airflow pipelines behind REST APIs.",
+            [],
+            ["Your profile has \u201cREST APIs\u201d elsewhere. Is that what this was too?"],
         ),
         (
             "Ran 60 nightly Airflow pipelines for the sales reports.",

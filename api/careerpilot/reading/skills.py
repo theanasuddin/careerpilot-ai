@@ -218,3 +218,27 @@ def with_implied(slugs: set[str]) -> set[str]:
             if skill := known.get(slug):
                 waiting.extend(skill.implies)
     return result
+
+
+# Names in a sentence
+
+# Short names for kinds of work. The longer ones show by their small letters: "Data pipelines".
+_KINDS_OF_WORK = {
+    "Agile", "CI/CD", "Containers", "Cybersecurity", "DevOps", "DevSecOps", "Embeddings", "ETL",
+    "Fine-tuning", "Generative AI", "GitOps", "Kanban", "Microservices", "MLOps", "Networking",
+    "NoSQL", "Observability", "Prototyping", "RAG", "REST APIs", "Robotics", "Scrum",
+    "Serverless", "Statistics",
+}  # fmt: skip
+_KEEP_THEIR_CAPITAL = {"Agile", "Android development", "Kanban", "Linux kernel", "Scrum"}
+
+
+def is_a_kind_of_work(name: str) -> bool:
+    """Whether a skill is a word for what someone does, rather than a product they use."""
+    return name in _KINDS_OF_WORK or re.search(r" [a-z]{3}", name) is not None
+
+
+def in_a_sentence(name: str) -> str:
+    """The way a sentence has it: "data pipelines", but "Apache Airflow" and "CI/CD"."""
+    if name in _KEEP_THEIR_CAPITAL or not is_a_kind_of_work(name) or not name[1:2].islower():
+        return name
+    return name[0].lower() + name[1:]

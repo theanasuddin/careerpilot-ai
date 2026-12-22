@@ -3000,7 +3000,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3101,7 +3101,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -3198,7 +3198,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3287,7 +3287,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3398,7 +3398,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -3497,7 +3497,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3566,7 +3566,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3654,7 +3654,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3743,7 +3743,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3842,7 +3842,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3917,7 +3917,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3996,7 +3996,7 @@
             }
           },
           "404": {
-            "description": "No such text",
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4016,6 +4016,853 @@
             }
           }
         }
+      }
+    },
+    "/applications/{application_id}/cv": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Read Cv",
+        "description": "The CV for one job, with every change in its place.",
+        "operationId": "read_cv_applications__application_id__cv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Suggest Changes",
+        "description": "Look for what to change. The answer is a stream: the whole CV again after every step.\nWhat the person accepted or skipped before stays.\n\nClosing the stream doesn't stop it. GET the CV to see how it went.",
+        "operationId": "suggest_changes_applications__application_id__cv_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/CvOut"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Start Over",
+        "description": "Forget every change.",
+        "operationId": "start_over_applications__application_id__cv_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/cv/changes/{change_id}": {
+      "put": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Decide On Change",
+        "description": "Accept a change, skip it, or open it again.",
+        "operationId": "decide_on_change_applications__application_id__cv_changes__change_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "change_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Change Id"
+            }
+          },
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvDecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/cv/accept": {
+      "post": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Accept All Changes",
+        "description": "Accept what's still open, but for those with something that only the person can tell.",
+        "operationId": "accept_all_changes_applications__application_id__cv_accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/cv/wording": {
+      "put": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Write By Hand",
+        "description": "A headline, a summary or a line in the person's own words, or a line less.",
+        "operationId": "write_by_hand_applications__application_id__cv_wording_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvWordingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/cv/entries/{key}": {
+      "put": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Leave Out Entry",
+        "description": "Do without a job, a project or a degree on this CV, or put it back.",
+        "operationId": "leave_out_entry_applications__application_id__cv_entries__key__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvEntryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/cv/final": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Read Final Cv",
+        "description": "The CV with the changes that were accepted, to print.",
+        "operationId": "read_final_cv_applications__application_id__cv_final_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDocumentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/cv/word": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Cv As Word",
+        "operationId": "cv_as_word_applications__application_id__cv_word_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A Word file",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/cv": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Read Profile As Cv",
+        "description": "The whole profile as a CV, for no job in particular.",
+        "operationId": "read_profile_as_cv_profile_cv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDocumentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/profile/cv/word": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Profile As Word",
+        "operationId": "profile_as_word_profile_cv_word_get",
+        "responses": {
+          "200": {
+            "description": "A Word file",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/agent": {
@@ -5381,6 +6228,490 @@
         ],
         "title": "ConditionOut"
       },
+      "CvChangeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "headline",
+              "summary",
+              "line",
+              "skills",
+              "points",
+              "projects",
+              "left_out"
+            ],
+            "title": "Kind"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "accepted",
+              "skipped"
+            ],
+            "title": "State"
+          },
+          "before": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Before"
+          },
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "After"
+          },
+          "diff": {
+            "items": {
+              "$ref": "#/components/schemas/DiffPartOut"
+            },
+            "type": "array",
+            "title": "Diff"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "ad": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLineOut"
+            },
+            "type": "array",
+            "title": "Ad"
+          },
+          "doubts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Doubts"
+          },
+          "by_hand": {
+            "type": "boolean",
+            "title": "By Hand"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "before",
+          "after",
+          "diff",
+          "why",
+          "ad",
+          "doubts",
+          "by_hand"
+        ],
+        "title": "CvChangeOut",
+        "description": "Something to change on a CV for one job."
+      },
+      "CvDecisionIn": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "accepted",
+              "skipped"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "CvDecisionIn"
+      },
+      "CvDocumentOut": {
+        "properties": {
+          "headline": {
+            "$ref": "#/components/schemas/CvTextOut"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CvTextOut"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "skills_change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills Change"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/CvSectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "headline",
+          "summary",
+          "skills",
+          "skills_change",
+          "sections",
+          "languages"
+        ],
+        "title": "CvDocumentOut",
+        "description": "Someone's profile as a CV. Their name and how to reach them come from the profile."
+      },
+      "CvEntryIn": {
+        "properties": {
+          "left_out": {
+            "type": "boolean",
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "left_out"
+        ],
+        "title": "CvEntryIn"
+      },
+      "CvEntryOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CvTextOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "place",
+          "when",
+          "url",
+          "lines",
+          "order",
+          "left_out"
+        ],
+        "title": "CvEntryOut"
+      },
+      "CvOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "writing",
+              "ready"
+            ],
+            "title": "Status"
+          },
+          "cv": {
+            "$ref": "#/components/schemas/CvDocumentOut"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/CvChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "pages": {
+            "type": "number",
+            "title": "Pages"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "can_write": {
+            "type": "boolean",
+            "title": "Can Write"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WritingStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "made_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "models_busy",
+                  "models_missing",
+                  "broke_off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          },
+          "a_day": {
+            "type": "integer",
+            "title": "A Day"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "cv",
+          "changes",
+          "open",
+          "accepted",
+          "pages",
+          "gaps",
+          "can_write",
+          "steps",
+          "made_by",
+          "problem",
+          "retry_at",
+          "left",
+          "a_day",
+          "updated_at"
+        ],
+        "title": "CvOut",
+        "description": "The CV for one job, with what to change on it."
+      },
+      "CvSectionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "experience",
+              "education",
+              "project",
+              "certificate",
+              "publication",
+              "volunteering"
+            ],
+            "title": "Kind"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CvEntryOut"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "heading",
+          "entries",
+          "order"
+        ],
+        "title": "CvSectionOut"
+      },
+      "CvTextOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "change"
+        ],
+        "title": "CvTextOut"
+      },
+      "CvWordingIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "headline",
+              "summary",
+              "line"
+            ],
+            "title": "Kind"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "CvWordingIn",
+        "description": "What the person wants the CV for one job to say."
+      },
       "DatabaseHealthOut": {
         "properties": {
           "status": {
@@ -5421,6 +6752,30 @@
         ],
         "title": "DecisionIn",
         "description": "What to do about a sentence: \"vouch\" for what it claims, \"keep\" it the way it sounds,\n\"reopen\" either, or \"remove\" it."
+      },
+      "DiffPartOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "same",
+              "gone",
+              "new"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "DiffPartOut",
+        "description": "A piece of a text that stays, goes or comes. Join them with spaces."
       },
       "DocumentDetailOut": {
         "properties": {

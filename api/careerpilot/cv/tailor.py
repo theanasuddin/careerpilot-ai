@@ -27,7 +27,7 @@ from careerpilot.letters.sides import parts_of
 from careerpilot.letters.sources import BothSides
 from careerpilot.letters.style import SAME_START_HABIT, habits_in, same_starts
 from careerpilot.letters.text import sentences_of, words_in
-from careerpilot.llm.grounding import Line
+from careerpilot.llm.grounding import Line, skills_in
 from careerpilot.llm.plain import tidy_sentence
 from careerpilot.llm.providers import Model
 from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask
@@ -450,10 +450,9 @@ class Tailor:
             change = self._change("line", piece.row.text, piece.text, piece.ad)
             skills, words = self._brings(piece)
             if skills:
-                names = listing(self._asked.names(skills)[:MAX_NAMED])
                 change = replace(
                     change,
-                    why=f"It names {names}, which the ad asks for.",
+                    why=f"It names {self._asked.listed(skills)}, which the ad asks for.",
                     ad=self._asked.lines(skills) or change.ad,
                 )
             elif words:
@@ -462,19 +461,30 @@ class Tailor:
             yield replace(change, entry=key_of(item), doubts=piece.unsure)
 
     def _change(
-        self, kind: ChangeKind, before: str | None, after: str, ad: Iterable[Line]
+        self, kind: ChangeKind, before: str | None, after: str, ad: Sequence[Line]
     ) -> Change:
         before = (before or "").strip()
-        named = self._asked.named_in(after)[:MAX_NAMED]
-        behind = self._asked.lines(match.skill.slug for match in find_skills(after))
+        named = self._asked.named_in(after)
         return Change(
             new_id(),
             kind,
             before=(before,) if before else (),
             after=(after,),
-            why=f"It names {listing(named)}, which the ad asks for." if named else None,
-            ad=behind or lines_behind(after, ad, [line for line in self._grounds.ad if line.where]),
+            why=f"It names {named}, which the ad asks for." if named else None,
+            ad=self._answered(after, ad),
         )
+
+    def _answered(self, text: str, named: Sequence[Line]) -> tuple[Line, ...]:
+        """The lines of the ad behind a new wording. The model names some, and loses count."""
+        skills = {match.skill.slug for match in find_skills(text)}
+        if lines := self._asked.lines(skills):
+            return lines
+        near = [
+            line
+            for line in self._grounds.ad
+            if line.where and (line in named or skills & skills_in(line.text))
+        ]
+        return lines_behind(text, near, near)
 
 
 def _rows(sides: BothSides, settled: Collection[Place]) -> list[_Row]:

@@ -4,6 +4,7 @@ Most people who read a CV give it half a minute, and they read the top of each p
 skills, the points and the projects that answer the ad go there.
 """
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
@@ -15,7 +16,13 @@ from careerpilot.llm.grounding import Line, skills_in
 from careerpilot.matching.explain import in_english
 from careerpilot.matching.person import Person
 from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.skills import LINES_OF_WORK, catalog, find_skills, with_implied
+from careerpilot.reading.skills import (
+    LINES_OF_WORK,
+    catalog,
+    find_skills,
+    in_a_sentence,
+    with_implied,
+)
 
 # What a skill weighs, depending on where the ad names it.
 MUST, NICE, MENTIONED = 3, 2, 1
@@ -49,16 +56,21 @@ class Asked:
     def weight(self, skills: Iterable[str]) -> int:
         return sum(self.weights.get(slug, 0) for slug in set(skills))
 
-    def named_in(self, text: str) -> list[str]:
-        """The names of those that a text shows, the most important first. Those it only
-        implies count when it names none."""
-        named = {match.skill.slug for match in find_skills(text)} & self.weights.keys()
-        return self.names(named or (skills_in(text) & self.weights.keys()))
+    def named_in(self, text: str) -> str:
+        """Those that a text names, for a sentence about it: the most important ones, in the
+        order they come. Those it only implies count when it names none."""
+        named = [match.skill.slug for match in find_skills(text)]
+        best = self._best(named)
+        in_order = sorted(best, key=named.index)
+        return _in_words(in_order) if best else self.listed(skills_in(text))
 
-    def names(self, slugs: Iterable[str]) -> list[str]:
-        known = catalog().skills
-        slugs = sorted(set(slugs), key=lambda slug: (-self.weights.get(slug, 0), slug))
-        return [known[slug].name for slug in slugs if slug in known]
+    def listed(self, skills: Iterable[str]) -> str:
+        """The most important ones, for a sentence about them."""
+        return _in_words(self._best(skills))
+
+    def _best(self, skills: Iterable[str]) -> list[str]:
+        asked = set(skills) & self.weights.keys() & catalog().skills.keys()
+        return sorted(asked, key=lambda slug: (-self.weights[slug], slug))[:MAX_NAMED]
 
     def lines(self, slugs: Iterable[str], most: int = 2) -> tuple[Line, ...]:
         """The lines of the ad that name them, those that name the most first."""
@@ -172,14 +184,14 @@ def _points_first(asked: Asked, cv: Cv) -> Iterable[Change]:
             best = max(range(len(lines)), key=lambda index: weights[index], default=0)
             if best < BURIED or (gain := weights[best] - weights[0]) < MUST:
                 continue
-            names = asked.named_in(lines[best])
+            shown = asked.named_in(lines[best])
             change = Change(
                 new_id(),
                 "points",
                 before=tuple(lines),
                 after=(lines[best], *lines[:best], *lines[best + 1 :]),
                 entry=entry.key,
-                why=f"This point shows {listing(names[:MAX_NAMED])}, which the ad asks for.",
+                why=f"This point shows {shown}, which the ad asks for.",
                 ad=asked.lines(skills_in(lines[best])),
             )
             moves.append((gain, change))
@@ -196,13 +208,13 @@ def _projects_first(asked: Asked, cv: Cv) -> Iterable[Change]:
     first = ranked[0]
     if asked.weight(_skills_of(first)) - asked.weight(_skills_of(projects[0])) < MUST:
         return
-    names = asked.names(_skills_of(first) & asked.weights.keys())
+    shown = asked.listed(_skills_of(first))
     yield Change(
         new_id(),
         "projects",
         before=tuple(entry.title for entry in projects),
         after=tuple(entry.title for entry in ranked),
-        why=f"{first.title} shows {listing(names[:MAX_NAMED])}, which the ad asks for.",
+        why=f"{first.title} shows {shown}, which the ad asks for.",
         ad=asked.lines(_skills_of(first)),
     )
 
@@ -239,12 +251,26 @@ def gaps(found: JobRequirements, person: Person) -> list[str]:
     missing: list[str] = []
     for line in found.must or []:
         slugs = [slug for slug in line["skills"] if slug in known and slug not in LINES_OF_WORK]
-        left = [known[slug].name for slug in slugs if slug not in person.skills]
-        if not line["any_of"]:
-            missing += left
-        elif left and len(left) == len(slugs):
-            missing.append(listing(left, "or"))
+        for choice in [slugs] if line["any_of"] else _choices(line["text"], slugs):
+            if choice and not person.skills & set(choice):
+                missing.append(listing([known[slug].name for slug in choice], "or"))
     return list(dict.fromkeys(missing))[:MAX_GAPS]
+
+
+_IN_BRACKETS = re.compile(r"\(([^()]*)\)")
+
+
+def _choices(line: str, slugs: Sequence[str]) -> list[list[str]]:
+    """What a line asks for, one by one. Those in brackets are examples, and one is enough:
+    "cloud platforms (Azure, AWS or GCP)"."""
+    choices: list[list[str]] = []
+    left = list(slugs)
+    for match in _IN_BRACKETS.finditer(line):
+        inside = {found.skill.slug for found in find_skills(match[1])}
+        if len(together := [slug for slug in left if slug in inside]) > 1:
+            choices.append(together)
+            left = [slug for slug in left if slug not in inside]
+    return [*([slug] for slug in left), *choices]
 
 
 def _skills_of(entry: CvEntry) -> frozenset[str]:
@@ -253,3 +279,7 @@ def _skills_of(entry: CvEntry) -> frozenset[str]:
 
 def listing(names: Sequence[str], last: str = "and") -> str:
     return f" {last} ".join(filter(None, [", ".join(names[:-1]), *names[-1:]]))
+
+
+def _in_words(slugs: Iterable[str]) -> str:
+    return listing([in_a_sentence(catalog().skills[slug].name) for slug in slugs])

@@ -841,6 +841,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Cv
+         * @description The CV for one job, with every change in its place.
+         */
+        get: operations["read_cv_applications__application_id__cv_get"];
+        put?: never;
+        /**
+         * Suggest Changes
+         * @description Look for what to change. The answer is a stream: the whole CV again after every step.
+         *     What the person accepted or skipped before stays.
+         *
+         *     Closing the stream doesn't stop it. GET the CV to see how it went.
+         */
+        post: operations["suggest_changes_applications__application_id__cv_post"];
+        /**
+         * Start Over
+         * @description Forget every change.
+         */
+        delete: operations["start_over_applications__application_id__cv_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/cv/changes/{change_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide On Change
+         * @description Accept a change, skip it, or open it again.
+         */
+        put: operations["decide_on_change_applications__application_id__cv_changes__change_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/cv/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept All Changes
+         * @description Accept what's still open, but for those with something that only the person can tell.
+         */
+        post: operations["accept_all_changes_applications__application_id__cv_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/cv/wording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write By Hand
+         * @description A headline, a summary or a line in the person's own words, or a line less.
+         */
+        put: operations["write_by_hand_applications__application_id__cv_wording_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/cv/entries/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Leave Out Entry
+         * @description Do without a job, a project or a degree on this CV, or put it back.
+         */
+        put: operations["leave_out_entry_applications__application_id__cv_entries__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/cv/final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Final Cv
+         * @description The CV with the changes that were accepted, to print.
+         */
+        get: operations["read_final_cv_applications__application_id__cv_final_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/cv/word": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cv As Word */
+        get: operations["cv_as_word_applications__application_id__cv_word_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Profile As Cv
+         * @description The whole profile as a CV, for no job in particular.
+         */
+        get: operations["read_profile_as_cv_profile_cv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/cv/word": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile As Word */
+        get: operations["profile_as_word_profile_cv_word_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent": {
         parameters: {
             query?: never;
@@ -1250,6 +1435,163 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * CvChangeOut
+         * @description Something to change on a CV for one job.
+         */
+        CvChangeOut: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "headline" | "summary" | "line" | "skills" | "points" | "projects" | "left_out";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "accepted" | "skipped";
+            /** Before */
+            before: string[];
+            /** After */
+            after: string[];
+            /** Diff */
+            diff: components["schemas"]["DiffPartOut"][];
+            /** Why */
+            why: string | null;
+            /** Ad */
+            ad: components["schemas"]["SourceLineOut"][];
+            /** Doubts */
+            doubts: string[];
+            /** By Hand */
+            by_hand: boolean;
+        };
+        /** CvDecisionIn */
+        CvDecisionIn: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "accepted" | "skipped";
+        };
+        /**
+         * CvDocumentOut
+         * @description Someone's profile as a CV. Their name and how to reach them come from the profile.
+         */
+        CvDocumentOut: {
+            headline: components["schemas"]["CvTextOut"];
+            summary: components["schemas"]["CvTextOut"];
+            /** Skills */
+            skills: string[];
+            /** Skills Change */
+            skills_change: string | null;
+            /** Sections */
+            sections: components["schemas"]["CvSectionOut"][];
+            /** Languages */
+            languages: string[];
+        };
+        /** CvEntryIn */
+        CvEntryIn: {
+            /** Left Out */
+            left_out: boolean;
+        };
+        /** CvEntryOut */
+        CvEntryOut: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Place */
+            place: string;
+            /** When */
+            when: string;
+            /** Url */
+            url: string | null;
+            /** Lines */
+            lines: components["schemas"]["CvTextOut"][];
+            /** Order */
+            order: string | null;
+            /** Left Out */
+            left_out: string | null;
+        };
+        /**
+         * CvOut
+         * @description The CV for one job, with what to change on it.
+         */
+        CvOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "writing" | "ready";
+            cv: components["schemas"]["CvDocumentOut"];
+            /** Changes */
+            changes: components["schemas"]["CvChangeOut"][];
+            /** Open */
+            open: number;
+            /** Accepted */
+            accepted: number;
+            /** Pages */
+            pages: number;
+            /** Gaps */
+            gaps: string[];
+            /** Can Write */
+            can_write: boolean;
+            /** Steps */
+            steps: components["schemas"]["WritingStepOut"][];
+            /** Made By */
+            made_by: string | null;
+            /** Problem */
+            problem: ("models_busy" | "models_missing" | "broke_off") | null;
+            /** Retry At */
+            retry_at: string | null;
+            /** Left */
+            left: number;
+            /** A Day */
+            a_day: number;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** CvSectionOut */
+        CvSectionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "experience" | "education" | "project" | "certificate" | "publication" | "volunteering";
+            /** Heading */
+            heading: string;
+            /** Entries */
+            entries: components["schemas"]["CvEntryOut"][];
+            /** Order */
+            order: string | null;
+        };
+        /** CvTextOut */
+        CvTextOut: {
+            /** Text */
+            text: string;
+            /** Change */
+            change: string | null;
+        };
+        /**
+         * CvWordingIn
+         * @description What the person wants the CV for one job to say.
+         */
+        CvWordingIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "headline" | "summary" | "line";
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /** Text */
+            text: string;
+        };
         /** DatabaseHealthOut */
         DatabaseHealthOut: {
             /**
@@ -1271,6 +1613,19 @@ export interface components {
              * @enum {string}
              */
             decision: "vouch" | "keep" | "reopen" | "remove";
+        };
+        /**
+         * DiffPartOut
+         * @description A piece of a text that stays, goes or comes. Join them with spaces.
+         */
+        DiffPartOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "same" | "gone" | "new";
+            /** Text */
+            text: string;
         };
         /** DocumentDetailOut */
         DocumentDetailOut: {
@@ -4731,7 +5086,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4784,7 +5139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4846,7 +5201,7 @@ export interface operations {
                     "text/event-stream": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4917,7 +5272,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4979,7 +5334,7 @@ export interface operations {
                     "text/event-stream": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5050,7 +5405,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5106,7 +5461,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5168,7 +5523,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5230,7 +5585,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5306,7 +5661,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5364,7 +5719,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5422,7 +5777,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such text */
+            /** @description There's no such thing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5433,6 +5788,602 @@ export interface operations {
             };
             /** @description Not in the state it's in */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_cv_applications__application_id__cv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    suggest_changes_applications__application_id__cv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_over_applications__application_id__cv_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    decide_on_change_applications__application_id__cv_changes__change_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    accept_all_changes_applications__application_id__cv_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    write_by_hand_applications__application_id__cv_wording_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvWordingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    leave_out_entry_applications__application_id__cv_entries__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_final_cv_applications__application_id__cv_final_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvDocumentOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cv_as_word_applications__application_id__cv_word_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A Word file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_profile_as_cv_profile_cv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvDocumentOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    profile_as_word_profile_cv_word_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A Word file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
