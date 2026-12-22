@@ -6,18 +6,29 @@ isn't in doubt because of a line that was left out.
 
 import re
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import date
+from functools import cached_property
 from urllib.parse import urlsplit
 
-from careerpilot.db.models import Job, JobRequirements, Profile, ProfileItem
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from careerpilot.db.models import (
+    Application,
+    Job,
+    JobRequirements,
+    Preferences,
+    Profile,
+    ProfileItem,
+)
 from careerpilot.documents.redact import redact
 from careerpilot.letters.claims import Entry, Grounds
 from careerpilot.letters.text import names_of
 from careerpilot.llm.grounding import Line
 from careerpilot.matching.evidence import Evidence
 from careerpilot.matching.explain import duties_of, in_english, profile_lines, that_fit
-from careerpilot.matching.person import Person, months_of
-from careerpilot.profile.store import ProfileParts
+from careerpilot.matching.person import Person, describe_person, months_of
+from careerpilot.profile.store import ProfileParts, read_parts
 from careerpilot.reading.blocks import Section, parse_blocks, split_sections
 from careerpilot.sources.text import fold
 
@@ -36,6 +47,31 @@ _SITES = {
     "kaggle.com": "Kaggle", "huggingface.co": "Hugging Face", "medium.com": "Medium",
     "stackoverflow.com": "Stack Overflow",
 }  # fmt: skip
+
+
+@dataclass(frozen=True)
+class BothSides:
+    """The job and the person as they are now."""
+
+    job: Job
+    found: JobRequirements
+    person: Person
+    profile: Profile
+    parts: ProfileParts
+
+    @cached_property
+    def grounds(self) -> Grounds:
+        return grounds_of(self.job, self.found, self.person, self.profile, self.parts)
+
+
+async def read_both_sides(session: AsyncSession, application: Application) -> BothSides:
+    job = await session.get_one(Job, application.job_id)
+    found = await session.get(JobRequirements, application.job_id)
+    profile = await session.get_one(Profile, application.user_id)
+    preferences = await session.get_one(Preferences, application.user_id)
+    parts = await read_parts(session, application.user_id)
+    person = describe_person(profile, parts, preferences)
+    return BothSides(job, found or JobRequirements(must=[], nice=[]), person, profile, parts)
 
 
 def grounds_of(

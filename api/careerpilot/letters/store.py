@@ -21,25 +21,16 @@ from careerpilot.applications import board
 from careerpilot.core.config import Settings
 from careerpilot.core.live import Live, Tell
 from careerpilot.core.steps import Step
-from careerpilot.db.models import (
-    Application,
-    ApplicationText,
-    Job,
-    JobRequirements,
-    Preferences,
-    Profile,
-)
+from careerpilot.db.models import Application, ApplicationText, Job, Profile
 from careerpilot.db.usage import Action, give_back, use_one
 from careerpilot.letters.claims import Grounds
 from careerpilot.letters.questions import ALIKE, alike, only_they_know
 from careerpilot.letters.review import RestsOn, Review, review, unchecked
-from careerpilot.letters.sources import grounds_of
+from careerpilot.letters.sources import read_both_sides
 from careerpilot.letters.text import lines_of, names_of
 from careerpilot.letters.write import Writer, Written
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import NoModelAvailable
-from careerpilot.matching.person import describe_person
-from careerpilot.profile.store import read_parts
 from careerpilot.sources.text import fold
 
 log = logging.getLogger(__name__)
@@ -134,13 +125,7 @@ async def texts_of(session: AsyncSession, application: Application) -> Sequence[
 
 async def read_grounds(session: AsyncSession, application: Application) -> Grounds:
     """The ad and the profile as they are now, without what the person said about this job."""
-    job = await session.get_one(Job, application.job_id)
-    found = await session.get(JobRequirements, application.job_id)
-    profile = await session.get_one(Profile, application.user_id)
-    preferences = await session.get_one(Preferences, application.user_id)
-    parts = await read_parts(session, application.user_id)
-    person = describe_person(profile, parts, preferences)
-    return grounds_of(job, found or JobRequirements(must=[], nice=[]), person, profile, parts)
+    return (await read_both_sides(session, application)).grounds
 
 
 def look_over(text: ApplicationText, grounds: Grounds) -> Review:

@@ -112,7 +112,7 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
             _of_person(part, grounds, here, found)
         else:
             _of_either(part.text, grounds, found)
-    if names := _unknown_names(sentence, grounds):
+    if names := _unknown_names(sentence, [*grounds.theirs, *grounds.mine], grounds.company):
         found.doubts.append(f"Neither the ad nor your profile mentions {_list(names)}.")
     if has_link(sentence):
         found.doubts.append("It has a link or an address in it.")
@@ -122,6 +122,91 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
         tuple(dict.fromkeys(found.profile)),
         side,
     )
+
+
+# A line of a CV
+
+
+@dataclass(frozen=True)
+class CheckedLine:
+    # What can't stay, and what only the person can tell.
+    wrong: tuple[str, ...] = ()
+    unsure: tuple[str, ...] = ()
+
+
+def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
+    """A line of a CV in other words, held to the entry it stands in. "With Kafka" needs Kafka
+    in that job, not in the one before. A name for the kind of work it was, such as CI/CD for
+    tests that run on every change, is for the person to confirm."""
+    here = [Line(entry.name), *entry.lines]
+    found = _Found()
+    _check_strength(text, grounds, [entry], found)
+    # A data engineer who built pipelines built data pipelines, with the two words in two lines.
+    whole = Line(". ".join(line.text for line in here))
+    basis = basis_of(text, [], [*here, whole], grounds.theirs, also_plain=_PLAIN_IN_LETTERS)
+    wrong, unsure = found.doubts, list[str]()
+    skills = {match.skill.name: match for match in find_skills(text)}
+    quoted = " ".join(wrong)
+    for what in basis.unfounded:
+        if match := skills.get(what):
+            if match.skill.slug in grounds.skills:
+                unsure.append(f"Your profile has {what}, but not under this. Did you use it here?")
+            elif _names_a_kind_of_work(what):
+                said = f"\u201c{text[match.start : match.end]}\u201d"
+                unsure.append(f"Your profile doesn't say {said}. Is that what this was?")
+            else:
+                wrong.append(f"Your profile doesn't mention {what}.")
+        elif any(char.isdigit() for char in what):
+            wrong.append(f"This part of your profile doesn't mention {what}.")
+        elif f"\u201c{what}\u201d" not in quoted:
+            unsure.append(f"\u201c{what}\u201d is the ad's word. Does it fit what you did here?")
+    known = {number for line in here for number in _numbers_in(str(line))}
+    wrong += [
+        f"This part of your profile doesn't mention {match[0]}."
+        for match in _COUNTED.finditer(text)
+        if _NUMBER_WORDS[match[1].lower()] not in known
+    ]
+    if names := _unknown_names(text, here):
+        wrong.append(f"This part of your profile doesn't mention {_list(names)}.")
+    if has_link(text):
+        wrong.append("It has a link or an address in it.")
+    return CheckedLine(tuple(dict.fromkeys(wrong)), tuple(dict.fromkeys(unsure)))
+
+
+def lost(old: str, new: str) -> list[str]:
+    """The numbers, tools and names of a line that aren't in its new wording."""
+    kept = skills_in(new)
+    gone = [match[0] for match in _DIGITS.finditer(old) if match[0] not in _DIGITS.findall(new)]
+    gone += [name for slug, name in _skills(old) if slug not in kept]
+    gone += _unknown_names(old, [Line(new), *(Line(name) for _, name in _skills(old))])
+    return list(dict.fromkeys(gone))
+
+
+def taken_up(old: str, new: str, ad: Iterable[Line]) -> list[str]:
+    """The ad's own words that a new wording has and the old one didn't."""
+    before = stems_of(old).keys()
+    named = {stem for match in find_skills(new) for stem in stems_of(match.skill.name)}
+    theirs = {stem for line in ad for stem in stems_of(line.text)}
+    small = PLAIN | _PLAIN_IN_LETTERS | _SMALL | named
+    return [
+        word
+        for stem, word in stems_of(new).items()
+        if stem in theirs and stem not in before and stem not in small and len(word) > 3
+    ]
+
+
+_DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
+# Short names for kinds of work. The longer ones show by their small letters: "Data pipelines".
+_KINDS_OF_WORK = {
+    "Agile", "CI/CD", "Containers", "DevOps", "DevSecOps", "Embeddings", "ETL", "Fine-tuning",
+    "Generative AI", "GitOps", "Kanban", "Microservices", "MLOps", "Networking", "NoSQL",
+    "Observability", "Prototyping", "RAG", "REST APIs", "Scrum", "Serverless", "Statistics",
+}  # fmt: skip
+
+
+def _names_a_kind_of_work(skill: str) -> bool:
+    """Whether it's a word for what someone did, rather than a product they used."""
+    return skill in _KINDS_OF_WORK or re.search(r" [a-z]{3}", skill) is not None
 
 
 # The person
@@ -390,10 +475,10 @@ def _skills(text: str) -> list[tuple[str, str]]:
     return list({match.skill.slug: match.skill.name for match in find_skills(text)}.items())
 
 
-def _unknown_names(sentence: str, grounds: Grounds) -> list[str]:
-    """Names from the middle of a sentence that neither side has."""
-    known = {word for line in [*grounds.theirs, *grounds.mine] for word in fold(str(line)).split()}
-    known |= _COMMON_NAMES | set(fold(grounds.company).split())
+def _unknown_names(sentence: str, lines: Iterable[Line], company: str = "") -> list[str]:
+    """Names from the middle of a sentence that none of these lines has."""
+    known = {word for line in lines for word in fold(str(line)).split()}
+    known |= _COMMON_NAMES | set(fold(company).split())
     skills = [(match.start, match.end) for match in find_skills(sentence)]
     names: list[str] = []
     for match in _NAME.finditer(sentence):

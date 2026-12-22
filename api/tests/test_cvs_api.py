@@ -1,0 +1,355 @@
+"""CVs for one job in the API: the changes, what someone says to them, and the finished CV."""
+
+import json
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from typing import Any
+
+import httpx
+import pytest
+import respx
+from docx import Document
+from fastapi import FastAPI
+from sqlalchemy import delete, select, update
+
+from careerpilot.db.models import ApplicationCv, DailyUsage, Profile, ProfileItem
+from tests.agent_helpers import Opening, set_up
+from tests.conftest import TokenFactory, auth
+from tests.cv_helpers import CLOUDFLARE, GROQ
+from tests.letter_helpers import BUSY, Letters, code
+from tests.tailor_helpers import tailored
+
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
+
+# For the person from the matching tests, who has built pipelines in Python and Spark.
+ASKS = ("Data pipelines in production", "Python", "Kafka", "Data quality")
+JOB = Opening("Data Engineer", ASKS, "Helsinki, Finland")
+LINE = "Built pipelines in Python and Spark"
+MODELS = "Wrote dbt models"
+BETTER = "Built data pipelines in Python and Spark"
+TESTED = "Wrote dbt models with data quality tests"
+HEADLINE = "Data engineer, Python and Spark"
+SUMMARY = "I have built data pipelines in Python and Spark at Some Company since 2023."
+# The two lines of the CV as a model gets them.
+FIRST, SECOND = 7, 9
+
+
+@pytest.fixture(autouse=True)
+def models() -> Iterator[respx.Route]:
+    """What Groq answers. Cloudflare has nothing to say."""
+    with respx.mock:
+        respx.post(CLOUDFLARE).mock(return_value=BUSY)
+        yield respx.post(GROQ).mock(
+            return_value=tailored(HEADLINE, [SUMMARY], {FIRST: BETTER, SECOND: TESTED})
+        )
+
+
+@pytest.fixture
+def user_id() -> uuid.UUID:
+    return uuid.uuid4()
+
+
+class Cvs(Letters):
+    """The CV for one application, as a signed-in person's browser sees it."""
+
+    async def cv(self, method: str = "GET", path: str = "", **body: Any) -> Any:
+        return await self.done(method, f"/applications/{self.application}/cv{path}", **body)
+
+    async def suggest(self) -> Any:
+        return (await self.states(f"/applications/{self.application}/cv"))[-1]
+
+    async def say(self, change: Any, state: str) -> Any:
+        return await self.cv("PUT", f"/changes/{change['id']}", state=state)
+
+
+@pytest.fixture
+async def cvs(
+    app: FastAPI, client: httpx.AsyncClient, make_token: TokenFactory, user_id: uuid.UUID
+) -> Cvs:
+    ids = await set_up(app, user_id, JOB)
+    cvs = Cvs(client, auth(make_token(user_id=user_id)))
+    cvs.application = (await cvs.done("PUT", f"/jobs/{ids[JOB]}/saved"))["id"]
+    return cvs
+
+
+def of(cv: Any, kind: str, was: str | None = None) -> Any:
+    """The change of this kind, or to this line."""
+    [change] = [
+        each
+        for each in cv["changes"]
+        if each["kind"] == kind and (was is None or each["before"] == [was])
+    ]
+    return change
+
+
+def lines(cv: Any) -> list[str]:
+    entries = [entry for section in cv["sections"] for entry in section["entries"]]
+    return [line["text"] for entry in entries for line in entry["lines"]]
+
+
+async def test_before_anyone_asks_it_is_the_profile(cvs: Cvs) -> None:
+    now = await cvs.cv()
+    assert (now["status"], now["changes"], now["open"], now["pages"]) == ("none", [], 0, 1)
+    assert (now["left"], now["a_day"], now["can_write"]) == (8, 8, True)
+    assert now["gaps"] == ["Apache Kafka", "Data quality"]
+    assert now["cv"]["headline"] == {"text": "Data engineer", "change": None}
+    assert lines(now["cv"]) == [LINE, MODELS]
+    assert await cvs.done("GET", "/profile/cv") == await cvs.cv("GET", "/final") == now["cv"]
+
+
+async def test_suggestions_come_step_by_step(cvs: Cvs) -> None:
+    states = await cvs.states(f"/applications/{cvs.application}/cv")
+    assert (states[0]["status"], states[0]["left"]) == ("writing", 7)
+    done = states[-1]
+    assert (done["status"], done["open"], done["accepted"]) == ("ready", 5, 0)
+    assert done["made_by"] == "gpt-oss-120b on Groq"
+    assert [step["title"] for step in done["steps"]] == [
+        "Read the ad and your CV",
+        "Wrote a headline, a summary and 2 clearer lines",
+        "Checked 4 new sentences and lines",
+    ]
+    assert [change["kind"] for change in done["changes"]] == [
+        "headline",
+        "summary",
+        "skills",
+        "line",
+        "line",
+    ]
+    better = of(done, "line", LINE)
+    assert better["diff"] == [
+        {"kind": "same", "text": "Built"},
+        {"kind": "new", "text": "data"},
+        {"kind": "same", "text": "pipelines in Python and Spark"},
+    ]
+    assert (better["why"], better["ad"]) == (
+        "It names Data pipelines, which the ad asks for.",
+        [{"text": "Data pipelines in production", "where": "Must have"}],
+    )
+    # The CV has them in their places, and the finished one doesn't have them yet.
+    assert lines(done["cv"]) == [BETTER, TESTED]
+    assert lines(await cvs.cv("GET", "/final")) == [LINE, MODELS]
+    assert await cvs.cv() == done
+
+
+async def test_accepting_and_skipping(cvs: Cvs) -> None:
+    done = await cvs.suggest()
+    after = await cvs.say(of(done, "line", LINE), "accepted")
+    assert (after["open"], after["accepted"]) == (4, 1)
+    assert lines(await cvs.cv("GET", "/final")) == [BETTER, MODELS]
+    after = await cvs.say(of(done, "headline"), "skipped")
+    assert after["cv"]["headline"]["text"] == "Data engineer"
+
+    # All that's left, but for the one that only they can confirm.
+    after = await cvs.cv("POST", "/accept")
+    assert (after["open"], after["accepted"]) == (1, 3)
+    [doubted] = [change for change in after["changes"] if change["state"] == "open"]
+    assert doubted["before"] == [MODELS]
+    assert doubted["doubts"] == [
+        "Your profile doesn't say \u201cdata quality\u201d. Is that what this was?"
+    ]
+    application = await cvs.done("GET", f"/applications/{cvs.application}")
+    assert [event["kind"] for event in application["events"]] == ["stage"]
+
+    # With the last one settled, the CV is ready, and the history says so.
+    after = await cvs.say(doubted, "accepted")
+    assert after["open"] == 0
+    application = await cvs.done("GET", f"/applications/{cvs.application}")
+    assert [event["kind"] for event in application["events"]] == ["cv", "stage"]
+    final = await cvs.cv("GET", "/final")
+    assert (final["summary"]["text"], lines(final)) == (SUMMARY, [BETTER, TESTED])
+    assert final["skills"][:2] == ["Python", "Data pipelines"]
+
+    after = await cvs.say(doubted, "open")
+    assert after["open"] == 1
+
+
+async def test_asking_again_keeps_what_was_settled(cvs: Cvs, models: respx.Route) -> None:
+    done = await cvs.suggest()
+    await cvs.say(of(done, "line", LINE), "accepted")
+    await cvs.say(of(done, "skills"), "skipped")
+    models.mock(return_value=tailored("Pipeline engineer, Spark", [], {FIRST: BETTER}))
+    again = await cvs.suggest()
+    assert [(change["kind"], change["state"]) for change in again["changes"]] == [
+        ("headline", "open"),
+        ("skills", "skipped"),
+        ("line", "accepted"),
+    ]
+    assert of(again, "headline")["after"] == ["Pipeline engineer, Spark"]
+    question = json.loads(models.calls[-1].request.content)["messages"][1]["content"]
+    assert question.endswith(f"SETTLED\nThe line {FIRST} of the CV")
+
+
+async def test_their_own_words(cvs: Cvs) -> None:
+    done = await cvs.suggest()
+    mine = "Built data pipelines in Python and Spark for 30 shops"
+    after = await cvs.cv("PUT", "/wording", kind="line", line=LINE, text=f" {mine}\n")
+    change = of(after, "line", LINE)
+    assert (change["after"], change["by_hand"], change["state"]) == ([mine], True, "accepted")
+    assert change["id"] == of(done, "line", LINE)["id"] and change["ad"]
+    # A line that nobody made a suggestion for would work the same way. An empty one goes.
+    after = await cvs.cv("PUT", "/wording", kind="line", line=MODELS, text="")
+    assert lines(after["cv"]) == [mine, ""]
+    assert lines(await cvs.cv("GET", "/final")) == [mine]
+    # Skipping their own words brings back what the profile says.
+    after = await cvs.say(of(after, "line", MODELS), "skipped")
+    assert lines(after["cv"]) == [mine, MODELS]
+    assert not [change for change in after["changes"] if change["before"] == [MODELS]]
+    # So does writing what was there.
+    after = await cvs.cv("PUT", "/wording", kind="line", line=LINE, text=LINE)
+    assert lines(after["cv"]) == [LINE, MODELS]
+
+    after = await cvs.cv("PUT", "/wording", kind="summary", text="One.\n\nTwo.")
+    assert after["cv"]["summary"]["text"] == "One.\n\nTwo."
+    gone = await cvs.ask(
+        "PUT", f"/applications/{cvs.application}/cv/wording", kind="line", line="No.", text="Yes."
+    )
+    assert code(gone) == (409, "changed")
+
+
+async def test_leaving_out_an_entry(cvs: Cvs) -> None:
+    [job, *_] = (await cvs.cv())["cv"]["sections"][0]["entries"]
+    after = await cvs.cv("PUT", f"/entries/{job['key']}", left_out=True)
+    assert (after["status"], after["accepted"]) == ("ready", 1)
+    assert after["cv"]["sections"][0]["entries"][0]["left_out"] == of(after, "left_out")["id"]
+    assert lines(await cvs.cv("GET", "/final")) == [MODELS]
+    after = await cvs.cv("PUT", f"/entries/{job['key']}", left_out=False)
+    assert after["changes"] == []
+    path = f"/applications/{cvs.application}/cv/entries/nothing"
+    assert code(await cvs.ask("PUT", path, left_out=True)) == (409, "changed")
+
+
+async def test_starting_over(cvs: Cvs) -> None:
+    await cvs.suggest()
+    after = await cvs.cv("DELETE")
+    assert (after["status"], after["changes"], lines(after["cv"])) == ("none", [], [LINE, MODELS])
+    # Nothing happened on the board either, so taking the job off it doesn't lose anything.
+    [application] = (await cvs.done("GET", "/applications"))["items"]
+    assert not application["started"]
+
+
+async def test_busy_models_leave_what_the_rules_found(cvs: Cvs, models: respx.Route) -> None:
+    await cvs.suggest()
+    models.mock(return_value=BUSY)
+    busy = await cvs.suggest()
+    assert (busy["status"], busy["problem"], busy["left"]) == ("ready", "models_busy", 7)
+    assert busy["retry_at"] is not None
+    # The texts from the last time are still there.
+    assert [change["kind"] for change in busy["changes"]] == [
+        "headline",
+        "summary",
+        "skills",
+        "line",
+        "line",
+    ]
+
+
+async def test_what_cannot_be_done_now(
+    cvs: Cvs, app: FastAPI, user_id: uuid.UUID, client: httpx.AsyncClient, make_token: TokenFactory
+) -> None:
+    done = await cvs.suggest()
+    path = f"/applications/{cvs.application}/cv"
+    assert code(await cvs.ask("PUT", f"{path}/changes/gone", state="accepted")) == (409, "changed")
+    someone_else = Cvs(client, auth(make_token(user_id=uuid.uuid4())))
+    assert code(await someone_else.ask("GET", path)) == (404, "not_found")
+    assert code(await someone_else.ask("GET", f"{path}/word")) == (404, "not_found")
+
+    async def make_it(**values: Any) -> None:
+        async with app.state.sessionmaker() as session:
+            await session.execute(update(ApplicationCv).values(**values))
+            await session.commit()
+
+    await make_it(status="writing", updated_at=datetime.now(UTC))
+    assert code(await cvs.ask("POST", path)) == (409, "still_writing")
+    change = f"{path}/changes/{done['changes'][0]['id']}"
+    assert code(await cvs.ask("PUT", change, state="accepted")) == (409, "still_writing")
+    # The server that was writing has stopped long ago.
+    await make_it(updated_at=datetime.now(UTC) - timedelta(minutes=5))
+    now = await cvs.cv()
+    assert (now["status"], now["problem"], now["left"]) == ("ready", "broke_off", 8)
+
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(DailyUsage).values(used=8))
+        await session.commit()
+    assert code(await cvs.ask("POST", path)) == (429, "daily_limit")
+
+    async with app.state.sessionmaker() as session:
+        await session.execute(delete(ProfileItem).where(ProfileItem.user_id == user_id))
+        await session.commit()
+    assert not (await cvs.cv())["can_write"]
+    assert code(await cvs.ask("POST", path)) == (409, "empty_profile")
+
+
+async def test_a_suggestion_for_a_line_that_changed_does_not_wait_forever(
+    cvs: Cvs, app: FastAPI, user_id: uuid.UUID
+) -> None:
+    done = await cvs.suggest()
+    async with app.state.sessionmaker() as session:
+        await session.execute(
+            update(ProfileItem)
+            .where(ProfileItem.user_id == user_id, ProfileItem.title == "Junior Data Engineer")
+            .values(highlights=["Wrote dbt models for the finance team"])
+        )
+        await session.commit()
+    now = await cvs.cv()
+    assert (now["open"], len(now["changes"])) == (4, 4)
+    for change in now["changes"]:
+        now = await cvs.say(change, "accepted")
+    assert now["open"] == 0
+    application = await cvs.done("GET", f"/applications/{cvs.application}")
+    assert application["events"][0]["kind"] == "cv"
+    async with app.state.sessionmaker() as session:
+        row = await session.scalar(select(ApplicationCv))
+        assert row and of(done, "line", MODELS)["id"] not in [each["id"] for each in row.changes]
+
+
+# On paper
+
+
+def paper(response: httpx.Response) -> list[tuple[str, str]]:
+    assert response.status_code == 200, response.text
+    document = Document(BytesIO(response.content))
+    return [
+        ((paragraph.style and paragraph.style.name) or "", paragraph.text)
+        for paragraph in document.paragraphs
+    ]
+
+
+async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
+    async with app.state.sessionmaker() as session:
+        await session.execute(
+            update(Profile)
+            .where(Profile.user_id == user_id)
+            .values(email="test@example.com", links=["https://github.com/someone"])
+        )
+        await session.commit()
+    done = await cvs.suggest()
+    await cvs.say(of(done, "headline"), "accepted")
+    await cvs.say(of(done, "line", LINE), "accepted")
+
+    response = await cvs.ask("GET", f"/applications/{cvs.application}/cv/word")
+    assert response.headers["content-disposition"].endswith("''CV%2C%20Acme.docx")
+    assert paper(response) == [
+        ("Normal", "Test Person"),
+        ("Normal", HEADLINE),
+        ("Normal", "Helsinki, Finland  |  test@example.com  |  github.com/someone"),
+        ("Heading 1", "Skills"),
+        ("Normal", "Python, SQL, Apache Spark, Apache Airflow, AWS, Docker, dbt"),
+        ("Heading 1", "Work experience"),
+        ("Normal", "Data Engineer\tJan 2023 \u2013 Present"),
+        ("Normal", "Some Company"),
+        ("List Bullet", BETTER),
+        ("Normal", "Junior Data Engineer\tJan 2021 \u2013 Dec 2022"),
+        ("Normal", "Some Company"),
+        ("List Bullet", MODELS),
+        ("Heading 1", "Education"),
+        ("Normal", "MSc in Computer Science\t2018 \u2013 2020"),
+        ("Normal", "Some Company"),
+        ("Heading 1", "Languages"),
+        ("Normal", "English C1, Finnish A2"),
+    ]
+    general = await cvs.ask("GET", "/profile/cv/word")
+    assert general.headers["content-disposition"].endswith("''CV.docx")
+    assert ("Normal", "Data engineer") in paper(general)
+    assert ("List Bullet", LINE) in paper(general)

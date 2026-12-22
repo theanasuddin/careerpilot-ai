@@ -653,6 +653,7 @@ class AgentStep(Base):
 STAGES = ("saved", "applied", "interview", "offer", "closed")
 OUTCOMES = ("accepted", "rejected", "no_answer", "withdrawn")
 EVENT_KINDS = ("stage", "note", "letter", "answer", "cv")
+CV_STATUSES = ("writing", "ready")
 
 
 class Application(Base):
@@ -719,6 +720,31 @@ class ApplicationEvent(Base):
     by_agent: Mapped[bool] = _no()
     at: Mapped[datetime] = _created_at()
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ApplicationCv(Base):
+    """What to change on someone's CV for one job, and what they said to each change. The CV
+    itself is put together from their profile whenever someone looks at it."""
+
+    __tablename__ = "application_cvs"
+    __table_args__ = (CheckConstraint(_in_list("status", CV_STATUSES), name="status_known"),)
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.applications.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    status: Mapped[str] = mapped_column(Text, server_default=text("'ready'"), nullable=False)
+    # From careerpilot.cv.changes.Change.
+    changes: Mapped[list[dict[str, Any]]] = _json_list()
+    # How they were found, from careerpilot.core.steps.Step.
+    steps: Mapped[list[dict[str, Any]]] = _json_list()
+    made_by: Mapped[str | None] = mapped_column(Text)
+    # Why nothing came from a model: "models_busy", "models_missing" or "broke_off".
+    problem: Mapped[str | None] = mapped_column(Text)
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
 
 
 TEXT_KINDS = ("letter", "answer")

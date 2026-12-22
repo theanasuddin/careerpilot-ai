@@ -85,23 +85,31 @@ def new_document(sender: Sender, *, title: str) -> WordFile:
 
 
 def write_top(document: WordFile, sender: Sender) -> None:
+    write_name(document, sender)
+    write_contact(document, sender).paragraph_format.space_after = Pt(20)
+
+
+def write_name(document: WordFile, sender: Sender) -> None:
     if sender.name:
         name = document.add_paragraph()
         name.paragraph_format.space_after = Pt(2)
         run = name.add_run(sender.name)
         run.bold, run.font.size = True, Pt(18)
+
+
+def write_contact(document: WordFile, sender: Sender) -> Paragraph:
     contact = document.add_paragraph()
-    contact.paragraph_format.space_after = Pt(20)
     parts = [(sender.place, ""), (sender.phone, "")]
     parts += [(sender.email, f"mailto:{sender.email}")]
     parts += [(bare(link), link) for link in sender.links]
     for index, (text, link) in enumerate((text, link) for text, link in parts if text):
         if index:
-            _in_grey(contact, "  |  ")
+            in_grey(contact, "  |  ")
         if link:
-            _add_link(contact, text, link)
+            add_link(contact, text, link)
         else:
-            _in_grey(contact, text)
+            in_grey(contact, text)
+    return contact
 
 
 def saved(document: WordFile) -> bytes:
@@ -115,17 +123,17 @@ def bare(link: str) -> str:
     return re.sub(r"^https?://(?:www\.)?|/$", "", link, flags=re.IGNORECASE)
 
 
-def _in_grey(paragraph: Paragraph, text: str) -> None:
+def in_grey(paragraph: Paragraph, text: str) -> None:
     run = paragraph.add_run(text)
     run.font.size, run.font.color.rgb = Pt(9.5), GREY
 
 
-def _add_link(paragraph: Paragraph, text: str, address: str) -> None:
+def add_link(paragraph: Paragraph, text: str, address: str) -> None:
     """The library can read links, but it can't write them."""
     link = OxmlElement("w:hyperlink")
     link.set(
         qn("r:id"), paragraph.part.relate_to(address, RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
     )
-    _in_grey(paragraph, text)
+    in_grey(paragraph, text)
     link.append(paragraph.runs[-1]._r)
     paragraph._p.append(link)

@@ -9,11 +9,17 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Application, ApplicationEvent, ApplicationText, Preferences
+from careerpilot.db.models import (
+    Application,
+    ApplicationCv,
+    ApplicationEvent,
+    ApplicationText,
+    Preferences,
+)
 
 Stage = Literal["saved", "applied", "interview", "offer", "closed"]
 Outcome = Literal["accepted", "rejected", "no_answer", "withdrawn"]
@@ -129,17 +135,20 @@ async def see_if_started(session: AsyncSession, application: Application) -> Non
     events = await session.scalar(
         select(func.count()).where(ApplicationEvent.application_id == application.id)
     )
-    texts = await session.scalar(
-        select(func.count()).where(ApplicationText.application_id == application.id)
+    written = await session.scalar(
+        select(
+            exists().where(ApplicationText.application_id == application.id)
+            | exists().where(ApplicationCv.application_id == application.id)
+        )
     )
-    application.started = application.next_step is not None or (events or 0) > 1 or bool(texts)
+    application.started = application.next_step is not None or (events or 0) > 1 or bool(written)
 
 
 async def write_down(
     session: AsyncSession, application: Application, kind: str, text: str | None = None
 ) -> None:
-    """Add to the history that a letter or an answer is ready. Doing it again soon after counts
-    as the same event."""
+    """Add to the history that a letter, an answer or a CV is ready. Doing it again soon after
+    counts as the same event."""
     now = datetime.now(UTC)
     await session.execute(
         delete(ApplicationEvent).where(

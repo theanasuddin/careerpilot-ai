@@ -19,6 +19,7 @@ from pydantic import (
 from careerpilot.agent.steps import StepStatus
 from careerpilot.applications.board import Outcome, Stage
 from careerpilot.core.steps import StepKind
+from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
@@ -905,6 +906,134 @@ class SayAgainIn(BaseModel):
     sentence: SentenceText
     # What to change about it, in the person's own words.
     wish: Annotated[str | None, Field(max_length=300), AfterValidator(_blank_to_none)] = None
+
+
+# CVs
+
+
+class DiffPartOut(BaseModel):
+    """A piece of a text that stays, goes or comes. Join them with spaces."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: PartKind
+    text: str
+
+
+class CvChangeOut(BaseModel):
+    """Something to change on a CV for one job."""
+
+    id: str
+    kind: ChangeKind
+    state: ChangeState
+    # One text, or a list in its order.
+    before: list[str]
+    after: list[str]
+    # Before and after in one, for a text.
+    diff: list[DiffPartOut]
+    why: str | None
+    # The lines of the ad it answers.
+    ad: list[SourceLineOut]
+    # What only the person can tell: "Your profile doesn't say CI/CD. Is that what this was?"
+    doubts: list[str]
+    # Whether it's the person's own.
+    by_hand: bool
+
+
+class CvTextOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    text: str
+    # The change that has its place here, whatever its state.
+    change: str | None
+
+
+class CvEntryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    title: str
+    # "Stromwerk Energy, Berlin"
+    place: str
+    # The months it lasted, or a year.
+    when: str
+    url: str | None
+    lines: list[CvTextOut]
+    # The changes to the order of its lines, and to whether it's on this CV at all.
+    order: str | None
+    left_out: str | None
+
+
+class CvSectionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: ItemKind
+    heading: str
+    entries: list[CvEntryOut]
+    order: str | None
+
+
+class CvDocumentOut(BaseModel):
+    """Someone's profile as a CV. Their name and how to reach them come from the profile."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    headline: CvTextOut
+    summary: CvTextOut
+    skills: list[str]
+    skills_change: str | None
+    sections: list[CvSectionOut]
+    # "English C1"
+    languages: list[str]
+
+
+class CvOut(BaseModel):
+    """The CV for one job, with what to change on it."""
+
+    status: Literal["none", "writing", "ready"]
+    # As it'd be with everything that isn't skipped.
+    cv: CvDocumentOut
+    # From the top of the CV to the bottom.
+    changes: list[CvChangeOut]
+    open: int
+    accepted: int
+    # About how many pages it takes with what was accepted.
+    pages: float
+    # What the ad insists on and the profile doesn't show.
+    gaps: list[str]
+    # Whether there's anything on the profile yet.
+    can_write: bool
+    steps: list[WritingStepOut]
+    made_by: str | None
+    problem: Problem | None
+    retry_at: datetime | None
+    left: int
+    a_day: int
+    updated_at: datetime | None
+
+
+class CvDecisionIn(BaseModel):
+    state: ChangeState
+
+
+class CvWordingIn(BaseModel):
+    """What the person wants the CV for one job to say."""
+
+    kind: TextKind
+    # For a line, what it says on the profile.
+    line: str = ""
+    # Empty to do without it.
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+    @model_validator(mode="after")
+    def only_the_summary_has_more_than_one_line(self) -> Self:
+        if self.kind != "summary":
+            self.text = " ".join(self.text.split())
+        return self
+
+
+class CvEntryIn(BaseModel):
+    left_out: bool
 
 
 class HealthOut(BaseModel):

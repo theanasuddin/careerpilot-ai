@@ -18,6 +18,7 @@ Action = Literal[
     "write_letter",
     "write_answer",
     "write_sentence",
+    "suggest_cv",
 ]
 DAILY_LIMITS: dict[Action, int] = {
     "read_cv": 5,
@@ -29,6 +30,8 @@ DAILY_LIMITS: dict[Action, int] = {
     "write_letter": 8,
     "write_answer": 12,
     "write_sentence": 40,
+    # Up to two questions each.
+    "suggest_cv": 8,
 }
 
 

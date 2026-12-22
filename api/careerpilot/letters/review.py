@@ -104,8 +104,8 @@ def review(
                     habits=tuple(habits),
                     kept=sentence in kept,
                     rests_on=RestsOn(
-                        _best(sentence, basis.ad, claims.ad, grounds.theirs),
-                        _best(sentence, basis.profile, claims.profile, grounds.mine),
+                        lines_behind(sentence, [*basis.ad, *claims.ad], grounds.theirs),
+                        lines_behind(sentence, [*basis.profile, *claims.profile], grounds.mine),
                     ),
                 )
             )
@@ -122,13 +122,11 @@ def unchecked(text: str) -> Review:
     return Review(tuple(lines), words_in(text))
 
 
-def _best(
-    sentence: str, named: Iterable[Line], found: Iterable[Line], every: Sequence[Line]
-) -> tuple[Line, ...]:
+def lines_behind(sentence: str, named: Iterable[Line], every: Sequence[Line]) -> tuple[Line, ...]:
     """The lines behind a sentence, the closest first. A model names lines but loses count of
     them, and the checks find the first one with the same skill, which isn't always the best."""
     close = {line: in_common(sentence, line) for line in every}
-    lines = [line for line in dict.fromkeys([*named, *found]) if close.get(line, 0) >= 1]
+    lines = [line for line in dict.fromkeys(named) if close.get(line, 0) >= 1]
     best = max((close[line] for line in lines), default=0.9)
     closest = max(close, key=lambda line: close[line], default=None)
     if closest is not None and close[closest] > best:
