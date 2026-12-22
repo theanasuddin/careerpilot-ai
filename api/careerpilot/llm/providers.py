@@ -33,6 +33,8 @@ class Model:
     # The largest request, prompt and answer together, that the free plan takes at once.
     request_limit: int | None = None
     options: dict[str, Any] = field(default_factory=dict, hash=False)
+    # The longest answer it gives within a minute.
+    answer_limit: int | None = None
 
     @property
     def label(self) -> str:
@@ -51,7 +53,9 @@ GROQ_GPT_OSS_120B = Model(
 GROQ_GPT_OSS_20B = Model(
     "groq", "openai/gpt-oss-20b", _GROQ_LIMIT, {**_QUICK_THINKING, "include_reasoning": False}
 )
-GROQ_QWEN = Model("groq", "qwen/qwen3.8-27b", _GROQ_LIMIT, {"reasoning_effort": "none"})
+GROQ_QWEN = Model(
+    "groq", "qwen/qwen3.8-27b", _GROQ_LIMIT, {"reasoning_effort": "none"}, answer_limit=1_000
+)
 CLOUDFLARE_GPT_OSS_120B = Model("cloudflare", "@cf/openai/gpt-oss-120b", None, _QUICK_THINKING)
 # Gemma thinks out loud unless it's told not to, and then runs out of room for the answer.
 CLOUDFLARE_GEMMA = Model(
@@ -263,10 +267,11 @@ def refusal(provider: Provider, response: Response) -> ModelError:
     status = response.status_code
     detail = f"{status}: {_error_text(response)}"[:500]
     now = datetime.now(UTC)
+    if status == 413 or (status == 429 and "request too large" in detail.lower()):
+        # It wouldn't fit in a minute later either.
+        return ModelError("too_large", detail)
     if status == 429:
         return ModelError("rate_limited", detail, retry_at=_retry_at(provider, response, now))
-    if status == 413:
-        return ModelError("too_large", detail)
     if status in (401, 403, 404, 410):
         # A wrong key, a model that was retired or one the plan doesn't cover. Asking again
         # soon won't help, so leave it for an hour.

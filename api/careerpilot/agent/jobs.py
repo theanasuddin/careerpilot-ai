@@ -6,7 +6,7 @@ columns saves a lot. The person sees the same jobs as cards.
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -79,6 +79,8 @@ class Found:
     total: int
     # Employers with more jobs than a page shows, and how many more.
     more_at: Mapping[str, int]
+    # "2 in Tampere, 8 remote", when the search named places.
+    where: str = ""
     # What we couldn't make sense of in the search.
     notes: Sequence[str] = ()
 
@@ -133,8 +135,9 @@ async def find_jobs(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Fo
             ).where(*conditions)
         )
     ).all()
-    fits_place = _place_filter(viewer, wanted.places, notes)
-    rows = [row for row in rows if fits_place(row)]
+    in_place = _place_filter(viewer, wanted.places, notes)
+    found = [(row, why) for row in rows if (why := in_place(row))]
+    rows = [row for row, _ in found]
     if wanted.newest_first:
         rows.sort(key=lambda row: (row.listed_at, row.id), reverse=True)
     else:
@@ -159,8 +162,20 @@ async def find_jobs(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Fo
         counts={name: counts.get(name, 0) for name in _AT_LEAST},
         total=len(rows),
         more_at=more_at,
+        where=_where(wanted.places, Counter(why for _, why in found)),
         notes=notes,
     )
+
+
+def _where(names: Sequence[str], counts: Mapping[str, int]) -> str:
+    """A remote job turns up in a search for Tampere too, and people should know that it did."""
+    near = counts.get("city", 0) + counts.get("country", 0)
+    said = [
+        f"{near} in {' or '.join(names)}" if near else f"none in {' or '.join(names)} itself",
+        f"{counts['nearby']} close by" if counts.get("nearby") else "",
+        f"{counts['remote']} remote" if counts.get("remote") else "",
+    ]
+    return ", ".join(filter(None, said)) if counts.get("nearby") or counts.get("remote") else ""
 
 
 def _page(rows: list[Any], wanted: Wanted) -> tuple[list[Any], dict[str, int]]:
@@ -228,19 +243,27 @@ def _mentions(text: str) -> ColumnElement[bool]:
     return or_(func.numnode(query) == 0, Job.search_vector.op("@@")(query))
 
 
-def _place_filter(viewer: Viewer, names: Sequence[str], notes: list[str]) -> Any:
+def _place_filter(
+    viewer: Viewer, names: Sequence[str], notes: list[str]
+) -> Callable[[Any], str | None]:
+    """Says why a job is in the right place, or nothing when it isn't."""
     named = [name for name in names if name.strip()]
     if not named:
-        return lambda row: row.in_my_places is not False
+        return lambda row: "theirs" if row.in_my_places is not False else None
     if any(name.strip().lower() in _ANYWHERE for name in named):
-        return lambda row: True
+        return lambda row: "anywhere"
     places = places_of(named)
     if not places:
         notes.append(f"I don't know the place {', '.join(named)}, so these are from everywhere.")
-        return lambda row: True
+        return lambda row: "anywhere"
     person = viewer.matcher.person if viewer.matcher else Person()
     there = replace(person, places=places)
-    return lambda row: place_reason(there, ad_from(row)) not in ("elsewhere", "unknown")
+
+    def reason(row: Any) -> str | None:
+        why = place_reason(there, ad_from(row))
+        return None if why in ("elsewhere", "unknown") else why
+
+    return reason
 
 
 # As text for the model
@@ -417,11 +440,11 @@ async def find_gaps(
             ).where(*conditions, JobRequirements.job_id.is_not(None))
         )
     ).all()
-    fits_place = _place_filter(viewer, places, [])
+    in_place = _place_filter(viewer, places, [])
     matcher = viewer.matcher
     ads: list[tuple[Ad, float | None, frozenset[str], int]] = []
     for row in rows:
-        if not fits_place(row):
+        if not in_place(row):
             continue
         ad = ad_from(row)
         fit = matcher.fit(ad, row.similarity)

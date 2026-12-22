@@ -9,8 +9,9 @@ from typing import Annotated, Any, Literal
 
 from agents import FunctionTool, RunContextWrapper
 from agents.decorators import tool
+from agents.exceptions import ModelBehaviorError
 from agents.tool_context import ToolContext
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
 from careerpilot.agent.changes import Proposal, What, change, propose_change, propose_jobs, save
 from careerpilot.agent.desk import Desk
@@ -24,11 +25,17 @@ TOOL_SECONDS = 20.0
 # Not `type` statements: the SDK has to see that these are the context.
 Context = RunContextWrapper[Desk]
 CallContext = ToolContext[Desk]
-Why = Annotated[str, Field(description="Why you do this now, in under 12 words. Shown to them.")]
+Why = Annotated[str, Field(description="Tell them why, in one short sentence")]
+# Models write null for what they leave out, whatever the kind.
+Names = Annotated[list[str], BeforeValidator(lambda sent: sent or [])]
+YesNo = Annotated[bool, BeforeValidator(lambda sent: sent or False)]
 
 
-def _tool_failed(_: RunContextWrapper[Desk], error: Exception) -> str:
+def _tool_failed(ctx: RunContextWrapper[Desk], error: Exception) -> str:
     """What the model hears when a tool breaks. The details are in our log."""
+    if isinstance(error, ModelBehaviorError):
+        ctx.context.wrong_calls.append(f"{error} {error.__cause__ or ''}"[:400])
+        return "That call has something wrong in it. Look at the tool again, and call it once more."
     return "That didn't work because of a fault on our side. Go on with what you have."
 
 
@@ -39,23 +46,31 @@ async def search_jobs(
     work: Annotated[
         str | None, Field(description="Kind of work or job title, such as backend developer")
     ] = None,
-    skills: Annotated[list[str], Field(description="Skills the ad has to name, all of them")] = [],  # noqa: B006
+    skills: Annotated[Names, Field(description="Skills the ad has to name, all of them")] = [],  # noqa: B006
     about: Annotated[
         str | None, Field(description="Other words to look for in the ad, such as payments")
     ] = None,
     places: Annotated[
-        list[str],
+        Names,
         Field(description="Cities or countries. Empty for their own places, anywhere for all"),
     ] = [],  # noqa: B006
-    employers: list[str] = [],  # noqa: B006
-    without_finnish: Annotated[bool, Field(description="Leave out jobs that need Finnish")] = False,
-    remote_only: bool = False,
+    employers: Names = [],  # noqa: B006
+    without_finnish: Annotated[
+        YesNo, Field(description="Leave out jobs that need Finnish")
+    ] = False,
+    remote_only: YesNo = False,
     listed_within_days: int | None = None,
     at_least: Annotated[
-        Literal["strong", "possible", "weak"], Field(description="The lowest fit to include")
+        Literal["strong", "possible", "weak"],
+        Field(description="The lowest fit to include"),
+        BeforeValidator(lambda sent: sent or "weak"),
     ] = "weak",
-    newest_first: bool = False,
-    skip: Annotated[int, Field(description="Rows to skip, to see more of the same", ge=0)] = 0,
+    newest_first: YesNo = False,
+    skip: Annotated[
+        int,
+        Field(description="Rows to skip, to see more of the same", ge=0),
+        BeforeValidator(lambda sent: sent or 0),
+    ] = 0,
 ) -> str:
     """Search the open jobs. Returns up to 12 rows, best fit first, and the total."""
     desk = ctx.context
@@ -67,11 +82,13 @@ async def search_jobs(
         employers=employers,
         without_finnish=without_finnish,
         remote_only=remote_only,
-        within_days=listed_within_days,
+        within_days=listed_within_days or None,
         at_least=at_least,
         newest_first=newest_first,
         skip=skip,
     )
+    if any(wanted == earlier for earlier, _ in desk.searches):
+        return f"You did this search already. {_GO_ON}"
     what = _in_words(wanted)
     async with desk.steps.working(
         "search_jobs", f"Looking for {what}", f"Looked for {what}", why
@@ -85,11 +102,20 @@ async def search_jobs(
             step.found = "No jobs"
             return " ".join([*found.notes, "No open jobs match. Try fewer conditions."])
         step.found = _count(found.total, strong, possible)
+        if found.where:
+            step.found += f". {found.where[0].upper()}{found.where[1:]}"
+        repeats = any(step.jobs == shown for _, shown in desk.searches)
+        desk.searches.append((wanted, step.jobs))
+        if repeats:
+            return f"{step.found}. The same rows as in a search before. {_GO_ON}"
         first = wanted.skip + 1
         return desk.tells(
             f"{step.found}. Rows {first} to {wanted.skip + len(found.rows)}:\n"
             f"{table(found, desk.viewer)}"
         )
+
+
+_GO_ON = "Read the ads you may recommend, look for something else, or answer."
 
 
 @tool(name_override="read_jobs", strict_mode=False, timeout=TOOL_SECONDS,
@@ -122,7 +148,7 @@ async def skill_gaps(
     ctx: Context,
     why: Why,
     work: Annotated[str | None, Field(description="Kind of work or job title")] = None,
-    places: Annotated[list[str], Field(description="Empty for their own places")] = [],  # noqa: B006
+    places: Annotated[Names, Field(description="Empty for their own places")] = [],  # noqa: B006
 ) -> str:
     """Skills they lack that open jobs ask for most, and what learning each would change."""
     desk = ctx.context
@@ -186,8 +212,8 @@ async def change_preferences(
     ctx: CallContext,
     why: Why,
     what: What,
-    add: list[str] = [],  # noqa: B006
-    remove: list[str] = [],  # noqa: B006
+    add: Names = [],  # noqa: B006
+    remove: Names = [],  # noqa: B006
 ) -> str:
     """Change what they look for, or hide an employer. They see the change first."""
     desk = ctx.context
@@ -224,8 +250,8 @@ async def propose(desk: Desk, name: str, sent: dict[str, Any]) -> Proposal | str
 
 class _Change(BaseModel):
     what: What
-    add: list[str] = []
-    remove: list[str] = []
+    add: Names = []
+    remove: Names = []
 
 
 def _short_schema(schema: Any) -> Any:
@@ -256,9 +282,10 @@ for each in TOOLS:
 
 def _in_words(wanted: Wanted) -> str:
     """ "backend developer jobs in Tampere that don't need Finnish" """
-    said = [
+    said = ["more" if wanted.skip else None]
+    said.append(
         {"strong": "strong matches among", "possible": "good matches among"}.get(wanted.at_least)
-    ]
+    )
     said.append("remote" if wanted.remote_only else None)
     work = (wanted.work or "").strip()
     said.append(work if work.lower().endswith("jobs") else f"{work} jobs".strip())
@@ -276,7 +303,7 @@ def _in_words(wanted: Wanted) -> str:
     if wanted.within_days:
         days = wanted.within_days
         said.append("listed today" if days == 1 else f"listed in the last {days} days")
-    return " ".join(filter(None, said))
+    return " ".join(filter(None, said)) + (", newest first" if wanted.newest_first else "")
 
 
 def _join(names: Sequence[str]) -> str:

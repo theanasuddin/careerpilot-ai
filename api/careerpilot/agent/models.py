@@ -142,7 +142,7 @@ class RoutedModel(SdkModel):
                 resting = await models_at_rest(session)
             back: list[datetime] = []
             for model in self._models:
-                room = MAX_OUTPUT
+                room = min(MAX_OUTPUT, model.answer_limit or MAX_OUTPUT)
                 if model.request_limit is not None:
                     room = min(room, model.request_limit - round(guess * self._ratio))
                 if model in failed or room < MIN_OUTPUT:
@@ -182,13 +182,17 @@ class RoutedModel(SdkModel):
         started = time.monotonic()
         response: ModelResponse | None = None
         failure: ModelError | None = None
+        if model.provider == "cloudflare":
+            input = _with_text(input)
         try:
             response = await self._chat(model).get_response(
                 system_instructions, input, self._options(model, room, last), tools, None, [],
                 tracing,
             )  # fmt: skip
             names = set() if last else {tool.name for tool in tools}
-            if wrong := _wrong_with(response, names):
+            if response.usage.output_tokens >= room:
+                failure = ModelError("bad_answer", "The answer was cut off")
+            elif wrong := _wrong_with(response, names):
                 failure = ModelError("bad_answer", wrong)
         except APIStatusError as exc:
             failure = refusal(model.provider, exc.response)
@@ -252,6 +256,27 @@ class RoutedModel(SdkModel):
             timeout=max(min(ANSWER_SECONDS, self._deadline.left), 1.0),
             extra_body={**model.options, limit: room},
         )
+
+
+def _with_text(input: Any) -> Any:
+    """Cloudflare wants a text in every message, also in one that only calls a tool."""
+    if not isinstance(input, list):
+        return input
+    messages: list[Any] = []
+    for item in input:
+        if item.get("type") == "function_call":
+            empty = {"type": "output_text", "text": "", "annotations": []}
+            messages.append(
+                {
+                    "type": "message",
+                    "id": f"text_{item['call_id']}",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [empty],
+                }
+            )
+        messages.append(item)
+    return messages
 
 
 def _size(system: str | None, input: Any, tools: Sequence[Any]) -> int:

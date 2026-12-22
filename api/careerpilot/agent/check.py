@@ -8,10 +8,10 @@ is deleted along with what it changed.
 import json
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.agent.desk import open_desk
@@ -19,6 +19,7 @@ from careerpilot.agent.run import Reply, pursue
 from careerpilot.agent.steps import Steps
 from careerpilot.core.config import Settings
 from careerpilot.db.models import (
+    ModelCall,
     Preferences,
     Profile,
     ProfileItem,
@@ -60,8 +61,10 @@ class AgentCheck:
     jobs: list[str] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)
     steps: list[dict[str, Any]] = field(default_factory=list)
-    # Every question to a model, with its tokens.
+    # Every question to a model with its tokens, and the ones that got no answer.
     questions: list[dict[str, Any]] = field(default_factory=list)
+    unanswered: list[str] = field(default_factory=list)
+    wrong_calls: list[str] = field(default_factory=list)
     tokens: int = 0
 
 
@@ -70,9 +73,15 @@ async def check_agent(
     settings: Settings,
     goal: str = SAMPLE_GOAL,
     model: str | None = None,
+    effort: str | None = None,
 ) -> AgentCheck:
-    """`model` is part of the name of the only model to ask. None for the usual ones."""
+    """`model` is part of the name of the only model to ask, and `effort` how long it thinks.
+    None for the usual ones."""
     models = tuple(each for each in ROUTES["run_agent"] if model is None or model in each.label)
+    if effort:
+        models = tuple(
+            replace(each, options={**each.options, "reasoning_effort": effort}) for each in models
+        )
     user_id = uuid.uuid4()
     await _add_person(sessions, user_id)
     started = time.monotonic()
@@ -108,12 +117,24 @@ async def check_agent(
                 for step in steps.all
             ],
             questions=[asdict(question) for question in steps.answers],
+            unanswered=await _unanswered(sessions, user_id),
+            wrong_calls=desk.wrong_calls,
             tokens=steps.tokens,
         )
     finally:
         async with sessions() as session:
             await session.execute(delete(Profile).where(Profile.user_id == user_id))
             await session.commit()
+
+
+async def _unanswered(sessions: async_sessionmaker[AsyncSession], user_id: uuid.UUID) -> list[str]:
+    async with sessions() as session:
+        calls = await session.scalars(
+            select(ModelCall)
+            .where(ModelCall.user_id == user_id, ModelCall.status != "ok")
+            .order_by(ModelCall.id)
+        )
+        return [f"{call.model} {call.status}: {call.error}" for call in calls]
 
 
 async def _add_person(sessions: async_sessionmaker[AsyncSession], user_id: uuid.UUID) -> None:

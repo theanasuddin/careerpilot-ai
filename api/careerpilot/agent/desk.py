@@ -36,12 +36,15 @@ class Desk:
     seen: dict[int, SeenJob] = field(default_factory=dict)
     # Jobs whose ad the agent has read, not just a row about it.
     read: list[int] = field(default_factory=list)
-    # The jobs of the last search that found any.
+    # The jobs of the last search that found any, and every search with the jobs it showed.
     last_found: list[int] = field(default_factory=list)
+    searches: list[tuple[Any, list[int]]] = field(default_factory=list)
     # All that the tools have said, to hold the answer to.
     told: list[str] = field(default_factory=list)
     # Which of the jobs in a proposal the person ticked, by the call that proposed them.
     ticked: dict[str, list[int]] = field(default_factory=dict)
+    # Calls with arguments that a tool couldn't take.
+    wrong_calls: list[str] = field(default_factory=list)
 
     def saw(self, rows: Iterable[JobRow]) -> list[int]:
         """Remember these jobs. Returns their IDs."""
