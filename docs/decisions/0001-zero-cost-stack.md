@@ -1,6 +1,6 @@
 # 1. Run everything on free plans
 
-Date: 2026-12-21. Status: accepted.
+Date: 2026-12-21. Status: accepted. Decision 3 replaced the two model rows.
 
 ## Context
 

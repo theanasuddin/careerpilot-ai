@@ -5,10 +5,11 @@ openings from public company job feeds, scores each one against your CV and pref
 explains the score, drafts cover letters in your voice and keeps track of your
 applications.
 
-The project is being built in milestones (see `docs/`). Right now it has sign-in, a
-profile, job preferences and a Jobs page: openings from the career sites of 47 employers,
-read every four hours, with search, filters and adding a job by its link. Matching against
-your CV and the agent come next.
+The project is being built in milestones (see `docs/`). Right now you can upload a CV, check
+what CareerPilot read from it and save it as your profile. The Jobs page has openings from
+the career sites of 47 employers, read every four hours, and shows for each one what it asks
+for, which of its skills you have and whether it needs Finnish. You can add ads from other
+sites by link or by pasting them in. Match scores and the agent come next.
 
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
@@ -20,6 +21,7 @@ https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
 | `web/` | Next.js 16 app, the part people use | Vercel (Hobby) |
 | `api/` | FastAPI service: data, matching and the agent | Vercel Python function, Dublin |
 | Database, sign-in, files | Postgres with pgvector, Supabase Auth, Supabase Storage | Supabase (Free), Ireland |
+| Language models | gpt-oss and Qwen, with Gemma for translations | Groq (Free), Cloudflare Workers AI (Free) |
 
 Everything runs on free plans. `docs/architecture.md` explains how the pieces talk to
 each other, `docs/decisions/` records the bigger choices, and `docs/deploy.md` walks
@@ -53,6 +55,9 @@ reads the boards that are due, for about 40 seconds:
 cd api
 uv run python -m careerpilot.scripts.tick
 ```
+
+CV reading works without any keys, but then only fills in skills, languages and links. For
+the rest, add a Groq or Cloudflare key to `api/.env`.
 
 ## Checks
 

@@ -6,6 +6,7 @@ English for the few ads that aren't in it.
 
 import hashlib
 import logging
+import re
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -183,8 +184,8 @@ async def write_english(session: AsyncSession, settings: Settings, job_id: int) 
     value = {
         "title": english.title.strip()[:300],
         "summary": english.summary.strip()[:1500],
-        "must": english.must if len(english.must) == len(must) else [],
-        "nice": english.nice if len(english.nice) == len(nice) else [],
+        "must": _unnumbered(english.must) if len(english.must) == len(must) else [],
+        "nice": _unnumbered(english.nice) if len(english.nice) == len(nice) else [],
     }
     await session.execute(
         update(JobRequirements)
@@ -193,6 +194,13 @@ async def write_english(session: AsyncSession, settings: Settings, job_id: int) 
         .execution_options(synchronize_session=False)
     )
     return True
+
+
+def _unnumbered(lines: list[str]) -> list[str]:
+    """We number the lines in the question, and some models number their answers as well."""
+    return [
+        re.sub(rf"^\s*{number}[.)]\s+", "", line).strip() for number, line in enumerate(lines, 1)
+    ]
 
 
 async def _queue_english(session: AsyncSession, jobs: list[Job], sources: dict[int, str]) -> None:

@@ -65,6 +65,12 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `DATABASE_URL` | transaction pooler string, port 6543 |
    | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
    | `CORS_ALLOWED_ORIGINS` | the web app's address, for example `https://careerpilot-web.vercel.app` |
+   | `GROQ_API_KEY` | console.groq.com > API Keys. First turn on Zero Data Retention under Settings > Data Controls |
+   | `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com > Workers AI > Use REST API > Create a Workers AI API Token |
+   | `CLOUDFLARE_ACCOUNT_ID` | the account ID on that same page |
+
+   The last three belong to the models. Without them CVs are read by rules only, and ads in
+   other languages stay as they are.
 
 4. Deploy, then open `<api address>/health` and `<api address>/health/db`. Both should say
    `ok`.
@@ -88,8 +94,9 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
 
 ## 5. Check it
 
-Open the web app, sign in with the invited address, and fill in Settings. The Today page
-should tick off both setup steps.
+Open the web app, sign in with the invited address, upload a CV on the Documents page, save
+the draft as your profile and fill in Settings. The Today page should tick off all three
+setup steps.
 
 ## 6. Supabase: switch on the scheduler
 
@@ -127,6 +134,51 @@ that the database sends and the API checks. Nobody needs to copy the secret anyw
 
 To pause the scheduler, set `tick_url` back to `''`. To change the secret, run
 `update app.internal_settings set value = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') where key = 'tick_secret';`.
+
+## 7. Check the CV storage and the models
+
+Migration 0003 creates a private Storage bucket for CVs. If the database user wasn't allowed
+to do that, the migration only prints a warning, so check:
+
+```sql
+select id, public, file_size_limit from storage.buckets where id = 'cvs';
+select policyname, cmd from pg_policies where schemaname = 'storage' and tablename = 'objects';
+```
+
+You should see one bucket with `public` set to `false`, and three policies for `cvs`: read,
+add and delete.
+
+To see whether every model answers, ask the API to try them on a made-up CV. The database
+sends the secret, so you don't have to look it up:
+
+```sql
+select net.http_post(
+  url := (select replace(value, '/tick', '/check-models') from app.internal_settings where key = 'tick_url'),
+  headers := jsonb_build_object(
+    'X-Tick-Secret', (select value from app.internal_settings where key = 'tick_secret')
+  ),
+  timeout_milliseconds := 120000
+);
+```
+
+Wait a minute, then read the answer. Each model should have the status `ok` and few or no
+mistakes:
+
+```sql
+select r.status_code, c->>'model' as model, c->>'status' as status, c->>'seconds' as seconds,
+       c->>'mistakes' as mistakes, c->>'error' as error
+from net._http_response r, jsonb_array_elements(r.content::jsonb) c
+where r.content like '[%'
+order by r.created desc limit 5;
+```
+
+How the models are doing day to day:
+
+```sql
+select provider, model, purpose, status, count(*), avg(milliseconds)::int as ms
+from app.model_calls where created_at > now() - interval '1 day'
+group by 1, 2, 3, 4 order by 1, 2;
+```
 
 ## Optional: preview deployments
 

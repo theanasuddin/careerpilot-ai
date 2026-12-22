@@ -36,6 +36,13 @@ Database tests skip unless `TEST_DATABASE_URL` points at an empty Postgres datab
 | `careerpilot/core/` | Settings, auth, database sessions, error responses |
 | `careerpilot/db/` | Tables, data access and migrations |
 | `careerpilot/api/` | Routes and request and response models |
+| `careerpilot/sources/` | Connectors for the job boards, and cleaning what they send |
+| `careerpilot/jobs/` | The watchlist, storing and merging ads, pasted ads |
+| `careerpilot/reading/` | Rules that read what an ad asks for |
+| `careerpilot/documents/` | CVs: files, text, redaction and drafts |
+| `careerpilot/profile/` | The profile people check and edit |
+| `careerpilot/llm/` | Model providers and the router between them |
+| `careerpilot/tasks/` | The task queue and the scheduler run |
 | `tests/` | pytest suite |
 
 ## Migrations

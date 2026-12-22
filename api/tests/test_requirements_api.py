@@ -208,13 +208,16 @@ async def test_a_list_that_lost_a_line_is_left_out(
     seeded: dict[str, int],
 ) -> None:
     respx.post(CLOUDFLARE).mock(
-        return_value=model_reply(IN_ENGLISH | {"must": ["Strong Python skills"]})
+        return_value=model_reply(
+            IN_ENGLISH | {"must": ["Strong Python skills"], "nice": ["1. Experience with Azure"]}
+        )
     )
     await tick(app, settings)
     await tick(app, settings)
 
     job = await get(client, make_token(), f"/jobs/{seeded['Datakehittäjä']}")
     assert job["english"]["must"] == []
+    # Our own numbering, which the model repeated.
     assert job["english"]["nice"] == ["Experience with Azure"]
 
 

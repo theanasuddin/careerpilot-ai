@@ -10,6 +10,8 @@ flowchart LR
   web -->|refresh session cookies| auth
   api -->|SQL over the pooler| db[(Supabase Postgres)]
   api -->|check token signature| jwks[Supabase signing keys]
+  api -->|CV files, with the person's token| storage[Supabase Storage]
+  api -->|CV text without contact details| models[Groq, then Cloudflare]
 ```
 
 ## Web app (`web/`)
@@ -92,12 +94,60 @@ Reading a board:
 The Jobs page searches with Postgres full-text search over title, employer, department,
 location and ad text, weighted in that order.
 
+People can also paste in the text of an ad from any other site. A pasted ad belongs to the
+person who added it and nobody else sees it.
+
+## What each ad asks for
+
+Rules in `api/careerpilot/reading/` read every ad after it's stored. They split it into
+sections by its headings, sort the lines into must-haves and nice-to-haves, find skills
+from a catalog of 444, and work out which languages, years of experience and permits the
+employer wants. Each finding keeps the line it came from. The result lives in
+`job_requirements`, and `READER_VERSION` marks which rules read an ad: raising it makes the
+scheduler read them all again.
+
+An ad that isn't in English also gets an English title, summary and requirement lines from
+a model. The original stays one click away.
+
+## CVs and the profile
+
+```mermaid
+flowchart LR
+  file[PDF or Word file] --> text[Take out text and links]
+  file --> bucket[(Private bucket)]
+  text --> redact[Remove contact details, number the lines]
+  redact --> model[Model says what each line is]
+  model --> draft[Copy the lines into a draft]
+  text --> draft
+  draft --> check[Person checks and corrects]
+  check --> profile[(Profile)]
+```
+
+`documents/extract.py` takes the text out in reading order, two-column layouts included.
+Scans have no text, so they're turned away with an explanation. `documents/redact.py`
+removes email addresses, phone numbers, links, birth dates and Finnish identity codes. The
+model answers with line numbers, and `documents/draft.py` copies those lines from the CV,
+so the wording is always the person's own. Anything the model wrote that isn't in the CV
+word for word is marked on the screen where the person checks the draft.
+
+Files are in a private Storage bucket called `cvs`. The API has no key for it. It passes on
+the person's own access token, and the bucket's policies let each person into the folder
+named after their user ID.
+
+## Models
+
+`llm/router.py` holds a list of models for each kind of question and tries them in order.
+Both providers are asked for JSON that follows a schema, and the answer is checked against
+it again. Every call is logged in `model_calls` with its status, tokens and time, never its
+text. When a provider says how long to wait, the router leaves that model alone until then.
+Decision 3 explains the choice of models.
+
 ## What comes later
 
 | Milestone | Adds |
 | --- | --- |
 | M2 (done) | Job sources: public ATS feeds (Greenhouse, Lever, Ashby, Recruitee, Teamtailor), collected by a task queue in Postgres that Supabase Cron drives every minute |
-| M3 | CV upload to Supabase Storage, skill extraction with Mistral |
+| M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 | Matching: hard filters, a weighted score and pgvector similarity, with the evidence shown |
-| M5 | The agent: OpenAI Agents SDK over Mistral, streamed to the browser, asking before it changes anything |
+| M5 | The agent: OpenAI Agents SDK over the same models, streamed to the browser, asking before it changes anything |
 | M6 to M9 | Applications board, cover letters, email digests, insights, the public demo and launch |
