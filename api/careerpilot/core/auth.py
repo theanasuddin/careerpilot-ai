@@ -8,7 +8,7 @@ request never waits on Supabase unless a key is new to us.
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Annotated, Any
 
@@ -31,6 +31,8 @@ class AuthError(Exception):
 class CurrentUser:
     id: uuid.UUID
     email: str | None
+    # Supabase Storage checks it again, so files are only reachable by their owner.
+    access_token: str = field(default="", repr=False)
 
 
 JwksFetcher = Callable[[], Awaitable[dict[str, Any]]]
@@ -144,7 +146,9 @@ class TokenVerifier:
             raise AuthError("Token subject is not a user ID") from exc
 
         email = claims.get("email")
-        return CurrentUser(id=user_id, email=email if isinstance(email, str) else None)
+        return CurrentUser(
+            id=user_id, email=email if isinstance(email, str) else None, access_token=token
+        )
 
 
 @lru_cache

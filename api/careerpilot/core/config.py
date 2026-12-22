@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     # Only for projects that still sign tokens with the legacy shared secret (HS256).
     supabase_jwt_secret: str | None = None
 
+    # Models that read CVs and put ads into English. Both have free plans that need no card.
+    # Without either, CVs are read by rules only.
+    groq_api_key: SecretStr | None = None
+    groq_url: str = "https://api.groq.com/openai/v1"
+    cloudflare_api_token: SecretStr | None = None
+    cloudflare_account_id: str | None = None
+    cloudflare_url: str = "https://api.cloudflare.com/client/v4"
+
     # Browser origins allowed to call the API, comma separated.
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:3000"]
@@ -38,6 +46,12 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("groq_api_key", "cloudflare_api_token", "cloudflare_account_id", mode="before")
+    @classmethod
+    def _blank_is_missing(cls, value: object) -> object:
+        # Pasting a key often brings a space or a line break along.
+        return (value.strip() or None) if isinstance(value, str) else value
 
     @field_validator("database_url")
     @classmethod
@@ -55,6 +69,10 @@ class Settings(BaseSettings):
     @property
     def supabase_jwks_url(self) -> str:
         return f"{self.supabase_issuer}/.well-known/jwks.json"
+
+    @property
+    def storage_url(self) -> str:
+        return f"{self.supabase_url.rstrip('/')}/storage/v1"
 
 
 @lru_cache

@@ -89,6 +89,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Profile */
+        get: operations["read_profile_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/items/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Items
+         * @description Save one list, such as all work experience, in the order given.
+         */
+        put: operations["replace_items_profile_items__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Skills */
+        put: operations["replace_skills_profile_skills_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Languages */
+        put: operations["replace_languages_profile_languages_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Documents */
+        get: operations["list_documents_documents_get"];
+        put?: never;
+        /**
+         * Upload Document
+         * @description Store a PDF or Word file and take out its text. Reading it is a separate step.
+         */
+        post: operations["upload_document_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Document */
+        get: operations["read_document_documents__document_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Document
+         * @description Delete the file and everything read from it. The profile stays as it is.
+         */
+        delete: operations["delete_document_documents__document_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Reading
+         * @description Turn the CV into a draft profile. Usually takes a few seconds.
+         *
+         *     When every model is busy the document comes back as "waiting", and is read later.
+         */
+        post: operations["start_reading_documents__document_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Document
+         * @description Make the reviewed draft the profile. This replaces everything on it.
+         */
+        post: operations["apply_document_documents__document_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Document
+         * @description An address for the original file. It works for one minute.
+         */
+        get: operations["download_document_documents__document_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -140,7 +315,11 @@ export interface paths {
         get: operations["read_job_jobs__job_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Job
+         * @description Delete an ad this person pasted in. Jobs from boards can't be deleted.
+         */
+        delete: operations["delete_job_jobs__job_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -160,6 +339,26 @@ export interface paths {
          * @description Add a job from its link on a supported board, along with the rest of that board.
          */
         post: operations["import_job_jobs_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paste Job
+         * @description Add a job from the text of its ad. Only the person who adds it sees it.
+         */
+        post: operations["paste_job_jobs_paste_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -190,6 +389,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_document_documents_post */
+        Body_upload_document_documents_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** CompanyOut */
         CompanyOut: {
             /** Id */
@@ -216,13 +423,23 @@ export interface components {
         /** CompanyRef */
         CompanyRef: {
             /** Id */
-            id: number;
+            id: number | null;
             /** Slug */
-            slug: string;
+            slug: string | null;
             /** Name */
             name: string;
             /** Website */
             website: string | null;
+        };
+        /** ConditionOut */
+        ConditionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "clearance" | "citizenship" | "right_to_work" | "no_support" | "support";
+            /** Text */
+            text: string;
         };
         /** DatabaseHealthOut */
         DatabaseHealthOut: {
@@ -231,6 +448,199 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** DocumentDetailOut */
+        DocumentDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** File Name */
+            file_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "docx";
+            /** Size Bytes */
+            size_bytes: number;
+            /** Pages */
+            pages: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploaded" | "reading" | "waiting" | "ready" | "failed";
+            /** Read By */
+            read_by: string | null;
+            /** Read At */
+            read_at: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Applied At */
+            applied_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Lines */
+            lines: string[];
+            draft: components["schemas"]["Draft"] | null;
+        };
+        /** DocumentListOut */
+        DocumentListOut: {
+            /** Items */
+            items: components["schemas"]["DocumentOut"][];
+            /** Reads Left Today */
+            reads_left_today: number;
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** File Name */
+            file_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "docx";
+            /** Size Bytes */
+            size_bytes: number;
+            /** Pages */
+            pages: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploaded" | "reading" | "waiting" | "ready" | "failed";
+            /** Read By */
+            read_by: string | null;
+            /** Read At */
+            read_at: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Applied At */
+            applied_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** DownloadOut */
+        DownloadOut: {
+            /** Url */
+            url: string;
+        };
+        /** Draft */
+        Draft: {
+            /** Full Name */
+            full_name?: string | null;
+            /** Headline */
+            headline?: string | null;
+            /** City */
+            city?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["DraftItem"][];
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /**
+             * Languages
+             * @default []
+             */
+            languages: components["schemas"]["DraftLanguage"][];
+            /**
+             * Unsure
+             * @default []
+             */
+            unsure: string[];
+        };
+        /** DraftItem */
+        DraftItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "experience" | "education" | "project" | "certificate" | "publication" | "volunteering";
+            /** Title */
+            title: string;
+            /** Organization */
+            organization?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /** Url */
+            url?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: string[];
+            /** Lines */
+            lines?: [
+                number,
+                number
+            ] | null;
+            /**
+             * Unsure
+             * @default []
+             */
+            unsure: string[];
+        };
+        /** DraftLanguage */
+        DraftLanguage: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "af" | "am" | "ar" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "eu" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "ig" | "is" | "it" | "ja" | "ka" | "kk" | "km" | "kn" | "ko" | "ku" | "ky" | "lb" | "lo" | "lt" | "lv" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "ne" | "nl" | "no" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "rw" | "se" | "si" | "sk" | "sl" | "so" | "sq" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "ti" | "tr" | "uk" | "ur" | "uz" | "vi" | "xh" | "yo" | "zh" | "zu";
+            /** Level */
+            level?: ("a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native") | null;
+        };
+        /**
+         * EnglishVersionOut
+         * @description Written by a model, for ads in other languages.
+         */
+        EnglishVersionOut: {
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Must */
+            must: string[];
+            /** Nice */
+            nice: string[];
+            /** Made By */
+            made_by: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -264,6 +674,34 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** FullProfileOut */
+        FullProfileOut: {
+            /** Email */
+            email: string | null;
+            /** Full Name */
+            full_name: string | null;
+            /** Headline */
+            headline: string | null;
+            /** City */
+            city: string | null;
+            /** Country */
+            country: string | null;
+            /** Summary */
+            summary: string | null;
+            /** Links */
+            links: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Items */
+            items: components["schemas"]["ProfileItemOut"][];
+            /** Skills */
+            skills: components["schemas"]["SkillOut"][];
+            /** Languages */
+            languages: components["schemas"]["LanguageOut"][];
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -275,6 +713,11 @@ export interface components {
             version: string;
             /** Environment */
             environment: string;
+        };
+        /** ItemsIn */
+        ItemsIn: {
+            /** Items */
+            items: components["schemas"]["ProfileItemIn"][];
         };
         /** JobFiltersOut */
         JobFiltersOut: {
@@ -288,6 +731,8 @@ export interface components {
             employment_types: components["schemas"]["FacetOut"][];
             /** Languages */
             languages: components["schemas"]["FacetOut"][];
+            /** Finnish */
+            finnish: components["schemas"]["FacetOut"][];
             /** Open Jobs */
             open_jobs: number;
             /** Company Count */
@@ -342,12 +787,22 @@ export interface components {
             listed_at: string;
             /** Closed At */
             closed_at: string | null;
+            /** Pasted */
+            pasted: boolean;
+            /** Finnish */
+            finnish: ("required" | "likely" | "plus" | "not_required" | "not_mentioned") | null;
+            /** Seniority */
+            seniority: ("intern" | "junior" | "mid" | "senior" | "lead") | null;
+            /** Years */
+            years: number | null;
+            /** Skills */
+            skills: components["schemas"]["JobSkillOut"][];
             /** Department */
             department: string | null;
             /** Description Html */
             description_html: string;
             /** Url */
-            url: string;
+            url: string | null;
             /** Apply Url */
             apply_url: string | null;
             /** Published At */
@@ -362,6 +817,34 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+            requirements: components["schemas"]["RequirementsOut"] | null;
+            english: components["schemas"]["EnglishVersionOut"] | null;
+            /** Compared */
+            compared: boolean;
+        };
+        /** JobPasteIn */
+        JobPasteIn: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Text */
+            text: string;
+            /** Html */
+            html?: string | null;
+        };
+        /** JobSkillOut */
+        JobSkillOut: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Have */
+            have: boolean;
         };
         /** JobSummaryOut */
         JobSummaryOut: {
@@ -394,6 +877,78 @@ export interface components {
             listed_at: string;
             /** Closed At */
             closed_at: string | null;
+            /** Pasted */
+            pasted: boolean;
+            /** Finnish */
+            finnish: ("required" | "likely" | "plus" | "not_required" | "not_mentioned") | null;
+            /** Seniority */
+            seniority: ("intern" | "junior" | "mid" | "senior" | "lead") | null;
+            /** Years */
+            years: number | null;
+            /** Skills */
+            skills: components["schemas"]["JobSkillOut"][];
+        };
+        /** KindedItemIn */
+        KindedItemIn: {
+            /** Title */
+            title: string;
+            /** Organization */
+            organization?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /** Url */
+            url?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "experience" | "education" | "project" | "certificate" | "publication" | "volunteering";
+        };
+        /** LanguageNeedOut */
+        LanguageNeedOut: {
+            /** Names */
+            names: string[];
+            /**
+             * Need
+             * @enum {string}
+             */
+            need: "required" | "plus" | "not_required" | "implied";
+            /** Evidence */
+            evidence: string;
+            /** Your Level */
+            your_level: ("a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native") | null;
+        };
+        /** LanguageOut */
+        LanguageOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "af" | "am" | "ar" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "eu" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "ig" | "is" | "it" | "ja" | "ka" | "kk" | "km" | "kn" | "ko" | "ku" | "ky" | "lb" | "lo" | "lt" | "lv" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "ne" | "nl" | "no" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "rw" | "se" | "si" | "sk" | "sl" | "so" | "sq" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "ti" | "tr" | "uk" | "ur" | "uz" | "vi" | "xh" | "yo" | "zh" | "zu";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
+        };
+        /** LanguagesIn */
+        LanguagesIn: {
+            /** Languages */
+            languages: components["schemas"]["SpokenLanguage"][];
         };
         /** MeOut */
         MeOut: {
@@ -497,6 +1052,65 @@ export interface components {
             country?: string | null;
             /** Summary */
             summary?: string | null;
+            /**
+             * Links
+             * @default []
+             */
+            links: (string | null)[];
+        };
+        /**
+         * ProfileItemIn
+         * @description A job, a degree, a project, a certificate, a publication or a volunteer role.
+         */
+        ProfileItemIn: {
+            /** Title */
+            title: string;
+            /** Organization */
+            organization?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /** Url */
+            url?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: string[];
+        };
+        /** ProfileItemOut */
+        ProfileItemOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "experience" | "education" | "project" | "certificate" | "publication" | "volunteering";
+            /** Title */
+            title: string;
+            /** Organization */
+            organization: string | null;
+            /** Location */
+            location: string | null;
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Is Current */
+            is_current: boolean;
+            /** Url */
+            url: string | null;
+            /** Highlights */
+            highlights: string[];
         };
         /** ProfileOut */
         ProfileOut: {
@@ -512,11 +1126,88 @@ export interface components {
             country: string | null;
             /** Summary */
             summary: string | null;
+            /** Links */
+            links: string[];
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ReadIn */
+        ReadIn: {
+            /**
+             * Method
+             * @default model
+             * @enum {string}
+             */
+            method: "model" | "rules";
+        };
+        /** RequirementLineOut */
+        RequirementLineOut: {
+            /** Text */
+            text: string;
+            /** Skills */
+            skills: components["schemas"]["JobSkillOut"][];
+            /** Any Of */
+            any_of: boolean;
+        };
+        /** RequirementsOut */
+        RequirementsOut: {
+            /** Must */
+            must: components["schemas"]["RequirementLineOut"][];
+            /** Nice */
+            nice: components["schemas"]["RequirementLineOut"][];
+            /** Must Skills */
+            must_skills: components["schemas"]["JobSkillOut"][];
+            /** Nice Skills */
+            nice_skills: components["schemas"]["JobSkillOut"][];
+            /** Mentioned Skills */
+            mentioned_skills: components["schemas"]["JobSkillOut"][];
+            /** Languages */
+            languages: components["schemas"]["LanguageNeedOut"][];
+            /** Conditions */
+            conditions: components["schemas"]["ConditionOut"][];
+        };
+        /**
+         * ReviewedCvIn
+         * @description What the person kept and corrected on the review page. Replaces the whole profile.
+         */
+        ReviewedCvIn: {
+            profile: components["schemas"]["ProfileIn"];
+            /** Items */
+            items: components["schemas"]["KindedItemIn"][];
+            /** Skills */
+            skills: string[];
+            /** Languages */
+            languages: components["schemas"]["SpokenLanguage"][];
+        };
+        /** SkillOut */
+        SkillOut: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Group */
+            group: string | null;
+        };
+        /** SkillsIn */
+        SkillsIn: {
+            /** Skills */
+            skills: string[];
+        };
+        /** SpokenLanguage */
+        SpokenLanguage: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "af" | "am" | "ar" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "eu" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "ig" | "is" | "it" | "ja" | "ka" | "kk" | "km" | "kn" | "ko" | "ku" | "ky" | "lb" | "lo" | "lt" | "lv" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "ne" | "nl" | "no" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "rw" | "se" | "si" | "sk" | "sl" | "so" | "sq" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "ti" | "tr" | "uk" | "ur" | "uz" | "vi" | "xh" | "yo" | "zh" | "zu";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
         };
     };
     responses: never;
@@ -689,6 +1380,602 @@ export interface operations {
             };
         };
     };
+    read_profile_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    replace_items_profile_items__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "experience" | "education" | "project" | "certificate" | "publication" | "volunteering";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    replace_skills_profile_skills_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    replace_languages_profile_languages_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguagesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_documents_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentListOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    upload_document_documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_document_documents_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too many CVs stored */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_document_documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_document_documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_reading_documents__document_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's reads are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    apply_document_documents__document_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewedCvIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    download_document_documents__document_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_jobs_jobs_get: {
         parameters: {
             query?: {
@@ -698,6 +1985,7 @@ export interface operations {
                 employment_type?: ("full_time" | "part_time" | "contract" | "internship" | "thesis")[];
                 company?: string[];
                 language?: string[];
+                finnish?: ("not_asked" | "plus" | "needed")[];
                 posted_within?: number | null;
                 limit?: number;
                 offset?: number;
@@ -824,6 +2112,53 @@ export interface operations {
             };
         };
     };
+    delete_job_jobs__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     import_job_jobs_import_post: {
         parameters: {
             query?: never;
@@ -873,8 +2208,68 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description Today's additions are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description The job board couldn't be read */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    paste_job_jobs_paste_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobPasteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's additions are used up */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

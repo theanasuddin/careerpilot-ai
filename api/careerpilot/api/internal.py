@@ -30,5 +30,5 @@ async def tick(
         raise ApiError(403, "forbidden", "Not allowed.")
     if not hmac.compare_digest(x_tick_secret.encode(), expected.encode()):
         raise ApiError(403, "forbidden", "Not allowed.")
-    summary = await run_tick(request.app.state.sessionmaker)
+    summary = await run_tick(request.app.state.sessionmaker, settings=request.app.state.settings)
     return asdict(summary)

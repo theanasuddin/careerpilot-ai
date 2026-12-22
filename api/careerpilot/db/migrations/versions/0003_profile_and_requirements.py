@@ -83,11 +83,13 @@ def upgrade() -> None:
         sa.Column("storage_path", sa.Text(), nullable=False),
         sa.Column("pages", sa.SmallInteger()),
         sa.Column("plain_text", sa.Text(), nullable=False),
+        _json("links", "[]"),
         sa.Column("status", sa.Text(), server_default=sa.text("'uploaded'"), nullable=False),
         sa.Column("error", sa.Text()),
         sa.Column("draft", postgresql.JSONB()),
         sa.Column("read_by", sa.Text()),
         sa.Column("reading_since", sa.DateTime(timezone=True)),
+        sa.Column("next_try_at", sa.DateTime(timezone=True)),
         sa.Column("read_at", sa.DateTime(timezone=True)),
         sa.Column("applied_at", sa.DateTime(timezone=True)),
         *_timestamps(),
@@ -118,7 +120,8 @@ def upgrade() -> None:
         *_timestamps(),
         sa.PrimaryKeyConstraint("id", name="pk_profile_items"),
         sa.CheckConstraint(
-            "kind in ('experience', 'education', 'project', 'certificate')",
+            "kind in ('experience', 'education', 'project', 'certificate', 'publication', "
+            "'volunteering')",
             name=op.f("ck_profile_items_kind_known"),
         ),
         schema=SCHEMA,
@@ -181,6 +184,7 @@ def upgrade() -> None:
     op.create_table(
         "job_requirements",
         sa.Column("job_id", sa.BigInteger(), nullable=False),
+        sa.Column("source", sa.Text(), nullable=False),
         _json("must", "[]"),
         _json("nice", "[]"),
         _json("languages", "[]"),

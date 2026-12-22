@@ -13,10 +13,11 @@ from sqlalchemy import delete, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Task
+from careerpilot.db.models import DailyUsage, ModelCall, Task
 
 LEASE = timedelta(minutes=3)
 KEEP_FINISHED = timedelta(days=7)
+KEEP_MODEL_CALLS = timedelta(days=60)
 
 
 def retry_delay(attempts: int) -> timedelta:
@@ -31,6 +32,7 @@ async def enqueue(
     *,
     idempotency_key: str,
     run_after: datetime | None = None,
+    priority: int = 0,
 ) -> bool:
     """Add a task unless one with the same key exists. Returns whether it was added."""
     statement = (
@@ -40,6 +42,7 @@ async def enqueue(
             payload=payload,
             idempotency_key=idempotency_key,
             run_after=run_after or text("now()"),
+            priority=priority,
         )
         .on_conflict_do_nothing(index_elements=["idempotency_key"])
         .returning(Task.id)
@@ -73,7 +76,7 @@ async def lease_next(session: AsyncSession, now: datetime | None = None) -> Leas
                 (Task.status == "running") & (Task.leased_until < now),
             ),
         )
-        .order_by(Task.run_after, Task.id)
+        .order_by(Task.priority.desc(), Task.run_after, Task.id)
         .limit(1)
         .with_for_update(skip_locked=True)
         .scalar_subquery()
@@ -109,14 +112,16 @@ async def mark_failed(
     error: str,
     *,
     retryable: bool,
+    retry_at: datetime | None = None,
     now: datetime | None = None,
 ) -> None:
     """Retry later with backoff, or give up when the error is final or attempts run out."""
     now = now or datetime.now(UTC)
     if retryable and task.attempts_left:
+        again = now + retry_delay(task.attempts)
         values: dict[str, Any] = {
             "status": "queued",
-            "run_after": now + retry_delay(task.attempts),
+            "run_after": max(again, retry_at) if retry_at else again,
         }
     else:
         values = {"status": "failed", "finished_at": now}
@@ -144,7 +149,10 @@ async def expire_abandoned(session: AsyncSession, now: datetime | None = None) -
 
 
 async def prune(session: AsyncSession, now: datetime | None = None) -> int:
+    """Delete finished tasks and old counts. Returns how many tasks went."""
     now = now or datetime.now(UTC)
+    await session.execute(delete(ModelCall).where(ModelCall.created_at < now - KEEP_MODEL_CALLS))
+    await session.execute(delete(DailyUsage).where(DailyUsage.day < (now - KEEP_FINISHED).date()))
     result = await session.execute(
         delete(Task)
         .where(Task.status.in_(("done", "failed")), Task.finished_at < now - KEEP_FINISHED)

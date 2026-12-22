@@ -17,6 +17,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from jwt.algorithms import ECAlgorithm
+from pydantic import SecretStr
 from sqlalchemy import text
 
 TEST_SUPABASE_URL = "https://test-project.supabase.co"
@@ -53,6 +54,9 @@ def settings() -> Settings:
         environment="test",
         supabase_url=TEST_SUPABASE_URL,
         database_url=TEST_DATABASE_URL or Settings().database_url,
+        groq_api_key=SecretStr("test-groq-key"),
+        cloudflare_api_token=SecretStr("test-cloudflare-token"),
+        cloudflare_account_id="test-account",
     )
 
 
@@ -130,6 +134,7 @@ async def db(migrated_database: str, app: FastAPI) -> AsyncIterator[None]:
         await connection.execute(
             text(
                 "truncate app.preferences, app.profiles, app.job_postings, app.jobs, "
+                "app.model_calls, app.daily_usage, "
                 "app.companies, app.tasks cascade"
             )
         )

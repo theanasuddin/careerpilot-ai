@@ -176,7 +176,7 @@ async def import_job_link(session: AsyncSession, client: httpx.AsyncClient, url:
     if link is None:
         raise LinkImportError(
             "We can read links to jobs on Greenhouse, Lever, Ashby, Recruitee and Teamtailor. "
-            "Pasting the text of other ads comes with CV upload."
+            "For any other ad, paste its text instead."
         )
     board = link.board
     company = await session.scalar(

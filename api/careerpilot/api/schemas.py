@@ -14,6 +14,22 @@ from pydantic import (
     field_validator,
 )
 
+from careerpilot.documents.draft import Draft
+from careerpilot.documents.extract import FileKind
+from careerpilot.profile.shapes import (
+    MAX_ITEMS,
+    MAX_LANGUAGES,
+    MAX_LINKS,
+    MAX_SKILLS,
+    ItemKind,
+    LanguageLevel,
+    ProfileItemIn,
+    SkillName,
+    SpokenLanguage,
+    WebAddress,
+)
+from careerpilot.reading.language_names import LanguageCode
+
 WorkMode = Literal["onsite", "hybrid", "remote"]
 EmploymentType = Literal["full_time", "part_time", "contract", "internship", "thesis"]
 Seniority = Literal["junior", "mid", "senior", "lead"]
@@ -52,6 +68,12 @@ class ProfileIn(BaseModel):
     city: Text80 = None
     country: Text80 = None
     summary: Text2000 = None
+    links: Annotated[list[WebAddress], Field(max_length=MAX_LINKS)] = []
+
+    @field_validator("links")
+    @classmethod
+    def _tidy_links(cls, items: list[str | None]) -> list[str | None]:
+        return list(dict.fromkeys(item for item in items if item))
 
 
 class ProfileOut(BaseModel):
@@ -63,6 +85,7 @@ class ProfileOut(BaseModel):
     city: str | None
     country: str | None
     summary: str | None
+    links: list[str]
     updated_at: datetime
 
 
@@ -119,6 +142,106 @@ class MeOut(BaseModel):
     preferences: PreferencesOut
 
 
+class ProfileItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: ItemKind
+    title: str
+    organization: str | None
+    location: str | None
+    start_date: str | None
+    end_date: str | None
+    is_current: bool
+    url: str | None
+    highlights: list[str]
+
+
+class SkillOut(BaseModel):
+    slug: str
+    name: str
+    # "Databases", "Cloud and DevOps". Null for a skill our catalog doesn't have.
+    group: str | None
+
+
+class LanguageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: LanguageCode
+    level: LanguageLevel
+
+
+class FullProfileOut(ProfileOut):
+    items: list[ProfileItemOut]
+    skills: list[SkillOut]
+    languages: list[LanguageOut]
+
+
+class ItemsIn(BaseModel):
+    items: Annotated[list[ProfileItemIn], Field(max_length=MAX_ITEMS)]
+
+
+class SkillsIn(BaseModel):
+    skills: Annotated[list[SkillName], Field(max_length=MAX_SKILLS)]
+
+
+class LanguagesIn(BaseModel):
+    languages: Annotated[list[SpokenLanguage], Field(max_length=MAX_LANGUAGES)]
+
+
+class KindedItemIn(ProfileItemIn):
+    kind: ItemKind
+
+
+class ReviewedCvIn(BaseModel):
+    """What the person kept and corrected on the review page. Replaces the whole profile."""
+
+    profile: ProfileIn
+    items: Annotated[list[KindedItemIn], Field(max_length=MAX_ITEMS * 3)]
+    skills: Annotated[list[SkillName], Field(max_length=MAX_SKILLS)]
+    languages: Annotated[list[SpokenLanguage], Field(max_length=MAX_LANGUAGES)]
+
+
+DocumentStatus = Literal["uploaded", "reading", "waiting", "ready", "failed"]
+
+
+class DocumentOut(BaseModel):
+    id: uuid.UUID
+    file_name: str
+    kind: FileKind
+    size_bytes: int
+    pages: int | None
+    status: DocumentStatus
+    # "gpt-oss-120b on Groq", or "rules" when no model was available.
+    read_by: str | None
+    read_at: datetime | None
+    # While waiting for a free model: when it's tried again.
+    next_try_at: datetime | None
+    # When its draft became the profile.
+    applied_at: datetime | None
+    created_at: datetime
+
+
+class DocumentDetailOut(DocumentOut):
+    # The CV's text, line by line. The draft's items point at these lines.
+    lines: list[str]
+    draft: Draft | None
+
+
+class DocumentListOut(BaseModel):
+    items: list[DocumentOut]
+    reads_left_today: int
+
+
+class ReadIn(BaseModel):
+    # "rules" skips the models and reads only what our own rules can.
+    method: Literal["model", "rules"] = "model"
+
+
+class DownloadOut(BaseModel):
+    url: str
+
+
 class FieldErrorOut(BaseModel):
     path: str
     message: str
@@ -144,11 +267,23 @@ ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
 LocationScope = Literal["europe", "global", "outside", "unknown"]
 
 
+FinnishNeed = Literal["required", "likely", "plus", "not_required", "not_mentioned"]
+
+
 class CompanyRef(BaseModel):
-    id: int
-    slug: str
+    # Null for an ad someone pasted in: it comes from no board we follow.
+    id: int | None
+    slug: str | None
     name: str
     website: str | None
+
+
+class JobSkillOut(BaseModel):
+    slug: str
+    name: str
+    # Whether it's on the person's profile, directly or through another skill: someone who
+    # knows Next.js knows React.
+    have: bool
 
 
 class JobSummaryOut(BaseModel):
@@ -164,16 +299,69 @@ class JobSummaryOut(BaseModel):
     language: str | None
     listed_at: datetime
     closed_at: datetime | None
+    # An ad this person pasted in. Only they see it.
+    pasted: bool
+    # Null until the ad has been read, about a minute after it's found.
+    finnish: FinnishNeed | None
+    seniority: Literal["intern", "junior", "mid", "senior", "lead"] | None
+    years: int | None
+    # The first few skills the ad asks for.
+    skills: list[JobSkillOut]
+
+
+class RequirementLineOut(BaseModel):
+    text: str
+    skills: list[JobSkillOut]
+    # "Python, Go or similar": one of the skills is enough.
+    any_of: bool
+
+
+class LanguageNeedOut(BaseModel):
+    # More than one means any of them will do.
+    names: list[str]
+    need: Literal["required", "plus", "not_required", "implied"]
+    evidence: str
+    your_level: LanguageLevel | None
+
+
+class ConditionOut(BaseModel):
+    kind: Literal["clearance", "citizenship", "right_to_work", "no_support", "support"]
+    text: str
+
+
+class RequirementsOut(BaseModel):
+    must: list[RequirementLineOut]
+    nice: list[RequirementLineOut]
+    must_skills: list[JobSkillOut]
+    nice_skills: list[JobSkillOut]
+    mentioned_skills: list[JobSkillOut]
+    languages: list[LanguageNeedOut]
+    conditions: list[ConditionOut]
+
+
+class EnglishVersionOut(BaseModel):
+    """Written by a model, for ads in other languages."""
+
+    title: str
+    summary: str
+    # In the order of the original lines, or empty.
+    must: list[str]
+    nice: list[str]
+    made_by: str
 
 
 class JobOut(JobSummaryOut):
     department: str | None
     description_html: str
-    url: str
+    url: str | None
     apply_url: str | None
     published_at: datetime | None
     first_seen_at: datetime
     last_seen_at: datetime
+    requirements: RequirementsOut | None
+    english: EnglishVersionOut | None
+    # False while the profile has no skills, so "have" says nothing yet.
+    compared: bool
 
 
 class JobListOut(BaseModel):
@@ -195,6 +383,7 @@ class JobFiltersOut(BaseModel):
     work_modes: list[FacetOut]
     employment_types: list[FacetOut]
     languages: list[FacetOut]
+    finnish: list[FacetOut]
     open_jobs: int
     company_count: int
     last_refreshed_at: datetime | None
@@ -202,6 +391,24 @@ class JobFiltersOut(BaseModel):
 
 class JobImportIn(BaseModel):
     url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+
+
+def _single_line(value: str) -> str:
+    return " ".join(value.split())
+
+
+class JobPasteIn(BaseModel):
+    title: Annotated[
+        str, AfterValidator(_single_line), StringConstraints(min_length=2, max_length=200)
+    ]
+    company: Annotated[
+        str, AfterValidator(_single_line), StringConstraints(min_length=1, max_length=120)
+    ]
+    location: Text120 = None
+    url: WebAddress = None
+    text: Annotated[str, StringConstraints(min_length=1, max_length=60_000)]
+    # The same text with its formatting, when the browser had it. It keeps the lists.
+    html: Annotated[str | None, Field(max_length=1_000_000)] = None
 
 
 class CompanyOut(BaseModel):

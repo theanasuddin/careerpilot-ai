@@ -109,7 +109,14 @@ class Preferences(Base):
 
 
 DOCUMENT_STATUSES = ("uploaded", "reading", "waiting", "ready", "failed")
-ITEM_KINDS = ("experience", "education", "project", "certificate")
+ITEM_KINDS = (
+    "experience",
+    "education",
+    "project",
+    "certificate",
+    "publication",
+    "volunteering",
+)
 LANGUAGE_LEVELS = ("a1", "a2", "b1", "b2", "c1", "c2", "native")
 
 
@@ -148,12 +155,16 @@ class Document(Base):
     storage_path: Mapped[str] = mapped_column(Text, nullable=False)
     pages: Mapped[int | None] = mapped_column(SmallInteger)
     plain_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # Links drawn on the page: {"text": "GitHub", "url": "https://..."}.
+    links: Mapped[list[dict[str, Any]]] = _json_list()
     status: Mapped[str] = mapped_column(Text, server_default=text("'uploaded'"), nullable=False)
     error: Mapped[str | None] = mapped_column(Text)
     # What the model read, waiting for the person to check it.
-    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     read_by: Mapped[str | None] = mapped_column(Text)
     reading_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # While waiting for a free model: when we'll ask again.
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
@@ -362,6 +373,8 @@ class JobRequirements(Base):
     job_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey(f"{SCHEMA}.jobs.id", ondelete="CASCADE"), primary_key=True
     )
+    # Hash of the title and text this was read from. The English version stays while it does.
+    source: Mapped[str] = mapped_column(Text, nullable=False)
     must: Mapped[list[dict[str, Any]]] = _json_list()
     nice: Mapped[list[dict[str, Any]]] = _json_list()
     languages: Mapped[list[dict[str, Any]]] = _json_list()
@@ -372,8 +385,8 @@ class JobRequirements(Base):
     finnish: Mapped[str] = mapped_column(Text, nullable=False)
     years: Mapped[int | None] = mapped_column(SmallInteger)
     seniority: Mapped[str | None] = mapped_column(Text)
-    # For ads in other languages: {"summary": ..., "must": [...], "nice": [...]}.
-    english: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # For ads in other languages: {"title", "summary", "must": [...], "nice": [...]}.
+    english: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     english_by: Mapped[str | None] = mapped_column(Text)
     english_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime] = mapped_column(

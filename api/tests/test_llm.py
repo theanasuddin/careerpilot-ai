@@ -1,0 +1,258 @@
+"""Choosing a model, and what happens when one is busy, broken or says something odd."""
+
+import json
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+import httpx
+import pytest
+import respx
+from fastapi import FastAPI
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from careerpilot.core.config import Settings
+from careerpilot.db.models import ModelCall
+from careerpilot.documents.reader import CvAnswer
+from careerpilot.llm.router import Answer, NoModelAvailable, ask
+from careerpilot.llm.schema import read_answer, strict_schema
+from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
+
+
+class Colour(BaseModel):
+    name: str
+    shade: Literal["light", "dark"] | None = None
+    tags: list[str] = []
+
+
+GOOD = {"name": "red", "shade": None, "tags": []}
+
+
+# Schemas and answers
+
+
+def test_schemas_require_everything_and_allow_nothing_else() -> None:
+    schema = strict_schema(CvAnswer)
+
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == set(schema["properties"])
+    entry = schema["$defs"]["Entry"]
+    assert entry["properties"]["organization"] == {"type": ["string", "null"]}
+    assert set(entry["required"]) == set(entry["properties"])
+    text = json.dumps(schema)
+    for keyword in ("default", 'title": "', "maxLength", "pattern", "format"):
+        assert keyword not in text
+
+
+def test_an_optional_choice_keeps_its_values() -> None:
+    shade = strict_schema(Colour)["properties"]["shade"]
+    assert shade == {"anyOf": [{"enum": ["light", "dark"], "type": "string"}, {"type": "null"}]}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"name": "red"}',
+        '```json\n{"name": "red"}\n```',
+        '<think>{"name": "blue"}</think>Here you go: {"name": "red"}',
+    ],
+)
+def test_answers_can_come_wrapped(text: str) -> None:
+    assert read_answer(text, Colour).name == "red"
+
+
+@pytest.mark.parametrize("text", ["", "red", '{"name": ', '{"shade": "light"}', '{"name": 3}'])
+def test_wrong_answers_are_errors(text: str) -> None:
+    with pytest.raises(ValueError):
+        read_answer(text, Colour)
+
+
+# The router
+
+
+@pytest.fixture
+async def session(db: None, app: FastAPI) -> AsyncIterator[AsyncSession]:
+    async with app.state.sessionmaker() as session:
+        yield session
+
+
+async def question(session: AsyncSession, settings: Settings, user: str = "?") -> Answer[Colour]:
+    return await ask(
+        session,
+        settings,
+        "read_cv",
+        system="Name a colour.",
+        user=user,
+        answer=Colour,
+        max_output=4_000,
+        min_output=2_000,
+    )
+
+
+async def calls(session: AsyncSession) -> list[tuple[str, str]]:
+    rows = await session.scalars(select(ModelCall).order_by(ModelCall.id))
+    return [(row.model, row.status) for row in rows]
+
+
+@pytest.mark.db
+@respx.mock
+async def test_the_first_model_answers(session: AsyncSession, settings: Settings) -> None:
+    route = respx.post(GROQ).mock(return_value=model_reply(GOOD))
+
+    answer = await question(session, settings)
+
+    assert answer.value.name == "red"
+    assert answer.model.label == "gpt-oss-120b on Groq"
+    request = route.calls.last.request
+    assert request.headers["Authorization"] == "Bearer test-groq-key"
+    body = json.loads(request.content)
+    assert body["model"] == "openai/gpt-oss-120b"
+    assert body["response_format"]["json_schema"]["strict"] is True
+    assert body["max_completion_tokens"] == 4_000
+    call = (await session.scalars(select(ModelCall))).one()
+    assert (call.status, call.input_tokens, call.output_tokens) == ("ok", 1500, 700)
+
+
+@pytest.mark.db
+@respx.mock
+async def test_a_busy_model_is_left_alone_until_it_said(
+    session: AsyncSession, settings: Settings
+) -> None:
+    respx.post(GROQ).mock(
+        side_effect=[
+            httpx.Response(
+                429, headers={"retry-after": "120"}, json={"error": {"message": "slow"}}
+            ),
+            model_reply(GOOD),
+            model_reply(GOOD),
+        ]
+    )
+
+    first = await question(session, settings)
+    second = await question(session, settings)
+
+    assert first.model.label == second.model.label == "qwen3.8-27b on Groq"
+    assert await calls(session) == [
+        ("openai/gpt-oss-120b", "rate_limited"),
+        ("qwen/qwen3.8-27b", "ok"),
+        ("qwen/qwen3.8-27b", "ok"),
+    ]
+
+
+@pytest.mark.db
+@respx.mock
+async def test_cloudflare_answers_when_groq_cannot(
+    session: AsyncSession, settings: Settings
+) -> None:
+    respx.post(GROQ).mock(side_effect=httpx.ReadTimeout("slow"))
+    route = respx.post(CLOUDFLARE).mock(
+        side_effect=[
+            httpx.Response(400, json={"errors": [{"code": 5006, "message": "no schemas here"}]}),
+            model_reply("Sure! " + json.dumps(GOOD)),
+        ]
+    )
+
+    answer = await question(session, settings)
+
+    assert answer.model.label == "gpt-oss-120b on Cloudflare"
+    first, second = (json.loads(call.request.content) for call in route.calls)
+    assert "response_format" in first
+    assert "response_format" not in second  # Asked again in the plainest way.
+    assert '"additionalProperties":false' in second["messages"][0]["content"]
+    assert second["max_tokens"] == 4_000
+
+
+@pytest.mark.db
+@respx.mock
+@pytest.mark.parametrize(
+    "bad",
+    [
+        model_reply("I can't do that."),
+        model_reply(GOOD, finish_reason="length"),
+        httpx.Response(200, json={"choices": []}),
+        httpx.Response(200, text="<html>"),
+        httpx.Response(413, json={"error": {"message": "too large"}}),
+        httpx.Response(503, text="down"),
+        httpx.Response(401, json={"error": {"message": "bad key"}}),
+    ],
+)
+async def test_any_failure_moves_on_to_the_next_model(
+    session: AsyncSession, settings: Settings, bad: httpx.Response
+) -> None:
+    respx.post(GROQ).mock(side_effect=[bad, model_reply(GOOD)])
+
+    assert (await question(session, settings)).model.label == "qwen3.8-27b on Groq"
+
+
+@pytest.mark.db
+@respx.mock
+async def test_when_all_are_busy_we_know_when_to_come_back(
+    session: AsyncSession, settings: Settings
+) -> None:
+    respx.post(GROQ).mock(return_value=httpx.Response(429, headers={"retry-after": "900"}, json={}))
+    respx.post(CLOUDFLARE).mock(
+        return_value=httpx.Response(429, json={"errors": [{"code": 3036, "message": "used up"}]})
+    )
+
+    with pytest.raises(NoModelAvailable) as busy:
+        await question(session, settings)
+
+    now = datetime.now(UTC)
+    assert busy.value.configured
+    assert busy.value.retry_at is not None
+    assert timedelta(minutes=14) < busy.value.retry_at - now < timedelta(minutes=16)
+    # Cloudflare's daily allowance starts again at midnight UTC.
+    cloudflare = (
+        await session.scalars(select(ModelCall).where(ModelCall.provider == "cloudflare"))
+    ).one()
+    assert cloudflare.retry_at is not None
+    assert (cloudflare.retry_at.astimezone(UTC).hour, cloudflare.retry_at.minute) == (0, 0)
+
+
+@pytest.mark.db
+@respx.mock
+async def test_long_questions_skip_models_that_cannot_take_them(
+    session: AsyncSession, settings: Settings
+) -> None:
+    respx.post(CLOUDFLARE).mock(return_value=model_reply(GOOD))
+
+    answer = await question(session, settings, user="word " * 5_000)
+
+    assert answer.model.provider == "cloudflare"
+    assert await calls(session) == [("@cf/openai/gpt-oss-120b", "ok")]
+
+
+@pytest.mark.db
+async def test_without_keys_there_is_no_model(session: AsyncSession, settings: Settings) -> None:
+    bare = settings.model_copy(update={"groq_api_key": None, "cloudflare_api_token": None})
+    with pytest.raises(NoModelAvailable) as missing:
+        await question(session, bare)
+    assert not missing.value.configured
+
+
+@pytest.mark.db
+@respx.mock
+async def test_the_log_never_holds_what_the_model_wrote(
+    session: AsyncSession, settings: Settings
+) -> None:
+    refusal = {
+        "error": {
+            "code": "json_validate_failed",
+            "message": "Failed to validate JSON.",
+            "failed_generation": "Jude Okafor lives in Berlin",
+        }
+    }
+    respx.post(GROQ).mock(side_effect=[httpx.Response(400, json=refusal), model_reply(GOOD)])
+
+    await question(session, settings)
+
+    errors = list(await session.scalars(select(ModelCall.error).order_by(ModelCall.id)))
+    assert errors == ["400: json_validate_failed Failed to validate JSON.", None]
+
+
+def test_blank_keys_count_as_missing() -> None:
+    settings = Settings.model_validate({"groq_api_key": "  \n", "cloudflare_account_id": " a "})
+    assert settings.groq_api_key is None
+    assert settings.cloudflare_account_id == "a"

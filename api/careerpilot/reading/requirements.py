@@ -64,7 +64,7 @@ _NOISE = re.compile(
     r"\b(?:salary|compensation|remuneration|pay range|equity|benefits?|perks|equal opportunit\w+|"
     r"we offer|we encourage|encourage you to apply|don['\u2019]t (?:worry|meet|tick)|"
     r"apply (?:now|today|anyway)|please (?:apply|submit|note|send|include)|cover letter|"
-    r"palkka|hakemu\w+|lön(?!sam))\b|"
+    r"palkka|hakemu\w+|lön(?!sam)|ansökan)\b|"
     r"[\u20ac\u00a3$]\s?\d",
     re.IGNORECASE,
 )
@@ -202,6 +202,25 @@ _WORTH_A_LOOK = re.compile(
 _SENTENCE = re.compile(r"(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)(?<!incl\.)\s+(?=[A-ZÄÖÅ\u2022])")
 
 
+# In an ad without a requirements section, sentences that say what the person should have.
+_SAYS_YOU = re.compile(
+    r"\byou(?:\s+(?:already |also |will |should |probably )?|['\u2019])(?:have|ve|know|speak|bring|"
+    r"need|must|hold|master|understand|are (?:fluent|skilled|experienced|familiar|comfortable))\b|"
+    r"\b(?:we|the role|this role|the job) (?:expects?|requires?|needs?)\b|"
+    r"\b(?:someone|a person|developer|engineer|colleague)s? (?:who|with)\b|"
+    r"\b(?:previous|prior|proven|solid|strong|hands-on) (?:\w+ ){0,2}"
+    r"(?:experience|knowledge|skills)\b|"
+    r"\bsinulla on\b|\bosaat\b|\bhallitset\b|\bedellytämme\b|\bodotamme\b|\btoivomme\b|"
+    r"\bdu (?:har|behärskar|talar)\b|\bvi (?:söker|kräver|förväntar)\b|\bdu (?:bringst|hast)\b",
+    re.IGNORECASE,
+)
+_HELPS = re.compile(
+    r"\b(?:it (?:helps|would help|is great)|we(?: would|'d)? (?:also )?(?:appreciate|value)|"
+    r"extra points)\b",
+    re.IGNORECASE,
+)
+
+
 def read_requirements(
     title: str, description_html: str, language: str | None, company: str = ""
 ) -> Requirements:
@@ -214,6 +233,11 @@ def read_requirements(
                 optional_from = 0 if section.kind == "nice" else _optional_from(text)
                 line = _line(text, language, optional_from)
                 (nice if optional_from == 0 else must).append(line)
+    if not must:
+        for text in _asking_sentences(sections):
+            optional_from = 0 if _HELPS.search(text) else _optional_from(text)
+            line = _line(text, language, optional_from)
+            (nice if optional_from == 0 else must).append(line)
     languages = read_languages(sections, language)
     return Requirements(
         must=tuple(_distinct(must)[:MAX_MUST]),
@@ -244,6 +268,25 @@ def _lines(section: Section) -> list[str]:
             if between or (index < items[0] and _ASKS.search(text)):
                 texts.append(text)
     return [text for text in texts if len(text) > 2 and not _NOISE.search(text)]
+
+
+def _asking_sentences(sections: list[Section]) -> list[str]:
+    return [
+        sentence
+        for section in sections
+        if section.kind == "other"
+        for block in section.blocks
+        for sentence in _SENTENCE.split(block.text)
+        if _SAYS_YOU.search(sentence)
+        and len(sentence) <= MAX_LINE
+        and not _NOISE.search(sentence)
+        and _asks_for_something(sentence)
+    ]
+
+
+def _asks_for_something(sentence: str) -> bool:
+    alone = Section("must", "", 0, [Block("paragraph", sentence)])
+    return bool(_ASKS.search(sentence) or find_skills(sentence) or read_languages([alone], None))
 
 
 def _optional_from(text: str) -> int | None:

@@ -141,6 +141,7 @@ def _apply_fields(row: Job, item: _Prepared, company: Company) -> None:
     row.apply_url = web_link(job.apply_url)
     row.canonical_url = canonical_url(job.url)
     row.published_at = job.published_at
+    row.reader_version = 0  # What the ad asks for may have changed, so read it again.
 
 
 def _merge_places(row: Job, item: _Prepared) -> None:

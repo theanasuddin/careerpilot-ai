@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from careerpilot import __version__
-from careerpilot.api import health, internal, jobs, me
+from careerpilot.api import documents, health, internal, jobs, me, profile
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.core.db import create_engine, create_sessionmaker
 from careerpilot.core.errors import CatchUnexpectedErrors, register_error_handlers
@@ -46,6 +46,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(me.router)
+    app.include_router(profile.router)
+    app.include_router(documents.router)
     app.include_router(jobs.router)
     app.include_router(internal.router)
     return app

@@ -1,7 +1,8 @@
 """One scheduler run. Supabase Cron calls POST /internal/tick every minute.
 
-Each run follows the watchlist, queues the boards that are due and then works through
-queued tasks until its time budget is spent. Whatever is left waits for the next minute.
+Each run follows the watchlist, queues the boards that are due, works through queued tasks
+and then reads what new ads ask for, until its time budget is spent. Whatever is left waits
+for the next minute.
 """
 
 import logging
@@ -13,13 +14,17 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from careerpilot.core.config import Settings, get_settings
+from careerpilot.documents.service import READ_CV, read_in_background
+from careerpilot.jobs.reading import ENGLISH_AD, read_ads, write_english
 from careerpilot.jobs.refresh import (
     FETCH_BOARD,
     enqueue_due_fetches,
     fetch_company,
     sync_watchlist,
 )
-from careerpilot.sources.base import SourceError, make_client
+from careerpilot.sources.base import make_client
+from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import expire_abandoned, lease_next, mark_done, mark_failed, prune
 
 log = logging.getLogger(__name__)
@@ -27,16 +32,34 @@ log = logging.getLogger(__name__)
 # Supabase Cron gives up waiting after 55 seconds. Start nothing new after this.
 BUDGET_SECONDS = 40.0
 
-Handler = Callable[[AsyncSession, httpx.AsyncClient, dict[str, Any]], Awaitable[object]]
+
+@dataclass(frozen=True)
+class Context:
+    session: AsyncSession
+    client: httpx.AsyncClient
+    settings: Settings
 
 
-async def _fetch_board(
-    session: AsyncSession, client: httpx.AsyncClient, payload: dict[str, Any]
-) -> object:
-    return await fetch_company(session, client, int(payload["company_id"]))
+Handler = Callable[[Context, dict[str, Any]], Awaitable[object]]
 
 
-HANDLERS: dict[str, Handler] = {FETCH_BOARD: _fetch_board}
+async def _fetch_board(context: Context, payload: dict[str, Any]) -> object:
+    return await fetch_company(context.session, context.client, int(payload["company_id"]))
+
+
+async def _read_cv(context: Context, payload: dict[str, Any]) -> object:
+    return await read_in_background(context.session, context.settings, payload)
+
+
+async def _english_ad(context: Context, payload: dict[str, Any]) -> object:
+    return await write_english(context.session, context.settings, int(payload["job_id"]))
+
+
+HANDLERS: dict[str, Handler] = {
+    FETCH_BOARD: _fetch_board,
+    READ_CV: _read_cv,
+    ENGLISH_AD: _english_ad,
+}
 
 
 @dataclass
@@ -47,6 +70,7 @@ class TickSummary:
     failed: int = 0
     retrying: int = 0
     pruned: int = 0
+    ads_read: int = 0
     seconds: float = 0.0
     errors: list[str] = field(default_factory=list)
 
@@ -54,9 +78,11 @@ class TickSummary:
 async def run_tick(
     sessionmaker: async_sessionmaker[AsyncSession],
     *,
+    settings: Settings | None = None,
     budget_seconds: float = BUDGET_SECONDS,
     client_factory: Callable[[], httpx.AsyncClient] = make_client,
 ) -> TickSummary:
+    settings = settings or get_settings()
     started = time.monotonic()
     summary = TickSummary()
     async with sessionmaker() as session:
@@ -74,11 +100,13 @@ async def run_tick(
                 handler = HANDLERS.get(task.kind)
                 try:
                     if handler is None:
-                        raise SourceError(f"No handler for {task.kind}.", retryable=False)
-                    await handler(session, client, task.payload)
-                except SourceError as exc:
+                        raise TaskError(f"No handler for {task.kind}.", retryable=False)
+                    await handler(Context(session, client, settings), task.payload)
+                except TaskError as exc:
                     await session.rollback()
-                    await mark_failed(session, task, str(exc), retryable=exc.retryable)
+                    await mark_failed(
+                        session, task, str(exc), retryable=exc.retryable, retry_at=exc.retry_at
+                    )
                     retrying = exc.retryable and task.attempts_left
                     summary.retrying += retrying
                     summary.failed += not retrying
@@ -95,6 +123,13 @@ async def run_tick(
                     await mark_done(session, task.id)
                     summary.done += 1
                 await session.commit()
+
+        # At least one round every minute, so a long queue of boards can't hold this up.
+        while read := await read_ads(session):
+            await session.commit()
+            summary.ads_read += read
+            if time.monotonic() - started >= budget_seconds:
+                break
 
         summary.pruned = await prune(session)
         await session.commit()

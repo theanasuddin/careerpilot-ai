@@ -1,0 +1,344 @@
+"""Getting the text and links out of a PDF or Word file.
+
+The result is plain lines in reading order, with one kind of bullet and words that were
+split at the end of a line put back together. Nothing here interprets the CV.
+"""
+
+import ctypes
+import io
+import re
+import threading
+import zipfile
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import Any, Literal
+from xml.etree.ElementTree import Element, ParseError
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import fromstring
+
+FileKind = Literal["pdf", "docx"]
+
+MIME_TYPES: dict[FileKind, str] = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+MAX_PAGES = 10
+MAX_CHARACTERS = 60_000
+# A CV with less text than this is a scan or an empty page.
+MIN_LETTERS = 150
+# Unpacked size of the largest part of a Word file we'll read.
+MAX_XML_BYTES = 20_000_000
+
+BULLET = "\u2022"
+
+
+class UnreadableFile(Exception):
+    """The file can't be read. The message is shown to people, so it says what to do."""
+
+
+@dataclass(frozen=True)
+class Link:
+    # The words the link sits on: "GitHub", or the address itself.
+    text: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Extracted:
+    kind: FileKind
+    text: str
+    pages: int | None = None
+    links: list[Link] = field(default_factory=list)
+
+    @property
+    def mime_type(self) -> str:
+        return MIME_TYPES[self.kind]
+
+
+def extract(data: bytes) -> Extracted:
+    """Read a CV. The file's first bytes decide what it is, not its name."""
+    kind = _kind_of(data)
+    result = _read_pdf(data) if kind == "pdf" else _read_docx(data)
+    if sum(char.isalpha() for char in result.text) < MIN_LETTERS:
+        raise UnreadableFile(
+            "We found almost no text in this file, so it's probably a scan or a picture. "
+            "Export your CV as a PDF from the program you wrote it in, then upload that."
+        )
+    return result
+
+
+def _kind_of(data: bytes) -> FileKind:
+    if b"%PDF-" in data[:1024]:
+        return "pdf"
+    if data.startswith(b"PK\x03\x04"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if "word/document.xml" in archive.namelist():
+                    return "docx"
+        except zipfile.BadZipFile as exc:
+            raise UnreadableFile(
+                "This Word file is damaged. Open it, save it again and upload the new copy."
+            ) from exc
+    if data.startswith((b"\xd0\xcf\x11\xe0", b"{\\rtf")):
+        raise UnreadableFile(
+            "This is an older Word format. Save it as .docx or PDF and upload that."
+        )
+    raise UnreadableFile("We can read PDF and Word (.docx) files. Save your CV as one of those.")
+
+
+# PDF
+
+# PDFium keeps global state, so only one thread may use it at a time.
+_pdfium_lock = threading.Lock()
+
+
+def _read_pdf(data: bytes) -> Extracted:
+    with _pdfium_lock:
+        try:
+            document = pdfium.PdfDocument(data)
+        except pdfium.PdfiumError as exc:
+            if "password" in str(exc).lower():
+                raise UnreadableFile(
+                    "This PDF is locked with a password. Save a copy without one and upload that."
+                ) from exc
+            raise UnreadableFile(
+                "We couldn't open this PDF. It may be damaged. Export it again and upload that."
+            ) from exc
+        try:
+            made_with_tex = "tex" in document.get_metadata_dict().get("Producer", "").lower()
+            pages = len(document)
+            texts: list[str] = []
+            links: list[Link] = []
+            for index in range(min(pages, MAX_PAGES)):
+                page = document[index]
+                text_page = page.get_textpage()
+                texts.append(text_page.get_text_bounded())
+                links.extend(_pdf_links(document, page, text_page))
+                text_page.close()
+                page.close()
+        except pdfium.PdfiumError as exc:
+            raise UnreadableFile(
+                "We couldn't read a page of this PDF. Export it again and upload that."
+            ) from exc
+        finally:
+            document.close()
+    text = "\n".join(texts)
+    if _is_garbled(text):
+        raise UnreadableFile(
+            "The fonts in this PDF hide its text from us. Export your CV again, or upload "
+            "the Word file."
+        )
+    return Extracted("pdf", clean_text(text, made_with_tex=made_with_tex), pages, _distinct(links))
+
+
+def _pdf_links(document: Any, page: Any, text_page: Any) -> Iterator[Link]:
+    """Links drawn on the page, such as the word "GitHub" pointing to a profile."""
+    position = ctypes.c_int(0)
+    link = pdfium_c.FPDF_LINK()
+    while pdfium_c.FPDFLink_Enumerate(page, ctypes.byref(position), ctypes.byref(link)):
+        action = pdfium_c.FPDFLink_GetAction(link)
+        size = pdfium_c.FPDFAction_GetURIPath(document, action, None, 0) if action else 0
+        if not size:
+            continue
+        buffer = ctypes.create_string_buffer(size)
+        pdfium_c.FPDFAction_GetURIPath(document, action, buffer, size)
+        box = pdfium_c.FS_RECTF()
+        words = ""
+        if pdfium_c.FPDFLink_GetAnnotRect(link, ctypes.byref(box)):
+            words = text_page.get_text_bounded(box.left, box.bottom, box.right, box.top)
+        yield Link(" ".join(words.split()), buffer.value.decode("utf-8", "replace").strip())
+
+
+def _is_garbled(text: str) -> bool:
+    """Fonts without a character map come out as symbols or replacement characters."""
+    visible = [char for char in text if not char.isspace()]
+    if len(visible) < MIN_LETTERS:
+        return False
+    odd = sum(char == "\ufffd" or "\ue000" <= char <= "\uf8ff" or char < " " for char in visible)
+    letters = sum(char.isalpha() for char in visible)
+    return odd > len(visible) * 0.2 or letters < len(visible) * 0.4
+
+
+# Word
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+_RELATIONSHIP = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
+# Old copies of a drawing, and text that a tracked change moved away.
+_SKIPPED = {f"{_MC}Fallback", f"{_W}moveFrom", f"{_W}del"}
+
+
+def _read_docx(data: bytes) -> Extracted:
+    lines: list[str] = []
+    links: list[Link] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            # Contact details are often in the page header, so headers come first.
+            headers = sorted(
+                name for name in archive.namelist() if re.fullmatch(r"word/header\d*\.xml", name)
+            )
+            for name in [*headers, "word/document.xml"]:
+                part = _WordPart(_targets(archive, name))
+                part.read(fromstring(_unpack(archive, name)))
+                lines.extend(line for line in part.lines if name not in headers or line)
+                links.extend(part.links)
+    except (zipfile.BadZipFile, ParseError, DefusedXmlException, KeyError, RuntimeError) as exc:
+        raise UnreadableFile(
+            "We couldn't open this Word file. Save it again, or export it as a PDF."
+        ) from exc
+    return Extracted("docx", clean_text("\n".join(lines)), None, _distinct(links))
+
+
+def _unpack(archive: zipfile.ZipFile, name: str) -> bytes:
+    with archive.open(name) as part:
+        content = part.read(MAX_XML_BYTES + 1)
+    if len(content) > MAX_XML_BYTES:
+        raise UnreadableFile("This Word file is too large to read. Export it as a PDF.")
+    return content
+
+
+def _targets(archive: zipfile.ZipFile, name: str) -> dict[str, str]:
+    """The addresses behind a part's links, by relationship ID."""
+    folder, _, file = name.rpartition("/")
+    path = f"{folder}/_rels/{file}.rels"
+    if path not in archive.namelist():
+        return {}
+    return {
+        entry.get("Id", ""): entry.get("Target", "")
+        for entry in fromstring(_unpack(archive, path)).iter(_RELATIONSHIP)
+        if entry.get("TargetMode") == "External"
+    }
+
+
+class _WordPart:
+    """Walks one part of a Word file and collects its paragraphs, tables and text boxes."""
+
+    def __init__(self, targets: dict[str, str]) -> None:
+        self.targets = targets
+        self.lines: list[str] = []
+        self.links: list[Link] = []
+
+    def read(self, element: Element) -> None:
+        for child in element:
+            if child.tag in _SKIPPED:
+                continue
+            if child.tag == f"{_W}p":
+                self._paragraph(child)
+            else:
+                self.read(child)
+
+    def _paragraph(self, paragraph: Element) -> None:
+        text: list[str] = []
+        boxes: list[Element] = []
+        self._runs(paragraph, text, boxes)
+        for box in boxes:
+            self.read(box)
+        line = "".join(text)
+        if line.strip() and paragraph.find(f"{_W}pPr/{_W}numPr") is not None:
+            line = f"{BULLET} {line}"
+        self.lines.extend(line.split("\n"))
+
+    def _runs(self, element: Element, text: list[str], boxes: list[Element]) -> None:
+        for child in element:
+            tag = child.tag
+            if tag in _SKIPPED:
+                continue
+            if tag == f"{_W}t":
+                text.append(child.text or "")
+            elif tag == f"{_W}tab":
+                text.append("\t")
+            elif tag in (f"{_W}br", f"{_W}cr"):
+                text.append("\n")
+            elif tag == f"{_W}noBreakHyphen":
+                text.append("-")
+            elif tag == f"{_W}txbxContent":
+                boxes.append(child)
+            elif tag == f"{_W}hyperlink":
+                words: list[str] = []
+                self._runs(child, words, boxes)
+                text.extend(words)
+                if url := self.targets.get(child.get(f"{_R}id", "")):
+                    self.links.append(Link(" ".join("".join(words).split()), url))
+            elif tag != f"{_W}pPr":
+                self._runs(child, text, boxes)
+
+
+# Both
+
+_LIGATURES = str.maketrans(
+    {
+        "\ufb00": "ff",
+        "\ufb01": "fi",
+        "\ufb02": "fl",
+        "\ufb03": "ffi",
+        "\ufb04": "ffl",
+        "\ufb05": "st",
+        "\ufb06": "st",
+        "\u00ad": None,  # soft hyphen
+        "\u200b": None,
+        "\u200c": None,
+        "\u200d": None,
+        "\u2060": None,
+        "\ufeff": None,
+        "\x00": None,
+    }
+)
+_BULLET_AT_START = re.compile(
+    r"^[ \t]*[\u2022\u25e6\u25aa\u25ab\u2023\u2043\u25cf\u25cb\u25a0\u25a1\u27a2\u27a4\u25ba"
+    r"\u25b6\u2713\u2714\u2756\u00b7\u2219\uf0a7\uf0a8\uf0b7\uf0d8\uf076\uf0fc][ \t]*"
+)
+_ICONS = re.compile("[\ue000-\uf8ff]")
+_SPACED_LETTERS = re.compile(r"^(?:\w ){3,}\w$")
+# How PDFium marks a hyphen at the end of a line, after joining the two halves.
+_LINE_END_HYPHEN = re.compile("(\\w+)[\ufffe\x02](\\w+)")
+# The first half of words that keep their hyphen when TeX breaks the line there.
+_KEEPS_HYPHEN = re.compile(
+    r"^(?:\d+|(?-i:[A-Z]+)|all|back|best|clean|closed|cloud|co|cost|cross|custom|data|decision|deep|"
+    r"distributed|domain|e|edge|end|event|ex|fact|fault|fine|first|five|follow|four|front|full|"
+    r"fully|general|good|hand|hands|hard|high|in|industry|key|large|lead|light|long|low|machine|"
+    r"market|mid|mission|model|multi|near|new|non|object|off|on|one|open|part|peer|post|pre|"
+    r"problem|production|real|rule|second|self|semi|short|side|single|six|small|soft|state|"
+    r"team|test|third|three|time|top|two|up|user|value|well|work|world)$",
+    re.IGNORECASE,
+)
+
+
+def clean_text(text: str, *, made_with_tex: bool = False) -> str:
+    text = text.translate(_LIGATURES).replace("\r\n", "\n").replace("\r", "\n")
+    text = _join_broken_words(text, made_with_tex)
+    lines: list[str] = []
+    for raw in text.split("\n"):
+        line = _BULLET_AT_START.sub(f"{BULLET} ", raw)
+        line = " ".join(_ICONS.sub(" ", line).split())
+        if _SPACED_LETTERS.match(line):
+            line = line.replace(" ", "")
+        if line == BULLET:
+            line = ""
+        # One blank line at most, and none at the start.
+        if line or (lines and lines[-1]):
+            lines.append(line)
+    return "\n".join(lines).strip()[:MAX_CHARACTERS]
+
+
+def _join_broken_words(text: str, made_with_tex: bool) -> str:
+    """Only TeX hyphenates CVs by itself. Elsewhere a hyphen at a line's end is a real one."""
+
+    def join(match: re.Match[str]) -> str:
+        first, second = match.groups()
+        whole, hyphenated = first + second, f"{first}-{second}"
+        elsewhere = text.lower()
+        if hyphenated.lower() in elsewhere:
+            return hyphenated
+        if whole.lower() in elsewhere:
+            return whole
+        return whole if made_with_tex and not _KEEPS_HYPHEN.match(first) else hyphenated
+
+    return _LINE_END_HYPHEN.sub(join, text)
+
+
+def _distinct(links: list[Link]) -> list[Link]:
+    return list(dict.fromkeys(link for link in links if link.url))

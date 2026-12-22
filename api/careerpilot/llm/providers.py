@@ -1,0 +1,197 @@
+"""The two providers we use, and how to ask each for JSON.
+
+Both speak OpenAI's chat format. They differ in how they limit free use: Groq counts
+requests and tokens per minute and per day for each model, Cloudflare gives the account
+10,000 "neurons" a day.
+"""
+
+import json
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+import httpx
+
+from careerpilot.core.config import Settings
+
+Provider = Literal["groq", "cloudflare"]
+CallStatus = Literal[
+    "ok", "rate_limited", "too_large", "refused", "unavailable", "timeout", "bad_answer"
+]
+
+PROVIDER_NAMES: dict[Provider, str] = {"groq": "Groq", "cloudflare": "Cloudflare"}
+TIMEOUT = httpx.Timeout(100.0, connect=10.0)
+# How long to leave a model alone after it failed to answer.
+REST_AFTER_FAILURE = timedelta(minutes=2)
+
+
+@dataclass(frozen=True)
+class Model:
+    provider: Provider
+    name: str
+    # The largest request, prompt and answer together, that the free plan takes at once.
+    request_limit: int | None = None
+    options: dict[str, Any] = field(default_factory=dict, hash=False)
+
+    @property
+    def label(self) -> str:
+        """As shown to people: "gpt-oss-120b on Groq"."""
+        return f"{self.name.rsplit('/', 1)[-1]} on {PROVIDER_NAMES[self.provider]}"
+
+
+# Groq's free plan takes 8,000 tokens a minute per model. We leave some room because our
+# token count is an estimate.
+_GROQ_LIMIT = 7_800
+_QUICK_THINKING = {"reasoning_effort": "low"}
+
+GROQ_GPT_OSS_120B = Model(
+    "groq", "openai/gpt-oss-120b", _GROQ_LIMIT, {**_QUICK_THINKING, "include_reasoning": False}
+)
+GROQ_GPT_OSS_20B = Model(
+    "groq", "openai/gpt-oss-20b", _GROQ_LIMIT, {**_QUICK_THINKING, "include_reasoning": False}
+)
+GROQ_QWEN = Model("groq", "qwen/qwen3.8-27b", _GROQ_LIMIT, {"reasoning_effort": "none"})
+CLOUDFLARE_GPT_OSS_120B = Model("cloudflare", "@cf/openai/gpt-oss-120b", None, _QUICK_THINKING)
+CLOUDFLARE_GEMMA = Model("cloudflare", "@cf/google/gemma-4-26b-a4b-it")
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ModelError(Exception):
+    """A model gave no usable answer. The message goes to our log, not to people."""
+
+    def __init__(
+        self, status: CallStatus, message: str, *, retry_at: datetime | None = None
+    ) -> None:
+        super().__init__(message)
+        self.status: CallStatus = status
+        self.retry_at = retry_at
+
+
+def is_configured(settings: Settings, provider: Provider) -> bool:
+    if provider == "groq":
+        return settings.groq_api_key is not None
+    return bool(settings.cloudflare_api_token and settings.cloudflare_account_id)
+
+
+async def complete(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    model: Model,
+    *,
+    system: str,
+    user: str,
+    schema: dict[str, Any],
+    max_output: int,
+) -> Reply:
+    """One question to one model. Raises ModelError when there's no answer."""
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    body: dict[str, Any] = {"model": model.name, "messages": messages, "temperature": 0}
+    shape = {"name": "answer", "strict": True, "schema": schema}
+    extras = {
+        "response_format": {"type": "json_schema", "json_schema": shape},
+        **model.options,
+    }
+    if model.provider == "groq":
+        body["max_completion_tokens"] = max_output
+        return await _send(client, settings, model, body | extras)
+
+    # Cloudflare doesn't enforce schemas on every model, so the schema goes in the prompt
+    # too, and a request it won't take is sent again without the extras.
+    messages[0]["content"] += (
+        "\n\nAnswer with one JSON object and nothing else. It must match this JSON schema:\n"
+        + json.dumps(schema, separators=(",", ":"))
+    )
+    body["max_tokens"] = max_output
+    try:
+        return await _send(client, settings, model, body | extras)
+    except ModelError as exc:
+        if exc.status != "bad_answer":
+            raise
+        return await _send(client, settings, model, body)
+
+
+def _address(settings: Settings, provider: Provider) -> tuple[str, str]:
+    if provider == "groq":
+        assert settings.groq_api_key is not None
+        return f"{settings.groq_url}/chat/completions", settings.groq_api_key.get_secret_value()
+    assert settings.cloudflare_api_token is not None
+    account = f"{settings.cloudflare_url}/accounts/{settings.cloudflare_account_id}"
+    return f"{account}/ai/v1/chat/completions", settings.cloudflare_api_token.get_secret_value()
+
+
+async def _send(
+    client: httpx.AsyncClient, settings: Settings, model: Model, body: dict[str, Any]
+) -> Reply:
+    url, key = _address(settings, model.provider)
+    rest = datetime.now(UTC) + REST_AFTER_FAILURE
+    try:
+        response = await client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+    except httpx.TimeoutException as exc:
+        raise ModelError("timeout", "No answer in time", retry_at=rest) from exc
+    except httpx.HTTPError as exc:
+        raise ModelError("unavailable", type(exc).__name__, retry_at=rest) from exc
+    if response.status_code != 200:
+        raise _refusal(model.provider, response)
+    try:
+        payload = response.json()
+        choice = payload["choices"][0]
+        content = choice["message"].get("content") or ""
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise ModelError("bad_answer", "The response has no message") from exc
+    if choice.get("finish_reason") == "length":
+        raise ModelError("bad_answer", "The answer was cut off")
+    usage = payload.get("usage") or {}
+    return Reply(
+        text=content if isinstance(content, str) else json.dumps(content),
+        input_tokens=int(usage.get("prompt_tokens") or 0),
+        output_tokens=int(usage.get("completion_tokens") or 0),
+    )
+
+
+def _refusal(provider: Provider, response: httpx.Response) -> ModelError:
+    status = response.status_code
+    detail = f"{status}: {_error_text(response)}"[:500]
+    now = datetime.now(UTC)
+    if status == 429:
+        return ModelError("rate_limited", detail, retry_at=_retry_at(provider, response, now))
+    if status == 413:
+        return ModelError("too_large", detail)
+    if status in (401, 403, 404, 410):
+        # A wrong key, a model that was retired or one the plan doesn't cover. Asking again
+        # soon won't help, so leave it for an hour.
+        return ModelError("refused", detail, retry_at=now + timedelta(hours=1))
+    if status in (400, 422):
+        return ModelError("bad_answer", detail)
+    return ModelError("unavailable", detail, retry_at=now + REST_AFTER_FAILURE)
+
+
+def _error_text(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+    except ValueError:
+        return response.text[:200]
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        # Groq adds "failed_generation", which can hold parts of a CV. Leave it out.
+        return " ".join(str(error[key]) for key in ("code", "message") if error.get(key))
+    errors = payload.get("errors") if isinstance(payload, dict) else None
+    if isinstance(errors, list) and errors and isinstance(errors[0], dict):
+        return " ".join(str(errors[0][key]) for key in ("code", "message") if errors[0].get(key))
+    return "no details"
+
+
+def _retry_at(provider: Provider, response: httpx.Response, now: datetime) -> datetime:
+    if provider == "cloudflare" and "3036" in _error_text(response):
+        # The daily allowance is used up. It starts again at midnight UTC.
+        return (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        seconds = float(response.headers.get("retry-after", ""))
+    except ValueError:
+        seconds = 60.0
+    return now + timedelta(seconds=min(max(seconds, 1.0), 86_400.0))

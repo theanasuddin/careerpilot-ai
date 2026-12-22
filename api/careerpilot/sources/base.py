@@ -13,6 +13,7 @@ from typing import Any, Literal, Protocol
 import httpx
 
 from careerpilot import __version__
+from careerpilot.tasks.errors import TaskError
 
 Ats = Literal["greenhouse", "lever", "ashby", "recruitee", "teamtailor"]
 Region = Literal["us", "eu"]
@@ -55,12 +56,8 @@ class NormalizedJob:
     raw: dict[str, Any] = field(default_factory=dict)
 
 
-class SourceError(Exception):
+class SourceError(TaskError):
     """The board couldn't be read. The message is shown to people, so keep it plain."""
-
-    def __init__(self, message: str, *, retryable: bool = True) -> None:
-        super().__init__(message)
-        self.retryable = retryable
 
 
 class BoardNotFound(SourceError):
