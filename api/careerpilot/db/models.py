@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import (
     ARRAY,
+    REAL,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -26,6 +27,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from careerpilot.db.vectors import HalfVector, Vector
 
 SCHEMA = "app"
 
@@ -58,6 +61,10 @@ def _text_list() -> Mapped[list[str]]:
 
 def _json_list() -> Mapped[list[dict[str, Any]]]:
     return mapped_column(JSONB, server_default=text("'[]'::jsonb"), nullable=False)
+
+
+def _yes() -> Mapped[bool]:
+    return mapped_column(Boolean, server_default=text("true"), nullable=False)
 
 
 class Profile(Base):
@@ -94,12 +101,20 @@ class Preferences(Base):
     employment_types: Mapped[list[str]] = _text_list()
     seniority: Mapped[str | None] = mapped_column(Text)
     excluded_companies: Mapped[list[str]] = _text_list()
+    # How much each part of the score counts, for the parts someone changed.
+    weights: Mapped[dict[str, int]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb"), nullable=False
+    )
+    # What keeps a score low whatever else fits.
+    limit_language: Mapped[bool] = _yes()
+    limit_level: Mapped[bool] = _yes()
+    limit_role: Mapped[bool] = _yes()
+    limit_skills: Mapped[bool] = _yes()
+    only_my_places: Mapped[bool] = _yes()
     alert_threshold: Mapped[int] = mapped_column(
         SmallInteger, server_default=text("75"), nullable=False
     )
-    digest_enabled: Mapped[bool] = mapped_column(
-        Boolean, server_default=text("true"), nullable=False
-    )
+    digest_enabled: Mapped[bool] = _yes()
     digest_hour: Mapped[int] = mapped_column(SmallInteger, server_default=text("7"), nullable=False)
     timezone: Mapped[str] = mapped_column(
         Text, server_default=text("'Europe/Helsinki'"), nullable=False
@@ -386,6 +401,10 @@ class JobRequirements(Base):
     finnish: Mapped[str] = mapped_column(Text, nullable=False)
     years: Mapped[int | None] = mapped_column(SmallInteger)
     seniority: Mapped[str | None] = mapped_column(Text)
+    # The kinds of work the title names, from careerpilot.reading.roles.
+    roles: Mapped[list[str]] = _text_list()
+    # {"level", "required", "or_experience", "text"}, or null when the ad doesn't ask for one.
+    degree: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # For ads in other languages: {"title", "summary", "lines": {original: English}}.
     english: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     english_by: Mapped[str | None] = mapped_column(Text)
@@ -424,6 +443,127 @@ class JobPosting(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# Matching. Everything here is about one person and one job, except the ads' vectors.
+
+VERDICTS = ("good", "bad")
+# What someone says about a job when rating it for the eval, best first.
+RATINGS = ("strong", "possible", "none")
+
+
+def _job(*, primary_key: bool = True) -> Mapped[int]:
+    return mapped_column(
+        BigInteger, ForeignKey(f"{SCHEMA}.jobs.id", ondelete="CASCADE"), primary_key=primary_key
+    )
+
+
+def _person() -> Mapped[uuid.UUID]:
+    return mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+
+class JobVector(Base):
+    """What an ad is about, as numbers from an embedding model. One row for each model, so two
+    models can be compared."""
+
+    __tablename__ = "job_vectors"
+
+    job_id: Mapped[int] = _job()
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Hash of the text that went to the model.
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[Vector] = mapped_column(HalfVector(), nullable=False)
+    made_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class MatchProfile(Base):
+    """What a person's scores were computed from."""
+
+    __tablename__ = "match_profiles"
+
+    user_id: Mapped[uuid.UUID] = _person()
+    # Hash of the profile, the preferences and the version of the scorer.
+    source: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    # The profile as numbers, from the same model as the ads.
+    model: Mapped[str | None] = mapped_column(Text)
+    embedding: Mapped[Vector | None] = mapped_column(HalfVector())
+    embedding_source: Mapped[str | None] = mapped_column(Text)
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Similarities only mean something next to each other: an ordinary ad and a very close one.
+    low: Mapped[float | None] = mapped_column(REAL)
+    high: Mapped[float | None] = mapped_column(REAL)
+    # When the scheduler last checked that every score is up to date.
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Match(Base):
+    """How well one job fits one person. It can always be computed again."""
+
+    __tablename__ = "matches"
+    __table_args__ = (Index("ix_matches_best", "user_id", text("score desc"), "job_id"),)
+
+    user_id: Mapped[uuid.UUID] = _person()
+    job_id: Mapped[int] = _job()
+    score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    # How well each part fits, 0 to 1: {"skills": 0.72, ...}.
+    parts: Mapped[dict[str, float]] = mapped_column(JSONB, nullable=False)
+    # The strictest limit on the score: "role", "language", "level", "skills" or nothing.
+    limited_by: Mapped[str | None] = mapped_column(Text)
+    in_my_places: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    similarity: Mapped[float | None] = mapped_column(REAL)
+    # MatchProfile.source when this was computed.
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class MatchExplanation(Base):
+    """A model's words on why a job fits. Every point names the lines it rests on."""
+
+    __tablename__ = "match_explanations"
+
+    user_id: Mapped[uuid.UUID] = _person()
+    job_id: Mapped[int] = _job()
+    # Hash of the lines the model saw. When they change, the words are out of date.
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    points: Mapped[list[dict[str, Any]]] = _json_list()
+    made_by: Mapped[str] = mapped_column(Text, nullable=False)
+    made_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class JobFeedback(Base):
+    __tablename__ = "job_feedback"
+    __table_args__ = (CheckConstraint(_in_list("verdict", VERDICTS), name="verdict_known"),)
+
+    user_id: Mapped[uuid.UUID] = _person()
+    job_id: Mapped[int] = _job()
+    verdict: Mapped[str] = mapped_column(Text, nullable=False)
+    reasons: Mapped[list[str]] = _text_list()
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class JobRating(Base):
+    """A job someone was asked to rate, to measure how often the scores agree with them."""
+
+    __tablename__ = "job_ratings"
+    __table_args__ = (
+        CheckConstraint(f"rating is null or {_in_list('rating', RATINGS)}", name="rating_known"),
+    )
+
+    user_id: Mapped[uuid.UUID] = _person()
+    job_id: Mapped[int] = _job()
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    rating: Mapped[str | None] = mapped_column(Text)
+    rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Task(Base):

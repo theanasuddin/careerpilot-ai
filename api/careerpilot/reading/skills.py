@@ -118,8 +118,11 @@ def catalog() -> _Catalog:
     )
 
 
-def find_skills(text: str, language: str | None = None) -> list[Found]:
-    """Every known skill in the text, in order. The longest name wins: "React Native" is one."""
+def find_skills(text: str, language: str | None = None, *, title: bool = False) -> list[Found]:
+    """Every known skill in the text, in order. The longest name wins: "React Native" is one.
+
+    In a job title, any word about code vouches for "Go", "C" and "R", wherever it stands:
+    "Software Engineer (Go)"."""
     known = catalog()
     masked = _NOT_SKILLS.sub(lambda match: "\u00b7" * len(match.group()), text)
     tokens = [token for token in _tokens(masked) if token.group() != "-"]
@@ -151,6 +154,7 @@ def find_skills(text: str, language: str | None = None) -> list[Found]:
                 taken = size
                 break
         index += taken
+    about_code = title and any(word.lower() in _CODE_WORDS for word in words)
     for index, size, form in doubtful:
         following = words[index + size].lower() if index + size < len(words) else ""
         near = range(index - NEARBY, index + size + NEARBY)
@@ -159,7 +163,8 @@ def find_skills(text: str, language: str | None = None) -> list[Found]:
             other != index and abs(other - index) <= 2 and other_form.skill != form.skill
             for other, _, other_form in doubtful
         )
-        if following in _CODE_WORDS or paired or any(position in sure for position in near):
+        vouched = following in _CODE_WORDS or paired or any(position in sure for position in near)
+        if about_code or vouched:
             start, end = tokens[index].start(), tokens[index + size - 1].end()
             found.append(Found(form.skill, start, end))
     return sorted(found, key=lambda item: item.start)

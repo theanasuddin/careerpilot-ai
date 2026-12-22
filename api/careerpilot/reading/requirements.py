@@ -1,4 +1,5 @@
-"""What an ad asks for: must-haves, nice-to-haves, skills, years, languages and conditions.
+"""What an ad asks for: must-haves, nice-to-haves, skills, years, a degree, languages and
+conditions, and what kind of work it is.
 
 Everything here comes from rules, so it runs on every ad for free and quotes the ad word for
 word. A model adds English versions for ads in other languages (see `careerpilot.llm`).
@@ -9,16 +10,18 @@ from dataclasses import dataclass
 from typing import Literal
 
 from careerpilot.reading.blocks import Block, Section, parse_blocks, split_sections
+from careerpilot.reading.degrees import DegreeNeed, read_degree
 from careerpilot.reading.languages import (
     FinnishNeed,
     LanguageNeed,
     finnish_need,
     read_languages,
 )
+from careerpilot.reading.roles import roles_in
 from careerpilot.reading.skills import find_skills, slugify
 
 # Raise this when the rules change, so every ad is read again.
-READER_VERSION = 2
+READER_VERSION = 3
 
 MAX_MUST = 16
 MAX_NICE = 10
@@ -57,6 +60,8 @@ class Requirements:
     years: int | None
     seniority: Seniority | None
     conditions: tuple[Condition, ...]
+    roles: tuple[str, ...]
+    degree: DegreeNeed | None
 
 
 # Lines that sit among the requirements but aren't any.
@@ -64,7 +69,7 @@ _NOISE = re.compile(
     r"\b(?:salary|compensation|remuneration|pay range|equity|benefits?|perks|equal opportunit\w+|"
     r"we offer|we encourage|encourage you to apply|don['\u2019]t (?:worry|meet|tick)|"
     r"apply (?:now|today|anyway)|please (?:apply|submit|note|send|include)|cover letter|"
-    r"palkka|hakemu\w+|lön(?!sam)|ansökan)\b|"
+    r"palkka|hakemu\w+|lön(?!sam)|ansökan|hos oss får du)\b|"
     r"[\u20ac\u00a3$]\s?\d",
     re.IGNORECASE,
 )
@@ -243,6 +248,7 @@ def read_requirements(
             line = _line(text, language, optional_from)
             (nice if optional_from == 0 else must).append(line)
     languages = read_languages(sections, language)
+    asked = [[line.text for line in lines] for lines in (must, nice)]
     return Requirements(
         must=tuple(_distinct(must)[:MAX_MUST]),
         nice=tuple(_distinct(nice)[:MAX_NICE]),
@@ -252,6 +258,8 @@ def read_requirements(
         years=_years(must),
         seniority=read_seniority(title),
         conditions=tuple(_conditions(sections)),
+        roles=roles_in(title),
+        degree=read_degree(*asked),
     )
 
 
@@ -362,8 +370,8 @@ def _skills(
         for slug in slugs:
             skills.setdefault(slug, need)
 
-    add([slug for pattern, slug in _TITLE_SKILLS if pattern.search(title)], "must")
-    add([found.skill.slug for found in find_skills(title, language)], "must")
+    add(title_skills(title), "must")
+    add([found.skill.slug for found in find_skills(title, language, title=True)], "must")
     for line in must:
         add(list(line.skills), "must")
     for line in [*must, *nice]:
@@ -376,6 +384,11 @@ def _skills(
                 slugs = [found.skill.slug for found in find_skills(block.text, language)]
                 add([slug for slug in slugs if slug not in own], "mentioned")
     return skills
+
+
+def title_skills(title: str) -> list[str]:
+    """What a job title says someone can do: a data engineer knows data engineering."""
+    return [slug for pattern, slug in _TITLE_SKILLS if pattern.search(title)]
 
 
 def _years(lines: list[Line]) -> int | None:

@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from careerpilot.core.config import get_settings
 from careerpilot.core.db import create_engine
 from careerpilot.db.models import SCHEMA, Base
+from careerpilot.db.vectors import HalfVector
 
 config = context.config
 target_metadata = Base.metadata
@@ -43,6 +44,8 @@ def run_migrations_offline() -> None:
 
 
 def _run_sync(connection: Connection) -> None:
+    # So that comparing the models with the database knows pgvector's type.
+    connection.dialect.ischema_names["halfvec"] = HalfVector  # type: ignore[attr-defined]
     connection.execute(text(f"create schema if not exists {SCHEMA}"))
     _configure(connection=connection)
     with context.begin_transaction():

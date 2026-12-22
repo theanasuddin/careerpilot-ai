@@ -109,6 +109,8 @@ def _read(job: Job) -> dict[str, Any]:
         "finnish": found.finnish,
         "years": found.years,
         "seniority": found.seniority,
+        "roles": list(found.roles),
+        "degree": asdict(found.degree) if found.degree else None,
         "read_at": datetime.now(UTC),
     }
 
