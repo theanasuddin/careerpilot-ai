@@ -1,8 +1,9 @@
 """Request and response shapes. The web app's TypeScript types are generated from these."""
 
+import re
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from zoneinfo import available_timezones
 
 from pydantic import (
@@ -52,6 +53,15 @@ def _blank_to_none(value: str | None) -> str | None:
     return value or None
 
 
+def _as_a_phone(value: str | None) -> str | None:
+    if value and not re.fullmatch(r"[+(\d][\d\s()./-]{5,}", value):
+        raise ValueError("Write it with digits, such as +358 40 123 4567")
+    return value
+
+
+Phone = Annotated[
+    str | None, Field(max_length=40), AfterValidator(_blank_to_none), AfterValidator(_as_a_phone)
+]
 Text80 = Annotated[str | None, Field(max_length=80), AfterValidator(_blank_to_none)]
 Text120 = Annotated[str | None, Field(max_length=120), AfterValidator(_blank_to_none)]
 Text160 = Annotated[str | None, Field(max_length=160), AfterValidator(_blank_to_none)]
@@ -77,6 +87,8 @@ class ProfileIn(BaseModel):
     headline: Text160 = None
     city: Text80 = None
     country: Text80 = None
+    # Left out, the one that's there stays. No model ever sees it.
+    phone: Phone = None
     summary: Text2000 = None
     links: Annotated[list[WebAddress], Field(max_length=MAX_LINKS)] = []
 
@@ -84,6 +96,10 @@ class ProfileIn(BaseModel):
     @classmethod
     def _tidy_links(cls, items: list[str | None]) -> list[str | None]:
         return list(dict.fromkeys(item for item in items if item))
+
+    def values(self) -> dict[str, Any]:
+        """What to store."""
+        return self.model_dump(exclude=set() if "phone" in self.model_fields_set else {"phone"})
 
 
 class ProfileOut(BaseModel):
@@ -94,6 +110,7 @@ class ProfileOut(BaseModel):
     headline: str | None
     city: str | None
     country: str | None
+    phone: str | None
     summary: str | None
     links: list[str]
     updated_at: datetime

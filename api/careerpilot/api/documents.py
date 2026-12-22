@@ -175,7 +175,7 @@ async def apply_document(
 ) -> FullProfileOut:
     """Make the reviewed draft the profile. This replaces everything on it."""
     document = await _own(session, user.id, document_id)
-    await repositories.update_profile(session, user.id, user.email, body.profile.model_dump())
+    await repositories.update_profile(session, user.id, user.email, body.profile.values())
     for kind in get_args(ItemKind):
         await store.replace_items(
             session,

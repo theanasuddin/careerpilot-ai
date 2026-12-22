@@ -13,7 +13,7 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.db.models import ApplicationText, DailyUsage, ProfileItem
+from careerpilot.db.models import ApplicationText, DailyUsage, Profile, ProfileItem
 from careerpilot.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
@@ -131,7 +131,12 @@ def sentence(letter: Any, text: str) -> Any:
     )
 
 
-async def test_watching_a_letter_being_written(letters: Letters, models: respx.Route) -> None:
+async def test_watching_a_letter_being_written(
+    letters: Letters, app: FastAPI, models: respx.Route
+) -> None:
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Profile).values(phone="+358 40 999 8888"))
+        await session.commit()
     models.mock(return_value=GOOD_DRAFT)
     before = await letters.texts()
     assert (before["letter"], before["can_write"]) == (None, True)
@@ -157,10 +162,10 @@ async def test_watching_a_letter_being_written(letters: Letters, models: respx.R
     # What stands behind a sentence comes with it.
     basis = sentence(last, FIRST)
     assert basis["profile"][0]["text"] == "Built pipelines in Python and Spark"
-    # A phone number is nobody's business but their own.
+    # A phone number is nobody's business but their own, and neither is a name.
     said = json.loads(models.calls.last.request.content)["messages"][1]["content"]
     assert "Said about this job: Ferries got me to school." in said
-    assert "123" not in said and "Test Person" not in said
+    assert not any(own in said for own in ("4567", "8888", "Test Person"))
 
     after = await letters.texts()
     assert after["letter"] == last

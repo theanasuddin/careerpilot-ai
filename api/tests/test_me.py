@@ -114,3 +114,18 @@ async def test_users_only_see_their_own_data(
 
     assert response.json()["profile"]["full_name"] is None
     assert response.json()["email"] == "tester@example.com"
+
+
+async def test_a_phone_number(client: httpx.AsyncClient, make_token: TokenFactory) -> None:
+    me = auth(make_token(user_id=uuid.uuid4()))
+
+    async def save(**values: str | None) -> httpx.Response:
+        return await client.put("/me/profile", headers=me, json={"full_name": "Mira", **values})
+
+    assert (await save(phone=" +358 40 123 4567 ")).json()["phone"] == "+358 40 123 4567"
+    # A page or a CV that knows nothing about it leaves it alone.
+    assert (await save()).json()["phone"] == "+358 40 123 4567"
+    refused = await save(phone="call me")
+    assert refused.status_code == 422
+    assert refused.json()["error"]["fields"][0]["path"] == "phone"
+    assert (await save(phone="")).json()["phone"] is None

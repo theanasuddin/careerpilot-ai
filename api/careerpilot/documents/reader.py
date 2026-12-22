@@ -27,7 +27,7 @@ from careerpilot.documents.draft import (
 )
 from careerpilot.documents.extract import Link
 from careerpilot.documents.points import LONGEST_POINT, copy_points
-from careerpilot.documents.redact import redact
+from careerpilot.documents.redact import find_phone, redact
 from careerpilot.llm.router import Answer, ask
 from careerpilot.profile.shapes import (
     MAX_HIGHLIGHT,
@@ -177,7 +177,7 @@ def build_draft(
     wrapped: bool,
 ) -> Draft:
     text = plain(" ".join(lines))
-    draft = Draft(links=personal_links(lines, links))
+    draft = Draft(phone=find_phone(lines), links=personal_links(lines, links))
     for name in ("full_name", "headline", "city", "country"):
         value = _tidy(getattr(answer, name), 200 if name == "headline" else 120)
         setattr(draft, name, value)

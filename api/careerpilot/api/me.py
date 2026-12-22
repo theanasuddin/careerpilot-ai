@@ -49,7 +49,7 @@ async def read_me(user: CurrentUserDep, session: SessionDep) -> MeOut:
 
 @router.put("/profile")
 async def replace_profile(body: ProfileIn, user: CurrentUserDep, session: SessionDep) -> ProfileOut:
-    profile = await repositories.update_profile(session, user.id, user.email, body.model_dump())
+    profile = await repositories.update_profile(session, user.id, user.email, body.values())
     return ProfileOut.model_validate(profile)
 
 

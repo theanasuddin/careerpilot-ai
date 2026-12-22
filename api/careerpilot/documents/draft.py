@@ -11,7 +11,13 @@ import unicodedata
 from pydantic import BaseModel
 
 from careerpilot.documents.extract import BULLET, Link
-from careerpilot.documents.redact import HEADER_LINES, LINK, find_links, is_contact_line
+from careerpilot.documents.redact import (
+    HEADER_LINES,
+    LINK,
+    find_links,
+    find_phone,
+    is_contact_line,
+)
 from careerpilot.profile.shapes import (
     MAX_LANGUAGES,
     MAX_LINKS,
@@ -60,6 +66,8 @@ class Draft(BaseModel):
     headline: str | None = None
     city: str | None = None
     country: str | None = None
+    # Found by the rules. No model gets to see it.
+    phone: str | None = None
     summary: str | None = None
     links: list[str] = []
     items: list[DraftItem] = []
@@ -282,7 +290,7 @@ _NAME = re.compile(r"[^\W\d_][\w'.\u2019-]*(?:\s+[^\W\d_][\w'.\u2019-]*){1,4}")
 
 def draft_from_rules(lines: list[str], links: list[Link], language: str | None) -> Draft:
     """What we can read safely without a model: name, place, links, skills and languages."""
-    draft = Draft(links=personal_links(lines, links))
+    draft = Draft(phone=find_phone(lines), links=personal_links(lines, links))
     first = next((line for line in lines[:HEADER_LINES] if line), "")
     if _NAME.fullmatch(first) and not find_skills(first):
         draft.full_name = first

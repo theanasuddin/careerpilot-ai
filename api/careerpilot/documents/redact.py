@@ -64,6 +64,20 @@ def find_links(lines: list[str]) -> list[tuple[int, str]]:
     return found
 
 
+def find_phone(lines: list[str]) -> str | None:
+    """The person's own number. Without one at the top, a number is only theirs when it's the
+    only one: some CVs end with the numbers of people to ask."""
+    found: dict[str, tuple[int, str]] = {}
+    for index, line in enumerate(lines):
+        for match in _PHONE.finditer(line):
+            found.setdefault(re.sub(r"\D", "", match.group()), (index, match.group().strip()))
+        for match in _LABELLED_PHONE.finditer(line):
+            number = match.group()[len(match[1]) + len(match[2]) :].strip()
+            found.setdefault(re.sub(r"\D", "", number), (index, number))
+    first, number = min(found.values(), default=(0, None))
+    return number if first < HEADER_LINES or len(found) == 1 else None
+
+
 def _link_matches(index: int, line: str) -> list[re.Match[str]]:
     matches = list(LINK.finditer(line))
     # "Booking.com" in the middle of a CV is an employer. Next to an email or alone in the

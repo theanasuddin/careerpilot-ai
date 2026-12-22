@@ -6,7 +6,7 @@ import zipfile
 import pytest
 
 from careerpilot.documents.extract import Link, UnreadableFile, clean_text, extract
-from careerpilot.documents.redact import find_links, redact
+from careerpilot.documents.redact import find_links, find_phone, redact
 from tests.cv_helpers import cv
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -240,3 +240,21 @@ def test_taking_out_details_keeps_the_line_numbers() -> None:
 def test_a_home_page_counts_only_in_the_header() -> None:
     lines = ["Jude Okafor", "jokafor.dev", *["Work"] * 10, "monday.com"]
     assert find_links(lines) == [(1, "jokafor.dev")]
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (["Jude Okafor", "Berlin | +49 151 2345 6789 | jude@example.com"], "+49 151 2345 6789"),
+        (["Jude Okafor", "Puh: 040 123 4567"], "040 123 4567"),
+        (["Jude Okafor", "Phone: 358 40 1234567"], "358 40 1234567"),
+        # At the side of a CV with two columns, after everything else.
+        (["Jude Okafor", *["Work"] * 20, "+49 151 2345 6789"], "+49 151 2345 6789"),
+        # Two people to ask.
+        (["Jude Okafor", *["Work"] * 20, "Ada +358 40 123 4567", "Bo +358 50 765 4321"], None),
+        (["Jude Okafor", "2021 - 2023"], None),
+        ([], None),
+    ],
+)
+def test_the_number_of_the_person(lines: list[str], expected: str | None) -> None:
+    assert find_phone(lines) == expected

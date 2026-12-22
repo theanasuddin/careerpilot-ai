@@ -38,6 +38,8 @@ def test_the_wording_comes_from_the_cv() -> None:
     result = draft()
 
     assert result.full_name == "Jude Okafor"
+    # The model never saw it, so the rules read it.
+    assert result.phone == "+49 151 2345 6789"
     assert result.summary == (
         "Data engineer with six years of experience building batch and streaming pipelines for "
         "retail and energy companies."
