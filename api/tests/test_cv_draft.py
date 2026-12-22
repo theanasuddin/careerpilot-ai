@@ -22,7 +22,8 @@ LINES = CV.text.split("\n")
 
 
 def draft(**changes: Any) -> Draft:
-    return build_draft(CvAnswer.model_validate(JUDE | changes), LINES, CV.links, "en")
+    answer = CvAnswer.model_validate(JUDE | changes)
+    return build_draft(answer, LINES, CV.links, "en", wrapped=True)
 
 
 def test_the_model_sees_numbered_lines_without_contact_details() -> None:
@@ -63,7 +64,7 @@ def test_projects_get_their_link_and_lose_the_repeated_title() -> None:
 
     project = next(item for item in result.items if item.kind == "project")
     assert project.url == "https://github.com/jokafor/pollenwatch"
-    assert project.highlights[0].startswith("a daily pollen forecast for Berlin")
+    assert project.highlights[0].startswith("A daily pollen forecast for Berlin")
     assert result.links == ["https://jokafor.dev"]
 
 
@@ -74,7 +75,7 @@ def test_a_description_next_to_a_projects_name_becomes_a_point() -> None:
 
     projects = [item for item in result.items if item.kind == "project"]
     assert projects[0].title == "Pollenwatch"
-    assert projects[0].highlights == [whole.removeprefix("Pollenwatch: ")]
+    assert projects[0].highlights == [whole.replace("Pollenwatch: a", "A")]
     assert projects[0].unsure == []
     assert [project.title for project in projects[1:]] == [thesis, "EduChat: a tutor"]
 
@@ -86,6 +87,19 @@ def test_skills_need_to_be_in_the_cv() -> None:
     assert skills[:3] == ["Python", "SQL", "dbt"]
     assert "Apache Airflow" in skills  # The catalog's spelling.
     assert "Terraform" in skills  # The model left it out.
+
+
+def test_skills_in_brackets_stand_on_their_own() -> None:
+    lines = ["AWS (Lambda, DynamoDB), Python (advanced), Testing (unit and load)"]
+    answer = CvAnswer(
+        skills=["AWS (Lambda, DynamoDB)", "Python (advanced)", "Testing (unit and load)"]
+    )
+    skills = build_draft(answer, lines, [], "en", wrapped=True).skills
+
+    assert [skill for skill in skills if "(" in skill] == []
+    assert len(skills) == len({skill.casefold() for skill in skills})
+    assert {"Python", "Testing"} <= set(skills)
+    assert not {"advanced", "unit", "load"} & set(skills)
 
 
 def test_levels_written_in_the_cv_win_over_the_model() -> None:
@@ -129,10 +143,10 @@ def test_odd_answers_do_no_harm() -> None:
     job = result.items[0]
     assert (job.start_date, job.end_date) == ("2018-09", "2021-12")
     assert job.organization is None
-    assert job.lines is None
+    assert job.lines == LineRange(first=31, last=32)  # From its points.
     assert job.highlights == [
-        "Ran the Airflow platform for 30 analysts and cut failed runs by 70%.",
         "Hamburg",
+        "Ran the Airflow platform for 30 analysts and cut failed runs by 70%.",
     ]
     assert [language.code for language in result.languages] == ["no"]
     assert result.skills.count("SQL") == 1
@@ -204,7 +218,9 @@ def test_reading_language_levels(lines: list[str], expected: dict[str, str]) -> 
         ("L3\u2013L5", (3, 5)),
         ("0-2", None),
         ("5-4", None),
-        ("19-21", None),
+        ("19-21", (19, 20)),
+        ("19-90", None),
+        ("21-22", None),
         ("1-20", None),
         ("", None),
         (None, None),

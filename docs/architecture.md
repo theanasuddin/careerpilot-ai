@@ -101,13 +101,15 @@ person who added it and nobody else sees it.
 
 Rules in `api/careerpilot/reading/` read every ad after it's stored. They split it into
 sections by its headings, sort the lines into must-haves and nice-to-haves, find skills
-from a catalog of 444, and work out which languages, years of experience and permits the
+from a catalog of 467, and work out which languages, years of experience and permits the
 employer wants. Each finding keeps the line it came from. The result lives in
 `job_requirements`, and `READER_VERSION` marks which rules read an ad: raising it makes the
 scheduler read them all again.
 
-An ad that isn't in English also gets an English title, summary and requirement lines from
-a model. The original stays one click away.
+An ad that isn't in English also gets an English title and summary from a model, which
+translates the requirement lines one by one. A line it leaves out stays in the ad's own
+language, and the original words are one click away. Raise `ENGLISH_VERSION` in
+`jobs/reading.py` when the question to the model changes.
 
 ## CVs and the profile
 
@@ -126,9 +128,12 @@ flowchart LR
 `documents/extract.py` takes the text out in reading order, two-column layouts included.
 Scans have no text, so they're turned away with an explanation. `documents/redact.py`
 removes email addresses, phone numbers, links, birth dates and Finnish identity codes. The
-model answers with line numbers, and `documents/draft.py` copies those lines from the CV,
-so the wording is always the person's own. Anything the model wrote that isn't in the CV
-word for word is marked on the screen where the person checks the draft.
+model says which lines hold each job, degree or project, and the text is copied from those
+lines, so the wording is always the person's own. Models often put the wrong lines together,
+so `documents/points.py` finds out from the CV itself where each point starts and ends: by its
+bullets, by sentences that go on, and by lines that are full. The model's grouping counts only
+where that leaves a doubt. Anything the model wrote that isn't in the CV word for word is
+marked on the screen where the person checks the draft.
 
 Files are in a private Storage bucket called `cvs`. The API has no key for it. It passes on
 the person's own access token, and the bucket's policies let each person into the folder

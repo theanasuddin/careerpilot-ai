@@ -82,7 +82,7 @@ async def _check(
         )
         result.input_tokens, result.output_tokens = reply.input_tokens, reply.output_tokens
         result.mistakes = _mistakes(
-            build_draft(read_answer(reply.text, CvAnswer), SAMPLE, [], "en")
+            build_draft(read_answer(reply.text, CvAnswer), SAMPLE, [], "en", wrapped=False)
         )
     except ModelError as exc:
         result.status, result.error = exc.status, str(exc)

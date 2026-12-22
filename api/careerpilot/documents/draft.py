@@ -21,7 +21,7 @@ from careerpilot.profile.shapes import (
     tidy_skills,
 )
 from careerpilot.reading.language_names import LANGUAGE_NAMES, OTHER_NAMES, LanguageCode
-from careerpilot.reading.skills import find_skills
+from careerpilot.reading.skills import find_skills, skill_named
 from careerpilot.sources.locations import country_name, place
 from careerpilot.sources.text import guess_language
 
@@ -73,10 +73,14 @@ class Draft(BaseModel):
 _BULLET_MARK = re.compile(rf"^\s*(?:{BULLET}|[-\u2013\u2014*>]|o(?=\s))\s+")
 
 
-def copy_lines(lines: list[str], first: int, last: int) -> str:
-    """Lines first to last (counted from 1) as one paragraph, without the bullet."""
+def is_bullet(line: str) -> bool:
+    return _BULLET_MARK.match(line) is not None
+
+
+def join_lines(lines: list[str]) -> str:
+    """The lines as one paragraph, without the bullet."""
     text = ""
-    for line in lines[first - 1 : last]:
+    for line in lines:
         line = _BULLET_MARK.sub("", line).strip()
         if not line:
             continue
@@ -87,16 +91,21 @@ def copy_lines(lines: list[str], first: int, last: int) -> str:
     return text
 
 
+def copy_lines(lines: list[str], first: int, last: int) -> str:
+    """Lines first to last, counted from 1, as one paragraph."""
+    return join_lines(lines[first - 1 : last])
+
+
 def parse_range(value: str | None, count: int, longest: int) -> tuple[int, int] | None:
-    """ "12-14" or "7", when those lines exist and there aren't too many of them."""
+    """ "12-14" or "7", when the CV has the first line and there aren't too many of them."""
     match = re.fullmatch(r"\s*L?(\d+)\s*(?:[-\u2013:]\s*L?(\d+))?\s*", value or "")
     if match is None:
         return None
     first = int(match[1])
     last = int(match[2] or first)
-    if not 1 <= first <= last <= count or last - first >= longest:
+    if not 1 <= first <= min(last, count) or last - first >= longest:
         return None
-    return first, last
+    return first, min(last, count)
 
 
 def plain(text: str) -> str:
@@ -231,9 +240,23 @@ def _level_of(match: re.Match[str]) -> LanguageLevel:
 def collect_skills(named: list[str], lines: list[str], language: str | None) -> list[str]:
     """What the reader named, if the CV has it, and then every skill we know in the text."""
     text = plain(" ".join(lines))
-    listed = [name for name in named if len(name) <= 60 and appears_in(plain(name), text)]
+    names = [part for name in named for part in _split_group(name)]
+    listed = [name for name in names if len(name) <= 60 and appears_in(plain(name), text)]
     listed += [found.skill.name for found in find_skills("\n".join(lines), language)]
     return [name for _, name in tidy_skills(listed)][:MAX_SKILLS]
+
+
+def _split_group(name: str) -> list[str]:
+    """ "AWS (Lambda, DynamoDB)" names three skills, "Python (advanced)" one."""
+    match = re.fullmatch(r"([^()]+?)\s*\(([^()]+)\)", name.strip())
+    if match is None:
+        return [name]
+    inside = [part.strip() for part in re.split(r"[,;]|\sand\s", match[2])]
+    return [match[1], *(part for part in inside if skill_named(part) or _is_name(part))]
+
+
+def _is_name(text: str) -> bool:
+    return text[:1].isupper() and not _LEVEL_WORDS.search(plain(text))
 
 
 _HEADINGS = {

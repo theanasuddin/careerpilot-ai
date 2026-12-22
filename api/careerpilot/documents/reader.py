@@ -26,6 +26,7 @@ from careerpilot.documents.draft import (
     read_spoken_languages,
 )
 from careerpilot.documents.extract import Link
+from careerpilot.documents.points import LONGEST_POINT, copy_points
 from careerpilot.documents.redact import redact
 from careerpilot.llm.router import Answer, ask
 from careerpilot.profile.shapes import (
@@ -39,7 +40,6 @@ from careerpilot.profile.shapes import (
 from careerpilot.reading.language_names import LANGUAGE_NAMES, LanguageCode
 from careerpilot.sources.locations import country_name, place
 
-LONGEST_POINT = 12
 LONGEST_SUMMARY = 20
 LONGEST_ENTRY = 80
 # Tokens for the answer. A full two-page CV needs about 1,500 plus the model's own notes.
@@ -56,7 +56,6 @@ class Entry(BaseModel):
     ongoing: bool = False
     lines: str | None = None
     points: list[str] = []
-    detail: str | None = None
 
 
 class Speaks(BaseModel):
@@ -105,10 +104,9 @@ or publication. organization: the employer, school or issuer.
 single date has it in end. ongoing is true when the entry has no end yet ("present", "now", \
 "nykyinen", an open dash). Its end is then null.
 - lines: the range of all lines of the entry, title included.
-- points: one line range for each bullet point or sentence that describes the entry. A \
-bullet that runs over several lines is one range. Leave out lines with only the title, \
-employer, place or dates.
-- detail: a description on the same line as the title, copied word for word. Otherwise null.
+- points: one line range for each bullet point or sentence that describes the entry, also \
+when it starts on the title's line. A bullet that runs over several lines is one range, and \
+two bullets are two ranges. Leave out lines with only the title, employer, place or dates.
 - skills: the tools, technologies, methods and fields of knowledge the CV names, one per \
 item, spelled as in the CV. No soft skills, job titles or spoken languages.
 - languages: languages the person speaks. code is the two-letter ISO 639-1 code. level: the \
@@ -130,9 +128,14 @@ async def read_with_model(
     links: list[Link],
     *,
     language: str | None,
+    wrapped: bool,
     user_id: uuid.UUID,
 ) -> tuple[Draft, str]:
-    """The draft and which model read it. Raises NoModelAvailable."""
+    """The draft and which model read it. Raises NoModelAvailable.
+
+    `wrapped` is true for a PDF, whose text comes in the lines of the page. In a Word file a
+    line is a whole paragraph.
+    """
     result: Answer[CvAnswer] = await ask(
         session,
         settings,
@@ -144,7 +147,8 @@ async def read_with_model(
         min_output=MIN_OUTPUT,
         user_id=user_id,
     )
-    return build_draft(result.value, lines, links, language), result.model.label
+    draft = build_draft(result.value, lines, links, language, wrapped=wrapped)
+    return draft, result.model.label
 
 
 # Codes that models give for languages we list under another code.
@@ -165,7 +169,12 @@ _KINDS: tuple[tuple[str, ItemKind], ...] = (
 
 
 def build_draft(
-    answer: CvAnswer, lines: list[str], links: list[Link], language: str | None
+    answer: CvAnswer,
+    lines: list[str],
+    links: list[Link],
+    language: str | None,
+    *,
+    wrapped: bool,
 ) -> Draft:
     text = plain(" ".join(lines))
     draft = Draft(links=personal_links(lines, links))
@@ -179,11 +188,15 @@ def build_draft(
         draft.unsure.append("country")
     if spot := parse_range(answer.summary, len(lines), LONGEST_SUMMARY):
         draft.summary = copy_lines(lines, *spot)[:2000] or None
-    for name, kind in _KINDS:
-        entries: list[Entry] = getattr(answer, name)
-        for entry in entries[:MAX_ITEMS]:
-            if item := _item(kind, entry, lines, text):
-                draft.items.append(item)
+    entries: list[tuple[ItemKind, Entry]] = [
+        (kind, entry) for name, kind in _KINDS for entry in getattr(answer, name)[:MAX_ITEMS]
+    ]
+    spots = _spots([entry for _, entry in entries], len(lines))
+    for (kind, entry), spot in zip(entries, spots, strict=True):
+        if item := _item(kind, entry, text):
+            item.lines = spot
+            item.highlights = _highlights(item, entry, spots, lines, wrapped) or item.highlights
+            draft.items.append(item)
     link_items(draft.items, lines, links)
     project_links = {item.url for item in draft.items if item.url}
     draft.links = [link for link in draft.links if link not in project_links]
@@ -199,21 +212,74 @@ def _tidy(value: str | None, longest: int) -> str | None:
     return value[:longest].strip()
 
 
-def _item(kind: ItemKind, entry: Entry, lines: list[str], text: str) -> DraftItem | None:
+def _spots(entries: list[Entry], count: int) -> list[LineRange | None]:
+    """The lines of each entry, ending where the next one starts."""
+    spots: list[LineRange | None] = []
+    for entry in entries:
+        points = _points(entry, count)
+        spot = parse_range(entry.lines, count, LONGEST_ENTRY)
+        if spot is None and points:
+            spot = min(points)[0], 0
+        if spot:
+            first = spot[0]
+            last = max(spot[1], *(end for start, end in points if start >= first), first)
+            spots.append(LineRange(first=first, last=min(last, first + LONGEST_ENTRY - 1)))
+        else:
+            spots.append(None)
+    known = [spot for spot in spots if spot]
+    for spot in known:
+        for other in known:
+            if spot.first < other.first <= spot.last <= other.last:
+                spot.last = other.first - 1
+    return spots
+
+
+def _points(entry: Entry, count: int) -> list[tuple[int, int]]:
+    ranges = (parse_range(point, count, LONGEST_POINT) for point in entry.points)
+    return [spot for spot in ranges if spot]
+
+
+def _highlights(
+    item: DraftItem,
+    entry: Entry,
+    spots: list[LineRange | None],
+    lines: list[str],
+    wrapped: bool,
+) -> list[str]:
+    if item.lines is None:
+        return []
+    first, last = item.lines.first, item.lines.last
+    starts = [spot.first for spot in spots if spot]
+    until = min((start for start in starts if start > first), default=len(lines) + 1) - 1
+    if starts.count(first) > 1:
+        # "AWS Developer (2023) | Scrum Master (2024)": what's left of a line that two entries
+        # share could belong to either.
+        if first == last:
+            return []
+        item = item.model_copy(update={"lines": LineRange(first=first + 1, last=last)})
+    points = _points(entry, len(lines))
+    already = {plain(name) for name in (item.title, item.organization, item.location) if name}
+    result: list[str] = []
+    for text in copy_points(item, points, lines, until=until, wrapped=wrapped):
+        if (key := plain(text)) not in already:
+            already.add(key)
+            result.append(text)
+    return result[:MAX_HIGHLIGHTS]
+
+
+def _item(kind: ItemKind, entry: Entry, text: str) -> DraftItem | None:
     title = _tidy(entry.title, MAX_HIGHLIGHT)
     if title is None:
         return None
     opening = None
     if kind == "project":
         title, opening = _split_name(title)
-    title = title[:200].strip()
-    spot = parse_range(entry.lines, len(lines), LONGEST_ENTRY)
     item = DraftItem(
         kind=kind,
-        title=title,
+        title=title[:200].strip(),
         organization=_tidy(entry.organization, 200),
         location=_tidy(entry.location, 200),
-        lines=LineRange(first=spot[0], last=spot[1]) if spot else None,
+        highlights=[opening] if opening else [],
     )
     for name in ("title", "organization", "location"):
         value = getattr(item, name)
@@ -231,21 +297,6 @@ def _item(kind: ItemKind, entry: Entry, lines: list[str], text: str) -> DraftIte
     ):
         if given and not kept and not (name == "end_date" and item.is_current):
             item.unsure.append(name)
-
-    highlights: list[str] = []
-    for value in (opening, _tidy(entry.detail, MAX_HIGHLIGHT)):
-        if value and appears_in(plain(value), text):
-            highlights.append(value)
-    for point in entry.points:
-        if spot := parse_range(point, len(lines), LONGEST_POINT):
-            highlights.append(_without_title(copy_lines(lines, *spot), title))
-    already = {plain(value) for value in (title, item.organization, item.location) if value}
-    for highlight in highlights:
-        key = plain(highlight)
-        if key and key not in already:
-            already.add(key)
-            item.highlights.append(highlight[:MAX_HIGHLIGHT])
-    item.highlights = item.highlights[:MAX_HIGHLIGHTS]
     return item
 
 
@@ -262,16 +313,6 @@ def _split_name(title: str) -> tuple[str, str | None]:
     if match is None or _GENERIC_NAME.search(match[1]):
         return title, None
     return match[1], match[2]
-
-
-def _without_title(point: str, title: str) -> str:
-    """ "EduChat (React): a tutor that..." under the title "EduChat" is "React: a tutor..."."""
-    if point.casefold().startswith(title.casefold()):
-        rest = point[len(title) :]
-        if not rest[:1].isalnum():
-            rest = rest.lstrip(" :,;|\u2013\u2014-").strip()
-            return re.sub(r"^\(([^()]+)\)(?=\s*[:\u2013\u2014-])", r"\1", rest)
-    return point
 
 
 def _date(value: str | None, text: str) -> str | None:

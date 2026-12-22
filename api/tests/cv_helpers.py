@@ -25,7 +25,6 @@ def entry(title: str, organization: str | None = None, **fields: Any) -> dict[st
         "ongoing": False,
         "lines": None,
         "points": [],
-        "detail": None,
         **fields,
     }
 

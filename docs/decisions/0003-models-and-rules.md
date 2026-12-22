@@ -18,7 +18,7 @@ or an interview, so a model shouldn't reword it.
 
 ## Decision
 
-Rules read the job ads. A catalog of 444 skills with their spellings, the headings that ads
+Rules read the job ads. A catalog of 467 skills with their spellings, the headings that ads
 use for requirements, and the ways they ask for languages, years and permits are enough to
 list must-haves and say whether a job needs Finnish. All 1,400 ads take about 12 seconds,
 and every finding quotes the ad's own line. A model only writes an English version of ads
@@ -30,9 +30,12 @@ When none can answer, the CV waits and the scheduler tries again, or the person 
 what the rules found: skills, languages and links.
 
 The model sees numbered lines without email addresses, phone numbers, links, birth dates or
-identity codes. It answers with line numbers for summaries and bullet points, and the text
-is copied from the CV. Names, titles and dates that don't appear in the CV word for word are
-marked. Nothing reaches the profile until its owner has checked the draft and saved it.
+identity codes. It answers with line numbers for summaries and entries, and the text is
+copied from the CV. Where a point starts and ends is read from the CV's own bullets and line
+breaks, because models find the right jobs and projects but often cut a point in two, run
+two together or forget a last line. Names, titles and dates that don't appear in the CV word
+for word are marked. Nothing reaches the profile until its owner has checked the draft and
+saved it.
 
 Groq has Zero Data Retention switched on for the account. Neither provider trains on what
 it's sent.

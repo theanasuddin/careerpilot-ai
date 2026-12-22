@@ -181,8 +181,9 @@ def _read_docx(data: bytes) -> Extracted:
             headers = sorted(
                 name for name in archive.namelist() if re.fullmatch(r"word/header\d*\.xml", name)
             )
+            listed = _list_styles(archive)
             for name in [*headers, "word/document.xml"]:
-                part = _WordPart(_targets(archive, name))
+                part = _WordPart(_targets(archive, name), listed)
                 part.read(fromstring(_unpack(archive, name)))
                 lines.extend(line for line in part.lines if name not in headers or line)
                 links.extend(part.links)
@@ -214,11 +215,43 @@ def _targets(archive: zipfile.ZipFile, name: str) -> dict[str, str]:
     }
 
 
+def _list_styles(archive: zipfile.ZipFile) -> set[str]:
+    """Paragraph styles that put a bullet or number in front, such as "List Bullet"."""
+    path = "word/styles.xml"
+    if path not in archive.namelist():
+        return set()
+    styles = {
+        style.get(f"{_W}styleId", ""): style
+        for style in fromstring(_unpack(archive, path)).iter(f"{_W}style")
+    }
+
+    def is_list(name: str, depth: int = 0) -> bool:
+        style = styles.get(name)
+        if style is None or depth > 10 or style.find(f"{_W}pPr/{_W}outlineLvl") is not None:
+            return False
+        if (listed := _in_list(style)) is not None:
+            return listed
+        parent = style.find(f"{_W}basedOn")
+        return parent is not None and is_list(parent.get(f"{_W}val", ""), depth + 1)
+
+    return {name for name in styles if is_list(name)}
+
+
+def _in_list(element: Element) -> bool | None:
+    """Whether a paragraph or style is part of a list. None when it doesn't say."""
+    numbering = element.find(f"{_W}pPr/{_W}numPr")
+    if numbering is None:
+        return None
+    number = numbering.find(f"{_W}numId")
+    return number is None or number.get(f"{_W}val") != "0"
+
+
 class _WordPart:
     """Walks one part of a Word file and collects its paragraphs, tables and text boxes."""
 
-    def __init__(self, targets: dict[str, str]) -> None:
+    def __init__(self, targets: dict[str, str], list_styles: set[str]) -> None:
         self.targets = targets
+        self.list_styles = list_styles
         self.lines: list[str] = []
         self.links: list[Link] = []
 
@@ -238,7 +271,11 @@ class _WordPart:
         for box in boxes:
             self.read(box)
         line = "".join(text)
-        if line.strip() and paragraph.find(f"{_W}pPr/{_W}numPr") is not None:
+        listed = _in_list(paragraph)
+        if listed is None:
+            style = paragraph.find(f"{_W}pPr/{_W}pStyle")
+            listed = style is not None and style.get(f"{_W}val") in self.list_styles
+        if line.strip() and listed:
             line = f"{BULLET} {line}"
         self.lines.extend(line.split("\n"))
 
@@ -292,6 +329,11 @@ _BULLET_AT_START = re.compile(
     r"\u25b6\u2713\u2714\u2756\u00b7\u2219\uf0a7\uf0a8\uf0b7\uf0d8\uf076\uf0fc][ \t]*"
 )
 _ICONS = re.compile("[\ue000-\uf8ff]")
+# "Page 1 of 3", as LinkedIn writes at the bottom of its PDFs, or "1/3". "03/21" is a date.
+_PAGE_NUMBER = re.compile(
+    r"(?:page|sivu|sida|side|seite)\s+\d+(?:\s*(?:/|of|av|af|von)\s*\d+)?|[1-9]\s*/\s*[1-9]",
+    re.IGNORECASE,
+)
 _SPACED_LETTERS = re.compile(r"^(?:\w ){3,}\w$")
 # How PDFium marks a hyphen at the end of a line, after joining the two halves.
 _LINE_END_HYPHEN = re.compile("(\\w+)[\ufffe\x02](\\w+)")
@@ -311,13 +353,21 @@ def clean_text(text: str, *, made_with_tex: bool = False) -> str:
     text = text.translate(_LIGATURES).replace("\r\n", "\n").replace("\r", "\n")
     text = _join_broken_words(text, made_with_tex)
     lines: list[str] = []
+    bullet = False
     for raw in text.split("\n"):
         line = _BULLET_AT_START.sub(f"{BULLET} ", raw)
         line = " ".join(_ICONS.sub(" ", line).split())
         if _SPACED_LETTERS.match(line):
             line = line.replace(" ", "")
         if line == BULLET:
-            line = ""
+            # Some PDFs give the bullet a line of its own, above its text.
+            bullet = True
+            continue
+        if _PAGE_NUMBER.fullmatch(line):
+            continue
+        if line and bullet:
+            line = line if line.startswith(BULLET) else f"{BULLET} {line}"
+            bullet = False
         # One blank line at most, and none at the start.
         if line or (lines and lines[-1]):
             lines.append(line)

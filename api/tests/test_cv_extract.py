@@ -91,6 +91,50 @@ def test_word_lists_text_boxes_and_tracked_changes() -> None:
     assert result.links == [Link("My page", "https://example.com/me")]
 
 
+def test_word_styles_that_make_lists() -> None:
+    def style(name: str, properties: str = "", parent: str = "") -> str:
+        based_on = f'<w:basedOn w:val="{parent}"/>' if parent else ""
+        return f'<w:style w:styleId="{name}">{based_on}<w:pPr>{properties}</w:pPr></w:style>'
+
+    def styled(name: str, text: str, properties: str = "") -> str:
+        return (
+            f'<w:p><w:pPr><w:pStyle w:val="{name}"/>{properties}</w:pPr>'
+            f"<w:r><w:t>{text}</w:t></w:r></w:p>"
+        )
+
+    numbers = '<w:numPr><w:numId w:val="{}"/></w:numPr>'
+    styles = (
+        f"<w:styles {W}>"
+        + style("ListBullet", numbers.format(4))
+        + style("Mine", parent="ListBullet")
+        + style("Plain", numbers.format(0), parent="ListBullet")
+        + style("Heading1", numbers.format(2) + '<w:outlineLvl w:val="0"/>')
+        + style("Loop", parent="Loop")
+        + "</w:styles>"
+    )
+    body = (
+        styled("ListBullet", "First")
+        + styled("Mine", "Second")
+        + styled("ListBullet", "Not in the list", numbers.format(0))
+        + styled("Plain", "Plain")
+        + styled("Heading1", "Heading")
+        + styled("Loop", "Loop")
+        + styled("Unknown", "Unknown")
+    )
+
+    lines = extract(docx(body, styles=styles)).text.split("\n")
+
+    assert lines[:7] == [
+        "\u2022 First",
+        "\u2022 Second",
+        "Not in the list",
+        "Plain",
+        "Heading",
+        "Loop",
+        "Unknown",
+    ]
+
+
 @pytest.mark.parametrize(
     ("data", "words"),
     [
@@ -132,11 +176,19 @@ def test_a_word_file_that_unpacks_to_too_much_is_refused() -> None:
 
 
 def test_text_is_tidied() -> None:
-    messy = (
-        "E X P E R I E N C E\r\n\uf0b7  Of\ufb01ce\u00a0work\n\n\n"
-        "\u25aa Second\n\u2022\n\uf0e0 icon"
-    )
+    messy = "E X P E R I E N C E\r\n\uf0b7  Of\ufb01ce\u00a0work\n\n\n\u25aa Second\n\n\uf0e0 icon"
     assert clean_text(messy) == "EXPERIENCE\n\u2022 Office work\n\n\u2022 Second\n\nicon"
+
+
+def test_a_bullet_on_a_line_of_its_own_belongs_to_the_next_line() -> None:
+    text = "\u2022\nRan the shop\n\u25cf\n\u25cf Trained staff\n\u2022"
+    assert clean_text(text) == "\u2022 Ran the shop\n\u2022 Trained staff"
+
+
+def test_page_numbers_are_left_out() -> None:
+    kept = ["Ran the shop", "03/2020", "3/21", "Page 7 of the handbook"]
+    text = "\n".join([kept[0], "Page 1 of 3", *kept[1:3], "2 / 3", "Sivu 3", kept[3]])
+    assert clean_text(text).split("\n") == kept
 
 
 @pytest.mark.parametrize(

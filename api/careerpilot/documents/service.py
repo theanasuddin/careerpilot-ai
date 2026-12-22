@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Document
 from careerpilot.documents.draft import Draft, cv_language, draft_from_rules
-from careerpilot.documents.extract import Link, extract
+from careerpilot.documents.extract import MIME_TYPES, Link, extract
 from careerpilot.documents.reader import read_with_model
 from careerpilot.documents.storage import CvStorage
 from careerpilot.llm.router import NoModelAvailable
@@ -134,7 +134,13 @@ async def read_document(
     if not rules_only:
         try:
             draft, read_by = await read_with_model(
-                session, settings, lines, links, language=language, user_id=user_id
+                session,
+                settings,
+                lines,
+                links,
+                language=language,
+                wrapped=document.mime_type == MIME_TYPES["pdf"],
+                user_id=user_id,
             )
         except NoModelAvailable as exc:
             if exc.configured and tries < MAX_TRIES:
