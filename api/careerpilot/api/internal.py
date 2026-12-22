@@ -13,6 +13,7 @@ from sqlalchemy import select
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db.models import InternalSetting
+from careerpilot.letters.check import check_letter
 from careerpilot.llm.check import check_models
 from careerpilot.tasks.tick import run_tick
 
@@ -64,3 +65,23 @@ async def check_the_agent(
     return asdict(
         await check_agent(state.sessionmaker, state.settings, goal or SAMPLE_GOAL, model, effort)
     )
+
+
+@router.post("/check-letter")
+async def check_a_letter(
+    request: Request,
+    job_id: Annotated[int | None, Body()] = None,
+    short: Annotated[bool, Body()] = False,
+    own_words: Annotated[str | None, Body()] = None,
+    model: Annotated[str | None, Body()] = None,
+    effort: Annotated[str | None, Body()] = None,
+) -> dict[str, Any]:
+    """Have a letter written for a made-up person, and show what the checks make of it."""
+    state = request.app.state
+    found = await check_letter(
+        state.sessionmaker, state.settings, job_id=job_id, short=short, own_words=own_words,
+        model=model, effort=effort,
+    )  # fmt: skip
+    if found is None:
+        raise ApiError(404, "not_found", "There's no ad like that.")
+    return asdict(found)

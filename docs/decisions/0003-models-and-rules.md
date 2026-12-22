@@ -24,8 +24,8 @@ list must-haves and say whether a job needs Finnish. All 1,400 ads take about 12
 and every finding quotes the ad's own line. A model only writes an English version of ads
 in other languages, about 55 at the moment.
 
-A model reads each CV. Groq's gpt-oss-120b goes first, then Qwen on Groq, then gpt-oss-120b
-on Cloudflare. A model that says it's out of requests is left alone until the time it names.
+A model reads each CV. gpt-oss-120b on Groq goes first, then the same model on Cloudflare. A
+model that says it's out of requests is left alone until the time it names.
 When none can answer, the CV waits and the scheduler tries again, or the person goes on with
 what the rules found: skills, languages and links.
 

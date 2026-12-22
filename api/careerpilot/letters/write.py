@@ -21,6 +21,7 @@ from careerpilot.letters.review import RestsOn, Review, Sentence, review
 from careerpilot.letters.text import names_of, sentences_of, words_in
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.plain import tidy_sentence
+from careerpilot.llm.providers import Model
 from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask
 
 MAX_OUTPUT, MIN_OUTPUT = 2_600, 900
@@ -193,12 +194,13 @@ class Writer:
         *,
         user_id: uuid.UUID | None = None,
         tell: Tell | None = None,
+        models: tuple[Model, ...] = ROUTES["write_text"],
     ) -> None:
         self.grounds = grounds
         self.steps: list[Step] = []
         self.named: dict[str, RestsOn] = {}
         self._session, self._settings, self._user_id = session, settings, user_id
-        self._tell = tell
+        self._tell, self._models = tell, models
         self._began = self._step_began = time.monotonic()
 
     async def letter(self, name: str | None, *, short: bool = False) -> Written:
@@ -295,7 +297,7 @@ class Writer:
     # The draft
 
     async def _draft(self, *, short: bool) -> tuple[_Paragraphs, str]:
-        models = ROUTES["write_text"]
+        models = self._models
         best: tuple[_Paragraphs, str] | None = None
         enough = TOO_SHORT_WHEN_SHORT if short else TOO_SHORT
         while models:

@@ -242,6 +242,36 @@ history says who did what.
 The best matches leave out every job on the board. The agent's search leaves out the ones they've
 applied to.
 
+## Cover letters
+
+A letter belongs to an application. `application_texts` has it with the person's own words about the
+job, what they decided about single sentences, the steps of the writing and one earlier version. What
+the checks find isn't stored: `letters/review.py` works it out whenever someone looks, so a sentence
+is fine as soon as the profile backs it up.
+
+Writing goes like this (`letters/write.py`):
+
+1. `sources.py` picks up to 5,000 characters of the ad and 6,000 of the profile as numbered lines,
+   and marks the must-haves that the profile doesn't show. Name, email, phone number and links stay
+   out, also from what the person wrote about the job.
+2. A model names the lines for each sentence before it writes the sentence.
+3. Two checks look at every sentence. `claims.py` holds what it says about the person to the profile,
+   and what it says about the employer to the ad. `style.py` looks for the phrases that make a letter
+   sound like a machine or like nobody in particular.
+4. Only the sentences with a problem go to a model again, with the reason, twice at most. A new one is
+   kept when it has fewer problems than the old one. One that nothing backs up can also go.
+5. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
+   the way they want it.
+
+`letters/store.py` keeps it all, for the web app and later the agent. The writing runs in a task of
+its own and stores every step, so the page can be closed. The letter from before stays until the new
+one is done, and a change to an approved letter keeps the approved one as the other version. Nobody
+can approve a letter while a claim in it is open. Only an approved one can be downloaded for Word
+(`letters/word.py`) or printed (`/print/letters/[id]` in the web app, which has the same parts).
+
+The greeting, the goodbye and what stands at the top come from code. A person has 8 letters and 40
+sentences a day.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
@@ -258,5 +288,5 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
-| M6 (under way) | The applications board (done), cover letters, CV changes and answers for one job, export |
+| M6 (under way) | The applications board and cover letters (done), CV changes and answers for one job, export |
 | M7 to M9 | Email digests, insights, the public demo and launch |

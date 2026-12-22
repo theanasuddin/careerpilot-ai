@@ -9,7 +9,7 @@ import logging
 import math
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -86,6 +86,17 @@ class NoModelAvailable(Exception):
         self.configured = configured
         # When the first of them should take questions again, if any said so.
         self.retry_at = retry_at
+
+
+def only(purpose: Purpose, name: str | None, effort: str | None) -> tuple[Model, ...]:
+    """The models for a purpose, to try them out: only those with `name` in their name, and
+    with another effort than usual. None leaves things as they are."""
+    models = [model for model in ROUTES[purpose] if name is None or name in model.label]
+    if effort is None:
+        return tuple(models)
+    return tuple(
+        replace(model, options={**model.options, "reasoning_effort": effort}) for model in models
+    )
 
 
 def estimate_tokens(text: str) -> int:

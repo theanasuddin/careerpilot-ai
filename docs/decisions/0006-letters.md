@@ -1,0 +1,60 @@
+# 6. Models write letters, rules check them, and the person decides
+
+Date: 2026-12-22. Status: accepted.
+
+## Context
+
+A model writes a decent letter in seconds. It also claims five years of Kubernetes for someone
+who never used it, because the ad asks for that, and it is thrilled to bring a proven track record.
+Both cost people interviews. The first one is also a lie with their name under it.
+
+Telling the model not to do it helps, and isn't enough. Asking a second model whether every claim is
+true costs as much as writing the letter, takes the free plan's next minute, and the second model
+falls for the same things.
+
+## Decision
+
+The model gets the ad and the profile as numbered lines and names the lines of a sentence before it
+writes it. Then rules look at every sentence.
+
+The claim check first works out whose thought each part of a sentence is. "Because you work with
+banks, I'd expect the checks I wrote to matter" has a part about the employer, a wish and a part about
+the person. What it says about the person has to be on their profile or in their own words, and what
+it says about the employer in the ad. The rules look for these:
+
+- skills, numbers and names that aren't there
+- words from the ad that the profile doesn't have, such as "production"
+- a skill put under the wrong job
+- more years than the dates add up to
+- "led", "taught", "on my own", "halved" and prizes, unless a line about the same work says so
+- "I haven't used Kafka" from someone who has
+
+The style check has the phrases from our writing guide and from the letters recruiters complain about,
+in groups with one piece of advice each. It also finds sentences over 32 words, three in a row that
+begin the same way, and eight words in a row from the ad.
+
+Sentences with a problem go back to a model with the reason, twice at most. Rewriting only those keeps
+the good ones as they are and fits into the tokens of a minute. After that the person decides, and
+every mark says what's behind it. The rules can't know what's true, only what the profile says, so
+"Yes, it's true" is always there. A letter with an open claim can't be approved, and only an approved
+one can be downloaded or printed. A worn-out phrase doesn't stop anyone.
+
+The rules raise few false alarms. I tried 25 true sentences against 300 real ads, and 460 of the 7,500
+pairs got a mark. One sentence makes up 300 of them: "That check has saved us from sending out a wrong
+report more than once", on a profile that doesn't say so.
+
+## Options we turned down
+
+- A second model as the judge: see above.
+- A letter from a template with gaps: it can't lie, and everybody can tell.
+- Writing in the language of the ad. The rules know English, and a letter in Finnish that they can't
+  check would be worse than one in English. The page says so when an ad isn't in English.
+- Sending the letter for the person: see decision 5. Nothing leaves the app by itself.
+
+## What it means
+
+- The rules need upkeep. A new kind of made-up claim needs a new rule and a test.
+- True sentences get a mark when the profile says it in other words, or not at all. It takes a click,
+  and it shows people what their profile is missing.
+- `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
+  every change to the prompts or the models (section 10 of `docs/deploy.md`).

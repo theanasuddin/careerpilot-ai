@@ -16,6 +16,12 @@ You can also give the agent a goal, such as "find new backend jobs in Tampere th
 Finnish and shortlist five". It searches, reads the ads, and shows every step as it happens. It
 asks before it saves a job or changes your preferences.
 
+Jobs you save go on a board, from saved to offer. For each one you can have a cover letter
+written. A model drafts it, and rules hold every sentence to the ad and your profile: a skill
+you don't have, a number from nowhere or "led" where you helped gets a mark, and so does a phrase
+that sounds like a machine. You settle what's marked and approve the letter, and then you can
+download it for Word or print it.
+
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
 

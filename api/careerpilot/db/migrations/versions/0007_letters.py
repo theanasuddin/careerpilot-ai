@@ -1,7 +1,7 @@
 """Cover letters and answers, and a phone number to put on them.
 
-`saved_jobs` goes. The migration before this one made applications of them, and the API has
-used those since.
+`saved_jobs` stays once more, although nothing uses it now. It goes after a look at whether
+every row of it is on the board.
 
 Revision ID: 0007
 Revises: 0006
@@ -107,38 +107,7 @@ def upgrade() -> None:
 
     op.add_column("profiles", sa.Column("phone", sa.Text()), schema=SCHEMA)
 
-    op.drop_table("saved_jobs", schema=SCHEMA)
-
 
 def downgrade() -> None:
-    op.create_table(
-        "saved_jobs",
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("job_id", sa.BigInteger(), nullable=False),
-        sa.Column("note", sa.Text()),
-        sa.Column("run_id", postgresql.UUID(as_uuid=True)),
-        _time("created_at"),
-        sa.PrimaryKeyConstraint("user_id", "job_id", name="pk_saved_jobs"),
-        sa.ForeignKeyConstraint(
-            ["user_id"],
-            [f"{SCHEMA}.profiles.user_id"],
-            name="fk_saved_jobs_user_id_profiles",
-            ondelete="CASCADE",
-        ),
-        sa.ForeignKeyConstraint(
-            ["job_id"],
-            [f"{SCHEMA}.jobs.id"],
-            name="fk_saved_jobs_job_id_jobs",
-            ondelete="CASCADE",
-        ),
-        sa.ForeignKeyConstraint(
-            ["run_id"],
-            [f"{SCHEMA}.agent_runs.id"],
-            name="fk_saved_jobs_run_id_agent_runs",
-            ondelete="SET NULL",
-        ),
-        schema=SCHEMA,
-    )
-    op.execute(f"alter table {SCHEMA}.saved_jobs enable row level security")
     op.drop_column("profiles", "phone", schema=SCHEMA)
     op.drop_table("application_texts", schema=SCHEMA)

@@ -7,46 +7,19 @@ is deleted along with what it changed.
 
 import json
 import time
-import uuid
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.agent.desk import open_desk
 from careerpilot.agent.run import Reply, pursue
 from careerpilot.agent.steps import Steps
 from careerpilot.core.config import Settings
-from careerpilot.db.models import (
-    ModelCall,
-    Preferences,
-    Profile,
-    ProfileItem,
-    ProfileLanguage,
-    ProfileSkill,
-)
-from careerpilot.llm.router import ROUTES
-from careerpilot.profile.shapes import tidy_skills
+from careerpilot.llm.router import only
+from careerpilot.profile.sample import calls_of, made_up_person, unanswered
 
 SAMPLE_GOAL = "Find new backend jobs in Tampere that don't need Finnish and shortlist five"
-SAMPLE_JOBS = (
-    ("experience", "Software Developer", "Example Oy", "2024-08", None, (
-        "Built a booking service in Python and FastAPI with a PostgreSQL database.",
-        "Moved four services to Docker and set up tests that run on every pull request.",
-    )),
-    ("experience", "Teaching Assistant", "Example University", "2023-09", "2024-05", (
-        "Helped 80 students with their first Java course.",
-    )),
-    ("project", "Bus times on a map", None, "2024", None, (
-        "Shows where the buses of a city are, with React, TypeScript and Leaflet.",
-    )),
-    ("education", "MSc Computer Science", "Example University", "2022", "2024", ()),
-)  # fmt: skip
-SAMPLE_SKILLS = [
-    "Python", "FastAPI", "PostgreSQL", "SQL", "Docker", "Git", "Java", "TypeScript", "React",
-    "REST APIs", "GitHub Actions", "Linux",
-]  # fmt: skip
 
 
 @dataclass
@@ -77,15 +50,9 @@ async def check_agent(
 ) -> AgentCheck:
     """`model` is part of the name of the only model to ask, and `effort` how long it thinks.
     None for the usual ones."""
-    models = tuple(each for each in ROUTES["run_agent"] if model is None or model in each.label)
-    if effort:
-        models = tuple(
-            replace(each, options={**each.options, "reasoning_effort": effort}) for each in models
-        )
-    user_id = uuid.uuid4()
-    await _add_person(sessions, user_id)
-    started = time.monotonic()
-    try:
+    models = only("run_agent", model, effort)
+    async with made_up_person(sessions) as user_id:
+        started = time.monotonic()
         steps = Steps()
         desk = await open_desk(sessions, user_id, steps)
         outcome = await pursue(desk, settings, goal, models=models)
@@ -117,51 +84,7 @@ async def check_agent(
                 for step in steps.all
             ],
             questions=[asdict(question) for question in steps.answers],
-            unanswered=await _unanswered(sessions, user_id),
+            unanswered=unanswered(await calls_of(sessions, user_id)),
             wrong_calls=desk.wrong_calls,
             tokens=steps.tokens,
         )
-    finally:
-        async with sessions() as session:
-            await session.execute(delete(Profile).where(Profile.user_id == user_id))
-            await session.commit()
-
-
-async def _unanswered(sessions: async_sessionmaker[AsyncSession], user_id: uuid.UUID) -> list[str]:
-    async with sessions() as session:
-        calls = await session.scalars(
-            select(ModelCall)
-            .where(ModelCall.user_id == user_id, ModelCall.status != "ok")
-            .order_by(ModelCall.id)
-        )
-        return [f"{call.model} {call.status}: {call.error}" for call in calls]
-
-
-async def _add_person(sessions: async_sessionmaker[AsyncSession], user_id: uuid.UUID) -> None:
-    async with sessions() as session:
-        session.add(Profile(user_id=user_id, headline="Software developer", country="Finland"))
-        await session.flush()
-        session.add(
-            Preferences(
-                user_id=user_id,
-                job_titles=["Backend Developer", "Software Engineer"],
-                locations=["Tampere", "Helsinki"],
-            )
-        )
-        for position, (kind, title, place, start, end, lines) in enumerate(SAMPLE_JOBS):
-            session.add(
-                ProfileItem(
-                    user_id=user_id, kind=kind, position=position, title=title,
-                    organization=place, start_date=start, end_date=end,
-                    is_current=kind == "experience" and end is None, highlights=list(lines),
-                )
-            )  # fmt: skip
-        session.add_all(
-            ProfileSkill(user_id=user_id, slug=slug, name=name, position=position)
-            for position, (slug, name) in enumerate(tidy_skills(SAMPLE_SKILLS))
-        )
-        session.add_all(
-            ProfileLanguage(user_id=user_id, code=code, level=level, position=position)
-            for position, (code, level) in enumerate((("en", "c1"), ("fi", "a2")))
-        )
-        await session.commit()

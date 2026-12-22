@@ -13,9 +13,16 @@ import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
-from careerpilot.db.models import ApplicationText, DailyUsage, Profile, ProfileItem
+from careerpilot.db.models import (
+    ApplicationText,
+    DailyUsage,
+    InternalSetting,
+    Job,
+    Profile,
+    ProfileItem,
+)
 from careerpilot.documents.extract import extract
 from careerpilot.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
@@ -463,3 +470,35 @@ async def test_other_peoples_letters(
     ):
         assert code(await stranger.ask(method, path, **body)) == (404, "not_found"), path
     assert (await letters.now())["body"] == LETTER
+
+
+# The check with real models, on a made-up person
+
+
+async def test_checking_a_letter(
+    client: httpx.AsyncClient, app: FastAPI, ids: dict[Opening, int], models: respx.Route
+) -> None:
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Job).values(language="en"))
+        await session.commit()
+        secret = await session.scalar(
+            select(InternalSetting.value).where(InternalSetting.key == "tick_secret")
+        )
+    headers = {"X-Tick-Secret": secret or ""}
+    built = "At Example Oy I built a booking service in Python and FastAPI."
+    claim = "I led nine people there."
+    long_enough = "Some of it was new to me, and I liked that. " * 12
+    models.mock(side_effect=[draft([built, claim], [long_enough]), fix(2, claim)])
+    assert (await client.post("/internal/check-letter", json={})).status_code == 403
+    response = await client.post("/internal/check-letter", json={}, headers=headers)
+
+    found = response.json()
+    assert (response.status_code, found["job"]) == (200, "Data Engineer, Acme")
+    assert found["body"].startswith(f"Dear Acme team,\n\n{built} {claim}")
+    assert [each["text"] for each in found["left"]] == [claim]
+    assert found["steps"][-1]["title"] == "Tried again" and found["tokens"] > 0
+    nobody = await client.post("/internal/check-letter", json={"job_id": 0}, headers=headers)
+    assert nobody.status_code == 404
+    # The made-up person is gone.
+    async with app.state.sessionmaker() as session:
+        assert await session.scalar(select(func.count()).select_from(Profile)) == 1
