@@ -84,3 +84,19 @@ point can be opened to see its lines.
 
 Raise `SCORER_VERSION` when the arithmetic changes. Every score is then made again the next
 time someone opens the app or the scheduler runs.
+
+## What the first ratings changed
+
+One person rated 40 jobs on 2026-12-22. The numbers are in the README. Three things came out
+of it:
+
+- bge-m3 compares meaning instead of EmbeddingGemma 2. It did a little better inside the score
+  and much better alone, with 7 jobs to apply to in its top ten instead of 5. The other model
+  stays in the report until more people have rated.
+- An unknown title no longer gets the benefit of the doubt when the text is far from the
+  profile. An ad for a therapist had scored 56 that way.
+- Ads that have been open for over a year keep their score and come last on Today. The good
+  ones among them were as good as newer ads, but the same few would lead the page every day.
+
+The weights and limits stayed as they were. Fitted to 40 answers from one person, they'd suit
+the next person less.

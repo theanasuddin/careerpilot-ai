@@ -28,6 +28,28 @@ Everything runs on free plans. `docs/architecture.md` explains how the pieces ta
 each other, `docs/decisions/` records the bigger choices, and `docs/deploy.md` walks
 through setting up Supabase, GitHub and Vercel.
 
+## How good are the scores?
+
+I rated 40 jobs without seeing their scores: the ten with the best score, the best few by
+each other way of ranking, and random picks from the rest. For each one the app asks if I'd
+apply, maybe or not. This is how my answers compare with the score, and with simpler ways to
+rank the same 40 jobs:
+
+| Ranked by | I'd apply, of the top ten | Or maybe | Top ten (NDCG) | Pairs in the right order |
+| --- | --- | --- | --- | --- |
+| The score | 9 | 10 | 95% | 88% |
+| The score, without comparing meaning | 9 | 10 | 85% | 86% |
+| Comparing meaning only | 7 | 9 | 80% | 76% |
+| A keyword search for my titles and skills | 5 | 8 | 60% | 72% |
+
+NDCG is 100% when no other choice or order of ten would suit me better. A coin toss puts half
+of the pairs in the right order. Of the 18 jobs the score calls a strong match I'd apply to
+15, and of the 12 it calls weak to none.
+
+These are the answers of one person, and I picked the embedding model on the same ratings, so
+the numbers will probably drop a little when other people rate their jobs. Everyone who uses
+the app can do that at `/jobs/rate` and gets the same report about their own scores.
+
 ## Run it locally
 
 You need Node 24 with pnpm, Python 3.13 with uv, and a Supabase project for sign-in.
