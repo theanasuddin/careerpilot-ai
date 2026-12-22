@@ -5,23 +5,31 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
 } from "@tanstack/react-query";
 
-import type { JobFilters } from "@/lib/jobs";
+import { stillListed, type JobFilters, type Places } from "@/lib/jobs";
+import type { Rating } from "@/lib/match";
 import type { ItemKind } from "@/lib/profile";
 
 import {
   getApi,
+  type BestMatches,
   type DocumentDetail,
+  type FeedbackInput,
   type FullProfile,
   type Job,
+  type JobList,
   type JobPasteInput,
+  type JobSummary,
   type Me,
   type PreferencesInput,
   type ProfileInput,
   type ProfileItemInput,
+  type Ratings,
   type ReviewedCv,
+  type ScoringInput,
   type SpokenLanguage,
 } from "./client";
 import { call } from "./errors";
@@ -31,6 +39,13 @@ const profileKey = ["profile"] as const;
 const replacementsKey = ["profile-replacements"] as const;
 const documentsKey = ["documents"] as const;
 const documentKey = (id: string) => ["document", id] as const;
+/** Everything that lists jobs: the Jobs page, its filters and the best matches on Today. */
+const jobsKey = ["jobs"] as const;
+const jobListKey = [...jobsKey, "list"] as const;
+const bestMatchesKey = [...jobsKey, "best"] as const;
+const jobKey = (id: number) => ["job", id] as const;
+const ratingsKey = ["ratings"] as const;
+const ratingReportKey = ["rating-report"] as const;
 
 /** The signed-in person's name, headline and preferences. The first call creates both. */
 export function useMe() {
@@ -46,10 +61,28 @@ export function useSavePreferences() {
     mutationFn: (body: PreferencesInput) => call(getApi().PUT("/me/preferences", { body })),
     onSuccess: (preferences) => {
       queryClient.setQueryData<Me>(meKey, (me) => (me ? { ...me, preferences } : me));
-      // Companies to skip decide which jobs are listed.
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      scoresChanged(queryClient);
     },
   });
+}
+
+/** How much each part of the score counts, and what limits it. */
+export function useSaveScoring() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ScoringInput) => call(getApi().PUT("/me/scoring", { body })),
+    onSuccess: (scoring) => {
+      queryClient.setQueryData<Me>(meKey, (me) => (me ? { ...me, scoring } : me));
+      scoresChanged(queryClient);
+    },
+  });
+}
+
+/** The API scores every job again when it's next asked, so everything with a score is old. */
+function scoresChanged(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: jobsKey });
+  void queryClient.invalidateQueries({ queryKey: ["job"] });
+  void queryClient.invalidateQueries({ queryKey: ratingReportKey });
 }
 
 // The profile
@@ -74,9 +107,7 @@ export function useProfileReplacements(): number {
 function profileChanged(queryClient: QueryClient, profile: FullProfile) {
   queryClient.setQueryData(profileKey, profile);
   void queryClient.invalidateQueries({ queryKey: meKey });
-  // Jobs show which of their skills are on the profile.
-  void queryClient.invalidateQueries({ queryKey: ["jobs"] });
-  void queryClient.invalidateQueries({ queryKey: ["job"] });
+  scoresChanged(queryClient);
 }
 
 export function useSaveProfile() {
@@ -86,6 +117,8 @@ export function useSaveProfile() {
     onSuccess: (profile) => {
       queryClient.setQueryData<Me>(meKey, (me) => (me ? { ...me, profile } : me));
       queryClient.setQueryData<FullProfile>(profileKey, (full) => (full ? { ...full, ...profile } : full));
+      // Where someone lives and what they call themselves count in the scores.
+      scoresChanged(queryClient);
     },
   });
 }
@@ -232,7 +265,7 @@ export const JOBS_PAGE_SIZE = 20;
 /** Open jobs matching the filters, a page at a time. */
 export function useJobs(filters: JobFilters) {
   return useInfiniteQuery({
-    queryKey: ["jobs", filters],
+    queryKey: [...jobListKey, filters],
     queryFn: ({ pageParam, signal }) =>
       call(
         getApi().GET("/jobs", {
@@ -245,7 +278,12 @@ export function useJobs(filters: JobFilters) {
               company: filters.company,
               language: filters.language,
               finnish: filters.finnish,
+              kind: filters.kind,
+              fit: filters.fit,
+              feedback: filters.feedback,
               posted_within: filters.posted_within ?? undefined,
+              places: filters.places ?? undefined,
+              sort: filters.sort ?? undefined,
               limit: JOBS_PAGE_SIZE,
               offset: pageParam,
             },
@@ -254,34 +292,45 @@ export function useJobs(filters: JobFilters) {
         }),
       ),
     initialPageParam: 0,
-    getNextPageParam: (last) => {
-      const next = last.offset + last.items.length;
-      return next < last.total ? next : undefined;
+    getNextPageParam: (last, pages) => {
+      if (!last.items.length) return undefined;
+      // Jobs turned down since are gone from the API's list, so its next page starts earlier.
+      const listed = pages.flatMap((page) => page.items).filter((job) => stillListed(job, filters)).length;
+      return listed < last.total ? listed : undefined;
     },
     placeholderData: keepPreviousData,
   });
 }
 
 /** The choices each filter offers, with counts. */
-export function useJobFilterOptions() {
+export function useJobFilterOptions(places: Places | null) {
   return useQuery({
-    queryKey: ["jobs", "filters"],
-    queryFn: () => call(getApi().GET("/jobs/filters")),
+    queryKey: [...jobsKey, "filters", places],
+    queryFn: () => call(getApi().GET("/jobs/filters", { params: { query: { places: places ?? undefined } } })),
     staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The few best jobs that someone hasn't said anything about yet. */
+export function useBestMatches() {
+  return useQuery({
+    queryKey: bestMatchesKey,
+    queryFn: () => call(getApi().GET("/matches/best")),
   });
 }
 
 export function useJob(id: number) {
   return useQuery({
-    queryKey: ["job", id],
+    queryKey: jobKey(id),
     queryFn: () => call(getApi().GET("/jobs/{job_id}", { params: { path: { job_id: id } } })),
     enabled: Number.isInteger(id) && id > 0,
   });
 }
 
 function jobAdded(queryClient: QueryClient, job: Job) {
-  queryClient.setQueryData(["job", job.id], job);
-  void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+  queryClient.setQueryData(jobKey(job.id), job);
+  void queryClient.invalidateQueries({ queryKey: jobsKey });
 }
 
 /** Add a job from its link. The rest of its board comes along. */
@@ -310,8 +359,110 @@ export function useDeleteJob() {
       call(getApi().DELETE("/jobs/{job_id}", { params: { path: { job_id: id } } })),
     onSuccess: (_, id) => {
       // The ad's own page is still open for a moment, and asking for it again would show an error.
-      void queryClient.invalidateQueries({ queryKey: ["job", id], refetchType: "none" });
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      void queryClient.invalidateQueries({ queryKey: jobKey(id), refetchType: "none" });
+      void queryClient.invalidateQueries({ queryKey: jobsKey });
     },
+  });
+}
+
+// Matches
+
+/**
+ * Marks a job wherever it's shown. Lists keep a job that was turned down until they're next
+ * opened, so that a slip of the finger can be taken back.
+ */
+function feedbackChanged(queryClient: QueryClient, id: number, feedback: FeedbackInput | null) {
+  const verdict = feedback?.verdict ?? null;
+  const mark = (job: JobSummary) => (job.id === id ? { ...job, feedback: verdict } : job);
+  queryClient.setQueryData<Job>(jobKey(id), (job) =>
+    job ? { ...job, feedback: verdict, feedback_reasons: feedback?.reasons ?? [] } : job,
+  );
+  queryClient.setQueriesData<InfiniteData<JobList>>({ queryKey: jobListKey }, (list) =>
+    list
+      ? { ...list, pages: list.pages.map((page) => ({ ...page, items: page.items.map(mark) })) }
+      : list,
+  );
+  queryClient.setQueryData<BestMatches>(bestMatchesKey, (best) =>
+    best ? { ...best, items: best.items.map(mark) } : best,
+  );
+  void queryClient.invalidateQueries({ queryKey: jobsKey, refetchType: "none" });
+}
+
+/** Call a job a good match, turn it down, or take that back with null. */
+export function useFeedback(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (feedback: FeedbackInput | null) => {
+      const params = { path: { job_id: id } };
+      if (feedback) return call(getApi().PUT("/jobs/{job_id}/feedback", { params, body: feedback }));
+      await call(getApi().DELETE("/jobs/{job_id}/feedback", { params }));
+      return null;
+    },
+    onSuccess: (feedback) => feedbackChanged(queryClient, id, feedback),
+  });
+}
+
+/** Have a model put a match in words. Takes a few seconds. */
+export function useExplainMatch(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => call(getApi().POST("/jobs/{job_id}/explanation", { params: { path: { job_id: id } } })),
+    onSuccess: (explanation) =>
+      queryClient.setQueryData<Job>(jobKey(id), (job) => (job ? { ...job, explanation } : job)),
+  });
+}
+
+// Rating jobs by hand
+
+export function useRatings() {
+  return useQuery({
+    queryKey: ratingsKey,
+    queryFn: () => call(getApi().GET("/ratings")),
+  });
+}
+
+/** Choose the jobs to rate. Ratings from before are dropped. */
+export function useStartRating() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => call(getApi().POST("/ratings")),
+    onSuccess: (ratings) => {
+      queryClient.setQueryData(ratingsKey, ratings);
+      queryClient.removeQueries({ queryKey: ratingReportKey });
+    },
+  });
+}
+
+export function useRateJob() {
+  const queryClient = useQueryClient();
+  const put = (id: number, rating: Rating | null) =>
+    queryClient.setQueryData<Ratings>(ratingsKey, (ratings) =>
+      ratings
+        ? { ...ratings, jobs: ratings.jobs.map((job) => (job.job_id === id ? { ...job, rating } : job)) }
+        : ratings,
+    );
+  return useMutation({
+    mutationFn: ({ id, rating }: { id: number; rating: Rating | null }) =>
+      call(getApi().PUT("/ratings/{job_id}", { params: { path: { job_id: id } }, body: { rating } })),
+    // The next job is on screen before the API has answered.
+    onMutate: ({ id, rating }) => {
+      const before = queryClient
+        .getQueryData<Ratings>(ratingsKey)
+        ?.jobs.find((job) => job.job_id === id)?.rating;
+      put(id, rating);
+      return { before: before ?? null };
+    },
+    onError: (_, { id }, saved) => put(id, saved?.before ?? null),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ratingReportKey }),
+  });
+}
+
+/** How well the scores agree with someone's ratings. Null while there are too few. */
+export function useRatingReport(enabled: boolean) {
+  return useQuery({
+    queryKey: ratingReportKey,
+    queryFn: () => call(getApi().GET("/ratings/report")),
+    enabled,
+    staleTime: 5 * 60 * 1000,
   });
 }

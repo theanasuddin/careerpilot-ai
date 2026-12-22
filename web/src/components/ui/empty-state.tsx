@@ -15,7 +15,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Card className="flex flex-col items-start gap-4 py-10 md:px-10">
+    <Card className="flex flex-col items-start gap-4 py-10 md:px-10 md:py-10">
       <span className="grid size-10 place-items-center rounded-lg bg-fill text-accent-text ring-1 ring-line">
         <Icon className="size-5" aria-hidden="true" />
       </span>

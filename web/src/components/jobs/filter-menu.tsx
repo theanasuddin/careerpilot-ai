@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, MapPin } from "lucide-react";
 
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
@@ -10,16 +10,13 @@ export type FilterOption = { value: string; label: string; count?: number };
 
 const triggerClasses =
   "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm ring-1 ring-inset transition-colors data-[state=open]:ring-hue/60";
+const triggerOn = "bg-hue/10 text-fg ring-hue/60";
+const triggerOff = "bg-surface text-fg-muted ring-line hover:text-fg hover:ring-field";
 
 function Trigger({ label, selected }: { label: string; selected: string | null }) {
   return (
     <DropdownMenu.Trigger
-      className={cn(
-        triggerClasses,
-        selected
-          ? "bg-hue/10 text-fg ring-hue/60"
-          : "bg-surface text-fg-muted ring-line hover:text-fg hover:ring-field",
-      )}
+      className={cn(triggerClasses, selected ? triggerOn : triggerOff)}
     >
       {label}
       {selected ? <span className="font-medium text-fg">{selected}</span> : null}
@@ -55,7 +52,7 @@ export function MultiFilterMenu({
         <DropdownMenu.Content
           align="start"
           sideOffset={6}
-          className={cn(menuContentClasses, "max-h-80 min-w-56 overflow-y-auto")}
+          className={cn(menuContentClasses, "max-h-88 min-w-56 overflow-y-auto")}
         >
           {options.length === 0 ? (
             <p className="px-3 py-2 text-sm text-fg-muted">Nothing to pick yet</p>
@@ -94,6 +91,19 @@ export function MultiFilterMenu({
   );
 }
 
+function RadioItems({ options }: { options: FilterOption[] }) {
+  return options.map((option) => (
+    <DropdownMenu.RadioItem key={option.value} value={option.value} className={menuItemClasses}>
+      <span className="grid size-4 place-items-center">
+        <DropdownMenu.ItemIndicator>
+          <Check className="size-3.5" aria-hidden="true" />
+        </DropdownMenu.ItemIndicator>
+      </span>
+      {option.label}
+    </DropdownMenu.RadioItem>
+  ));
+}
+
 /** A dropdown with one choice, plus "Any". */
 export function SingleFilterMenu({
   label,
@@ -118,16 +128,55 @@ export function SingleFilterMenu({
             value={value ?? ""}
             onValueChange={(next) => onChange(next === "" ? null : next)}
           >
-            {[{ value: "", label: anyLabel }, ...options].map((option) => (
-              <DropdownMenu.RadioItem key={option.value} value={option.value} className={menuItemClasses}>
-                <span className="grid size-4 place-items-center">
-                  <DropdownMenu.ItemIndicator>
-                    <Check className="size-3.5" aria-hidden="true" />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                {option.label}
-              </DropdownMenu.RadioItem>
-            ))}
+            <RadioItems options={[{ value: "", label: anyLabel }, ...options]} />
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Narrows the list to the places from Settings, or widens it again. */
+export function PlacesToggle({ pressed, onChange }: { pressed: boolean; onChange: (pressed: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+      className={cn(triggerClasses, pressed ? triggerOn : triggerOff)}
+    >
+      {pressed ? (
+        <Check className="size-3.5 text-accent-text" aria-hidden="true" />
+      ) : (
+        <MapPin className="size-3.5" aria-hidden="true" />
+      )}
+      In my places
+    </button>
+  );
+}
+
+/** The order of the list. */
+export function SortMenu<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (next: T) => void;
+}) {
+  const chosen = options.find((option) => option.value === value);
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-muted transition-colors hover:text-fg data-[state=open]:text-fg">
+        <ArrowUpDown className="size-3.5" aria-hidden="true" />
+        <span className="sr-only">Order: </span>
+        {chosen?.label}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} className={cn(menuContentClasses, "min-w-48")}>
+          <DropdownMenu.RadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
+            <RadioItems options={options} />
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

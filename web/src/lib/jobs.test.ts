@@ -10,6 +10,8 @@ import {
   placeLabel,
   postedLabel,
   postedPhrase,
+  stillListed,
+  uniqueJobs,
 } from "./jobs";
 
 describe("job filters in the address bar", () => {
@@ -30,14 +32,52 @@ describe("job filters in the address bar", () => {
     expect(activeFilterCount(filters)).toBe(5);
   });
 
+  it("keeps fit, kind of work, verdicts, places and order", () => {
+    const search = "?kind=data&fit=strong&fit=possible&said=good&places=all&sort=new";
+    const filters = parseFilters(new URLSearchParams(search));
+
+    expect(filters).toMatchObject({
+      kind: ["data"],
+      fit: ["strong", "possible"],
+      feedback: ["good"],
+      places: "all",
+      sort: "new",
+    });
+    expect(filtersToSearch(filters)).toBe(search);
+    // Places and order have buttons of their own, so they aren't filters to clear.
+    expect(activeFilterCount(filters)).toBe(4);
+  });
+
   it("ignores values it doesn't know", () => {
-    const filters = parseFilters(new URLSearchParams("mode=moon&type=thesis&posted=3&country=fi"));
+    const filters = parseFilters(
+      new URLSearchParams("mode=moon&type=thesis&posted=3&country=fi&fit=great&places=mars&sort=luck"),
+    );
 
     expect(filters.work_mode).toEqual([]);
     expect(filters.employment_type).toEqual(["thesis"]);
     expect(filters.posted_within).toBeNull();
     expect(filters.country).toEqual(["FI"]);
+    expect([filters.fit, filters.places, filters.sort]).toEqual([[], null, null]);
     expect(filtersToSearch(NO_FILTERS)).toBe("");
+  });
+});
+
+describe("a list after someone gave a verdict", () => {
+  const good = { feedback: "good" as const };
+  const bad = { feedback: "bad" as const };
+  const none = { feedback: null };
+
+  it("leaves out jobs that were turned down", () => {
+    expect([good, bad, none].map((job) => stillListed(job, NO_FILTERS))).toEqual([true, false, true]);
+  });
+
+  it("holds only the verdicts it was asked for", () => {
+    const filters = { ...NO_FILTERS, feedback: ["bad" as const] };
+    expect([good, bad, none].map((job) => stillListed(job, filters))).toEqual([false, true, false]);
+  });
+
+  it("shows a job once when two pages have it", () => {
+    expect(uniqueJobs([{ id: 1 }, { id: 2 }, { id: 2 }, { id: 3 }])).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
   });
 });
 

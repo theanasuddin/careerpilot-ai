@@ -7,11 +7,12 @@ const horizontal =
 
 /**
  * Thin red lines that run past each corner and fade out, the frame around the portrait
- * on the portfolio. Place it inside a relatively positioned element.
+ * on the portfolio. Place it inside a relatively positioned element. A `close` frame lies on
+ * the edge of that element instead of a little outside it.
  */
-export function HairlineFrame({ className }: { className?: string }) {
+export function HairlineFrame({ close = false }: { close?: boolean }) {
   return (
-    <div className={cn("pointer-events-none absolute -inset-2", className)} aria-hidden="true">
+    <div className={cn("pointer-events-none absolute", close ? "inset-0" : "-inset-2")} aria-hidden="true">
       <div className={cn(vertical, "right-0")} />
       <div className={cn(vertical, "left-0")} />
       <div className={cn(horizontal, "bottom-0")} />

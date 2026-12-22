@@ -6,10 +6,12 @@ import { cn } from "@/lib/cn";
 export const inputClasses =
   "block w-full rounded-md border border-field bg-input px-3 py-2 text-sm text-fg shadow-xs placeholder:text-fg-muted/80 transition-colors hover:border-fg-muted focus-visible:border-hue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hue/30 aria-[invalid=true]:border-accent-text disabled:opacity-60";
 
+/** With an `id` it belongs to a field, whose control points at it. Without one it says why a
+ * button didn't work, so screen readers read it out at once. */
 export function FieldError({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} className="flex items-start gap-1.5 text-xs text-accent-text">
+    <p id={id} role={id ? undefined : "alert"} className="flex items-start gap-1.5 text-xs text-accent-text">
       <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
       <span>{children}</span>
     </p>

@@ -2,7 +2,18 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import { Check, FileUp, Languages, ListChecks, LogOut, Search, SlidersHorizontal } from "lucide-react";
+import {
+  Check,
+  FileUp,
+  Languages,
+  ListChecks,
+  LogOut,
+  Scale,
+  Search,
+  SlidersHorizontal,
+  Target,
+  ThumbsUp,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -90,6 +101,14 @@ export function CommandPalette() {
 
               <Command.Group heading="Actions" className={groupClasses}>
                 <Item
+                  value="See your strong matches"
+                  keywords={["best", "score", "fit", "top"]}
+                  onSelect={() => run(() => router.push("/jobs?fit=strong"))}
+                >
+                  <Target aria-hidden="true" />
+                  See your strong matches
+                </Item>
+                <Item
                   value="Upload a CV"
                   keywords={["resume", "pdf", "word", "file"]}
                   onSelect={() => run(() => router.push("/documents"))}
@@ -120,6 +139,22 @@ export function CommandPalette() {
                 >
                   <SlidersHorizontal aria-hidden="true" />
                   Edit job preferences
+                </Item>
+                <Item
+                  value="Change how scores are made"
+                  keywords={["weights", "limits", "scoring", "match"]}
+                  onSelect={() => run(() => router.push("/settings#scoring"))}
+                >
+                  <Scale aria-hidden="true" />
+                  Change how scores are made
+                </Item>
+                <Item
+                  value="Rate 40 jobs"
+                  keywords={["check", "scores", "evaluate", "measure"]}
+                  onSelect={() => run(() => router.push("/jobs/rate"))}
+                >
+                  <ThumbsUp aria-hidden="true" />
+                  Rate 40 jobs
                 </Item>
               </Command.Group>
 

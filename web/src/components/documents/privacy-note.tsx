@@ -1,7 +1,7 @@
 import { ChevronRight, LockKeyhole } from "lucide-react";
 
-/** Who gets to see a CV. Keep it true: it describes storage.py, redact.py, meaning.py and the
- * model providers. */
+/** Who gets to see a CV. Keep it true: it describes storage.py, redact.py, meaning.py,
+ * explain.py and the model providers. */
 export function PrivacyNote() {
   return (
     <details className="group rounded-xl bg-surface/50 text-sm ring-1 ring-line">
@@ -32,6 +32,10 @@ export function PrivacyNote() {
           To compare jobs with your profile, a model at Cloudflare turns your job titles, summary,
           experience and skills into a list of numbers. Your name, contact details, employers and
           schools stay out of that text, unless you mention them in the summary or in what you did.
+        </p>
+        <p>
+          When you ask for a match in words, your experience, studies, skills and languages go to a
+          model at Groq or Cloudflare together with the ad. Your name and contact details don&apos;t.
         </p>
         <p>
           Deleting a CV here deletes the file, its text and the draft. What you saved to your profile

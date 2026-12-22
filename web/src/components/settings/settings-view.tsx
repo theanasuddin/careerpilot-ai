@@ -9,9 +9,11 @@ import { useMe } from "@/lib/api/queries";
 import { AccountSection } from "./account-section";
 import { AppearanceSection } from "./appearance-section";
 import { PreferencesForm } from "./preferences-form";
+import { ScoringForm } from "./scoring-form";
 
 const SECTIONS = [
   { id: "preferences", label: "Job preferences" },
+  { id: "scoring", label: "Scores" },
   { id: "appearance", label: "Appearance" },
   { id: "account", label: "Account" },
 ];
@@ -22,7 +24,7 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader title="Settings" description="The jobs you want, and how CareerPilot looks." />
+      <PageHeader title="Settings" description="The jobs you want, how they're scored, and how CareerPilot looks." />
       <nav aria-label="Settings sections" className="mb-8 flex flex-wrap gap-2">
         {SECTIONS.map((section) => (
           <a
@@ -44,6 +46,7 @@ export function SettingsView() {
       ) : (
         <div className="space-y-8">
           <PreferencesForm preferences={me.preferences} />
+          <ScoringForm scoring={me.scoring} />
           <AppearanceSection />
           <AccountSection email={me.email} />
         </div>

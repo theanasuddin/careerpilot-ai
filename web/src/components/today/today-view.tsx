@@ -1,23 +1,23 @@
 "use client";
 
-import { Inbox } from "lucide-react";
-
-import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClientValue } from "@/components/ui/use-client-value";
-import { useMe, useProfile } from "@/lib/api/queries";
+import { useBestMatches, useMe, useProfile } from "@/lib/api/queries";
 
+import { BestMatches } from "./best-matches";
+import { RatePrompt } from "./rate-prompt";
 import { SetupChecklist } from "./setup-checklist";
 
 function todayLabel(): string {
-  return new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  return new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
 export function TodayView() {
   const me = useMe();
   const profile = useProfile();
+  const best = useBestMatches();
   const date = useClientValue(todayLabel, "");
   const firstName = profile.data?.full_name?.trim().split(/\s+/)[0];
   const error = me.error ?? profile.error;
@@ -42,14 +42,10 @@ export function TodayView() {
           <Skeleton className="h-40 rounded-xl" />
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-8">
           <SetupChecklist profile={profile.data} preferences={me.data.preferences} />
-          <EmptyState icon={Inbox} title="No matches yet">
-            <p>
-              Each morning this page will list your best new matches, jobs closing soon and anything
-              the agent did overnight.
-            </p>
-          </EmptyState>
+          <BestMatches />
+          {best.data?.scored ? <RatePrompt /> : null}
         </div>
       )}
     </>

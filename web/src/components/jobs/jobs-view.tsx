@@ -1,6 +1,7 @@
 "use client";
 
-import { Briefcase, LoaderCircle, Search, SearchX, X } from "lucide-react";
+import { Briefcase, LoaderCircle, Plus, Search, SearchX, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -19,14 +20,19 @@ import {
   NO_FILTERS,
   parseFilters,
   POSTED_OPTIONS,
+  SORT_LABELS,
+  uniqueJobs,
   type EmploymentType,
   type FinnishChoice,
   type JobFilters,
+  type JobKind,
+  type JobSort,
   type WorkMode,
 } from "@/lib/jobs";
+import type { Strength, Verdict } from "@/lib/match";
 
 import { AddJobDialog } from "./add-job-dialog";
-import { MultiFilterMenu, SingleFilterMenu } from "./filter-menu";
+import { MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
 
 export const JOBS_LIST_KEY = "cp:jobs-list";
@@ -115,15 +121,34 @@ function ListSkeleton() {
   );
 }
 
+/** Shown until there's a profile to compare jobs with. */
+function NoScoresNote() {
+  return (
+    <p className="mb-4 rounded-xl bg-surface/50 px-4 py-3 text-sm leading-relaxed text-fg-muted ring-1 ring-line md:px-5">
+      <Link href="/documents" className="font-medium text-accent-text underline-offset-4 hover:underline">
+        Upload your CV
+      </Link>{" "}
+      and every job gets a score for how well it fits you, with the reasons.
+    </p>
+  );
+}
+
+function countLabel(total: number, { filtering, mine }: { filtering: boolean; mine: boolean }): string {
+  const noun = `${filtering ? "matching" : "open"} ${total === 1 ? "job" : "jobs"}`;
+  return mine ? `${noun} in your places` : noun;
+}
+
 export function JobsView() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const search = params.toString();
   const filters = useMemo(() => parseFilters(new URLSearchParams(search)), [search]);
+  const [allFilters, setAllFilters] = useState(false);
 
   const jobs = useJobs(filters);
-  const options = useJobFilterOptions();
+  // Picking a country looks outside the usual places, so the other choices count those jobs too.
+  const options = useJobFilterOptions(filters.places ?? (filters.country.length ? "all" : null));
 
   useEffect(() => {
     sessionStorage.setItem(JOBS_LIST_KEY, `/jobs${search ? `?${search}` : ""}`);
@@ -136,15 +161,31 @@ export function JobsView() {
   const commitSearch = useMemo(() => (q: string) => apply({ ...filters, q }), [apply, filters]);
 
   function clearAll() {
-    apply(NO_FILTERS);
+    apply({ ...NO_FILTERS, sort: filters.sort === "search" ? null : filters.sort });
   }
 
-  const items = jobs.data?.pages.flatMap((page) => page.items) ?? [];
-  // The newest page has the freshest count. Jobs can close, or age out of "Past week",
+  // The newest page has the freshest numbers. Jobs can close, or age out of "Past week",
   // while someone pages through the list.
-  const total = jobs.data?.pages.at(-1)?.total ?? 0;
+  const latest = jobs.data?.pages.at(-1);
+  const items = uniqueJobs(jobs.data?.pages.flatMap((page) => page.items) ?? []);
+  const total = latest?.total ?? 0;
+  const scored = latest?.scored ?? true;
+  const mine = (latest?.places ?? "mine") === "mine";
+  const elsewhere = mine ? (latest?.elsewhere ?? 0) : 0;
   const filtering = activeFilterCount(filters) > 0 || filters.q.trim() !== "";
   const facets = options.data;
+  // Filters that wait behind "More" until someone uses them. On phones that's more of them.
+  const secondInUse = filters.country.length + filters.work_mode.length + filters.finnish.length > 0;
+  const thirdInUse =
+    filters.employment_type.length + filters.company.length + filters.language.length + filters.feedback.length > 0 ||
+    filters.posted_within !== null;
+  const sorts: JobSort[] = [...(scored ? (["fit"] as const) : []), "new", ...(filters.q.trim() ? (["search"] as const) : [])];
+
+  const showElsewhere = (
+    <Button variant="secondary" size="sm" onClick={() => apply({ ...filters, places: "all" })}>
+      Look outside my places too
+    </Button>
+  );
 
   return (
     <>
@@ -157,49 +198,87 @@ export function JobsView() {
       <div className="space-y-3">
         <SearchBox value={filters.q} onCommit={commitSearch} />
         <div className="flex flex-wrap items-center gap-2">
+          {scored ? (
+            <>
+              <PlacesToggle
+                pressed={mine}
+                onChange={(pressed) => apply({ ...filters, places: pressed ? "mine" : "all" })}
+              />
+              <MultiFilterMenu
+                label="Fit"
+                options={facets?.fits ?? []}
+                value={filters.fit}
+                onChange={(fit) => apply({ ...filters, fit: fit as Strength[] })}
+              />
+            </>
+          ) : null}
           <MultiFilterMenu
-            label="Country"
-            options={facets?.countries ?? []}
-            value={filters.country}
-            onChange={(country) => apply({ ...filters, country })}
+            label="Kind of work"
+            options={facets?.kinds ?? []}
+            value={filters.kind}
+            onChange={(kind) => apply({ ...filters, kind: kind as JobKind[] })}
           />
-          <MultiFilterMenu
-            label="Work mode"
-            options={facets?.work_modes ?? []}
-            value={filters.work_mode}
-            onChange={(work_mode) => apply({ ...filters, work_mode: work_mode as WorkMode[] })}
-          />
-          <MultiFilterMenu
-            label="Type"
-            options={facets?.employment_types ?? []}
-            value={filters.employment_type}
-            onChange={(type) => apply({ ...filters, employment_type: type as EmploymentType[] })}
-          />
-          <MultiFilterMenu
-            label="Finnish"
-            options={facets?.finnish ?? []}
-            value={filters.finnish}
-            onChange={(finnish) => apply({ ...filters, finnish: finnish as FinnishChoice[] })}
-          />
-          <MultiFilterMenu
-            label="Employer"
-            options={facets?.companies ?? []}
-            value={filters.company}
-            onChange={(company) => apply({ ...filters, company })}
-          />
-          <MultiFilterMenu
-            label="Ad language"
-            options={facets?.languages ?? []}
-            value={filters.language}
-            onChange={(language) => apply({ ...filters, language })}
-          />
-          <SingleFilterMenu
-            label="Posted"
-            anyLabel="Any time"
-            options={POSTED_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }))}
-            value={filters.posted_within ? String(filters.posted_within) : null}
-            onChange={(value) => apply({ ...filters, posted_within: value ? Number(value) : null })}
-          />
+          <div className={cn("contents", !allFilters && !secondInUse && "max-sm:hidden")}>
+            <MultiFilterMenu
+              label="Country"
+              options={facets?.countries ?? []}
+              value={filters.country}
+              onChange={(country) => apply({ ...filters, country })}
+            />
+            <MultiFilterMenu
+              label="Work mode"
+              options={facets?.work_modes ?? []}
+              value={filters.work_mode}
+              onChange={(work_mode) => apply({ ...filters, work_mode: work_mode as WorkMode[] })}
+            />
+            <MultiFilterMenu
+              label="Finnish"
+              options={facets?.finnish ?? []}
+              value={filters.finnish}
+              onChange={(finnish) => apply({ ...filters, finnish: finnish as FinnishChoice[] })}
+            />
+          </div>
+          {allFilters || thirdInUse ? (
+            <>
+              <MultiFilterMenu
+                label="Employer"
+                options={facets?.companies ?? []}
+                value={filters.company}
+                onChange={(company) => apply({ ...filters, company })}
+              />
+              <SingleFilterMenu
+                label="Posted"
+                anyLabel="Any time"
+                options={POSTED_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }))}
+                value={filters.posted_within ? String(filters.posted_within) : null}
+                onChange={(value) => apply({ ...filters, posted_within: value ? Number(value) : null })}
+              />
+              <MultiFilterMenu
+                label="Type"
+                options={facets?.employment_types ?? []}
+                value={filters.employment_type}
+                onChange={(type) => apply({ ...filters, employment_type: type as EmploymentType[] })}
+              />
+              <MultiFilterMenu
+                label="Ad language"
+                options={facets?.languages ?? []}
+                value={filters.language}
+                onChange={(language) => apply({ ...filters, language })}
+              />
+              <MultiFilterMenu
+                label="Your verdict"
+                options={facets?.feedback ?? []}
+                value={filters.feedback}
+                onChange={(feedback) => apply({ ...filters, feedback: feedback as Verdict[] })}
+              />
+            </>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setAllFilters(true)} className="rounded-full">
+              <Plus aria-hidden="true" />
+              More
+              <span className="sr-only">filters</span>
+            </Button>
+          )}
           {filtering ? (
             <Button variant="ghost" size="sm" onClick={clearAll} className="rounded-full">
               Clear all
@@ -209,21 +288,30 @@ export function JobsView() {
       </div>
 
       <section aria-labelledby="results" className="mt-8">
-        <div className="mb-3 flex items-baseline justify-between gap-4">
+        {scored ? null : <NoScoresNote />}
+        <div className="mb-3 flex min-h-8 items-center justify-between gap-4">
           <h2 id="results" className="text-sm text-fg-muted" aria-live="polite">
             {jobs.isPending ? (
               "Loading jobs"
             ) : (
               <>
                 <span className="font-medium text-fg">{total.toLocaleString("en")}</span>{" "}
-                {filtering ? (total === 1 ? "job matches" : "jobs match") : "open jobs"}
-                {filters.q.trim() ? ", best match first" : ", newest first"}
+                {countLabel(total, { filtering, mine })}
               </>
             )}
           </h2>
-          {jobs.isFetching && !jobs.isPending && !jobs.isFetchingNextPage ? (
-            <LoaderCircle className="size-4 animate-spin text-fg-muted" aria-label="Updating" />
-          ) : null}
+          <div className="flex items-center gap-2">
+            {jobs.isFetching && !jobs.isPending && !jobs.isFetchingNextPage ? (
+              <LoaderCircle className="size-4 animate-spin text-fg-muted" aria-label="Updating" />
+            ) : null}
+            {latest && items.length ? (
+              <SortMenu
+                options={sorts.map((value) => ({ value, label: SORT_LABELS[value] }))}
+                value={latest.sort}
+                onChange={(sort) => apply({ ...filters, sort })}
+              />
+            ) : null}
+          </div>
         </div>
 
         {jobs.isPending ? (
@@ -231,17 +319,26 @@ export function JobsView() {
         ) : jobs.error ? (
           <LoadError error={jobs.error} onRetry={() => void jobs.refetch()} />
         ) : items.length === 0 ? (
-          filtering ? (
+          filtering || elsewhere ? (
             <EmptyState
               icon={SearchX}
-              title="No jobs match"
+              title={elsewhere ? "No jobs in your places match" : "No jobs match"}
               action={
-                <Button variant="secondary" size="sm" onClick={clearAll}>
-                  Clear search and filters
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {elsewhere ? showElsewhere : null}
+                  {filtering ? (
+                    <Button variant="secondary" size="sm" onClick={clearAll}>
+                      Clear search and filters
+                    </Button>
+                  ) : null}
+                </div>
               }
             >
-              <p>Try fewer filters or other words. Search looks at titles, employers and the ad text.</p>
+              <p>
+                {elsewhere
+                  ? `There ${elsewhere === 1 ? "is one job" : `are ${elsewhere.toLocaleString("en")} jobs`} like this in other places.`
+                  : "Try fewer filters or other words. Search looks at titles, employers and the ad text."}
+              </p>
             </EmptyState>
           ) : (
             <EmptyState icon={Briefcase} title="No jobs yet">
@@ -255,10 +352,10 @@ export function JobsView() {
           <>
             <ul className={cn("space-y-3", jobs.isPlaceholderData && "opacity-60 transition-opacity")}>
               {items.map((job) => (
-                <JobCard key={job.id} job={job} />
+                <JobCard key={job.id} job={job} showTurnedDown={filters.feedback.includes("bad")} />
               ))}
             </ul>
-            <div className="mt-6 flex flex-col items-center gap-3">
+            <div className="mt-6 flex flex-col items-center gap-3 text-center">
               <p className="text-xs text-fg-muted">
                 Showing {items.length.toLocaleString("en")} of {total.toLocaleString("en")}
               </p>
@@ -273,6 +370,14 @@ export function JobsView() {
                   ) : null}
                   Show more jobs
                 </Button>
+              ) : elsewhere ? (
+                <>
+                  <p className="text-sm text-fg-muted">
+                    {elsewhere === 1 ? "One more job is" : `${elsewhere.toLocaleString("en")} more jobs are`}{" "}
+                    outside your places.
+                  </p>
+                  {showElsewhere}
+                </>
               ) : null}
             </div>
           </>

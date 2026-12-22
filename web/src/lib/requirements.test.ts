@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeNeed, experienceLabel, finnishChip, skillCount } from "./requirements";
-
-const skill = (have: boolean) => ({ slug: "x", name: "X", have });
+import { describeNeed, experienceLabel, finnishChip } from "./requirements";
 
 describe("what a job asks for", () => {
   it("has a Finnish chip only when the ad says something", () => {
@@ -14,6 +12,10 @@ describe("what a job asks for", () => {
 
   it("puts language needs in words", () => {
     expect(describeNeed({ names: ["English"], need: "required" })).toEqual(["English", "needed"]);
+    expect(describeNeed({ names: ["Finnish", "Another language"], need: "plus" })).toEqual([
+      "Finnish or another language",
+      "a plus",
+    ]);
     expect(describeNeed({ names: ["Danish", "Finnish", "Swedish"], need: "plus" })).toEqual([
       "Danish, Finnish or Swedish",
       "a plus",
@@ -24,12 +26,5 @@ describe("what a job asks for", () => {
     expect(experienceLabel({ seniority: "senior", years: 5 })).toBe("Senior, 5 years or more");
     expect(experienceLabel({ seniority: null, years: 1 })).toBe("A year or more");
     expect(experienceLabel({ seniority: null, years: null })).toBeNull();
-  });
-
-  it("counts the skills on the profile", () => {
-    expect(skillCount([skill(true), skill(false), skill(true)])).toBe("You have 2 of these 3.");
-    expect(skillCount([skill(true), skill(true)])).toBe("All of them are on your profile.");
-    expect(skillCount([skill(false)])).toBe("It isn't on your profile.");
-    expect(skillCount([])).toBeNull();
   });
 });

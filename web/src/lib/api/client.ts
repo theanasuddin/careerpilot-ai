@@ -30,6 +30,18 @@ export type DocumentList = Schemas["DocumentListOut"];
 export type Draft = Schemas["Draft"];
 export type LineRange = Schemas["LineRange"];
 export type ReviewedCv = Schemas["ReviewedCvIn"];
+export type Match = Schemas["MatchOut"];
+export type Breakdown = Schemas["BreakdownOut"];
+export type Explanation = Schemas["ExplanationOut"];
+export type RequirementLine = Schemas["RequirementLineOut"];
+export type FeedbackInput = Schemas["FeedbackIn"];
+export type BestMatches = Schemas["BestMatchesOut"];
+export type Scoring = Schemas["ScoringOut"];
+export type ScoringInput = Schemas["ScoringIn"];
+export type Ratings = Schemas["RatingsOut"];
+export type RatingReport = Schemas["RatingReportOut"];
+/** What the list of jobs can be asked for. */
+export type JobQuery = NonNullable<paths["/jobs"]["get"]["parameters"]["query"]>;
 
 const withAccessToken: Middleware = {
   async onRequest({ request }) {

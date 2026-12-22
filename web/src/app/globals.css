@@ -129,6 +129,59 @@
   }
 }
 
+/* A range input: a thin track that's red up to the handle. `--filled` goes from 0 to 1. */
+@layer components {
+  .slider {
+    --size: 1rem;
+    --track: 0.25rem;
+    /* The middle of the handle, which stops half its size short of both ends. */
+    --at: calc(var(--size) / 2 + var(--filled, 0) * (100% - var(--size)));
+    height: 1.5rem;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .slider::-webkit-slider-runnable-track {
+    height: var(--track);
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--cp-hue) var(--at), var(--cp-field) var(--at));
+  }
+
+  .slider::-moz-range-track {
+    height: var(--track);
+    border-radius: 999px;
+    background: var(--cp-field);
+  }
+
+  .slider::-moz-range-progress {
+    height: var(--track);
+    border-radius: 999px;
+    background: var(--cp-hue);
+  }
+
+  .slider::-webkit-slider-thumb {
+    width: var(--size);
+    height: var(--size);
+    margin-top: calc((var(--track) - var(--size)) / 2);
+    appearance: none;
+    border: 3px solid var(--cp-fill);
+    border-radius: 999px;
+    background: var(--cp-hue);
+    box-shadow: 0 0 0 1px var(--cp-hue);
+  }
+
+  .slider::-moz-range-thumb {
+    width: var(--size);
+    height: var(--size);
+    box-sizing: border-box;
+    border: 3px solid var(--cp-fill);
+    border-radius: 999px;
+    background: var(--cp-hue);
+    box-shadow: 0 0 0 1px var(--cp-hue);
+  }
+}
+
 /* Job ad text from employers' sites: readable spacing for whatever structure they used. */
 @layer components {
   .job-ad {

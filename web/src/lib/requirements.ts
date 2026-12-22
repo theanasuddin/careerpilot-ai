@@ -1,4 +1,4 @@
-import type { JobSkill, JobSummary, Requirements } from "@/lib/api/client";
+import type { JobSummary, Requirements } from "@/lib/api/client";
 
 type LanguageNeed = Requirements["languages"][number];
 type Condition = Requirements["conditions"][number];
@@ -25,7 +25,7 @@ function anyOf(names: string[]): string {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 }
 
-/** "English", "needed" */
+/** "English", "needed", or "Finnish or another language", "a plus" */
 export function describeNeed({ names, need }: Pick<LanguageNeed, "names" | "need">): [string, string] {
   const words = {
     required: "needed",
@@ -33,7 +33,7 @@ export function describeNeed({ names, need }: Pick<LanguageNeed, "names" | "need
     not_required: "not needed",
     implied: "probably needed, as the ad is written in it",
   };
-  return [anyOf(names), words[need]];
+  return [anyOf(names).replace(/(?<=\w )Another/, "another"), words[need]];
 }
 
 export function mentionsFinnish(requirements: Requirements): boolean {
@@ -64,13 +64,4 @@ export function experienceLabel({ seniority, years }: Pick<JobSummary, "seniorit
   if (!parts.length) return null;
   const text = parts.join(", ");
   return text[0].toUpperCase() + text.slice(1);
-}
-
-/** "You have 5 of these 8." Null when there is nothing to count. */
-export function skillCount(skills: JobSkill[]): string | null {
-  if (!skills.length) return null;
-  const have = skills.filter((skill) => skill.have).length;
-  if (have === skills.length) return skills.length === 1 ? "It's on your profile." : "All of them are on your profile.";
-  if (have === 0) return skills.length === 1 ? "It isn't on your profile." : "None of them are on your profile.";
-  return `You have ${have} of these ${skills.length}.`;
 }

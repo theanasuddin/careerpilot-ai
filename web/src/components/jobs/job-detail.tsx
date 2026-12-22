@@ -18,10 +18,13 @@ import { useDeleteJob, useJob } from "@/lib/api/queries";
 import { allPlacesLabel, minutesAgoLabel, placeLabel, postedPhrase } from "@/lib/jobs";
 
 import { EnglishCard } from "./english-card";
+import { ExplanationCard } from "./explanation-card";
+import { FeedbackPanel } from "./feedback";
 import { JobAd } from "./job-ad";
 import { JobChips } from "./job-card";
 import { JOBS_LIST_KEY } from "./jobs-view";
 import { RequirementsCard } from "./requirements-card";
+import { ScorePanel } from "./score";
 
 function readListUrl(): string {
   return sessionStorage.getItem(JOBS_LIST_KEY) ?? "/jobs";
@@ -147,43 +150,57 @@ export function JobDetail({ id }: { id: number }) {
       ) : error ? (
         <LoadError error={error} onRetry={() => void refetch()} />
       ) : (
-        <>
+        // The score comes right after the header on small screens. On large ones it's beside the
+        // ad, and the verdict buttons stay in view.
+        <div data-wide className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-12">
+          {/* React puts this in front of the page's own title, so tabs can be told apart. */}
+          <title>{`${job.title}, ${job.company.name} | CareerPilot`}</title>
           <Header job={job} backHref={backHref} />
 
-          {job.closed_at ? (
-            <Card className="flex items-start gap-3" role="status">
-              <CircleAlert className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden="true" />
-              <p className="text-sm text-fg">
-                This job is no longer on {job.company.name}&apos;s career site. It was last seen on{" "}
-                {formatDate(job.last_seen_at)}, so it has probably been filled.
-              </p>
-            </Card>
-          ) : null}
-
-          <EnglishCard job={job} />
-          <RequirementsCard job={job} />
-
-          <Card aria-labelledby={adTitle}>
-            <h2 id={adTitle} className="mb-4 text-lg font-semibold leading-tight text-fg">
-              The ad
-            </h2>
-            <div lang={job.language ?? undefined}>
-              <JobAd html={job.description_html} />
+          <aside className="space-y-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-stretch">
+            <ScorePanel job={job} />
+            <div className="xl:sticky xl:top-8">
+              <FeedbackPanel job={job} />
             </div>
-          </Card>
+          </aside>
 
-          <p className="text-xs leading-relaxed text-fg-muted">
-            {job.pasted ? (
-              <>You added this ad {postedPhrase(job.first_seen_at)}. Only you can see it.</>
-            ) : (
-              <>
-                Posted {postedPhrase(job.listed_at)}. CareerPilot last saw this ad on the
-                employer&apos;s site {minutesAgoLabel(job.last_seen_at)}. The text is the employer&apos;s
-                own, with only unsafe formatting removed.
-              </>
-            )}
-          </p>
-        </>
+          <div className="min-w-0 space-y-6">
+            {job.closed_at ? (
+              <Card className="flex items-start gap-3" role="status">
+                <CircleAlert className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden="true" />
+                <p className="text-sm text-fg">
+                  This job is no longer on {job.company.name}&apos;s career site. It was last seen on{" "}
+                  {formatDate(job.last_seen_at)}, so it has probably been filled.
+                </p>
+              </Card>
+            ) : null}
+
+            <EnglishCard job={job} />
+            <ExplanationCard job={job} />
+            <RequirementsCard job={job} />
+
+            <Card aria-labelledby={adTitle}>
+              <h2 id={adTitle} className="mb-4 text-lg font-semibold leading-tight text-fg">
+                The ad
+              </h2>
+              <div lang={job.language ?? undefined}>
+                <JobAd html={job.description_html} />
+              </div>
+            </Card>
+
+            <p className="text-xs leading-relaxed text-fg-muted">
+              {job.pasted ? (
+                <>You added this ad {postedPhrase(job.first_seen_at)}. Only you can see it.</>
+              ) : (
+                <>
+                  Posted {postedPhrase(job.listed_at)}. CareerPilot last saw this ad on the
+                  employer&apos;s site {minutesAgoLabel(job.last_seen_at)}. The text is the
+                  employer&apos;s own, with only unsafe formatting removed.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
       )}
     </article>
   );

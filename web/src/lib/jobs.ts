@@ -1,4 +1,5 @@
-import type { JobSummary } from "@/lib/api/client";
+import type { JobQuery, JobSummary } from "@/lib/api/client";
+import type { Strength, Verdict } from "@/lib/match";
 
 export type WorkMode = "onsite" | "hybrid" | "remote";
 export type EmploymentType = "full_time" | "part_time" | "contract" | "internship" | "thesis";
@@ -21,6 +22,33 @@ export type FinnishChoice = "not_asked" | "plus" | "needed";
 
 const FINNISH_CHOICES: FinnishChoice[] = ["not_asked", "plus", "needed"];
 
+export type JobKind = NonNullable<JobQuery["kind"]>[number];
+
+const KINDS: JobKind[] = [
+  "software",
+  "data",
+  "cloud",
+  "security",
+  "testing",
+  "hardware",
+  "solutions",
+  "leading",
+  "design",
+  "business",
+];
+
+const FITS: Strength[] = ["strong", "possible", "weak"];
+const VERDICTS: Verdict[] = ["good", "bad"];
+
+export type JobSort = NonNullable<JobQuery["sort"]>;
+export type Places = NonNullable<JobQuery["places"]>;
+
+export const SORT_LABELS: Record<JobSort, string> = {
+  fit: "Best fit",
+  new: "Newest",
+  search: "Closest to your words",
+};
+
 export const POSTED_OPTIONS = [
   { value: 1, label: "Past 24 hours" },
   { value: 7, label: "Past week" },
@@ -36,7 +64,14 @@ export type JobFilters = {
   company: string[];
   language: string[];
   finnish: FinnishChoice[];
+  kind: JobKind[];
+  fit: Strength[];
+  feedback: Verdict[];
   posted_within: number | null;
+  /** Null for the usual choice, which the person sets in Settings. */
+  places: Places | null;
+  /** Null for the usual order: closest to the words when searching, and best fit otherwise. */
+  sort: JobSort | null;
 };
 
 export const NO_FILTERS: JobFilters = {
@@ -47,7 +82,12 @@ export const NO_FILTERS: JobFilters = {
   company: [],
   language: [],
   finnish: [],
+  kind: [],
+  fit: [],
+  feedback: [],
   posted_within: null,
+  places: null,
+  sort: null,
 };
 
 function pick<T extends string>(values: string[], allowed: readonly T[]): T[] {
@@ -64,7 +104,12 @@ export function parseFilters(params: URLSearchParams): JobFilters {
     company: [...new Set(params.getAll("company"))],
     language: [...new Set(params.getAll("lang"))],
     finnish: pick(params.getAll("finnish"), FINNISH_CHOICES),
+    kind: pick(params.getAll("kind"), KINDS),
+    fit: pick(params.getAll("fit"), FITS),
+    feedback: pick(params.getAll("said"), VERDICTS),
     posted_within: POSTED_OPTIONS.some((option) => option.value === posted) ? posted : null,
+    places: pick(params.getAll("places"), ["mine", "all"] as const)[0] ?? null,
+    sort: pick(params.getAll("sort"), Object.keys(SORT_LABELS) as JobSort[])[0] ?? null,
   };
 }
 
@@ -77,11 +122,17 @@ export function filtersToSearch(filters: JobFilters): string {
   for (const slug of filters.company) params.append("company", slug);
   for (const language of filters.language) params.append("lang", language);
   for (const choice of filters.finnish) params.append("finnish", choice);
+  for (const kind of filters.kind) params.append("kind", kind);
+  for (const fit of filters.fit) params.append("fit", fit);
+  for (const verdict of filters.feedback) params.append("said", verdict);
   if (filters.posted_within) params.set("posted", String(filters.posted_within));
+  if (filters.places) params.set("places", filters.places);
+  if (filters.sort) params.set("sort", filters.sort);
   const search = params.toString();
   return search ? `?${search}` : "";
 }
 
+/** Places and order aren't counted: they have buttons of their own. */
 export function activeFilterCount(filters: JobFilters): number {
   return (
     filters.country.length +
@@ -90,8 +141,22 @@ export function activeFilterCount(filters: JobFilters): number {
     filters.company.length +
     filters.language.length +
     filters.finnish.length +
+    filters.kind.length +
+    filters.fit.length +
+    filters.feedback.length +
     (filters.posted_within ? 1 : 0)
   );
+}
+
+/** Whether a job still belongs in a list, after what someone has just said about it. */
+export function stillListed(job: Pick<JobSummary, "feedback">, filters: JobFilters): boolean {
+  if (!filters.feedback.length) return job.feedback !== "bad";
+  return job.feedback !== null && filters.feedback.includes(job.feedback);
+}
+
+/** A new job can push the others down a place while someone pages through the list. */
+export function uniqueJobs<T extends Pick<JobSummary, "id">>(jobs: T[]): T[] {
+  return [...new Map(jobs.map((job) => [job.id, job])).values()];
 }
 
 let regionNames: Intl.DisplayNames | undefined;

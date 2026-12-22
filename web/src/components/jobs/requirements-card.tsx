@@ -1,19 +1,20 @@
 "use client";
 
+import { Check, EqualApproximately, Minus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
-import type { Job, JobSkill, Requirements } from "@/lib/api/client";
+import type { Job, JobSkill, RequirementLine, Requirements } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { shortLevel } from "@/lib/languages";
+import type { Met } from "@/lib/match";
 import {
   CONDITION_LABELS,
   describeNeed,
   experienceLabel,
   mentionsFinnish,
-  skillCount,
 } from "@/lib/requirements";
 
 import { SkillName } from "./job-card";
@@ -39,7 +40,7 @@ function SkillChips({ skills, label }: { skills: JobSkill[]; label: string }) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label={label}>
       {skills.map((skill) => (
-        <li key={skill.slug}>
+        <li key={skill.slug} className="flex">
           <Chip>
             <SkillName skill={skill} />
           </Chip>
@@ -49,40 +50,75 @@ function SkillChips({ skills, label }: { skills: JobSkill[]; label: string }) {
   );
 }
 
-function Skills({ requirements, compared }: { requirements: Requirements; compared: boolean }) {
+/** `compared` is null when the skills shouldn't be compared with the profile. */
+function Skills({ requirements, compared }: { requirements: Requirements; compared: boolean | null }) {
   const { must_skills: must, nice_skills: nice, mentioned_skills: mentioned } = requirements;
   // Some ads never say what they require. Then the skills in the running text have to do.
   const main = must.length ? must : nice.length ? [] : mentioned;
   if (!main.length && !nice.length) return null;
 
-  const count = compared ? (
-    <p className="text-xs text-fg-muted">{skillCount(main.length ? main : nice)}</p>
-  ) : null;
-
   return (
     <Row term={must.length || nice.length ? "Skills" : "Skills mentioned"}>
-      {main.length ? (
-        <>
-          <SkillChips skills={main} label="Skills it asks for" />
-          {count}
-        </>
-      ) : null}
+      {main.length ? <SkillChips skills={main} label="Skills it asks for" /> : null}
       {nice.length ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <span className="text-xs text-fg-muted">A plus:</span>
           <SkillChips skills={nice} label="Skills that are a plus" />
         </div>
       ) : null}
-      {main.length ? null : count}
-      {compared ? null : (
+      {compared === false ? (
         <p className="text-xs text-fg-muted">
           <Link href="/documents" className={linkClasses}>
             Upload your CV
           </Link>{" "}
           to see which of these you have.
         </p>
-      )}
+      ) : null}
     </Row>
+  );
+}
+
+const MARKS: Record<Met, { icon: LucideIcon; label: string; className: string }> = {
+  yes: { icon: Check, label: "On your profile", className: "text-success" },
+  partly: { icon: EqualApproximately, label: "Partly, or something close", className: "text-fg" },
+  no: { icon: Minus, label: "Not there", className: "text-fg-muted" },
+};
+
+function Mark({ met }: { met: Met | null }) {
+  if (!met) {
+    return (
+      <span className="grid size-5 shrink-0 place-items-center" aria-hidden="true">
+        <span className="size-1 rounded-full bg-fg-muted" />
+      </span>
+    );
+  }
+  const { icon: Icon, label, className } = MARKS[met];
+  return (
+    <span className={cn("grid size-5 shrink-0 place-items-center", className)}>
+      <Icon className="size-3.5" aria-hidden="true" />
+      <span className="sr-only">{label}: </span>
+    </span>
+  );
+}
+
+/** What on the profile answers a line of the ad. */
+function Facts({ facts }: { facts: RequirementLine["facts"] }) {
+  if (!facts.length) return null;
+  return (
+    <ul className="mt-1 space-y-1 text-xs leading-relaxed text-fg-muted">
+      {facts.map((fact) => (
+        <li key={`${fact.label}-${fact.text}`}>
+          <span className={cn(fact.met !== "no" && "text-fg")}>{fact.label}:</span>{" "}
+          {fact.quoted ? (
+            <>
+              &ldquo;{fact.text}&rdquo;{fact.where ? `, ${fact.where}` : ""}
+            </>
+          ) : (
+            fact.text
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -97,13 +133,17 @@ function Lines({ job, list, title }: { job: Job; list: "must" | "nice"; title: s
   return (
     <section className="min-w-0 space-y-3">
       <h3 className="text-sm font-semibold text-fg">{title}</h3>
-      <ul className="list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-fg marker:text-fg-muted">
+      <ul className="space-y-3 text-sm leading-relaxed text-fg">
         {shown.map((line, index) => {
           // A line that has no English version stays in the ad's own language.
           const english = original ? null : line.english;
           return (
-            <li key={index} className="[overflow-wrap:anywhere]" lang={english ? undefined : (job.language ?? undefined)}>
-              {english ?? line.text}
+            <li key={index} className="flex gap-2 [overflow-wrap:anywhere]">
+              <Mark met={line.met} />
+              <div className="min-w-0">
+                <p lang={english ? undefined : (job.language ?? undefined)}>{english ?? line.text}</p>
+                <Facts facts={line.facts} />
+              </div>
             </li>
           );
         })}
@@ -124,8 +164,9 @@ function Lines({ job, list, title }: { job: Job; list: "must" | "nice"; title: s
   );
 }
 
-/** What the ad asks for: skills, experience, languages, conditions, and its own lines. */
-export function RequirementsCard({ job }: { job: Job }) {
+/** What the ad asks for: skills, experience, languages, conditions, and its own lines. `plain`
+ * says nothing about how the profile answers them. */
+export function RequirementsCard({ job, plain = false }: { job: Job; plain?: boolean }) {
   const id = useId();
   const { requirements } = job;
   if (!requirements) return null;
@@ -136,7 +177,7 @@ export function RequirementsCard({ job }: { job: Job }) {
     <Card aria-labelledby={id}>
       <CardHeader id={id} title="What they ask for" />
       <dl className="space-y-5">
-        <Skills requirements={requirements} compared={job.compared} />
+        <Skills requirements={requirements} compared={plain ? null : job.compared} />
         {experience ? <Row term="Experience">{experience}</Row> : null}
         <Row term="Languages">
           <ul className="space-y-2.5">
@@ -171,13 +212,17 @@ export function RequirementsCard({ job }: { job: Job }) {
         ) : null}
       </dl>
       {hasLines ? (
-        <div
-          className={cn(
-            "mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-6",
-            // One list on its own gets the whole width.
-            requirements.must.length && requirements.nice.length ? "md:grid-cols-2" : "max-w-[80ch]",
-          )}
-        >
+        <div className="mt-6 max-w-[80ch] space-y-7 border-t border-line pt-6">
+          {job.match ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-hidden="true">
+              {Object.values(MARKS).map(({ icon: Icon, label, className }) => (
+                <li key={label} className="inline-flex items-center gap-1.5">
+                  <Icon className={cn("size-3.5", className)} />
+                  {label}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <Lines job={job} list="must" title="Must have" />
           <Lines job={job} list="nice" title="Nice to have" />
         </div>
