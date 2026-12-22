@@ -52,7 +52,13 @@ GROQ_GPT_OSS_20B = Model(
 )
 GROQ_QWEN = Model("groq", "qwen/qwen3.8-27b", _GROQ_LIMIT, {"reasoning_effort": "none"})
 CLOUDFLARE_GPT_OSS_120B = Model("cloudflare", "@cf/openai/gpt-oss-120b", None, _QUICK_THINKING)
-CLOUDFLARE_GEMMA = Model("cloudflare", "@cf/google/gemma-4-26b-a4b-it")
+# Gemma thinks out loud unless it's told not to, and then runs out of room for the answer.
+CLOUDFLARE_GEMMA = Model(
+    "cloudflare",
+    "@cf/google/gemma-4-26b-a4b-it",
+    None,
+    {"chat_template_kwargs": {"enable_thinking": False}},
+)
 
 
 @dataclass(frozen=True)
@@ -66,11 +72,18 @@ class ModelError(Exception):
     """A model gave no usable answer. The message goes to our log, not to people."""
 
     def __init__(
-        self, status: CallStatus, message: str, *, retry_at: datetime | None = None
+        self,
+        status: CallStatus,
+        message: str,
+        *,
+        retry_at: datetime | None = None,
+        not_accepted: bool = False,
     ) -> None:
         super().__init__(message)
         self.status: CallStatus = status
         self.retry_at = retry_at
+        # The provider turned the request down before asking the model.
+        self.not_accepted = not_accepted
 
 
 def is_configured(settings: Settings, provider: Provider) -> bool:
@@ -91,27 +104,29 @@ async def complete(
 ) -> Reply:
     """One question to one model. Raises ModelError when there's no answer."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-    body: dict[str, Any] = {"model": model.name, "messages": messages, "temperature": 0}
-    shape = {"name": "answer", "strict": True, "schema": schema}
-    extras = {
-        "response_format": {"type": "json_schema", "json_schema": shape},
+    body: dict[str, Any] = {
+        "model": model.name,
+        "messages": messages,
+        "temperature": 0,
         **model.options,
     }
+    shape = {"name": "answer", "strict": True, "schema": schema}
+    as_json = {"response_format": {"type": "json_schema", "json_schema": shape}}
     if model.provider == "groq":
         body["max_completion_tokens"] = max_output
-        return await _send(client, settings, model, body | extras)
+        return await _send(client, settings, model, body | as_json)
 
     # Cloudflare doesn't enforce schemas on every model, so the schema goes in the prompt
-    # too, and a request it won't take is sent again without the extras.
+    # too, and a request it won't take is sent again without JSON mode.
     messages[0]["content"] += (
         "\n\nAnswer with one JSON object and nothing else. It must match this JSON schema:\n"
         + json.dumps(schema, separators=(",", ":"))
     )
     body["max_tokens"] = max_output
     try:
-        return await _send(client, settings, model, body | extras)
+        return await _send(client, settings, model, body | as_json)
     except ModelError as exc:
-        if exc.status != "bad_answer":
+        if not exc.not_accepted:
             raise
         return await _send(client, settings, model, body)
 
@@ -167,7 +182,7 @@ def _refusal(provider: Provider, response: httpx.Response) -> ModelError:
         # soon won't help, so leave it for an hour.
         return ModelError("refused", detail, retry_at=now + timedelta(hours=1))
     if status in (400, 422):
-        return ModelError("bad_answer", detail)
+        return ModelError("bad_answer", detail, not_accepted=True)
     return ModelError("unavailable", detail, retry_at=now + REST_AFTER_FAILURE)
 
 

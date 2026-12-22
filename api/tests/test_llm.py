@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.db.models import ModelCall
 from careerpilot.documents.reader import CvAnswer
+from careerpilot.llm.providers import CLOUDFLARE_GEMMA, ModelError, complete
 from careerpilot.llm.router import Answer, NoModelAvailable, ask
 from careerpilot.llm.schema import read_answer, strict_schema
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
@@ -159,7 +160,7 @@ async def test_cloudflare_answers_when_groq_cannot(
     assert answer.model.label == "gpt-oss-120b on Cloudflare"
     first, second = (json.loads(call.request.content) for call in route.calls)
     assert "response_format" in first
-    assert "response_format" not in second  # Asked again in the plainest way.
+    assert "response_format" not in second
     assert '"additionalProperties":false' in second["messages"][0]["content"]
     assert second["max_tokens"] == 4_000
 
@@ -184,6 +185,29 @@ async def test_any_failure_moves_on_to_the_next_model(
     respx.post(GROQ).mock(side_effect=[bad, model_reply(GOOD)])
 
     assert (await question(session, settings)).model.label == "qwen3.8-27b on Groq"
+
+
+@respx.mock
+async def test_an_answer_that_was_cut_off_is_not_asked_for_twice(settings: Settings) -> None:
+    route = respx.post(CLOUDFLARE).mock(
+        return_value=model_reply('{"name": "re', finish_reason="length")
+    )
+
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(ModelError, match="cut off"):
+            await complete(
+                client,
+                settings,
+                CLOUDFLARE_GEMMA,
+                system="Name a colour.",
+                user="?",
+                schema=strict_schema(Colour),
+                max_output=500,
+            )
+
+    assert route.call_count == 1
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["chat_template_kwargs"] == {"enable_thinking": False}
 
 
 @pytest.mark.db
