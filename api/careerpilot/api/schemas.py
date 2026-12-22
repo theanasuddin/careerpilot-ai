@@ -20,6 +20,9 @@ from careerpilot.applications.board import Outcome, Stage
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
+from careerpilot.letters.store import Decision, Problem
+from careerpilot.letters.text import LineKind
+from careerpilot.letters.write import StepKind
 from careerpilot.matching.evidence import Met
 from careerpilot.matching.measure import Rating
 from careerpilot.matching.rating import WayName
@@ -747,6 +750,111 @@ class ApplicationIn(BaseModel):
 
 class NoteIn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+# Letters and answers
+
+Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+SentenceText = Annotated[str, StringConstraints(min_length=1, max_length=2000)]
+
+
+class CheckedSentenceOut(BaseModel):
+    text: str
+    # What it claims that nothing backs up, in plain words. The person can vouch for it.
+    doubts: list[str]
+    vouched: bool
+    # What sounds like a machine wrote it. The person can keep it.
+    habits: list[str]
+    kept: bool
+    # The lines it rests on, copied from the ad and the profile.
+    ad: list[SourceLineOut]
+    profile: list[SourceLineOut]
+
+
+class TextLineOut(BaseModel):
+    kind: LineKind
+    # Whether an empty line comes before it.
+    gap: bool
+    sentences: list[CheckedSentenceOut]
+
+
+class ChangedSentenceOut(BaseModel):
+    was: str
+    # Empty when it was left out.
+    now: str
+    why: list[str]
+
+
+class WritingStepOut(BaseModel):
+    kind: StepKind
+    title: str
+    status: Literal["working", "done", "failed"]
+    # What came of it: "2 say more than your profile or the ad."
+    found: str | None
+    changes: list[ChangedSentenceOut]
+    made_by: str | None
+    milliseconds: int
+
+
+class TextOut(BaseModel):
+    """A letter, or an answer to a question in a form, with what the checks found."""
+
+    id: uuid.UUID
+    kind: Literal["letter", "answer"]
+    question: str | None
+    max_chars: int | None
+    # What the person said about this job for it to build on.
+    own_words: str | None
+    short: bool
+    status: Literal["writing", "draft", "approved", "failed"]
+    body: str
+    lines: list[TextLineOut]
+    words: int
+    # How many sentences have an open question about what they claim, and about how they sound.
+    in_doubt: int
+    could_be_plainer: int
+    # About the whole of it: "It has 340 words. ..."
+    advice: list[str]
+    # How it was written. Empty when the person wrote it.
+    steps: list[WritingStepOut]
+    made_by: str | None
+    # Why there's nothing new, and when a model is free again.
+    problem: Problem | None
+    retry_at: datetime | None
+    has_previous: bool
+    approved_at: datetime | None
+    updated_at: datetime
+
+
+class TextsOut(BaseModel):
+    letter: TextOut | None
+    # False while there's no work on the profile to write about.
+    can_write: bool
+    letters_left: int
+    letters_a_day: int
+
+
+class LetterIn(BaseModel):
+    own_words: Text2000 = None
+    short: bool = False
+
+
+class BodyIn(BaseModel):
+    body: Body
+
+
+class DecisionIn(BaseModel):
+    """What to do about a sentence: "vouch" for what it claims, "keep" it the way it sounds,
+    "reopen" either, or "remove" it."""
+
+    sentence: SentenceText
+    decision: Decision
+
+
+class SayAgainIn(BaseModel):
+    sentence: SentenceText
+    # What to change about it, in the person's own words.
+    wish: Annotated[str | None, Field(max_length=300), AfterValidator(_blank_to_none)] = None
 
 
 class HealthOut(BaseModel):

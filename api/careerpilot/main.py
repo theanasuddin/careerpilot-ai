@@ -18,6 +18,7 @@ from careerpilot.api import (
     me,
     profile,
     ratings,
+    texts,
 )
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.core.db import create_engine, create_sessionmaker
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(matches.router)
     app.include_router(ratings.router)
     app.include_router(applications.router)
+    app.include_router(texts.router)
     app.include_router(agent.router)
     app.include_router(internal.router)
     return app

@@ -2,6 +2,7 @@
 
 The web app and the agent both go through here. A letter is written in a task of its own that
 stores every step, so a page that lost its connection reads the same letter from the database.
+The letter that was there before stays until the new one is done.
 """
 
 import logging
@@ -12,7 +13,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.applications import board
@@ -39,13 +40,15 @@ from careerpilot.profile.store import read_parts
 
 log = logging.getLogger(__name__)
 
-# A letter at work stores something more often than this. One that has been quiet for longer
-# ended with the server it was written on.
+# Writing takes less time than this. One that has been quiet for longer ended with the server
+# it was written on.
 QUIET = timedelta(minutes=3)
 
 Decision = Literal["vouch", "keep", "reopen", "remove"]
-# What belongs to one version of a text.
+Problem = Literal["models_busy", "models_missing", "broke_off"]
+# What belongs to one version of a text, next to when it was approved.
 _VERSION = ("body", "vouched", "kept", "rests_on", "steps", "made_by", "own_words", "short")
+_SIDES = ("ad", "profile")
 
 
 class NoSuchText(Exception):
@@ -63,6 +66,10 @@ class StillWriting(Exception):
 class LimitReached(Exception):
     """That was the last one for today."""
 
+    def __init__(self, action: Action) -> None:
+        super().__init__(action)
+        self.action: Action = action
+
 
 class EmptyProfile(Exception):
     """There's nothing to write about yet."""
@@ -74,6 +81,10 @@ class InDoubt(Exception):
 
 class NothingBefore(Exception):
     """There's no earlier version to go back to."""
+
+
+class NothingBetter(Exception):
+    """No model found a better way to say it."""
 
 
 # Reading
@@ -88,7 +99,7 @@ async def find(
         .where(ApplicationText.id == text_id, Application.user_id == user_id)
     )
     if to_change:
-        query = query.with_for_update(of=ApplicationText)
+        query = query.with_for_update(of=ApplicationText).execution_options(populate_existing=True)
     row = (await session.execute(query)).one_or_none()
     if row is None:
         raise NoSuchText
@@ -123,20 +134,21 @@ async def read_grounds(session: AsyncSession, application: Application) -> Groun
 
 def look_over(text: ApplicationText, grounds: Grounds) -> Review:
     """Both checks, with what the person has decided so far."""
-    named = {
-        sentence: RestsOn(*(tuple(Line(**line) for line in lines[side]) for side in _SIDES))
-        for sentence, lines in text.rests_on.items()
-    }
     return review(
         text.body,
         grounds.with_own_words(text.own_words),
-        named=named,
+        named={sentence: _from_json(lines) for sentence, lines in text.rests_on.items()},
         vouched=text.vouched,
         kept=text.kept,
     )
 
 
-_SIDES = ("ad", "profile")
+def _from_json(lines: dict[str, list[dict[str, Any]]]) -> RestsOn:
+    return RestsOn(*(tuple(Line(**line) for line in lines[side]) for side in _SIDES))
+
+
+def _as_json(basis: RestsOn) -> dict[str, list[dict[str, Any]]]:
+    return {side: [asdict(line) for line in getattr(basis, side)] for side in _SIDES}
 
 
 # Writing
@@ -158,16 +170,14 @@ async def begin_letter(
     if letter and letter.status == "writing":
         raise StillWriting
     if not await use_one(session, application.user_id, "write_letter"):
-        raise LimitReached
+        raise LimitReached("write_letter")
     if letter is None:
         letter = ApplicationText(id=uuid.uuid4(), application_id=application.id, kind="letter")
         session.add(letter)
-    else:
-        letter.previous = _version(letter) if letter.body else letter.previous
+    elif letter.body:
+        letter.previous = _version(letter) | {"before": letter.previous}
     letter.own_words, letter.short = own_words, short
     letter.status, letter.steps, letter.problem, letter.retry_at = "writing", [], None, None
-    letter.approved_at = None
-    letter.updated_at = func.now()
     text_id = letter.id
     await session.flush()
     await board.see_if_started(session, application)
@@ -194,11 +204,12 @@ async def _write(
             await session.commit()
         tell()
 
-    action: Action = "write_letter"
     written: Written | None = None
-    problem, retry_at = "broke_off", None
+    problem: Problem = "broke_off"
+    retry_at: datetime | None = None
     async with sessions() as session:
-        text = await session.get_one(ApplicationText, text_id)
+        if (text := await session.get(ApplicationText, text_id)) is None:
+            return
         application = await session.get_one(Application, text.application_id)
         user_id = application.user_id
         try:
@@ -212,32 +223,41 @@ async def _write(
         except Exception:
             log.exception("Writing %s broke off", text_id)
     async with sessions() as session:
-        # Read again: they may have deleted it, or everything they had with us.
+        # They may have deleted it in the meantime.
         text = await session.get(ApplicationText, text_id, with_for_update=True)
-        if text is None:
+        if text is None or text.status != "writing":
             return
         if written:
-            text.body, text.made_by = written.body, written.made_by
-            text.rests_on = {
-                sentence: {side: [asdict(line) for line in getattr(basis, side)] for side in _SIDES}
-                for sentence, basis in written.named.items()
-            }
-            text.vouched, text.kept = [], []
-            text.status = "draft"
+            _put_in(text, written)
         else:
-            await give_back(session, user_id, action)
-            _put_back(text)
-            text.status = "draft" if text.body else "failed"
-            text.problem, text.retry_at = problem, retry_at
+            await _give_up(session, user_id, text, problem, retry_at)
         await session.commit()
 
 
-def _put_back(text: ApplicationText) -> None:
-    """The version from before, when nothing came of a new one."""
-    if text.previous and text.previous["body"] == text.body:
-        for name in _VERSION:
-            setattr(text, name, text.previous[name])
-        text.previous = None
+def _put_in(text: ApplicationText, written: Written) -> None:
+    text.body, text.made_by = written.body, written.made_by
+    text.rests_on = {sentence: _as_json(basis) for sentence, basis in written.named.items()}
+    text.vouched, text.kept = [], []
+    text.status, text.approved_at = "draft", None
+    if text.previous:
+        text.previous = {name: text.previous[name] for name in (*_VERSION, "approved_at")}
+
+
+async def _give_up(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    text: ApplicationText,
+    problem: Problem,
+    retry_at: datetime | None = None,
+) -> None:
+    """Nothing came of it. If there was a letter before, that's the letter again."""
+    text.status = "failed"
+    if text.body and text.previous:
+        before = text.previous["before"]
+        _restore(text, text.previous)
+        text.previous = before
+    text.problem, text.retry_at = problem, retry_at
+    await give_back(session, user_id, "write_letter")
 
 
 async def _letter(session: AsyncSession, application: Application) -> ApplicationText | None:
@@ -249,23 +269,32 @@ async def _letter(session: AsyncSession, application: Application) -> Applicatio
 
 
 async def _end_quiet_ones(session: AsyncSession, application: Application) -> None:
-    """Call a text that nobody works on any more what it is."""
-    await session.execute(
-        update(ApplicationText)
+    """Give up on texts that nobody is writing any more."""
+    quiet = await session.scalars(
+        select(ApplicationText)
         .where(
             ApplicationText.application_id == application.id,
             ApplicationText.status == "writing",
             ApplicationText.updated_at < datetime.now(UTC) - QUIET,
         )
-        .values(
-            status=case((ApplicationText.body == "", "failed"), else_="draft"), problem="broke_off"
-        )
-        .execution_options(synchronize_session="fetch")
+        .with_for_update(skip_locked=True)
     )
+    for text in quiet.all():
+        await _give_up(session, application.user_id, text, "broke_off")
 
 
 def _version(text: ApplicationText) -> dict[str, Any]:
-    return {name: getattr(text, name) for name in _VERSION}
+    version = {name: getattr(text, name) for name in _VERSION}
+    return version | {"approved_at": text.approved_at and text.approved_at.isoformat()}
+
+
+def _restore(text: ApplicationText, version: dict[str, Any]) -> None:
+    for name in _VERSION:
+        setattr(text, name, version[name])
+    approved = version["approved_at"]
+    text.status = "approved" if approved else "draft"
+    text.approved_at = datetime.fromisoformat(approved) if approved else None
+    text.problem = text.retry_at = None
 
 
 # What the person does with it. Each of these leaves the commit to the caller.
@@ -282,7 +311,7 @@ async def save_own(session: AsyncSession, application: Application, body: str) -
             vouched=[], kept=[], rests_on={}, steps=[],
         )  # fmt: skip
         session.add(letter)
-    elif letter.body:
+    elif letter.body and letter.body != _tidy(body):
         letter.previous = _version(letter)
     letter.steps, letter.made_by, letter.problem, letter.retry_at = [], None, None, None
     change(letter, body)
@@ -317,6 +346,8 @@ def decide(text: ApplicationText, sentence: str, decision: Decision) -> None:
     }
     text.vouched = [*others["vouched"], sentence] if decision == "vouch" else others["vouched"]
     text.kept = [*others["kept"], sentence] if decision == "keep" else others["kept"]
+    if decision == "reopen":
+        text.status, text.approved_at = "draft", None
 
 
 async def approve(
@@ -326,7 +357,7 @@ async def approve(
     if look_over(text, grounds).in_doubt or not text.body:
         raise InDoubt
     if text.status != "approved":
-        text.status, text.approved_at = "approved", func.now()
+        text.status, text.approved_at = "approved", datetime.now(UTC)
         await board.write_down(session, application, text.kind, text.question)
 
 
@@ -334,10 +365,45 @@ def go_back(text: ApplicationText) -> None:
     """Swap it with the version before, so that they can change their mind."""
     if not text.previous:
         raise NothingBefore
-    before, text.previous = text.previous, _version(text)
-    for name in _VERSION:
-        setattr(text, name, before[name])
-    text.status, text.approved_at, text.problem, text.retry_at = "draft", None, None, None
+    before, now = text.previous, _version(text)
+    _restore(text, before)
+    text.previous = now
+
+
+async def say_again(
+    session: AsyncSession,
+    settings: Settings,
+    user_id: uuid.UUID,
+    text_id: uuid.UUID,
+    sentence: str,
+    wish: str | None,
+) -> None:
+    """Have a model write one sentence again. Commits, because it can take a while."""
+    text, application = await find(session, user_id, text_id)
+    grounds = await read_grounds(session, application)
+    found = look_over(text, grounds)
+    if not any(each.text == sentence for each in found.sentences):
+        raise NoSuchSentence
+    if not await use_one(session, user_id, "write_sentence"):
+        raise LimitReached("write_sentence")
+    grounds = grounds.with_own_words(text.own_words)
+    writer = Writer(session, settings, grounds, user_id=user_id)
+    try:
+        new = await writer.again(found, sentence, wish)
+    except NoModelAvailable:
+        await give_back(session, user_id, "write_sentence")
+        await session.commit()
+        raise
+    await session.commit()
+    if new is None:
+        raise NothingBetter
+    text, _ = await find(session, user_id, text_id, to_change=True)
+    if sentence not in text.body:
+        raise NoSuchSentence
+    change(text, text.body.replace(sentence, " ".join(new.sentences), 1))
+    text.rests_on = text.rests_on | {each: _as_json(basis) for each, basis in new.named.items()}
+    text.vouched = list(dict.fromkeys([*text.vouched, *new.vouched]))
+    await session.commit()
 
 
 async def delete(session: AsyncSession, application: Application, text: ApplicationText) -> None:

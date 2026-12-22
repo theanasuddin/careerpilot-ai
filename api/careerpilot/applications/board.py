@@ -83,7 +83,7 @@ async def find(
     )
     if to_change:
         # Two moves at the same moment would each add an event after the same one.
-        query = query.with_for_update()
+        query = query.with_for_update().execution_options(populate_existing=True)
     if (application := await session.scalar(query)) is None:
         raise NoSuchApplication
     return application

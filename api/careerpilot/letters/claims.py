@@ -63,7 +63,7 @@ class Grounds:
         """What the person says about this job counts for both sides."""
         lines = [line for line in redact((said or "").splitlines()) if line.strip()]
         own = [sentence for line in lines for sentence in sentences_of(line.strip())]
-        return replace(self, own=tuple(Line(text, SAID) for text in own))
+        return replace(self, own=(*self.own, *(Line(text, SAID) for text in own)))
 
     @property
     def theirs(self) -> list[Line]:

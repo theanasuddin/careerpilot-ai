@@ -8,7 +8,7 @@ person to decide. Every step is told as it happens, so they can watch.
 import re
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, TypedDict
 
@@ -21,7 +21,7 @@ from careerpilot.letters.review import RestsOn, Review, Sentence, review
 from careerpilot.letters.text import names_of, sentences_of, words_in
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.plain import tidy_sentence
-from careerpilot.llm.router import ROUTES, NoModelAvailable, ask
+from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask
 
 MAX_OUTPUT, MIN_OUTPUT = 2_600, 900
 MAX_FIX_OUTPUT, MIN_FIX_OUTPUT = 1_600, 700
@@ -31,7 +31,7 @@ ROUNDS = 2
 TOO_SHORT, TOO_SHORT_WHEN_SHORT = 90, 45
 MAX_LINES_NAMED = 4
 # Models can take a minute or more on a busy day. After this long, what's there has to do.
-MAX_SECONDS = 150
+MAX_SECONDS = 150.0
 # "Dear Enfuce team" is friendlier than "Dear hiring team", as long as the name is short.
 MAX_NAME_WORDS = 3
 
@@ -122,6 +122,7 @@ sentence before it.
 - Choose the lines it rests on first, then say only what they say. If the profile doesn't \
 mention something, the new sentence doesn't either. Don't trade one claim for another that \
 isn't there.
+- What the person says they want comes first, and what they say about themselves is true.
 - When nothing true is left to say, give an empty text. The sentence then goes.
 - First person, everyday words, at most 25 of them. Commas and full stops only, no dashes. No \
 praise, and nobody is excited, passionate, confident or a great fit.
@@ -168,6 +169,16 @@ class Written:
     steps: list[Step]
 
 
+@dataclass(frozen=True)
+class Reworded:
+    """A sentence in other words, which can be two."""
+
+    sentences: list[str]
+    named: dict[str, RestsOn]
+    # Those that only what the person just said backs up.
+    vouched: list[str]
+
+
 type _Paragraphs = list[list[str]]
 
 
@@ -206,6 +217,45 @@ class Writer:
         body = "\n\n".join([_greeting(self.grounds.company), text, _goodbye(name)])
         named = {sentence: basis for sentence, basis in self.named.items() if sentence in text}
         return Written(body, named, made_by, self.steps)
+
+    async def again(self, found: Review, sentence: str, wish: str | None) -> Reworded | None:
+        """One sentence in other words, the way the person wants it. None when nothing better
+        came of it. Raises NoModelAvailable."""
+        paragraph = next(
+            each for line in found.lines if sentence in (each := [s.text for s in line.sentences])
+        )
+        at = paragraph.index(sentence)
+        before, after = paragraph[:at], paragraph[at + 1 :]
+        number = [each.text for each in found.sentences].index(sentence) + 1
+        old = found.sentences[number - 1]
+        wrong = problems_of(old)
+        if wish:
+            wrong.append(f"The person wants this: {wish}")
+        elif not wrong:
+            wrong.append("Say the same in other words.")
+        good_enough = max(_badness(old) - 1, 0)
+        without, self.grounds = self.grounds, self.grounds.with_own_words(wish)
+        for left in reversed(range(ROUNDS)):
+            fixes, _ = await self._ask_to_fix(found, {number: wrong})
+            if not (new := fixes.get(number)):
+                return None
+            there = self._in_place(before, new, after)
+            # Someone who asked for something gets the last try as it is, with its marks.
+            if new != [sentence] and (_problems(there) <= good_enough or (wish and not left)):
+                break
+            wrong.append(f"This was tried already: {' '.join(new)}")
+            wrong += [problem for each in there for problem in problems_of(each)]
+        else:
+            return None
+        self.grounds = without
+        doubted = {each.text for each in self._in_place(before, new, after) if each.in_doubt}
+        vouched = [each.text for each in there if each.text in doubted and not each.in_doubt]
+        return Reworded(new, {each: self.named[each] for each in new}, vouched)
+
+    @property
+    def _left(self) -> float:
+        """The seconds there are for the next question."""
+        return MAX_SECONDS - (time.monotonic() - self._began)
 
     # Steps
 
@@ -262,6 +312,7 @@ class Writer:
                     user_id=self._user_id,
                     models=models,
                     temperature=0.6,
+                    seconds=self._left,
                 )
             except NoModelAvailable:
                 if best is None:
@@ -317,8 +368,8 @@ class Writer:
     async def _polished(self, paragraphs: _Paragraphs) -> _Paragraphs:
         found = await self._checked(paragraphs, again=False)
         for _ in range(ROUNDS):
-            count = sum(_badness(sentence) > 0 for sentence in found.sentences)
-            if not count or time.monotonic() - self._began > MAX_SECONDS:
+            count = sum(1 for sentence in found.sentences if _badness(sentence))
+            if not count or self._left < SOONEST_ANSWER:
                 break
             await self._begin("fix", f"Writing {_sentences(count)} again")
             try:
@@ -349,19 +400,12 @@ class Writer:
 
     async def _fixed(self, found: Review) -> tuple[_Paragraphs, list[Change], str]:
         """Ask for better sentences, and keep those that are."""
-        answer = await ask(
-            self._session,
-            self._settings,
-            "fix_text",
-            system=FIX_SYSTEM,
-            user=f"{self._sources()}\n\n{_to_fix(found.sentences)}",
-            answer=Fixes,
-            max_output=MAX_FIX_OUTPUT,
-            min_output=MIN_FIX_OUTPUT,
-            user_id=self._user_id,
-            temperature=0.3,
-        )
-        fixes = {fix.number: fix for fix in answer.value.sentences}
+        wrong = {
+            number: problems_of(sentence)
+            for number, sentence in enumerate(found.sentences, 1)
+            if _badness(sentence)
+        }
+        fixes, made_by = await self._ask_to_fix(found, wrong)
         paragraphs: _Paragraphs = []
         changes: list[Change] = []
         number = 0
@@ -372,28 +416,56 @@ class Writer:
             done: list[str] = []
             for index, old in enumerate(line.sentences):
                 number += 1
-                fix = fixes.get(number) if _badness(old) else None
-                new = self._tidied(fix.text, fix.ad, fix.profile) if fix else []
+                new = fixes.get(number)
                 after = [sentence.text for sentence in line.sentences[index + 1 :]]
-                if fix and self._is_better(new, old, done, after):
-                    changes.append({"was": old.text, "now": " ".join(new), "why": problems_of(old)})
+                if new is not None and self._is_better(new, old, done, after):
+                    changes.append({"was": old.text, "now": " ".join(new), "why": wrong[number]})
                     done += new
                 else:
                     done.append(old.text)
             if done:
                 paragraphs.append(done)
-        return paragraphs, changes, answer.model.label
+        return paragraphs, changes, made_by
+
+    async def _ask_to_fix(
+        self, found: Review, wrong: Mapping[int, Sequence[str]]
+    ) -> tuple[dict[int, list[str]], str]:
+        """New sentences for those that have something wrong with them, by their numbers. An
+        empty list says to leave one out."""
+        answer = await ask(
+            self._session,
+            self._settings,
+            "fix_text",
+            system=FIX_SYSTEM,
+            user=f"{self._sources()}\n\n{_to_fix(found.sentences, wrong)}",
+            answer=Fixes,
+            max_output=MAX_FIX_OUTPUT,
+            min_output=MIN_FIX_OUTPUT,
+            user_id=self._user_id,
+            temperature=0.3,
+            seconds=self._left,
+        )
+        fixes = {
+            fix.number: self._tidied(fix.text, fix.ad, fix.profile)
+            for fix in answer.value.sentences
+            if fix.number in wrong
+        }
+        return fixes, answer.model.label
 
     def _is_better(
-        self, new: list[str], old: Sentence, before: list[str], after: list[str]
+        self, new: list[str], old: Sentence, before: Sequence[str], after: Sequence[str]
     ) -> bool:
-        """Whether it has fewer problems than the old one, read in its paragraph."""
         if not new:
             # Better no sentence than one that isn't true.
             return old.in_doubt
+        return _problems(self._in_place(before, new, after)) < _badness(old)
+
+    def _in_place(
+        self, before: Sequence[str], new: Sequence[str], after: Sequence[str]
+    ) -> list[Sentence]:
+        """New sentences, checked in the paragraph they'd stand in."""
         around = self._review([[*before, *new, *after]]).sentences
-        there = around[len(before) : len(before) + len(new)]
-        return sum(_badness(sentence) for sentence in there) < _badness(old)
+        return around[len(before) : len(before) + len(new)]
 
 
 # A model that greets and says goodbye although it was asked not to.
@@ -430,27 +502,30 @@ def _named(numbers: Sequence[int], lines: Sequence[Line]) -> tuple[Line, ...]:
     return tuple(lines[number - 1] for number in known)[:MAX_LINES_NAMED]
 
 
-def _to_fix(sentences: Sequence[Sentence]) -> str:
+def _to_fix(sentences: Sequence[Sentence], wrong: Mapping[int, Sequence[str]]) -> str:
     text = [f"{number}. {sentence.text}" for number, sentence in enumerate(sentences, 1)]
-    wrong = [
-        "\n".join([f"{number}. {sentence.text}", *(f"- {why}" for why in problems_of(sentence))])
-        for number, sentence in enumerate(sentences, 1)
-        if _badness(sentence)
+    to_fix = [
+        "\n".join([f"{number}. {sentences[number - 1].text}", *(f"- {why}" for why in reasons)])
+        for number, reasons in wrong.items()
     ]
-    return "\n".join(["THE TEXT", *text, "", "SENTENCES TO FIX", *wrong])
+    return "\n".join(["THE TEXT", *text, "", "SENTENCES TO FIX", *to_fix])
 
 
 def problems_of(sentence: Sentence) -> list[str]:
-    """What's wrong with a sentence, a line for each thing."""
-    habits = [
-        f"{habit.what}: {habit.say}" if habit.what else habit.say for habit in sentence.habits
-    ]
-    return [*sentence.doubts, *habits]
+    """What's wrong with a sentence, a line for each thing the person hasn't settled."""
+    said = list(sentence.doubts) if sentence.in_doubt else []
+    if sentence.could_be_plainer:
+        said += [str(habit) for habit in sentence.habits]
+    return said
 
 
 def _badness(sentence: Sentence) -> int:
     """A claim that isn't true is worse than a phrase that's worn out."""
     return 3 * len(sentence.doubts) * sentence.in_doubt + len(sentence.habits) * (not sentence.kept)
+
+
+def _problems(sentences: Iterable[Sentence]) -> int:
+    return sum(map(_badness, sentences))
 
 
 def in_words(found: Review) -> str:

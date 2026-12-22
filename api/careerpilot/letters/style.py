@@ -27,6 +27,9 @@ class Habit:
     what: str | None
     say: str
 
+    def __str__(self) -> str:
+        return f"{self.what}: {self.say}" if self.what else self.say
+
 
 def _any(*words: str) -> re.Pattern[str]:
     return re.compile(rf"\b(?:{'|'.join(words)})\b", re.IGNORECASE)

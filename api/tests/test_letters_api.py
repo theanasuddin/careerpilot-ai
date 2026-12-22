@@ -1,0 +1,400 @@
+"""Letters in the API: writing one, settling its sentences, and approving it."""
+
+import asyncio
+import json
+import uuid
+from collections.abc import Iterator, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+import respx
+from fastapi import FastAPI
+from sqlalchemy import select, update
+
+from careerpilot.db.models import ApplicationText, DailyUsage, ProfileItem
+from careerpilot.letters import store
+from tests.agent_helpers import PIPELINES, Opening, set_up
+from tests.conftest import TokenFactory, auth
+from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
+
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
+
+# What someone who built pipelines in Python and Spark can say.
+FIRST = "At Some Company I built pipelines in Python and Spark."
+SECOND = "Before that I wrote dbt models, and I liked how much you could tell from them."
+THIRD = "You ask for Python, SQL, Spark and Airflow, and those are the tools I work with."
+LAST = "I could walk you through one of the pipelines, from the first line of code to the last."
+LETTER = f"Dear Acme team,\n\n{FIRST} {SECOND}\n\n{THIRD} {LAST}\n\nKind regards,\nTest Person"
+MADE_UP = "I led nine people there."
+WORN_OUT = "I'm thrilled to work with Spark."
+BUSY = httpx.Response(429, headers={"retry-after": "60"}, json={"error": {"message": "slow"}})
+
+
+@pytest.fixture(autouse=True)
+def models() -> Iterator[respx.Route]:
+    """What Groq answers. Cloudflare has nothing to say."""
+    with respx.mock:
+        respx.post(CLOUDFLARE).mock(return_value=BUSY)
+        yield respx.post(GROQ)
+
+
+@pytest.fixture
+def user_id() -> uuid.UUID:
+    return uuid.uuid4()
+
+
+@pytest.fixture
+async def ids(app: FastAPI, user_id: uuid.UUID) -> dict[Opening, int]:
+    return await set_up(app, user_id, PIPELINES)
+
+
+class Letters:
+    """The letters of one application, as a signed-in person's browser sees them."""
+
+    def __init__(self, client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+        self._client, self._headers = client, headers
+        self.application = ""
+
+    async def ask(self, method: str, path: str, **body: Any) -> httpx.Response:
+        return await self._client.request(method, path, headers=self._headers, json=body or None)
+
+    async def done(self, method: str, path: str, **body: Any) -> Any:
+        response = await self.ask(method, path, **body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    async def texts(self) -> Any:
+        return await self.done("GET", f"/applications/{self.application}/texts")
+
+    async def now(self) -> Any:
+        return (await self.texts())["letter"]
+
+    async def states(self, **body: Any) -> list[Any]:
+        """Every state that comes while a letter is written."""
+        response = await self.ask("POST", f"/applications/{self.application}/letter", **body)
+        assert response.status_code == 200, response.text
+        return [
+            json.loads(line.removeprefix("data: "))
+            for line in response.text.splitlines()
+            if line.startswith("data: ")
+        ]
+
+    async def write(self, **body: Any) -> Any:
+        return (await self.states(short=True, **body))[-1]
+
+    async def own(self, body: str) -> Any:
+        return await self.done("PUT", f"/applications/{self.application}/letter", body=body)
+
+    async def decide(self, letter: Any, sentence: str, decision: str) -> Any:
+        path = f"/texts/{letter['id']}/sentences"
+        return await self.done("POST", path, sentence=sentence, decision=decision)
+
+
+@pytest.fixture
+async def letters(
+    client: httpx.AsyncClient, make_token: TokenFactory, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> Letters:
+    letters = Letters(client, auth(make_token(user_id=user_id)))
+    saved = await letters.done("PUT", f"/jobs/{ids[PIPELINES]}/saved")
+    letters.application = saved["id"]
+    return letters
+
+
+def draft(*paragraphs: Sequence[str]) -> httpx.Response:
+    return model_reply(
+        {
+            "plan": "The pipelines answer the pipelines.",
+            "paragraphs": [
+                {"sentences": [{"ad": [], "profile": [], "text": text} for text in each]}
+                for each in paragraphs
+            ],
+        }
+    )
+
+
+def fix(number: int, text: str) -> httpx.Response:
+    return model_reply({"sentences": [{"number": number, "ad": [], "profile": [], "text": text}]})
+
+
+GOOD_DRAFT = draft([FIRST, SECOND], [THIRD, LAST])
+
+
+def code(response: httpx.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]["code"]
+
+
+def sentence(letter: Any, text: str) -> Any:
+    return next(
+        each for line in letter["lines"] for each in line["sentences"] if each["text"] == text
+    )
+
+
+async def test_watching_a_letter_being_written(letters: Letters, models: respx.Route) -> None:
+    models.mock(return_value=GOOD_DRAFT)
+    before = await letters.texts()
+    assert (before["letter"], before["can_write"]) == (None, True)
+    assert (before["letters_left"], before["letters_a_day"]) == (8, 8)
+
+    states = await letters.states(
+        own_words="Ferries got me to school. Call me at +358 40 123 4567.", short=True
+    )
+
+    first, last = states[0], states[-1]
+    assert (first["status"], first["body"], first["steps"]) == ("writing", "", [])
+    counts = [len(state["steps"]) for state in states]
+    assert counts == sorted(counts)
+    assert (last["status"], last["body"]) == ("draft", LETTER)
+    assert (last["in_doubt"], last["could_be_plainer"], last["advice"]) == (0, 0, [])
+    assert [step["title"] for step in last["steps"]] == [
+        "Read the ad and your profile", "Wrote a first draft", "Checked 4 sentences",
+    ]  # fmt: skip
+    assert (last["made_by"], last["short"]) == ("gpt-oss-120b on Groq", True)
+    assert [line["kind"] for line in last["lines"]] == [
+        "greeting", "text", "text", "closing", "closing",
+    ]  # fmt: skip
+    # What stands behind a sentence comes with it.
+    basis = sentence(last, FIRST)
+    assert basis["profile"][0]["text"] == "Built pipelines in Python and Spark"
+    # A phone number is nobody's business but their own.
+    said = json.loads(models.calls.last.request.content)["messages"][1]["content"]
+    assert "Said about this job: Ferries got me to school." in said
+    assert "123" not in said and "Test Person" not in said
+
+    after = await letters.texts()
+    assert after["letter"] == last
+    assert after["letters_left"] == 7
+    application = await letters.done("GET", f"/applications/{letters.application}")
+    assert application["started"] is True
+
+
+async def test_settling_what_a_check_found(letters: Letters) -> None:
+    letter = await letters.own(LETTER.replace(FIRST, f"{FIRST} {MADE_UP} {WORN_OUT}"))
+    assert (letter["status"], letter["made_by"], letter["steps"]) == ("draft", None, [])
+    assert (letter["in_doubt"], letter["could_be_plainer"]) == (1, 1)
+    assert "nine" in " ".join(sentence(letter, MADE_UP)["doubts"])
+    assert sentence(letter, WORN_OUT)["habits"][0].startswith("\u201cI'm thrilled\u201d: ")
+    path = f"/texts/{letter['id']}"
+    assert code(await letters.ask("POST", f"{path}/approve")) == (409, "in_doubt")
+
+    letter = await letters.decide(letter, MADE_UP, "vouch")
+    assert letter["in_doubt"] == 0 and sentence(letter, MADE_UP)["vouched"]
+    # The reason stays, so they can think again.
+    assert sentence(letter, MADE_UP)["doubts"]
+    letter = await letters.decide(letter, WORN_OUT, "keep")
+    assert letter["could_be_plainer"] == 0 and sentence(letter, WORN_OUT)["kept"]
+
+    approved = await letters.done("POST", f"{path}/approve")
+    assert approved["status"] == "approved" and approved["approved_at"]
+    # Once more changes nothing, in the history either.
+    assert (await letters.done("POST", f"{path}/approve"))["approved_at"] == approved["approved_at"]
+    application = await letters.done("GET", f"/applications/{letters.application}")
+    assert [event["kind"] for event in application["events"]] == ["letter", "stage"]
+
+    letter = await letters.decide(letter, MADE_UP, "reopen")
+    assert (letter["status"], letter["in_doubt"]) == ("draft", 1)
+    letter = await letters.decide(letter, MADE_UP, "remove")
+    assert letter["in_doubt"] == 0
+    assert f"{FIRST} {WORN_OUT} {SECOND}" in letter["body"]
+    gone = await letters.ask("POST", f"{path}/sentences", sentence=MADE_UP, decision="vouch")
+    assert code(gone) == (409, "changed")
+
+
+async def test_an_edit_keeps_what_was_decided(letters: Letters) -> None:
+    letter = await letters.own(LETTER.replace(FIRST, f"{FIRST} {MADE_UP}"))
+    await letters.decide(letter, MADE_UP, "vouch")
+    path = f"/texts/{letter['id']}"
+    await letters.done("POST", f"{path}/approve")
+
+    body = letter["body"].replace(SECOND, "Before that I wrote dbt models.\u00a0 ")
+    letter = await letters.done("PUT", path, body=f"{body}\n\n\n")
+    assert (letter["status"], letter["approved_at"]) == ("draft", None)
+    assert letter["in_doubt"] == 0 and sentence(letter, MADE_UP)["vouched"]
+    assert f"{MADE_UP} Before that I wrote dbt models.\n\n{THIRD}" in letter["body"]
+    # Written differently, it's another claim.
+    letter = await letters.done("PUT", path, body=body.replace("nine people", "ten people"))
+    assert letter["in_doubt"] == 1
+    assert code(await letters.ask("PUT", path, body="  ")) == (422, "invalid_input")
+
+
+async def test_a_new_draft_and_back_again(letters: Letters, models: respx.Route) -> None:
+    models.mock(return_value=GOOD_DRAFT)
+    letter = await letters.write(own_words="I grew up next to a ferry line.")
+    await letters.done("POST", f"/texts/{letter['id']}/approve")
+
+    other = draft([SECOND, FIRST], [LAST, THIRD])
+    models.mock(return_value=other)
+    states = await letters.states(short=True)
+    # The old one stays until the new one is done.
+    assert states[0]["body"] == LETTER and states[0]["status"] == "writing"
+    new = states[-1]
+    assert (new["id"], new["status"], new["own_words"]) == (letter["id"], "draft", None)
+    assert f"{SECOND} {FIRST}" in new["body"] and new["has_previous"]
+
+    path = f"/texts/{letter['id']}/previous"
+    back = await letters.done("POST", path)
+    assert (back["body"], back["status"]) == (LETTER, "approved")
+    assert back["own_words"] == "I grew up next to a ferry line."
+    assert (await letters.done("POST", path))["body"] == new["body"]
+
+
+async def test_no_model_has_time(letters: Letters, models: respx.Route) -> None:
+    models.mock(return_value=BUSY)
+    failed = await letters.write()
+    assert (failed["status"], failed["problem"], failed["body"]) == ("failed", "models_busy", "")
+    assert failed["retry_at"] is not None
+    assert failed["steps"][-1]["title"] == "No first draft"
+    # It doesn't count.
+    assert (await letters.texts())["letters_left"] == 8
+    assert (await letters.ask("POST", f"/texts/{failed['id']}/previous")).status_code == 409
+
+    # One that's there already is still there, and still approved.
+    letter = await letters.own(LETTER)
+    assert letter["problem"] is None
+    second = await letters.own(LETTER.replace(LAST, "I could show you one of the pipelines."))
+    await letters.done("POST", f"/texts/{letter['id']}/approve")
+    again = await letters.write(own_words="Ferries got me to school.")
+    assert (again["status"], again["problem"]) == ("approved", "models_busy")
+    assert (again["body"], again["own_words"]) == (second["body"], None)
+    # And so is the one before it.
+    back = await letters.done("POST", f"/texts/{letter['id']}/previous")
+    assert back["body"] == LETTER
+
+
+async def test_a_letter_whose_server_went_away(
+    letters: Letters, app: FastAPI, user_id: uuid.UUID, models: respx.Route
+) -> None:
+    letter = await letters.own(LETTER)
+    async with app.state.sessionmaker() as session:
+        application = await store.board.find(
+            session, user_id, uuid.UUID(letters.application), to_change=True
+        )
+        await store.begin_letter(session, application)
+    assert (await letters.now())["status"] == "writing"
+    path = f"/texts/{letter['id']}"
+    assert code(await letters.ask("PUT", path, body="Hello.")) == (409, "still_writing")
+    begin = await letters.ask("POST", f"/applications/{letters.application}/letter", short=True)
+    assert code(begin) == (409, "still_writing")
+
+    async with app.state.sessionmaker() as session:
+        long_ago = datetime.now(UTC) - store.QUIET - timedelta(seconds=1)
+        await session.execute(update(ApplicationText).values(updated_at=long_ago))
+        await session.commit()
+    found = await letters.now()
+    assert (found["status"], found["problem"], found["body"]) == ("draft", "broke_off", LETTER)
+    models.mock(return_value=GOOD_DRAFT)
+    assert (await letters.write())["problem"] is None
+
+
+async def test_one_sentence_again(letters: Letters, models: respx.Route) -> None:
+    letter = await letters.own(LETTER.replace(FIRST, f"{MADE_UP} {FIRST}"))
+    path = f"/texts/{letter['id']}/sentences/again"
+
+    # The first try is no better, and the second one is.
+    better = "The pipelines there ran on Spark."
+    models.mock(side_effect=[fix(1, "I led ten people there."), fix(1, better)])
+    letter = await letters.done("POST", path, sentence=MADE_UP)
+    assert f"\n\n{better} {FIRST}" in letter["body"]
+    assert (letter["in_doubt"], letter["status"]) == (0, "draft")
+    first, second = (
+        json.loads(call.request.content)["messages"][1]["content"] for call in models.calls
+    )
+    assert "Your profile doesn't mention" in first.partition("SENTENCES TO FIX")[2]
+    assert "This was tried already: I led ten people there." in second
+
+    # What they say along with it counts, for this sentence.
+    said = "At Some Company I built pipelines in Python and Spark, and later in Kafka."
+    models.mock(side_effect=[fix(2, said)])
+    letter = await letters.done("POST", path, sentence=FIRST, wish="Add that I used Kafka later on")
+    assert sentence(letter, said)["vouched"] and letter["in_doubt"] == 0
+
+    # They asked for it, so they get it, and the mark with it.
+    models.mock(return_value=fix(2, WORN_OUT))
+    letter = await letters.done("POST", path, sentence=said, wish="Say that I'm thrilled")
+    assert sentence(letter, WORN_OUT)["habits"] and letter["could_be_plainer"] == 1
+
+
+async def test_when_a_sentence_gets_no_better(
+    letters: Letters, app: FastAPI, models: respx.Route
+) -> None:
+    letter = await letters.own(LETTER)
+    path = f"/texts/{letter['id']}/sentences/again"
+    models.mock(return_value=fix(1, MADE_UP))
+    assert code(await letters.ask("POST", path, sentence=FIRST)) == (409, "nothing_better")
+    models.mock(return_value=fix(1, ""))
+    assert code(await letters.ask("POST", path, sentence=FIRST)) == (409, "nothing_better")
+    assert code(await letters.ask("POST", path, sentence="Not there.")) == (409, "changed")
+    models.mock(return_value=BUSY)
+    assert code(await letters.ask("POST", path, sentence=FIRST)) == (503, "models_busy")
+    assert (await letters.now())["body"] == LETTER
+    # Those without a model behind them don't count.
+    async with app.state.sessionmaker() as session:
+        [used] = await session.scalars(select(DailyUsage.used))
+    assert used == 2
+
+
+async def test_a_letter_needs_something_to_write_about(
+    letters: Letters, app: FastAPI, models: respx.Route
+) -> None:
+    async with app.state.sessionmaker() as session:
+        for item in await session.scalars(select(ProfileItem)):
+            await session.delete(item)
+        await session.commit()
+    assert (await letters.texts())["can_write"] is False
+    path = f"/applications/{letters.application}/letter"
+    assert code(await letters.ask("POST", path, short=True)) == (409, "empty_profile")
+    assert not models.called
+
+
+async def test_only_so_many_letters_a_day(
+    letters: Letters, app: FastAPI, user_id: uuid.UUID
+) -> None:
+    today = datetime.now(UTC).date()
+    async with app.state.sessionmaker() as session:
+        for action, used in (("write_letter", 8), ("write_sentence", 40)):
+            session.add(DailyUsage(user_id=user_id, action=action, day=today, used=used))
+        await session.commit()
+    path = f"/applications/{letters.application}/letter"
+    refused = await letters.ask("POST", path, short=True)
+    assert code(refused) == (429, "daily_limit")
+    assert "today's 8 letters" in refused.json()["error"]["message"]
+    assert (await letters.texts())["letter"] is None
+    letter = await letters.own(LETTER)
+    again = await letters.ask("POST", f"/texts/{letter['id']}/sentences/again", sentence=FIRST)
+    assert code(again) == (429, "daily_limit")
+
+
+async def test_two_clicks_write_one_letter(letters: Letters, models: respx.Route) -> None:
+    models.mock(return_value=GOOD_DRAFT)
+    path = f"/applications/{letters.application}/letter"
+    answers = await asyncio.gather(*(letters.ask("POST", path, short=True) for _ in range(2)))
+    assert sorted(answer.status_code for answer in answers) == [200, 409]
+
+
+async def test_deleting_a_letter(letters: Letters) -> None:
+    letter = await letters.own(LETTER)
+    assert (await letters.ask("DELETE", f"/texts/{letter['id']}")).status_code == 204
+    assert (await letters.texts())["letter"] is None
+    application = await letters.done("GET", f"/applications/{letters.application}")
+    assert application["started"] is False
+
+
+async def test_other_peoples_letters(
+    letters: Letters, client: httpx.AsyncClient, make_token: TokenFactory
+) -> None:
+    letter = await letters.own(LETTER)
+    stranger = Letters(client, auth(make_token(user_id=uuid.uuid4())))
+    for method, path, body in (
+        ("GET", f"/applications/{letters.application}/texts", {}),
+        ("POST", f"/applications/{letters.application}/letter", {"short": True}),
+        ("PUT", f"/applications/{letters.application}/letter", {"body": "Mine."}),
+        ("PUT", f"/texts/{letter['id']}", {"body": "Mine."}),
+        ("DELETE", f"/texts/{letter['id']}", {}),
+        ("POST", f"/texts/{letter['id']}/approve", {}),
+        ("POST", f"/texts/{letter['id']}/previous", {}),
+        ("POST", f"/texts/{letter['id']}/sentences", {"sentence": FIRST, "decision": "remove"}),
+        ("POST", f"/texts/{letter['id']}/sentences/again", {"sentence": FIRST}),
+    ):
+        assert code(await stranger.ask(method, path, **body)) == (404, "not_found"), path
+    assert (await letters.now())["body"] == LETTER

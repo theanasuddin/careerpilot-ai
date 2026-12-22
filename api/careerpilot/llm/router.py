@@ -6,6 +6,7 @@ named, which the `model_calls` table remembers for every running copy of the API
 """
 
 import logging
+import math
 import time
 import uuid
 from dataclasses import dataclass
@@ -67,6 +68,8 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
 # The other one is there to check that again when more people have rated jobs.
 EMBEDDERS: tuple[Embedder, ...] = (BGE_M3, EMBEDDINGGEMMA)
 REST_AFTER_REFUSED_TEXTS = timedelta(minutes=15)
+# With less time than this, there's no point in asking.
+SOONEST_ANSWER = 5.0
 
 
 @dataclass(frozen=True)
@@ -103,12 +106,15 @@ async def ask[T: BaseModel](
     user_id: uuid.UUID | None = None,
     models: tuple[Model, ...] | None = None,
     temperature: float = 0,
+    seconds: float = math.inf,
 ) -> Answer[T]:
-    """Ask the models for this purpose in turn until one gives a valid answer.
+    """Ask the models for this purpose in turn until one gives a valid answer, for `seconds`
+    at most.
 
     Commits the session: a model can take half a minute, and we don't hold a database
     connection that long.
     """
+    ends = time.monotonic() + seconds
     candidates = [
         model for model in models or ROUTES[purpose] if is_configured(settings, model.provider)
     ]
@@ -119,45 +125,49 @@ async def ask[T: BaseModel](
     resting = await models_at_rest(session)
     await session.commit()
     comes_back: list[datetime] = []
-    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        for model in candidates:
-            if until := resting.get((model.provider, model.name)):
-                comes_back.append(until)
-                continue
-            room = min(max_output, model.answer_limit or max_output)
-            if model.request_limit is not None:
-                room = min(room, model.request_limit - prompt_tokens)
-            if room < min_output:
-                continue
-            started = time.monotonic()
-            reply: Reply | None = None
-            failure: ModelError | None = None
-            value: T | None = None
-            try:
+    for model in candidates:
+        if until := resting.get((model.provider, model.name)):
+            comes_back.append(until)
+            continue
+        room = min(max_output, model.answer_limit or max_output)
+        if model.request_limit is not None:
+            room = min(room, model.request_limit - prompt_tokens)
+        started = time.monotonic()
+        if room < min_output or ends - started < SOONEST_ANSWER:
+            continue
+        reply: Reply | None = None
+        failure: ModelError | None = None
+        value: T | None = None
+        try:
+            async with httpx.AsyncClient(timeout=_timeout(ends - started)) as client:
                 reply = await complete(
                     client, settings, model, system=system, user=user, schema=schema,
                     max_output=room, temperature=temperature,
                 )  # fmt: skip
-                value = read_answer(reply.text, answer)
-            except ModelError as exc:
-                failure = exc
-            except ValueError as exc:
-                failure = ModelError("bad_answer", str(exc))
-            session.add(
-                call_made(
-                    purpose, model, started, user_id=user_id, failure=failure,
-                    input_tokens=reply.input_tokens if reply else 0,
-                    output_tokens=reply.output_tokens if reply else 0,
-                )
-            )  # fmt: skip
-            await session.commit()
-            if value is not None:
-                return Answer(value, model)
-            assert failure is not None
-            log.warning("%s: %s gave no answer (%s)", purpose, model.label, failure.status)
-            if failure.retry_at is not None:
-                comes_back.append(failure.retry_at)
+            value = read_answer(reply.text, answer)
+        except ModelError as exc:
+            failure = exc
+        except ValueError as exc:
+            failure = ModelError("bad_answer", str(exc))
+        session.add(
+            call_made(
+                purpose, model, started, user_id=user_id, failure=failure,
+                input_tokens=reply.input_tokens if reply else 0,
+                output_tokens=reply.output_tokens if reply else 0,
+            )
+        )  # fmt: skip
+        await session.commit()
+        if value is not None:
+            return Answer(value, model)
+        assert failure is not None
+        log.warning("%s: %s gave no answer (%s)", purpose, model.label, failure.status)
+        if failure.retry_at is not None:
+            comes_back.append(failure.retry_at)
     raise NoModelAvailable(configured=True, retry_at=min(comes_back, default=None))
+
+
+def _timeout(seconds: float) -> httpx.Timeout:
+    return httpx.Timeout(min(seconds, TIMEOUT.read or seconds), connect=TIMEOUT.connect)
 
 
 async def make_vectors(
