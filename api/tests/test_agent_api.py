@@ -65,7 +65,7 @@ def script(monkeypatch: pytest.MonkeyPatch) -> Iterator[Script]:
         return model
 
     with respx.mock:
-        reply = model_reply({"about_work": True, "wants_jobs_saved": False})
+        reply = model_reply({"about_work": True, "wants": []})
         respx.post(GROQ).mock(return_value=reply)
         yield follow
 

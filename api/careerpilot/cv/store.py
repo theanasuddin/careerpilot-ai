@@ -33,7 +33,7 @@ from careerpilot.cv.changes import (
 )
 from careerpilot.cv.document import Cv, compose
 from careerpilot.cv.rules import gaps
-from careerpilot.cv.tailor import Tailor
+from careerpilot.cv.tailor import MAX_SECONDS, Tailor
 from careerpilot.db.models import Application, ApplicationCv
 from careerpilot.db.usage import give_back, use_one
 from careerpilot.letters.sources import BothSides, read_both_sides
@@ -176,9 +176,16 @@ def _new(session: AsyncSession, application: Application) -> ApplicationCv:
 
 
 def write(
-    sessions: async_sessionmaker[AsyncSession], settings: Settings, application_id: uuid.UUID
+    sessions: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    application_id: uuid.UUID,
+    *,
+    seconds: float = MAX_SECONDS,
 ) -> Live:
-    return Live(application_id, lambda tell: _write(sessions, settings, application_id, tell))
+    """Has a model look for changes, in about so many seconds at most."""
+    return Live(
+        application_id, lambda tell: _write(sessions, settings, application_id, tell, seconds)
+    )
 
 
 async def _write(
@@ -186,6 +193,7 @@ async def _write(
     settings: Settings,
     application_id: uuid.UUID,
     tell: Tell,
+    seconds: float,
 ) -> None:
     async with sessions() as session:
         row = await session.get(ApplicationCv, application_id)
@@ -215,7 +223,10 @@ async def _write(
         try:
             sides = await read_both_sides(session, application)
             settled = [change for change in before if change.state != "open"]
-            tailor = Tailor(session, settings, sides, settled=settled, user_id=user_id, tell=store)
+            tailor = Tailor(
+                session, settings, sides, settled=settled, user_id=user_id, tell=store,
+                seconds=seconds,
+            )  # fmt: skip
             try:
                 await tailor.look()
             finally:

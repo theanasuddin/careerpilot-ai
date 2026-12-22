@@ -61,7 +61,8 @@ async def desk(app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]) -> Des
 async def follow(desk: Desk, *script: Any, goal: str = GOAL, **values: Any) -> tuple[Outcome, Any]:
     """A run whose model follows the script. The small model that checks goals isn't there."""
     model = ScriptedModel(script)
-    outcome = await pursue(desk, NO_KEYS, goal, model=model, **values)
+    desk.settings = NO_KEYS
+    outcome = await pursue(desk, goal, model=model, **values)
     model.assert_complete()
     return outcome, model
 
@@ -270,7 +271,7 @@ async def test_a_job_it_has_not_read_sends_it_back_once(
 async def test_it_saves_the_jobs_when_they_asked_for_that(
     desk: Desk, settings: Settings, ids: dict[Opening, int]
 ) -> None:
-    respx.post(GROQ).mock(return_value=model_reply({"about_work": True, "wants_jobs_saved": True}))
+    respx.post(GROQ).mock(return_value=model_reply({"about_work": True, "wants": ["jobs_saved"]}))
     jobs = [{"id": ids[SAUNAS], "note": "You know Python."}]
     model = ScriptedModel(
         [
@@ -279,7 +280,7 @@ async def test_it_saves_the_jobs_when_they_asked_for_that(
             calls("save_jobs", "c2", jobs=jobs),
         ]
     )
-    outcome = await pursue(desk, settings, "Shortlist one job", model=model)
+    outcome = await pursue(desk, "Shortlist one job", model=model)
 
     assert outcome.status == "waiting"
     assert "call save_jobs with the jobs you chose" in str(model.last_call)
@@ -287,12 +288,10 @@ async def test_it_saves_the_jobs_when_they_asked_for_that(
 
 @respx.mock
 async def test_a_goal_that_has_nothing_to_do_with_work(desk: Desk, settings: Settings) -> None:
-    route = respx.post(GROQ).mock(
-        return_value=model_reply({"about_work": False, "wants_jobs_saved": False})
-    )
+    route = respx.post(GROQ).mock(return_value=model_reply({"about_work": False, "wants": []}))
     earlier = Earlier(GOAL, "None fit.")
     model = ScriptedModel([says("Boil the potatoes first.")])
-    outcome = await pursue(desk, settings, "A salmon soup recipe", earlier=earlier, model=model)
+    outcome = await pursue(desk, "A salmon soup recipe", earlier=earlier, model=model)
 
     assert outcome.answer is not None
     assert (outcome.status, outcome.answer.text) == ("done", OFF_TOPIC)
@@ -342,7 +341,7 @@ async def test_every_step_knows_what_it_cost(
         chat(tool="search_jobs", sent=sent, tokens=(1_000, 0, 50)),
         chat("None of them fit.", tokens=(1_500, 1_000, 20)),
     ])  # fmt: skip
-    outcome = await pursue(desk, settings, GOAL)
+    outcome = await pursue(desk, GOAL)
 
     assert outcome.answer is not None and outcome.answer.text == "None of them fit."
     [step] = desk.steps.all
@@ -357,7 +356,7 @@ async def test_someone_stops_it(desk: Desk, settings: Settings, providers: Provi
     async def stop_asked() -> bool:
         return bool(desk.steps.all)
 
-    outcome = await pursue(desk, settings, GOAL, stop_asked=stop_asked)
+    outcome = await pursue(desk, GOAL, stop_asked=stop_asked)
 
     assert (outcome.status, outcome.answer) == ("stopped", None)
     assert len(world.asked) == 1
@@ -373,7 +372,7 @@ async def test_waiting_for_a_free_model_is_a_step(
     async def pause(seconds: float) -> None:
         pauses.append(seconds)
 
-    outcome = await pursue(desk, settings, GOAL, pause=pause)
+    outcome = await pursue(desk, GOAL, pause=pause)
 
     # The clock didn't move, so it waited as long as it may and gave up.
     assert outcome.cut_short in (None, "models_busy", "time")
@@ -390,7 +389,7 @@ async def test_when_every_model_is_busy_the_rules_answer(
         gpt=[chat(tool="search_jobs", sent=json.dumps({"why": "Look"} | SEARCH)), busy],
         qwen=[busy], cloudflare=[busy],
     )  # fmt: skip
-    outcome = await pursue(desk, settings, GOAL)
+    outcome = await pursue(desk, GOAL)
 
     assert (outcome.status, outcome.cut_short) == ("done", "models_busy")
     assert outcome.retry_at is not None and outcome.answer is not None
@@ -405,13 +404,15 @@ async def test_when_every_model_is_busy_the_rules_answer(
 async def test_without_models_or_time(
     desk: Desk, settings: Settings, providers: Providers, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    missing = await pursue(desk, NO_KEYS, GOAL)
+    desk.settings = NO_KEYS
+    missing = await pursue(desk, GOAL)
     assert missing.cut_short == "models_missing" and missing.answer is not None
     assert missing.answer.text.startswith("No language model is set up here")
 
+    desk.settings = settings
     providers(gpt=[chat()])
     monkeypatch.setattr(run, "RUN_SECONDS", 0.0)
-    late = await pursue(desk, settings, GOAL)
+    late = await pursue(desk, GOAL)
     assert late.cut_short == "time" and late.answer is not None
     assert late.answer.text == "The agent ran out of time before it was done."
 
@@ -424,7 +425,7 @@ async def test_a_model_that_never_gets_to_an_answer(
         for work in ("backend", "data", "cloud", "python", "java", "sales", "go", "design")
     ]
     world = providers(gpt=[*looks, chat("None of them fit.")])
-    outcome = await pursue(desk, settings, GOAL)
+    outcome = await pursue(desk, GOAL)
 
     assert (outcome.status, outcome.cut_short) == ("done", None)
     assert len(world.asked) == run.MAX_QUESTIONS
@@ -444,7 +445,7 @@ async def test_the_questions_before_a_pause_count_too(
     looks = map(look, ("backend", "data", "cloud", "python", "java", "sales", "go"))
     save = {"why": "For your list", "jobs": [{"id": ids[SAUNAS], "note": "You know Python."}]}
     providers(gpt=[*looks, chat(tool="save_jobs", sent=json.dumps(save))])
-    waiting = await pursue(desk, settings, GOAL)
+    waiting = await pursue(desk, GOAL)
     assert (waiting.status, desk.steps.questions) == ("waiting", 8)
 
     paused = json.loads(json.dumps(waiting.paused))
@@ -456,9 +457,7 @@ async def test_the_questions_before_a_pause_count_too(
     )  # fmt: skip
     # Whoever says something gets a few more, though not a whole run again.
     world = providers(gpt=[*map(look, ("design", "testing", "security")), chat("I saved one.")])
-    outcome = await pursue(
-        later, settings, GOAL, paused=paused, replies=[Reply(call_id or "", yes=True)]
-    )
+    outcome = await pursue(later, GOAL, paused=paused, replies=[Reply(call_id or "", yes=True)])
 
     assert (outcome.status, outcome.cut_short) == ("done", None)
     assert outcome.answer is not None and outcome.answer.text == "I saved one."

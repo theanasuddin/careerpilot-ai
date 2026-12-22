@@ -319,7 +319,8 @@ async def test_saving_what_makes_no_sense(
     said = await propose(desk, "save_jobs", {"jobs": [{"id": ids[BERLIN], "note": "You"}]})
     assert said == "None of these ids came from your tools. Search first."
     assert "something missing" in str(await propose(desk, "save_jobs", {}))
-    assert "something missing" in str(await propose(desk, "save_jobs", {"jobs": [{"id": 4}]}))
+    said = str(await propose(desk, "save_jobs", {"jobs": [{"id": 4}]}))
+    assert said.endswith("missing in it. note: Field required.")
     assert "something missing" in str(await propose(desk, "change_preferences", {"what": "name"}))
     # Without a yes neither of them does anything.
     assert await call(desk, "save_jobs", jobs=[{"id": 1, "note": ""}]) == "Nothing was saved."
@@ -372,4 +373,4 @@ def test_the_tools_say_little_to_the_model() -> None:
         assert "anyOf" not in text and "'title':" not in text and "'default'" not in text
         assert tool.params_json_schema["required"][0] == "why"
     gated = {tool.name for tool in TOOLS if tool.needs_approval}
-    assert gated == {"save_jobs", "change_preferences"}
+    assert gated == {"save_jobs", "update_application", "change_preferences"}

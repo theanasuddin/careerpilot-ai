@@ -120,8 +120,8 @@ class Steps:
         *,
         approved: Step | None = None,
     ) -> AsyncIterator[Step]:
-        """A step that takes a moment. The body fills in what came of it. A step the person
-        has `approved` is there already."""
+        """A step that takes a moment. The body fills in what came of it, and may say itself
+        that it failed. A step the person has `approved` is there already."""
         if approved is None:
             step = await self.add(kind, doing, why)
         else:
@@ -135,7 +135,8 @@ class Steps:
             step.status = "failed"
             raise
         else:
-            step.status, step.title = "done", done
+            if step.status == "working":
+                step.status, step.title = "done", done
         finally:
             step.milliseconds = round((time.monotonic() - started) * 1000)
             await self.changed(step)

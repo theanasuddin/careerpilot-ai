@@ -219,10 +219,9 @@ async def _work(
             questions=(run.paused or {}).get("questions", 0),
             tokens=run.input_tokens + run.output_tokens,
         )
-        desk = await open_desk(sessions, run.user_id, steps, run_id)
+        desk = await open_desk(sessions, settings, run.user_id, steps, run_id)
         outcome = await pursue(
             desk,
-            settings,
             run.goal,
             earlier=await _earlier(sessions, desk, run),
             paused=run.paused,

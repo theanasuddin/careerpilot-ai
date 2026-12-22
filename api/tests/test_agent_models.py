@@ -11,7 +11,8 @@ from agents import ModelResponse, ModelSettings, ModelTracing
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from careerpilot.agent.models import ANSWER_NOW, Deadline, RoutedModel
+from careerpilot.agent.deadline import Deadline
+from careerpilot.agent.models import ANSWER_NOW, RoutedModel
 from careerpilot.agent.steps import ModelAnswer
 from careerpilot.agent.tools import TOOLS
 from careerpilot.core.config import Settings

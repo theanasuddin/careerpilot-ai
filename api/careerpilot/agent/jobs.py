@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
 
-from careerpilot.db.models import Job, JobRequirements, Match, Preferences
+from careerpilot.db.models import Application, Job, JobRequirements, Match, Preferences
 from careerpilot.jobs.search import (
     NOT_APPLIED_TO,
     NOT_TURNED_DOWN,
@@ -335,7 +335,7 @@ def table(found: Found, viewer: Viewer) -> str:
             age_label(row.job.listed_at),
             str(fit.total) if fit else "?",
             ", ".join(lacking(row, viewer)) or "none",
-            note(row, fit) or "",
+            note(row, fit),
         ]
         lines.append(" | ".join(cell.replace("|", "/") for cell in cells).rstrip(" |"))
     for name, more in found.more_at.items():
@@ -353,13 +353,16 @@ def lacking(row: JobRow, viewer: Viewer, most: int = 3) -> list[str]:
     return missing[:most]
 
 
-def note(row: JobRow, fit: Fit | None) -> str | None:
+def note(row: JobRow, fit: Fit | None) -> str:
     """What stands in the way, or what else to know about a job."""
+    said: list[str] = []
     if fit and fit.limits:
-        return limit_label(fit.limits[0], fit)
-    if row.found and row.found.finnish == "plus":
-        return "Finnish is a plus"
-    return None
+        said.append(limit_label(fit.limits[0], fit))
+    elif row.found and row.found.finnish == "plus":
+        said.append("Finnish is a plus")
+    if row.application:
+        said.append("on their board already")
+    return ", ".join(said)
 
 
 def place_label(job: Job) -> str:
@@ -399,10 +402,13 @@ _ABOUT_THEM = re.compile(
 
 
 async def read_jobs(session: AsyncSession, viewer: Viewer, ids: Iterable[int]) -> list[JobRow]:
-    """These jobs, in the order asked for. Closed ones and other people's are left out."""
+    """These jobs, in the order asked for. Other people's are left out, and so are those that
+    have closed, unless they're on the person's board."""
     wanted = list(dict.fromkeys(ids))
     rows = await session.execute(
-        select_jobs(viewer.user_id).where(Job.id.in_(wanted), Job.closed_at.is_(None))
+        select_jobs(viewer.user_id).where(
+            Job.id.in_(wanted), or_(Job.closed_at.is_(None), Application.id.is_not(None))
+        )
     )
     by_id = {row[0].id: JobRow(*row) for row in rows}
     return [by_id[job_id] for job_id in wanted if job_id in by_id]
@@ -415,6 +421,7 @@ def describe(row: JobRow, viewer: Viewer, parts: ProfileParts) -> str:
     lines = [
         f"#{job.id} {job.title} at {job.company_name}. {place_label(job)}. "
         f"Listed {age if age == 'today' else f'{age} ago'}."
+        + (" It has closed since." if job.closed_at else "")
     ]
     if found is None:
         return f"{lines[0]} We haven't read this ad yet."

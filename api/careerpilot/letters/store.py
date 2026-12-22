@@ -28,7 +28,7 @@ from careerpilot.letters.questions import ALIKE, alike, only_they_know
 from careerpilot.letters.review import RestsOn, Review, review, unchecked
 from careerpilot.letters.sources import read_both_sides
 from careerpilot.letters.text import lines_of, names_of
-from careerpilot.letters.write import Writer, Written
+from careerpilot.letters.write import MAX_SECONDS, Writer, Written
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import NoModelAvailable
 from careerpilot.sources.text import fold
@@ -244,7 +244,7 @@ async def begin_letter(
     """Get a letter ready to be written. One that's there stays until the new one is done.
     `application` has to be locked. Commits."""
     await _end_quiet_ones(session, application)
-    letter = await _letter(session, application) or _new_text(application, "letter")
+    letter = await letter_of(session, application) or _new_text(application, "letter")
     return await _begin(session, application, letter, own_words=own_words, short=short)
 
 
@@ -291,13 +291,22 @@ def _new_text(application: Application, kind: Literal["letter", "answer"]) -> Ap
 
 
 def write(
-    sessions: async_sessionmaker[AsyncSession], settings: Settings, text_id: uuid.UUID
+    sessions: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    text_id: uuid.UUID,
+    *,
+    seconds: float = MAX_SECONDS,
 ) -> Live:
-    return Live(text_id, lambda tell: _write(sessions, settings, text_id, tell))
+    """Has it written, in about so many seconds at most."""
+    return Live(text_id, lambda tell: _write(sessions, settings, text_id, tell, seconds))
 
 
 async def _write(
-    sessions: async_sessionmaker[AsyncSession], settings: Settings, text_id: uuid.UUID, tell: Tell
+    sessions: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    text_id: uuid.UUID,
+    tell: Tell,
+    seconds: float,
 ) -> None:
     async def store(steps: Sequence[Step]) -> None:
         async with sessions() as session:
@@ -320,7 +329,9 @@ async def _write(
         try:
             profile = await session.get_one(Profile, user_id)
             grounds = (await read_grounds(session, application)).with_own_words(text.own_words)
-            writer = Writer(session, settings, grounds, user_id=user_id, tell=store)
+            writer = Writer(
+                session, settings, grounds, user_id=user_id, tell=store, seconds=seconds
+            )
             if text.question:
                 written = await writer.answer(text.question, max_chars=text.max_chars)
             else:
@@ -378,7 +389,7 @@ def _go_on_with_the_one_before(text: ApplicationText) -> None:
         text.previous = before
 
 
-async def _letter(session: AsyncSession, application: Application) -> ApplicationText | None:
+async def letter_of(session: AsyncSession, application: Application) -> ApplicationText | None:
     return await session.scalar(
         select(ApplicationText).where(
             ApplicationText.application_id == application.id, ApplicationText.kind == "letter"
@@ -420,7 +431,7 @@ def _restore(text: ApplicationText, version: dict[str, Any]) -> None:
 
 async def save_own(session: AsyncSession, application: Application, body: str) -> ApplicationText:
     """A letter the person wrote themselves, to have it checked."""
-    letter = await _letter(session, application)
+    letter = await letter_of(session, application)
     if letter and letter.status == "writing":
         raise StillWriting
     if letter is None:

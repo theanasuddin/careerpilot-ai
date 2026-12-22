@@ -3,7 +3,9 @@
 The model writes a few plain sentences, then a line for each job: "#123: They want ... You
 have ...". Every sentence is looked up before anyone reads it. One that names a skill or a
 number nobody mentioned is left out, and so is one that gives the person the ad's experience.
-When nothing the model said about a job is left, our own rules say how well it fits.
+What it says about applications has to be how they stand, and what it says it did has to be
+among the steps. When nothing the model said about a job is left, our own rules say how well it
+fits, or how it stands.
 """
 
 import re
@@ -12,7 +14,9 @@ from dataclasses import dataclass
 
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import read_jobs
-from careerpilot.jobs.search import JobRow, Viewer
+from careerpilot.agent.stages import next_step
+from careerpilot.cv.rules import listing
+from careerpilot.jobs.search import JobRow
 from careerpilot.llm.grounding import Line, basis_of, skills_in
 from careerpilot.llm.plain import has_link, without_marks
 from careerpilot.matching.explain import read_sources
@@ -47,6 +51,49 @@ _PRAISE = re.compile(
 _ADVICE = re.compile(
     r"\b(?:could|can|may|might|should|would|if|try|consider|learn|learning)\b", re.IGNORECASE
 )
+
+
+# What only the board can say, and the word it has for that.
+_ON_THE_BOARD = (
+    (re.compile(r"\byou(?:'ve| have| had)?(?: already)? applied\b", re.I), "applied"),
+    (
+        re.compile(r"\byou(?:'ve| have| had)?(?: got| have)? an? (?:\w+ )?interview\b", re.I),
+        "interview",
+    ),
+    (
+        re.compile(r"\b(?:you|they)(?:'ve| have)?(?: got| made| have)?(?: you)? an offer\b", re.I),
+        "offer",
+    ),
+    (
+        re.compile(r"\bthey(?:'ve| have)? (?:said no|turned you down|rejected)\b", re.I),
+        "they said no",
+    ),
+)
+# "I've saved three of them" is only true when a tool did that. Nothing here can send anything,
+# so "I sent it to them" never is.
+_I_DID = re.compile(r"\bI(?:'ve| have| had)?(?: also| just| now| then| already)* (\w+)\b", re.I)
+_IT_WENT = re.compile(
+    r"\b(?:letter|application|cv|e-?mail|message)s?\b[^.,;]{0,40}\b(?:is|was|were|been|got) "
+    r"(?:sent|submitted|e-?mailed)\b",
+    re.IGNORECASE,
+)
+_NOBODY_DID = {
+    "sent",
+    "submitted",
+    "applied",
+    "emailed",
+    "mailed",
+    "contacted",
+    "messaged",
+    "called",
+}
+_DEEDS = {
+    "save_jobs": {"saved", "shortlisted", "bookmarked"},
+    "draft_cover_letter": {"drafted", "wrote", "written"},
+    "suggest_cv_changes": {"suggested", "tailored"},
+    "update_application": {"updated", "moved", "marked", "noted", "changed", "wrote", "written"},
+    "change_preferences": {"updated", "changed", "hid", "hidden"},
+}
 
 
 @dataclass(frozen=True)
@@ -109,15 +156,21 @@ async def check_notes(
     for row in rows:
         kept, left_out = _check_note(row, _without_title(texts[row.job.id], row), desk)
         dropped += [f"#{row.job.id} {sentence}" for sentence in left_out]
-        notes.append(JobNote(row.job.id, kept or rules_say(row, desk.viewer), bool(kept)))
+        notes.append(JobNote(row.job.id, kept or rules_say(row, desk), bool(kept)))
     return notes, dropped
 
 
 def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
-    if row.found is None or desk.viewer.matcher is None:
+    stands = desk.stands.get(row.job.id, "")
+    ad: Sequence[Line] = ()
+    profile = _as_lines(stands)
+    skills: frozenset[str] = frozenset()
+    if row.found and desk.viewer.matcher:
+        person = desk.viewer.matcher.person
+        sources = read_sources(row.job, row.found, person, desk.parts)
+        ad, profile, skills = sources.ad, [*sources.profile, *profile], person.skills
+    elif not stands:
         return "", [text] if text else []
-    person = desk.viewer.matcher.person
-    sources = read_sources(row.job, row.found, person, desk.parts)
     kept: list[str] = []
     dropped: list[str] = []
     for sentence in _sentences(text):
@@ -126,7 +179,9 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
             continue
         sentence = _without_praise(sentence)
         room = MAX_NOTE - sum(map(len, kept)) - len(sentence)
-        good = room >= 0 and _holds(sentence, sources.ad, sources.profile, person.skills)
+        good = (
+            room >= 0 and _is_so(sentence, desk, stands) and _holds(sentence, ad, profile, skills)
+        )
         (kept if good else dropped).append(sentence)
     if not any(_WHOSE.match(sentence) for sentence in kept):
         # "It's a good match." on its own says nothing.
@@ -151,7 +206,9 @@ def _check_text(desk: Desk, lines: Sequence[str], goal: str) -> tuple[str, list[
     skills = desk.viewer.skills
     profile = [Line(skill.name) for skill in desk.parts.skills]
     profile += [Line(text) for item in desk.parts.items for text in (item.title, *item.highlights)]
-    told = [Line(line) for text in (goal, *desk.told) for line in text.splitlines()]
+    done = [text for step in desk.steps.all for text in (step.title, step.found) if text]
+    told = [Line(line) for text in (goal, *desk.told, *done) for line in text.splitlines()]
+    told += [line for stands in desk.stands.values() for line in _as_lines(stands)]
     kept: list[str] = []
     dropped: list[str] = []
     room = MAX_TEXT
@@ -159,7 +216,14 @@ def _check_text(desk: Desk, lines: Sequence[str], goal: str) -> tuple[str, list[
         good: list[str] = []
         for sentence in _sentences(line):
             named = _with_titles(sentence, desk)
-            if named is None or len(named) > room or not _may_say(named, told, profile, skills):
+            ids = _JOB_ID.findall(sentence)
+            stands = desk.stands.get(int(ids[0]), "") if len(ids) == 1 else None
+            if (
+                named is None
+                or len(named) > room
+                or not _is_so(named, desk, stands)
+                or not _may_say(_without_counts(named, desk), told, profile, skills)
+            ):
                 dropped.append(sentence)
                 continue
             good.append(named)
@@ -179,6 +243,43 @@ def _with_titles(sentence: str, desk: Desk) -> str | None:
         return f"{job.title} at {job.company}"
 
     return _JOB_ID.sub(title, sentence)
+
+
+def _as_lines(stands: str) -> list[Line]:
+    """How an application stands, to look things up in. "19 days ago" is 3 weeks ago too."""
+    if not stands:
+        return []
+    days = [int(number) for number in re.findall(r"(\d+) days ago", stands)]
+    weeks = {str(number) for many in days for number in (many // 7, round(many / 7))}
+    return [Line(" ".join([stands, *weeks]))]
+
+
+def _without_counts(sentence: str, desk: Desk) -> str:
+    """ "3 of them" without the 3, if there were that many. The agent may count."""
+
+    def counted(found: re.Match[str]) -> str:
+        return "" if int(found[0]) <= len(desk.seen) else found[0]
+
+    return re.sub(
+        r"\b\d{1,2}(?= (?:of (?:them|these|those|your)|applications?)\b)", counted, sentence
+    )
+
+
+def _is_so(sentence: str, desk: Desk, stands: str | None) -> bool:
+    """Whether an application stands as the sentence says, and the agent did what it says it
+    did. `stands` is None when the sentence isn't about one job."""
+    if _IT_WENT.search(sentence):
+        return False
+    if did := _I_DID.search(sentence):
+        verb = did[1].lower()
+        tools = {tool for tool, verbs in _DEEDS.items() if verb in verbs}
+        done = {step.kind for step in desk.steps.all if step.status == "done"}
+        if verb in _NOBODY_DID or (tools and not tools & done):
+            return False
+    if stands is None:
+        return True
+    words = stands.lower()
+    return all(word in words for says, word in _ON_THE_BOARD if says.search(sentence))
 
 
 def _holds(
@@ -227,11 +328,9 @@ def _really_missing(clause: str, lines: Sequence[Line], skills: frozenset[str]) 
     """ "Kubernetes isn't on your profile" has to be about a skill that came up, and that the
     person doesn't have."""
     named = {match.skill.slug for match in find_skills(clause)}
-    if not named:
-        return True
-    return (
-        not named <= skills and not basis_of(clause, [], lines, (), known_skills=skills).unfounded
-    )
+    if named and named <= skills:
+        return False
+    return not basis_of(clause, [], lines, (), known_skills=skills).unfounded
 
 
 def _without_title(text: str, row: JobRow) -> str:
@@ -251,8 +350,13 @@ def _sentences(text: str) -> list[str]:
     ]
 
 
-def rules_say(row: JobRow, viewer: Viewer) -> str:
-    """How well a job fits, without a model."""
+def rules_say(row: JobRow, desk: Desk) -> str:
+    """How well a job fits, or how the application for it stands, without a model."""
+    if row.application and row.application.stage != "saved":
+        stands = desk.standing(row)
+        step = next_step(row.application, desk.today)
+        return f"{stands[0].upper()}{stands[1:]}." + (f" Next: {step.rstrip('.')}." if step else "")
+    viewer = desk.viewer
     fit = viewer.fit(row)
     if fit is None or row.found is None or viewer.matcher is None:
         return "We haven't compared this one with your profile yet."
@@ -264,11 +368,21 @@ def rules_say(row: JobRow, viewer: Viewer) -> str:
 
 async def best_so_far(desk: Desk, text: str, most: int = 5) -> Answer:
     """An answer from what's there, when a run had to end early."""
+    did = [
+        f"{step.title[0].lower()}{step.title[1:]}"
+        for step in desk.steps.all
+        if step.kind in _DEEDS and step.status == "done"
+    ]
+    if did:
+        return Answer(f"{text} Before that it {listing(did)}.")
     ids = desk.read or desk.last_found
     best = sorted(ids, key=lambda job_id: desk.seen[job_id].score or 0, reverse=True)[:most]
     async with desk.sessions() as session:
-        rows = await read_jobs(session, desk.viewer, best)
-    notes = tuple(JobNote(row.job.id, rules_say(row, desk.viewer), False) for row in rows)
-    if notes:
+        # The board comes in the order in which its jobs need the person.
+        rows = await read_jobs(session, desk.viewer, best or list(desk.stands)[:most])
+    notes = tuple(JobNote(row.job.id, rules_say(row, desk), False) for row in rows)
+    if notes and best:
         text += " These are the best jobs it had found by then."
+    elif notes:
+        text += " This is how your applications stand."
     return Answer(text, notes)

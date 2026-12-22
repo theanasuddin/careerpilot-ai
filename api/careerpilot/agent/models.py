@@ -22,6 +22,7 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpe
 from openai.types.responses import ResponseFunctionToolCall, ResponseOutputMessage
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from careerpilot.agent.deadline import Deadline
 from careerpilot.agent.steps import ModelAnswer
 from careerpilot.core.config import Settings
 from careerpilot.llm.providers import (
@@ -54,17 +55,6 @@ ANSWER_NOW = (
     "(You can't look anything else up. Write the answer now, with what you have, in the form "
     "you were asked for.)"
 )
-
-
-class Deadline:
-    """How long a run may still work. Waiting for the person doesn't count."""
-
-    def __init__(self, seconds: float) -> None:
-        self._end = time.monotonic() + seconds
-
-    @property
-    def left(self) -> float:
-        return max(self._end - time.monotonic(), 0.0)
 
 
 async def _just_wait(seconds: float) -> None:
@@ -142,6 +132,8 @@ class RoutedModel(SdkModel):
                 resting = await models_at_rest(session)
             back: list[datetime] = []
             for model in self._models:
+                if not self._deadline.left:
+                    raise TimeoutError
                 room = min(MAX_OUTPUT, model.answer_limit or MAX_OUTPUT)
                 if model.request_limit is not None:
                     room = min(room, model.request_limit - round(guess * self._ratio))

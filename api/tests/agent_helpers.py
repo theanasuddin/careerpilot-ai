@@ -92,9 +92,8 @@ async def set_up(
 async def desk_of(
     app: FastAPI, user_id: uuid.UUID, listener: Callable[[Step], Awaitable[None]] | None = None
 ) -> Desk:
-    return await open_desk(
-        app.state.sessionmaker, user_id, Steps(listener) if listener else Steps()
-    )
+    steps = Steps(listener) if listener else Steps()
+    return await open_desk(app.state.sessionmaker, app.state.settings, user_id, steps)
 
 
 async def call(desk: Desk, name: str, **sent: Any) -> str:

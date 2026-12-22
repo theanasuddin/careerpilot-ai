@@ -1,7 +1,8 @@
 """The tools: everything the agent can do, and nothing else.
 
 None of them takes SQL or a web address, or sends anything to anyone. They work with one
-person's own data, and the two that change something wait for that person's yes.
+person's own data, and those that change something wait for that person's yes. Letters and CV
+changes don't: they're drafts until the person has gone through them.
 """
 
 from collections.abc import Sequence
@@ -13,10 +14,21 @@ from agents.exceptions import ModelBehaviorError
 from agents.tool_context import ToolContext
 from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
+from careerpilot.agent.applications import (
+    Update,
+    apply_updates,
+    board_table,
+    propose_updates,
+    read_board,
+    updated_title,
+)
 from careerpilot.agent.changes import Proposal, What, change, propose_change, propose_jobs, save
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
+from careerpilot.agent.papers import draft_letter, tailor_cv
+from careerpilot.agent.stages import STAGES, stages_in_words
 from careerpilot.agent.steps import Step
+from careerpilot.applications.board import Stage, count_stages
 from careerpilot.matching.explain import profile_lines
 
 # The most ads to read in one go, so the answer stays short enough to send along.
@@ -151,6 +163,9 @@ async def read_ads(
             step.found = "Not open any more"
             return "None of these are open jobs. Use ids from search_jobs."
         texts = [describe(row, desk.viewer, desk.parts) for row in rows]
+        for number, row in enumerate(rows):
+            if stands := desk.stands.get(row.job.id):
+                texts[number] += f"\nOn their board: {stands}"
         if left := len(set(ids)) - len(wanted):
             texts.append(f"{left} more not read: at most {READ_AT_ONCE} at once.")
         return desk.tells("\n\n".join(texts))
@@ -201,6 +216,53 @@ async def read_profile(ctx: Context, why: Why) -> str:
         )
 
 
+@tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
+async def list_applications(ctx: Context, why: Why, stage: Stage | None = None) -> str:
+    """Their board: the jobs they saved or applied to, how each stands, and what's next."""
+    desk = ctx.context
+    where = f"your board, under {STAGES[stage]}" if stage else "your board"
+    async with desk.steps.working(
+        "list_applications", f"Looking at {where}", f"Looked at {where}", why
+    ) as step:
+        async with desk.sessions() as session:
+            there = await read_board(session, desk, stage)
+            stages = await count_stages(session, desk.user_id)
+        if not there:
+            step.found = "Nothing there yet"
+            elsewhere = f" They have {stages_in_words(stages)}." if stages else ""
+            return f"Nothing there.{elsewhere}"
+        step.jobs = desk.saw(each.row for each in there)
+        step.found = (
+            _jobs(len(there)) if stage else f"{_jobs(len(there))}: {stages_in_words(stages)}"
+        )
+        return desk.tells(f"{step.found}.\n{board_table(desk, there)}")
+
+
+# These take a minute or more, and see to it themselves that they're done in time.
+@tool(strict_mode=False, failure_error_function=_tool_failed)
+async def draft_cover_letter(
+    ctx: Context,
+    why: Why,
+    id: int,
+    their_words: Annotated[
+        str | None,
+        Field(description="What they said about this job, copied word for word, if anything"),
+    ] = None,
+    short: Annotated[YesNo, Field(description="Two paragraphs, not four")] = False,
+    again: Annotated[YesNo, Field(description="Another, when there is one already")] = False,
+) -> str:
+    """Write a cover letter for one job. It waits on their board, for them to edit and approve."""
+    return await draft_letter(
+        ctx.context, why, id, their_words=their_words, short=short, again=again
+    )
+
+
+@tool(strict_mode=False, failure_error_function=_tool_failed)
+async def suggest_cv_changes(ctx: Context, why: Why, id: int, again: YesNo = False) -> str:
+    """Suggest changes to their CV for one job. They wait on their board, for a yes to each."""
+    return await tailor_cv(ctx.context, why, id, again=again)
+
+
 class JobToSave(BaseModel):
     id: int
     note: Annotated[str, Field(description="Why this one, in a sentence that starts with You")]
@@ -214,18 +276,14 @@ async def save_jobs(ctx: CallContext, why: Why, jobs: list[JobToSave]) -> str:
     step = desk.steps.of_call(ctx.tool_call_id)
     if step is None or step.proposal is None:
         return "Nothing was saved."
-    offered = step.proposal["jobs"]
-    ticked = desk.ticked.get(ctx.tool_call_id)
-    kept = [job for job in offered if ticked is None or job["id"] in ticked]
+    kept = _ticked(desk, step)
     async with desk.steps.working(
         "save_jobs", "Saving jobs", f"Saved {_jobs(len(kept))}", approved=step
     ):
         await save(desk, kept, desk.run_id)
         step.jobs = [job["id"] for job in kept]
         said = f"Saved: {', '.join(f'#{job["id"]}' for job in kept)}."
-        if left := [f"#{job['id']}" for job in offered if job not in kept]:
-            said += f" They didn't want {', '.join(left)}."
-        return said + _their_words(step)
+        return said + _left_out(step, kept) + _their_words(step)
 
 
 @tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
@@ -252,6 +310,42 @@ async def change_preferences(
         return desk.tells(f"Done. In their places they have {step.found}.") + _their_words(step)
 
 
+@tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
+      failure_error_function=_tool_failed)  # fmt: skip
+async def update_application(ctx: CallContext, why: Why, updates: list[Update]) -> str:
+    """Write down what happened to applications, or what they do next. They see it first."""
+    desk = ctx.context
+    step = desk.steps.of_call(ctx.tool_call_id)
+    if step is None or step.proposal is None:
+        return "Nothing was changed."
+    wanted = _ticked(desk, step)
+    title = updated_title(desk, [job["id"] for job in wanted])
+    async with desk.steps.working(
+        "update_application", "Updating your board", title, approved=step
+    ):
+        await apply_updates(desk, wanted)
+        step.jobs = [job["id"] for job in wanted]
+        step.found = "\n".join(
+            job["note"] if len(wanted) == 1 else f"{desk.seen[job['id']]}: {job['note']}"
+            for job in wanted
+        )
+        done = "\n".join(f"#{job['id']}: {job['note']}" for job in wanted)
+        return desk.tells(f"Done.\n{done}") + _left_out(step, wanted) + _their_words(step)
+
+
+def _ticked(desk: Desk, step: Step) -> list[dict[str, Any]]:
+    """The jobs in a proposal that the person said yes to."""
+    assert step.proposal is not None and step.call_id is not None
+    ticked = desk.ticked.get(step.call_id)
+    return [job for job in step.proposal["jobs"] if ticked is None or job["id"] in ticked]
+
+
+def _left_out(step: Step, kept: Sequence[dict[str, Any]]) -> str:
+    assert step.proposal is not None
+    left = [f"#{job['id']}" for job in step.proposal["jobs"] if job not in kept]
+    return f" They didn't want {', '.join(left)}." if left else ""
+
+
 def _their_words(step: Step) -> str:
     return f' They added: "{step.comment}"' if step.comment else ""
 
@@ -263,14 +357,21 @@ async def _strong_matches(desk: Desk) -> int:
 
 
 async def propose(desk: Desk, name: str, sent: dict[str, Any]) -> Proposal | str:
-    """What to ask the person before one of these two runs, or what's wrong with the call."""
+    """What to ask the person before one of these runs, or what's wrong with the call."""
+    desk.tried.add(name)
     try:
         if name == "save_jobs":
             jobs = [JobToSave.model_validate(job) for job in sent["jobs"]]
             return await propose_jobs(desk, [(job.id, job.note) for job in jobs])
+        if name == "update_application":
+            return await propose_updates(desk, map(Update.model_validate, sent["updates"]))
         change = _Change.model_validate(sent)
         return propose_change(desk, change.what, change.add, change.remove)
-    except (KeyError, TypeError, ValidationError):
+    except ValidationError as exc:
+        wrong = exc.errors(include_url=False)[0]
+        where = ".".join(map(str, wrong["loc"]))
+        return f"That call has something wrong or missing in it. {where}: {wrong['msg']}."
+    except (KeyError, TypeError):
         return "That call has something missing. Look at the tool again."
 
 
@@ -300,7 +401,8 @@ def _short_schema(schema: Any) -> Any:
 
 
 TOOLS: list[FunctionTool] = [
-    search_jobs, read_ads, skill_gaps, read_profile, save_jobs, change_preferences,
+    search_jobs, read_ads, skill_gaps, read_profile, list_applications, draft_cover_letter,
+    suggest_cv_changes, save_jobs, update_application, change_preferences,
 ]  # fmt: skip
 for each in TOOLS:
     each.params_json_schema = _short_schema(each.params_json_schema)

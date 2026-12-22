@@ -1,18 +1,26 @@
 """What the tools of one run share: whose run it is, and what it has seen so far."""
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from careerpilot.agent.deadline import Deadline
+from careerpilot.agent.stages import how_it_stands, next_step
 from careerpilot.agent.steps import Steps
+from careerpilot.applications.board import Stage, count_stages
+from careerpilot.core.config import Settings
 from careerpilot.db.models import Preferences
 from careerpilot.db.repositories import get_preferences
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer
+from careerpilot.letters.text import sentences_of
 from careerpilot.llm.plain import tidy_line
 from careerpilot.profile.store import ProfileParts, read_parts
+from careerpilot.sources.text import fold
 
 
 @dataclass(frozen=True)
@@ -21,16 +29,25 @@ class SeenJob:
     company: str
     score: int | None
 
+    def __str__(self) -> str:
+        return f"{self.title} at {self.company}"
+
 
 @dataclass
 class Desk:
     sessions: async_sessionmaker[AsyncSession]
+    settings: Settings
     user_id: uuid.UUID
     viewer: Viewer
     parts: ProfileParts
     preferences: Preferences
+    # How many jobs are on their board, by stage.
+    board: Mapping[Stage, int]
     steps: Steps
     run_id: uuid.UUID | None = None
+    deadline: Deadline = field(default_factory=Deadline)
+    # What the person typed: the goal, the one before it, and what came with a yes or a no.
+    they_wrote: list[str] = field(default_factory=list)
     # Jobs that a tool has returned in this run or the one before it. An answer can't name
     # any other.
     seen: dict[int, SeenJob] = field(default_factory=dict)
@@ -41,17 +58,25 @@ class Desk:
     # The jobs of the last search that found any, and every search with the jobs it showed.
     last_found: list[int] = field(default_factory=list)
     searches: list[tuple[Any, list[int]]] = field(default_factory=list)
+    # How the applications for those jobs stand, for the ones on the person's board.
+    stands: dict[int, str] = field(default_factory=dict)
     # All that the tools have said, to hold the answer to.
     told: list[str] = field(default_factory=list)
     # Which of the jobs in a proposal the person ticked, by the call that proposed them.
     ticked: dict[str, list[int]] = field(default_factory=dict)
-    # Whether they asked for jobs to be saved.
-    wants_saved: bool = False
+    # What they asked for, by the tool that does it, and which of those tools were called.
+    wants: frozenset[str] = frozenset()
+    tried: set[str] = field(default_factory=set)
     # Calls that a tool couldn't do anything with, for whoever looks after the app.
     wrong_calls: list[str] = field(default_factory=list)
 
+    @property
+    def today(self) -> date:
+        """The day it is where the person lives."""
+        return datetime.now(ZoneInfo(self.preferences.timezone)).date()
+
     def saw(self, rows: Iterable[JobRow]) -> list[int]:
-        """Remember these jobs. Returns their IDs."""
+        """Remember these jobs, and how it stands with them. Returns their IDs."""
         ids: list[int] = []
         for row in rows:
             fit = self.viewer.fit(row)
@@ -60,12 +85,27 @@ class Desk:
                 company=row.job.company_name,
                 score=fit.total if fit else None,
             )
+            if row.application:
+                step = next_step(row.application, self.today)
+                self.stands[row.job.id] = "; ".join(filter(None, [self.standing(row), step]))
             ids.append(row.job.id)
         return ids
+
+    def standing(self, row: JobRow) -> str:
+        """How the application for a job stands. Empty when it isn't on their board."""
+        if row.application is None:
+            return ""
+        return how_it_stands(row, self.today, self.preferences.timezone)
 
     def tells(self, text: str) -> str:
         self.told.append(text)
         return text
+
+    def quoted(self, text: str) -> str:
+        """The sentences of a text that the person really wrote. Models like to add their own."""
+        wrote = f" {' '.join(fold(each) for each in self.they_wrote)} "
+        said = [each for line in text.splitlines() for each in sentences_of(line)]
+        return " ".join(each for each in said if fold(each) and f" {fold(each)} " in wrote)
 
     def notes(self) -> dict[str, Any]:
         """What to keep while the run waits for the person."""
@@ -73,18 +113,23 @@ class Desk:
             "seen": {str(job_id): asdict(job) for job_id, job in self.seen.items()},
             "read": self.read,
             "last_found": self.last_found,
+            "stands": {str(job_id): said for job_id, said in self.stands.items()},
             "told": self.told,
-            "wants_saved": self.wants_saved,
+            "wants": sorted(self.wants),
         }
 
     def remember(self, notes: dict[str, Any]) -> None:
+        """The other way round. A run can wait for longer than this code stays as it is, so what
+        came to the notes later may not be there."""
         self.seen = {int(job_id): SeenJob(**job) for job_id, job in notes["seen"].items()}
-        self.read, self.last_found = notes["read"], notes["last_found"]
-        self.told, self.wants_saved = notes["told"], notes["wants_saved"]
+        self.read, self.last_found, self.told = notes["read"], notes["last_found"], notes["told"]
+        self.stands = {int(job_id): said for job_id, said in notes.get("stands", {}).items()}
+        self.wants = frozenset(notes.get("wants", ()))
 
 
 async def open_desk(
     sessions: async_sessionmaker[AsyncSession],
+    settings: Settings,
     user_id: uuid.UUID,
     steps: Steps,
     run_id: uuid.UUID | None = None,
@@ -94,12 +139,15 @@ async def open_desk(
         viewer = await read_viewer(session, user_id)
         parts = await read_parts(session, user_id)
         preferences = await get_preferences(session, user_id)
+        stages = await count_stages(session, user_id)
     return Desk(
         sessions=sessions,
+        settings=settings,
         user_id=user_id,
         viewer=viewer,
         parts=parts,
         preferences=preferences,
+        board=stages,
         steps=steps,
         run_id=run_id,
     )

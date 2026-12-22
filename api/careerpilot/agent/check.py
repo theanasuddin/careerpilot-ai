@@ -54,16 +54,14 @@ async def check_agent(
     async with made_up_person(sessions) as user_id:
         started = time.monotonic()
         steps = Steps()
-        desk = await open_desk(sessions, user_id, steps)
-        outcome = await pursue(desk, settings, goal, models=models)
+        desk = await open_desk(sessions, settings, user_id, steps)
+        outcome = await pursue(desk, goal, models=models)
         while outcome.status == "waiting":
             # As it comes back from the database.
             paused = json.loads(json.dumps(outcome.paused))
             waiting = [step for step in steps.all if step.status == "waiting"]
             replies = [Reply(step.call_id or "", yes=True) for step in waiting]
-            outcome = await pursue(
-                desk, settings, goal, paused=paused, replies=replies, models=models
-            )
+            outcome = await pursue(desk, goal, paused=paused, replies=replies, models=models)
         answer = outcome.answer
         return AgentCheck(
             goal=goal,

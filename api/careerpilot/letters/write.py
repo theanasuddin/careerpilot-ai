@@ -209,6 +209,7 @@ class Writer:
         user_id: uuid.UUID | None = None,
         tell: TellSteps | None = None,
         models: tuple[Model, ...] = ROUTES["write_text"],
+        seconds: float = MAX_SECONDS,
     ) -> None:
         self.grounds = grounds
         self.named: dict[str, RestsOn] = {}
@@ -216,7 +217,7 @@ class Writer:
         self._session, self._settings, self._user_id = session, settings, user_id
         self._models = models
         self._question: str | None = None
-        self._began = time.monotonic()
+        self._ends = time.monotonic() + seconds
 
     @property
     def steps(self) -> list[Step]:
@@ -309,7 +310,7 @@ class Writer:
     @property
     def _left(self) -> float:
         """The seconds there are for the next question."""
-        return MAX_SECONDS - (time.monotonic() - self._began)
+        return self._ends - time.monotonic()
 
     def _what_there_is(self) -> str:
         grounds = self.grounds

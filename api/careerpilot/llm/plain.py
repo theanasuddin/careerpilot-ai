@@ -14,6 +14,10 @@ def has_link(text: str) -> bool:
     return _LINK.search(text) is not None
 
 
+def links_in(text: str) -> list[str]:
+    return _LINK.findall(text)
+
+
 def without_marks(text: str) -> str:
     text = _MARKS.sub("", text).translate(_PLAIN)
     # "3-5 years" keeps its dash.

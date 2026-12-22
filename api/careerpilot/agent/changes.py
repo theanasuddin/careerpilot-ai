@@ -65,7 +65,9 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
 async def save(desk: Desk, jobs: Sequence[dict[str, Any]], run_id: Any = None) -> None:
     async with desk.sessions() as session:
         for job in jobs:
-            await board.keep(session, desk.user_id, job["id"], reason=job["note"], run_id=run_id)
+            await board.keep(
+                session, desk.user_id, job["id"], reason=job["note"], by_agent=True, run_id=run_id
+            )
         await session.commit()
 
 

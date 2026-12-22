@@ -50,6 +50,7 @@ async def keep(
     job_id: int,
     *,
     reason: str | None = None,
+    by_agent: bool = False,
     run_id: uuid.UUID | None = None,
 ) -> Application:
     """Put a job on the person's list. One that's there already stays where it is, and gets
@@ -63,14 +64,23 @@ async def keep(
     mine = (Application.user_id == user_id, Application.job_id == job_id)
     if added:
         session.add(
-            ApplicationEvent(
-                application_id=added, kind="stage", stage="saved", by_agent=reason is not None
-            )
+            ApplicationEvent(application_id=added, kind="stage", stage="saved", by_agent=by_agent)
         )
     elif reason:
         await session.execute(update(Application).where(*mine).values(reason=reason, run_id=run_id))
     await session.flush()
     return (await session.execute(select(Application).where(*mine))).scalar_one()
+
+
+async def count_stages(session: AsyncSession, user_id: uuid.UUID) -> dict[Stage, int]:
+    """How many jobs someone has at each stage, in the order an application takes."""
+    rows = await session.execute(
+        select(Application.stage, func.count())
+        .where(Application.user_id == user_id)
+        .group_by(Application.stage)
+    )
+    counts = {stage: count for stage, count in rows}
+    return {stage: counts[stage] for stage in ORDER if stage in counts}
 
 
 async def let_go(session: AsyncSession, user_id: uuid.UUID, job_id: int) -> bool:
@@ -213,8 +223,12 @@ async def _write_down_move(
 # Notes
 
 
-async def add_note(session: AsyncSession, application: Application, text: str) -> None:
-    session.add(ApplicationEvent(application_id=application.id, kind="note", text=text))
+async def add_note(
+    session: AsyncSession, application: Application, text: str, *, by_agent: bool = False
+) -> None:
+    session.add(
+        ApplicationEvent(application_id=application.id, kind="note", text=text, by_agent=by_agent)
+    )
     await see_if_started(session, application)
 
 

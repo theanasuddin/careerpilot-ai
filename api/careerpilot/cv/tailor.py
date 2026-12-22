@@ -182,6 +182,7 @@ class Tailor:
         user_id: uuid.UUID | None = None,
         tell: Tell | None = None,
         models: tuple[Model, ...] = ROUTES["write_text"],
+        seconds: float = MAX_SECONDS,
     ) -> None:
         # The new ones. What's settled isn't among them.
         self.changes: list[Change] = []
@@ -192,7 +193,7 @@ class Tailor:
         self._session, self._settings, self._user_id = session, settings, user_id
         self._models = models
         self._rows = _rows(sides, self._settled)
-        self._began = time.monotonic()
+        self._ends = time.monotonic() + seconds
 
         async def tell_both(steps: Sequence[Step]) -> None:
             if tell:
@@ -245,7 +246,7 @@ class Tailor:
     @property
     def _left(self) -> float:
         """The seconds there are for the next question."""
-        return MAX_SECONDS - (time.monotonic() - self._began)
+        return self._ends - time.monotonic()
 
     # The model
 
