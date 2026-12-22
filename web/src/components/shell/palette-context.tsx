@@ -1,31 +1,31 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+
+import { useOpenState } from "@/components/ui/use-open-state";
 
 type PaletteContextValue = {
   open: boolean;
   setOpen: (open: boolean) => void;
-  toggle: () => void;
 };
 
 const PaletteContext = createContext<PaletteContextValue | null>(null);
 
 export function PaletteProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const toggle = useCallback(() => setOpen((value) => !value), []);
+  const [open, setOpen] = useOpenState();
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        toggle();
+        setOpen(!open);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggle]);
+  }, [open, setOpen]);
 
-  const value = useMemo(() => ({ open, setOpen, toggle }), [open, toggle]);
+  const value = useMemo(() => ({ open, setOpen }), [open, setOpen]);
   return <PaletteContext value={value}>{children}</PaletteContext>;
 }
 

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, LoaderCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -114,6 +114,8 @@ export function ReviewForm({
   onSaved: () => void;
 }) {
   const key = `${document.id}:${document.read_at}`;
+  const id = useId();
+  const sections = useRef<HTMLDivElement>(null);
   const apply = useApplyDocument(document.id);
   const [problems, setProblems] = useState<Record<number, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -151,7 +153,7 @@ export function ReviewForm({
   function check(values: ReviewValues) {
     if (editing.length) {
       setMessage("You're still editing an entry. Press Done or Cancel on it first.");
-      globalThis.document.getElementById(editing[0])?.scrollIntoView({ block: "start" });
+      sections.current?.querySelector(`[data-kind="${editing[0]}"]`)?.scrollIntoView({ block: "start" });
       return;
     }
     const found = itemProblems(values.items);
@@ -196,9 +198,9 @@ export function ReviewForm({
 
   return (
     <FormProvider {...form}>
-      <div className="space-y-6">
-        <Card aria-labelledby="about-title">
-          <CardHeader id="about-title" title="About you" />
+      <div ref={sections} className="space-y-6">
+        <Card aria-labelledby={`${id}-about`}>
+          <CardHeader id={`${id}-about`} title="About you" />
           <AboutFields prefix="profile." unsure={draft.unsure} />
         </Card>
 
@@ -230,9 +232,9 @@ export function ReviewForm({
           }}
         />
 
-        <Card aria-labelledby="skills-title">
+        <Card aria-labelledby={`${id}-skills`}>
           <CardHeader
-            id="skills-title"
+            id={`${id}-skills`}
             title="Skills"
             description="Every job is compared with this list, so remove what you don't want to work with."
           />
@@ -240,18 +242,19 @@ export function ReviewForm({
             control={control}
             name="skills"
             render={({ field, fieldState }) => {
+              const fieldId = `${id}-skills-field`;
               const error = firstError(fieldState.error);
               return (
-                <Field id="skills" label="Your skills" hint={SKILLS_HINT} error={error}>
+                <Field id={fieldId} label="Your skills" hint={SKILLS_HINT} error={error}>
                   <TagInput
-                    id="skills"
+                    id={fieldId}
                     value={field.value}
                     onChange={field.onChange}
                     max={MAX_SKILLS}
                     maxLength={60}
                     itemLabel="skill"
                     invalid={Boolean(error)}
-                    describedBy={error ? "skills-error" : "skills-hint"}
+                    describedBy={error ? `${fieldId}-error` : `${fieldId}-hint`}
                   />
                 </Field>
               );
@@ -259,9 +262,9 @@ export function ReviewForm({
           />
         </Card>
 
-        <Card aria-labelledby="languages-title">
+        <Card aria-labelledby={`${id}-languages`}>
           <CardHeader
-            id="languages-title"
+            id={`${id}-languages`}
             title="Languages"
             description="Many jobs in Finland ask for Finnish. Your level shows which of them are open to you."
           />

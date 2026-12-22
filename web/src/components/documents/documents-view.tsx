@@ -13,7 +13,7 @@ import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DocumentSummary } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { messageOf } from "@/lib/api/errors";
 import { useDeleteDocument, useDocuments, useDownloadDocument } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { fileSize, standing } from "@/lib/documents";
@@ -23,11 +23,6 @@ import { PrivacyNote } from "./privacy-note";
 import { UploadBox } from "./upload-box";
 
 const TONES = { success: "text-success", warning: "text-warning", muted: "text-fg-muted" };
-
-function messageOf(error: unknown): string | null {
-  if (!error) return null;
-  return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
-}
 
 function DocumentRow({ document }: { document: DocumentSummary }) {
   const [confirming, setConfirming] = useState(false);

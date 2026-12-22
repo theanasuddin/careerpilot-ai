@@ -1,10 +1,12 @@
 "use client";
 
 import { ChevronDown, Download, LoaderCircle } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import type { DocumentDetail, LineRange } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/errors";
 import { useDownloadDocument } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 
@@ -24,6 +26,7 @@ export function CvText({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const id = useId();
   const download = useDownloadDocument();
   const panel = useRef<HTMLDivElement>(null);
   const firstLine = useRef<HTMLLIElement>(null);
@@ -39,16 +42,16 @@ export function CvText({
 
   return (
     <section
-      aria-labelledby="cv-text-title"
+      aria-labelledby={`${id}-title`}
       className="overflow-hidden rounded-xl bg-surface/50 ring-1 ring-line lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col"
     >
       <header className="flex items-center justify-between gap-3 px-4 py-3">
-        <h2 id="cv-text-title" className="text-sm font-semibold text-fg">
+        <h2 id={`${id}-title`} className="text-sm font-semibold text-fg">
           <button
             type="button"
             onClick={() => onOpenChange(!open)}
             aria-expanded={open}
-            aria-controls="cv-text"
+            aria-controls={`${id}-text`}
             className="inline-flex items-center gap-1.5 lg:pointer-events-none"
           >
             Your CV&apos;s text
@@ -67,12 +70,15 @@ export function CvText({
           Original
         </Button>
       </header>
+      <div className="px-4 pb-3 empty:hidden" role="alert">
+        <FieldError>{messageOf(download.error)}</FieldError>
+      </div>
       <div
-        id="cv-text"
+        id={`${id}-text`}
         ref={panel}
         tabIndex={0}
         role="region"
-        aria-labelledby="cv-text-title"
+        aria-labelledby={`${id}-title`}
         className={cn(
           "relative max-h-[50dvh] overflow-y-auto border-t border-line py-3 lg:block lg:max-h-none lg:flex-1",
           !open && "hidden",

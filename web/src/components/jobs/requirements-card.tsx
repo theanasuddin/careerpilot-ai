@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -126,14 +126,15 @@ function Lines({ job, list, title }: { job: Job; list: "must" | "nice"; title: s
 
 /** What the ad asks for: skills, experience, languages, conditions, and its own lines. */
 export function RequirementsCard({ job }: { job: Job }) {
+  const id = useId();
   const { requirements } = job;
   if (!requirements) return null;
   const experience = experienceLabel(job);
   const hasLines = requirements.must.length > 0 || requirements.nice.length > 0;
 
   return (
-    <Card aria-labelledby="asks-title">
-      <CardHeader id="asks-title" title="What they ask for" />
+    <Card aria-labelledby={id}>
+      <CardHeader id={id} title="What they ask for" />
       <dl className="space-y-5">
         <Skills requirements={requirements} compared={job.compared} />
         {experience ? <Row term="Experience">{experience}</Row> : null}

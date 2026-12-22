@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
 import { SingleChoiceChips } from "@/components/ui/choice-chips";
 import { DialogPanel } from "@/components/ui/dialog";
 import { describedBy, Field, FieldError, Input, Textarea } from "@/components/ui/field";
+import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { Job } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, messageOf } from "@/lib/api/errors";
 import { useImportJob, usePasteJob } from "@/lib/api/queries";
 import { isWebAddress } from "@/lib/profile";
 
@@ -42,12 +43,7 @@ function Buttons({ pending, disabled }: { pending: boolean; disabled?: boolean }
 function LinkForm({ onAdded }: { onAdded: (job: Job) => void }) {
   const [url, setUrl] = useState("");
   const add = useImportJob();
-  const error =
-    add.error instanceof ApiError
-      ? (add.error.fields.url ?? add.error.message)
-      : add.error
-        ? "Something went wrong. Try again."
-        : undefined;
+  const error = add.error instanceof ApiError ? (add.error.fields.url ?? add.error.message) : messageOf(add.error);
   const hint =
     "Works for ads on Greenhouse, Lever, Ashby, Recruitee and Teamtailor. The employer's other openings come along with it.";
 
@@ -187,6 +183,7 @@ export function AddJobDialog() {
   const [open, setOpen] = useState(false);
   const [way, setWay] = useState<Way>("link");
   const router = useRouter();
+  useOnLeave(() => setOpen(false));
 
   function onAdded(job: Job) {
     setOpen(false);

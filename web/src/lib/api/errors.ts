@@ -18,6 +18,12 @@ export class ApiError extends Error {
   }
 }
 
+/** What to show when a request failed. */
+export function messageOf(error: unknown): string | undefined {
+  if (!error) return undefined;
+  return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
+}
+
 type ErrorPayload = {
   error?: {
     code?: unknown;

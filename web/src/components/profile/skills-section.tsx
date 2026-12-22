@@ -10,7 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
 import { TagInput } from "@/components/ui/tag-input";
 import type { FullProfile } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { messageOf } from "@/lib/api/errors";
 import { useSaveSkills } from "@/lib/api/queries";
 import { MAX_SKILLS } from "@/lib/profile";
 
@@ -31,11 +31,20 @@ export function SkillsSection({ skills }: { skills: Skill[] }) {
   const [draft, setDraft] = useState<string[] | null>(null);
   const save = useSaveSkills();
   useUnsavedWarning(draft !== null);
-  const error = save.error instanceof ApiError ? save.error.message : save.error ? "Something went wrong. Try again." : undefined;
+  const error = messageOf(save.error);
 
   function close() {
     setDraft(null);
     save.reset();
+  }
+
+  async function submit(names: string[]) {
+    try {
+      await save.mutateAsync(names);
+      close();
+    } catch {
+      // The message comes from save.error.
+    }
   }
 
   return (
@@ -71,7 +80,7 @@ export function SkillsSection({ skills }: { skills: Skill[] }) {
             />
           </Field>
           <div className="flex gap-2">
-            <Button size="sm" disabled={save.isPending} onClick={() => save.mutate(draft, { onSuccess: close })}>
+            <Button size="sm" disabled={save.isPending} onClick={() => void submit(draft)}>
               {save.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
               Save
             </Button>

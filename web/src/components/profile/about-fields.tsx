@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Controller, get, useFormContext, useWatch } from "react-hook-form";
 
 import { CheckNote } from "@/components/ui/check-note";
@@ -21,6 +21,7 @@ export function firstError(error: unknown): string | undefined {
  * so the names get a prefix there: "profile.full_name".
  */
 export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; unsure?: string[] }) {
+  const formId = useId();
   const {
     register,
     control,
@@ -29,9 +30,10 @@ export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; uns
   const summary = useWatch({ control, name: `${prefix}summary` }) as string | undefined;
 
   function field(name: string, hint?: ReactNode) {
+    const id = `${formId}-${name}`;
     const error = firstError(get(errors, `${prefix}${name}`));
     const shown = unsure.includes(name) ? <CheckNote>Not word for word in your CV. Is it right?</CheckNote> : hint;
-    return { error, hint: shown, aria: describedBy(name, { hint: shown, error }) };
+    return { id, error, hint: shown, aria: describedBy(id, { hint: shown, error }) };
   }
 
   const fullName = field("full_name");
@@ -46,30 +48,30 @@ export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; uns
 
   return (
     <div className="grid gap-5 md:grid-cols-2">
-      <Field id="full_name" label="Full name" error={fullName.error} hint={fullName.hint}>
-        <Input id="full_name" autoComplete="name" {...register(`${prefix}full_name`)} {...fullName.aria} />
+      <Field id={fullName.id} label="Full name" error={fullName.error} hint={fullName.hint}>
+        <Input id={fullName.id} autoComplete="name" {...register(`${prefix}full_name`)} {...fullName.aria} />
       </Field>
-      <Field id="headline" label="Headline" error={headline.error} hint={headline.hint}>
+      <Field id={headline.id} label="Headline" error={headline.error} hint={headline.hint}>
         <Input
-          id="headline"
+          id={headline.id}
           placeholder="Data engineer, Python and Spark"
           {...register(`${prefix}headline`)}
           {...headline.aria}
         />
       </Field>
-      <Field id="city" label="City" optional error={city.error} hint={city.hint}>
-        <Input id="city" autoComplete="address-level2" {...register(`${prefix}city`)} {...city.aria} />
+      <Field id={city.id} label="City" optional error={city.error} hint={city.hint}>
+        <Input id={city.id} autoComplete="address-level2" {...register(`${prefix}city`)} {...city.aria} />
       </Field>
-      <Field id="country" label="Country" optional error={country.error} hint={country.hint}>
-        <Input id="country" autoComplete="country-name" {...register(`${prefix}country`)} {...country.aria} />
+      <Field id={country.id} label="Country" optional error={country.error} hint={country.hint}>
+        <Input id={country.id} autoComplete="country-name" {...register(`${prefix}country`)} {...country.aria} />
       </Field>
-      <Field id="links" label="Links" optional className="md:col-span-2" error={links.error} hint={links.hint}>
+      <Field id={links.id} label="Links" optional className="md:col-span-2" error={links.error} hint={links.hint}>
         <Controller
           control={control}
           name={`${prefix}links`}
           render={({ field: input }) => (
             <TagInput
-              id="links"
+              id={links.id}
               value={input.value as string[]}
               onChange={input.onChange}
               placeholder="github.com/you"
@@ -82,8 +84,8 @@ export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; uns
           )}
         />
       </Field>
-      <Field id="summary" label="Summary" optional className="md:col-span-2" error={about.error} hint={about.hint}>
-        <Textarea id="summary" rows={5} {...register(`${prefix}summary`)} {...about.aria} />
+      <Field id={about.id} label="Summary" optional className="md:col-span-2" error={about.error} hint={about.hint}>
+        <Textarea id={about.id} rows={5} {...register(`${prefix}summary`)} {...about.aria} />
       </Field>
     </div>
   );

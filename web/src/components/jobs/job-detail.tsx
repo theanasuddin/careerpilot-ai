@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowUpRight, CircleAlert, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClientValue } from "@/components/ui/use-client-value";
 import type { Job } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { messageOf } from "@/lib/api/errors";
 import { useDeleteJob, useJob } from "@/lib/api/queries";
 import { allPlacesLabel, minutesAgoLabel, placeLabel, postedPhrase } from "@/lib/jobs";
 
@@ -45,7 +45,6 @@ function DeleteButton({ job, backHref }: { job: Job; backHref: string }) {
   const [open, setOpen] = useState(false);
   const remove = useDeleteJob();
   const router = useRouter();
-  const error = remove.error instanceof ApiError ? remove.error.message : remove.error ? "Something went wrong. Try again." : null;
 
   return (
     <>
@@ -59,8 +58,8 @@ function DeleteButton({ job, backHref }: { job: Job; backHref: string }) {
         title={`Delete ${job.title}?`}
         description="You added this ad yourself, so it's gone once you delete it. You can paste it in again."
         confirm="Delete"
-        pending={remove.isPending}
-        error={error}
+        pending={remove.isPending || remove.isSuccess}
+        error={messageOf(remove.error)}
         onConfirm={() => remove.mutate(job.id, { onSuccess: () => router.push(backHref) })}
       />
     </>
@@ -125,6 +124,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
 }
 
 export function JobDetail({ id }: { id: number }) {
+  const adTitle = useId();
   const { data: job, isPending, error, refetch } = useJob(id);
   const backHref = useClientValue(readListUrl, "/jobs");
 
@@ -163,8 +163,8 @@ export function JobDetail({ id }: { id: number }) {
           <EnglishCard job={job} />
           <RequirementsCard job={job} />
 
-          <Card aria-labelledby="ad-heading">
-            <h2 id="ad-heading" className="mb-4 text-lg font-semibold leading-tight text-fg">
+          <Card aria-labelledby={adTitle}>
+            <h2 id={adTitle} className="mb-4 text-lg font-semibold leading-tight text-fg">
               The ad
             </h2>
             <div lang={job.language ?? undefined}>

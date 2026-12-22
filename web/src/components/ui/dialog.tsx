@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 
 import { Button } from "./button";
 import { FieldError } from "./field";
+import { useOnLeave } from "./use-on-leave";
 
 /** The window itself: backdrop, title and a close button. Goes inside a Dialog.Root. */
 export function DialogPanel({
@@ -69,9 +70,13 @@ export function ConfirmDialog({
   /** The button's words, such as "Delete". */
   confirm: string;
   pending: boolean;
-  error?: string | null;
+  error?: string;
   onConfirm: () => void;
 }) {
+  useOnLeave(() => {
+    if (open) onOpenChange(false);
+  });
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <DialogPanel title={title} description={description} className="top-[20dvh] max-w-md">

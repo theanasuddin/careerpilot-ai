@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { FullProfile } from "@/lib/api/client";
-import { useProfile, useSaveItems } from "@/lib/api/queries";
+import { useProfile, useProfileReplacements, useSaveItems } from "@/lib/api/queries";
 import { KIND_ORDER, type EditableItem, type ItemKind } from "@/lib/profile";
 
 import { AboutForm } from "./about-form";
@@ -91,6 +91,7 @@ function Sections({ profile }: { profile: FullProfile }) {
 
 export function ProfileView() {
   const { data: profile, isPending, error, refetch } = useProfile();
+  const replacements = useProfileReplacements();
   useScrollToHash(profile !== undefined);
 
   return (
@@ -108,7 +109,7 @@ export function ProfileView() {
       ) : error ? (
         <LoadError error={error} onRetry={() => void refetch()} />
       ) : (
-        <Sections profile={profile} />
+        <Sections key={replacements} profile={profile} />
       )}
     </>
   );

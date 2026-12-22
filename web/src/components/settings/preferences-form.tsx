@@ -1,13 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { applyServerErrors } from "@/components/forms/apply-server-errors";
 import { FormFooter } from "@/components/forms/form-footer";
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
+import { useStoredValues } from "@/components/forms/use-stored-values";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Card, CardHeader } from "@/components/ui/card";
 import { MultiChoiceChips, SingleChoiceChips } from "@/components/ui/choice-chips";
@@ -15,7 +16,6 @@ import { Field, FieldError } from "@/components/ui/field";
 import { TagInput } from "@/components/ui/tag-input";
 import type { Preferences, Schemas } from "@/lib/api/client";
 import { useSavePreferences } from "@/lib/api/queries";
-
 
 type WorkMode = NonNullable<Schemas["PreferencesIn"]["work_modes"]>[number];
 type EmploymentType = NonNullable<Schemas["PreferencesIn"]["employment_types"]>[number];
@@ -80,6 +80,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const [saved, flashSaved] = useSavedFlash();
   const [formError, setFormError] = useState<string | null>(null);
 
+  const stored = useMemo(() => toValues(preferences), [preferences]);
   const {
     control,
     handleSubmit,
@@ -88,8 +89,9 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     formState: { errors, isDirty },
   } = useForm<PreferencesValues>({
     resolver: zodResolver(preferencesSchema),
-    defaultValues: toValues(preferences),
+    defaultValues: stored,
   });
+  useStoredValues(reset, stored);
   useUnsavedWarning(isDirty);
 
   async function onSubmit(values: PreferencesValues) {

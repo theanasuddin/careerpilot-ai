@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -27,6 +28,7 @@ import { call } from "./errors";
 
 const meKey = ["me"] as const;
 const profileKey = ["profile"] as const;
+const replacementsKey = ["profile-replacements"] as const;
 const documentsKey = ["documents"] as const;
 const documentKey = (id: string) => ["document", id] as const;
 
@@ -58,6 +60,15 @@ export function useProfile() {
     queryKey: profileKey,
     queryFn: () => call(getApi().GET("/profile")),
   });
+}
+
+/**
+ * How many times a CV took the place of the profile since the app was opened. Forms that were
+ * open on the profile page at that moment have to start again, so the page uses this as a key.
+ */
+export function useProfileReplacements(): number {
+  const { data = 0 } = useQuery<number>({ queryKey: replacementsKey, queryFn: skipToken, gcTime: Infinity });
+  return data;
 }
 
 function profileChanged(queryClient: QueryClient, profile: FullProfile) {
@@ -186,6 +197,7 @@ export function useApplyDocument(id: string) {
       ),
     onSuccess: (profile) => {
       profileChanged(queryClient, profile);
+      queryClient.setQueryData<number>(replacementsKey, (count = 0) => count + 1);
       void queryClient.invalidateQueries({ queryKey: documentsKey });
       void queryClient.invalidateQueries({ queryKey: documentKey(id) });
     },

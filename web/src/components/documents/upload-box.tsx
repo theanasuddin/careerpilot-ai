@@ -6,7 +6,8 @@ import { useRef, useState, type DragEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { ApiError } from "@/lib/api/errors";
+import { useOnLeave } from "@/components/ui/use-on-leave";
+import { messageOf } from "@/lib/api/errors";
 import { useUploadDocument } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { ACCEPTED_FILES, fileProblem } from "@/lib/documents";
@@ -19,15 +20,12 @@ export function UploadBox() {
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const error =
-    problem ??
-    (upload.error instanceof ApiError
-      ? upload.error.message
-      : upload.error
-        ? "Something went wrong. Try again."
-        : null);
   // Stay busy until the next page has taken over.
   const busy = upload.isPending || upload.isSuccess;
+  useOnLeave(() => {
+    upload.reset();
+    setProblem(null);
+  });
 
   function send(file: File | undefined) {
     if (!file || busy) return;
@@ -89,7 +87,7 @@ export function UploadBox() {
         {busy ? "Storing your file" : "Choose a file"}
       </Button>
       <div role="alert">
-        <FieldError>{error}</FieldError>
+        <FieldError>{problem ?? messageOf(upload.error)}</FieldError>
       </div>
     </section>
   );

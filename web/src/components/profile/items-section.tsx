@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ArrowDown, ArrowUp, ArrowUpRight, Ellipsis, Pencil, Plus, Trash2 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -10,7 +10,7 @@ import { CheckNote } from "@/components/ui/check-note";
 import { FieldError } from "@/components/ui/field";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import type { LineRange, ProfileItemInput } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { dateRange, errorForItem, KINDS, MAX_ITEMS, whatToCheck, type EditableItem, type ItemKind } from "@/lib/profile";
 
@@ -185,12 +185,13 @@ export function ItemsSection({
   const [editing, setEditing] = useState<number | "new" | null>(startWithNew ? "new" : null);
   const [removed, setRemoved] = useState<{ item: EditableItem; index: number } | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+  const titleId = useId();
   const card = useRef<HTMLElement>(null);
 
   function edit(next: number | "new" | null) {
     setEditing(next);
-    setError(null);
+    setError(undefined);
     onEditingChange?.(next !== null);
     const lines = typeof next === "number" ? items[next]?.lines : null;
     if (lines) source?.show(lines);
@@ -217,12 +218,12 @@ export function ItemsSection({
 
   async function rearrange(next: EditableItem[]): Promise<boolean> {
     setPending(true);
-    setError(null);
+    setError(undefined);
     try {
       await onSave(next);
       return true;
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Something went wrong. Try again.");
+      setError(messageOf(reason));
       return false;
     } finally {
       setPending(false);
@@ -247,9 +248,9 @@ export function ItemsSection({
   }
 
   return (
-    <Card ref={card} id={kind} aria-labelledby={`${kind}-title`} className="scroll-mt-24">
+    <Card ref={card} data-kind={kind} aria-labelledby={titleId} className="scroll-mt-24">
       <CardHeader
-        id={`${kind}-title`}
+        id={titleId}
         title={words.heading}
         description={items.length === 0 && editing === null ? words.empty : undefined}
         alone={items.length === 0 && editing === null}

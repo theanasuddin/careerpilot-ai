@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import type { FullProfile } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { messageOf } from "@/lib/api/errors";
 import { useSaveLanguages } from "@/lib/api/queries";
 import { languageName, levelLabel } from "@/lib/languages";
 
@@ -26,10 +26,16 @@ export function LanguagesSection({ languages }: { languages: FullProfile["langua
     save.reset();
   }
 
-  function submit(rows: LanguageRow[]) {
+  async function submit(rows: LanguageRow[]) {
     const found = rowProblems(rows);
     setProblems(found);
-    if (Object.keys(found).length === 0) save.mutate(toSpokenLanguages(rows), { onSuccess: close });
+    if (Object.keys(found).length) return;
+    try {
+      await save.mutateAsync(toSpokenLanguages(rows));
+      close();
+    } catch {
+      // The message comes from save.error.
+    }
   }
 
   return (
@@ -59,11 +65,9 @@ export function LanguagesSection({ languages }: { languages: FullProfile["langua
       {draft ? (
         <div className="space-y-5">
           <LanguageRows rows={draft} onChange={setDraft} problems={problems} />
-          <FieldError>
-            {save.error ? (save.error instanceof ApiError ? save.error.message : "Something went wrong. Try again.") : null}
-          </FieldError>
+          <FieldError>{messageOf(save.error)}</FieldError>
           <div className="flex gap-2">
-            <Button size="sm" disabled={save.isPending} onClick={() => submit(draft)}>
+            <Button size="sm" disabled={save.isPending} onClick={() => void submit(draft)}>
               {save.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
               Save
             </Button>

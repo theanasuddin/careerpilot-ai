@@ -1,12 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
 import { applyServerErrors } from "@/components/forms/apply-server-errors";
 import { FormFooter } from "@/components/forms/form-footer";
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
+import { useStoredValues } from "@/components/forms/use-stored-values";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Card, CardHeader } from "@/components/ui/card";
 import type { Profile } from "@/lib/api/client";
@@ -21,11 +22,10 @@ export function AboutForm({ profile }: { profile: Omit<Profile, "email" | "updat
   const save = useSaveProfile();
   const [saved, flashSaved] = useSavedFlash();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<AboutValues>({
-    resolver: zodResolver(aboutSchema),
-    defaultValues: toAboutValues(profile),
-  });
+  const stored = useMemo(() => toAboutValues(profile), [profile]);
+  const form = useForm<AboutValues>({ resolver: zodResolver(aboutSchema), defaultValues: stored });
   const { isDirty } = form.formState;
+  useStoredValues(form.reset, stored);
   useUnsavedWarning(isDirty);
 
   async function onSubmit(values: AboutValues) {

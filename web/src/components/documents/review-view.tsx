@@ -9,8 +9,9 @@ import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { DocumentDetail, LineRange } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, messageOf } from "@/lib/api/errors";
 import { useDocument, useProfile, useReadDocument } from "@/lib/api/queries";
 import { clockLabel } from "@/lib/documents";
 import { postedPhrase } from "@/lib/jobs";
@@ -24,7 +25,7 @@ const RULES_ONLY = "Fills in your skills, languages and links. You add jobs and 
 
 /** Shown until there is a draft: being read, waiting for a model, or something went wrong. */
 function Progress({ document, read }: { document: DocumentDetail; read: Reading }) {
-  const error = read.error instanceof ApiError ? read.error.message : read.error ? "Something went wrong." : null;
+  const error = messageOf(read.error);
   const usedUp = read.error instanceof ApiError && read.error.code === "daily_limit";
 
   if (document.status === "waiting") {
@@ -136,7 +137,7 @@ function DraftNote({ document, read }: { document: DocumentDetail; read: Reading
         </Button>
         {byRules ? null : <span className="text-xs">Read by {document.read_by}</span>}
       </div>
-      <FieldError>{read.error instanceof ApiError ? read.error.message : null}</FieldError>
+      <FieldError>{messageOf(read.error)}</FieldError>
     </div>
   );
 }
@@ -148,6 +149,8 @@ function Review({ document }: { document: DocumentDetail }) {
   const [textOpen, setTextOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const started = useRef(false);
+  // Opening this CV again later shows it for another look.
+  useOnLeave(() => setSaved(false));
 
   // A CV that was only stored gets read as soon as its page opens.
   const { mutate } = read;

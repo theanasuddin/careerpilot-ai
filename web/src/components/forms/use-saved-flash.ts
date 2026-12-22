@@ -13,7 +13,13 @@ export function useSavedFlash(durationMs = 4000): [boolean, () => void] {
     timer.current = window.setTimeout(() => setSaved(false), durationMs);
   }, [durationMs]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      setSaved(false);
+    },
+    [],
+  );
 
   return [saved, flash];
 }

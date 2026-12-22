@@ -2,10 +2,10 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Menu, Search, X } from "lucide-react";
-import { useState } from "react";
 
 import { Logo } from "@/components/brand/logo";
 import { ThemeMenu } from "@/components/theme/theme-menu";
+import { useOpenState } from "@/components/ui/use-open-state";
 
 import { SETTINGS_NAV } from "./nav-items";
 import { NavLink, NavList } from "./nav-list";
@@ -16,7 +16,7 @@ const iconButton =
   "grid size-9 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface hover:text-fg";
 
 export function MobileHeader() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenState();
   const { setOpen: setPaletteOpen } = usePalette();
   const close = () => setOpen(false);
 
