@@ -27,12 +27,23 @@ _JOB_LINE = re.compile(r"^[\s>*\u2022.)\d-]*#(\d{1,12})\b[\s*:.,)\]\u2013\u2014-
 _JOB_ID = re.compile(r"#(\d{1,12})\b")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u00c4\u00d6\u00c5#\"'(])")
 # "They want Python, which you use every day" says one thing about each side.
+_THEIRS = r"they|their|the\s+(?:ad|role|job|work|employer|company|position|team)"
+_JOINED = r"(?:and|but|so|while|which|whereas|though|although|yet)\s+"
 _NEXT_CLAUSE = re.compile(
-    r"[,;]\s+(?=(?:(?:and|but|so|while|which|whereas|though)\s+)?(?:you|your|they|their)\b)",
+    rf"[,;]\s+(?=(?:{_JOINED})?(?:you|your|{_THEIRS})\b)|\s+(?={_JOINED}(?:you|your|{_THEIRS})\b)",
     re.IGNORECASE,
 )
-_WHOSE = re.compile(r"^(?:\w+\s+)?(you|your|they|their)\b", re.IGNORECASE)
+_WHOSE = re.compile(rf"^(?:\w+\s+)?(you|your|{_THEIRS})\b", re.IGNORECASE)
 _MISSING = re.compile(r"\b(?:not|no|never|without|lacks?|lacking|missing|nor)\b|n't\b", re.I)
+# "You have strong Python skills" praises someone we only know a CV of. Without the praise
+# it's a fact.
+_PRAISE = re.compile(
+    r"\b(?:very |really )?(?:strong|solid|extensive|deep|excellent|proven|great|good|impressive|"
+    r"significant|substantial|robust|expert|advanced|rich|vast|hands-on|direct|clear)\s+"
+    r"(?=(?:[\w./+#-]+\s+){0,5}(?:skills?|experience|knowledge|background|expertise|foundation|"
+    r"track record|grasp|command|understanding))",
+    re.IGNORECASE,
+)
 _ADVICE = re.compile(
     r"\b(?:could|can|may|might|should|would|if|try|consider|learn|learning)\b", re.IGNORECASE
 )
@@ -79,6 +90,13 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
 NOTHING_LEFT = "I couldn't find an answer that I can back up. Try asking in another way."
 
 
+def jobs_named(desk: Desk, said: str) -> list[int]:
+    """The jobs that have a line of their own in an answer."""
+    lines = (_JOB_LINE.match(line) for line in without_marks(said).splitlines())
+    ids = dict.fromkeys(int(line[1]) for line in lines if line)
+    return [job_id for job_id in ids if job_id in desk.seen]
+
+
 async def check_notes(
     desk: Desk, named: Iterable[tuple[int, str]]
 ) -> tuple[list[JobNote], list[str]]:
@@ -103,6 +121,10 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
     kept: list[str] = []
     dropped: list[str] = []
     for sentence in _sentences(text):
+        if sentence.lower().startswith(row.job.title.lower()[:12]):
+            # The title is on the card already.
+            continue
+        sentence = _without_praise(sentence)
         room = MAX_NOTE - sum(map(len, kept)) - len(sentence)
         good = room >= 0 and _holds(sentence, sources.ad, sources.profile, person.skills)
         (kept if good else dropped).append(sentence)
@@ -110,6 +132,18 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
         # "It's a good match." on its own says nothing.
         return "", [*kept, *dropped]
     return " ".join(kept), dropped
+
+
+def _without_praise(sentence: str) -> str:
+    """Only in what's said of the person. An employer may want strong skills."""
+    start, clauses = 0, []
+    for clause in _NEXT_CLAUSE.split(sentence):
+        at = sentence.index(clause, start)
+        whose = _WHOSE.match(clause)
+        yours = whose is not None and whose[1].lower() in ("you", "your")
+        clauses += [sentence[start:at], _PRAISE.sub("", clause) if yours else clause]
+        start = at + len(clause)
+    return "".join([*clauses, sentence[start:]])
 
 
 def _check_text(desk: Desk, lines: Sequence[str], goal: str) -> tuple[str, list[str]]:

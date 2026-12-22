@@ -7,7 +7,7 @@ columns saves a lot. The person sees the same jobs as cards.
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -29,17 +29,19 @@ from careerpilot.jobs.search import (
     with_details,
 )
 from careerpilot.matching.evidence import Answer, Evidence
-from careerpilot.matching.explain import duties_of
 from careerpilot.matching.person import Person, places_of
 from careerpilot.matching.score import POSSIBLE, STRONG, Ad, Fit, place_reason
 from careerpilot.matching.service import AD_COLUMNS, ad_from
 from careerpilot.matching.words import Strength, limit_label, points_of, strength
 from careerpilot.profile.store import ProfileParts
+from careerpilot.reading.blocks import parse_blocks, split_sections
 from careerpilot.reading.roles import KINDS, ROLES, roles_in
 from careerpilot.reading.skills import catalog, find_skills, with_implied
 from careerpilot.sources.locations import country_name
 
 ROWS = 12
+# With fewer jobs than this, a search also says what would bring up more.
+ENOUGH = 5
 # Someone with dozens of open jobs would otherwise fill the table alone.
 ROWS_PER_EMPLOYER = 3
 # How much better a job has to fit to come before one whose title is what was asked for.
@@ -81,12 +83,85 @@ class Found:
     more_at: Mapping[str, int]
     # "2 in Tampere, 8 remote", when the search named places.
     where: str = ""
+    # What would bring up more: {"places Finland": 14}, when there are only a few.
+    more_with: Mapping[str, int] = field(default_factory=dict)
     # What we couldn't make sense of in the search.
     notes: Sequence[str] = ()
 
 
 async def find_jobs(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Found:
     notes: list[str] = []
+    candidates = await _candidates(session, viewer, wanted)
+    found = _those(candidates, viewer, wanted, notes)
+    rows = [row for row, _ in found]
+    if wanted.newest_first:
+        rows.sort(key=lambda row: (row.listed_at, row.id), reverse=True)
+    else:
+        rows.sort(
+            key=lambda row: (
+                (row.score or 0) + (_TITLE_COUNTS_FOR if row.named else 0),
+                row.listed_at,
+                row.id,
+            ),
+            reverse=True,
+        )
+    page, more_at = _page(rows, wanted)
+    full = {
+        row[0].id: JobRow(*row)
+        for row in await session.execute(
+            select_jobs(viewer.user_id).where(Job.id.in_([row.id for row in page]))
+        )
+    }
+    counts = Counter(strength(row.score) for row in rows if row.score is not None)
+    return Found(
+        rows=[full[row.id] for row in page if row.id in full],
+        counts={name: counts.get(name, 0) for name in _AT_LEAST},
+        total=len(rows),
+        more_at=more_at,
+        where=_where(wanted.places, Counter(why for _, why in found)),
+        more_with=_more_with(candidates, viewer, wanted, len(rows)),
+        notes=notes,
+    )
+
+
+def _those(
+    candidates: Sequence[Any], viewer: Viewer, wanted: Wanted, notes: list[str]
+) -> list[tuple[Any, str]]:
+    """The jobs in the right place, new enough and good enough, and why the place is right."""
+    in_place = _place_filter(viewer, wanted.places, notes)
+    since = datetime.now(UTC) - timedelta(days=wanted.within_days or 100_000)
+    least = _AT_LEAST[wanted.at_least] if viewer.matcher else 0
+    return [
+        (row, why)
+        for row in candidates
+        if row.listed_at >= since and (row.score or 0) >= least and (why := in_place(row))
+    ]
+
+
+def _more_with(
+    candidates: Sequence[Any], viewer: Viewer, wanted: Wanted, total: int
+) -> dict[str, int]:
+    """What would bring up more jobs, in the words of the tool, and how many there'd be."""
+    if total >= ENOUGH or wanted.skip:
+        return {}
+    looser: dict[str, Wanted] = {}
+    if wanted.within_days:
+        looser["no listed_within_days"] = replace(wanted, within_days=None)
+    if wanted.at_least != "weak" and viewer.matcher:
+        looser["at_least weak"] = replace(wanted, at_least="weak")
+    countries = [country_name(code) for code in sorted(places_of(wanted.places).through_cities)]
+    if countries:
+        looser[f"places {', '.join(countries)}"] = replace(wanted, places=countries)
+    if len(looser) > 1 and wanted.within_days and countries:
+        looser[f"places {', '.join(countries)} and no listed_within_days"] = replace(
+            wanted, places=countries, within_days=None
+        )
+    counts = {name: len(_those(candidates, viewer, other, [])) for name, other in looser.items()}
+    return {name: count for name, count in counts.items() if count > total}
+
+
+async def _candidates(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Sequence[Any]:
+    """Open jobs of the right kind, wherever they are and however well they fit."""
     named = false()
     conditions: list[ColumnElement[bool]] = [
         Job.closed_at.is_(None),
@@ -114,13 +189,7 @@ async def find_jobs(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Fo
         )
     if wanted.remote_only:
         conditions.append(Job.work_mode == "remote")
-    if wanted.within_days:
-        since = datetime.now(UTC) - timedelta(days=wanted.within_days)
-        conditions.append(Job.listed_at >= since)
-    if viewer.matcher and wanted.at_least != "weak":
-        conditions.append(Match.score >= _AT_LEAST[wanted.at_least])
-
-    rows = (
+    return (
         await session.execute(
             with_details(
                 select(
@@ -135,36 +204,6 @@ async def find_jobs(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> Fo
             ).where(*conditions)
         )
     ).all()
-    in_place = _place_filter(viewer, wanted.places, notes)
-    found = [(row, why) for row in rows if (why := in_place(row))]
-    rows = [row for row, _ in found]
-    if wanted.newest_first:
-        rows.sort(key=lambda row: (row.listed_at, row.id), reverse=True)
-    else:
-        rows.sort(
-            key=lambda row: (
-                (row.score or 0) + (_TITLE_COUNTS_FOR if row.named else 0),
-                row.listed_at,
-                row.id,
-            ),
-            reverse=True,
-        )
-    page, more_at = _page(rows, wanted)
-    full = {
-        row[0].id: JobRow(*row)
-        for row in await session.execute(
-            select_jobs(viewer.user_id).where(Job.id.in_([row.id for row in page]))
-        )
-    }
-    counts = Counter(strength(row.score) for row in rows if row.score is not None)
-    return Found(
-        rows=[full[row.id] for row in page if row.id in full],
-        counts={name: counts.get(name, 0) for name in _AT_LEAST},
-        total=len(rows),
-        more_at=more_at,
-        where=_where(wanted.places, Counter(why for _, why in found)),
-        notes=notes,
-    )
 
 
 def _where(names: Sequence[str], counts: Mapping[str, int]) -> str:
@@ -337,6 +376,13 @@ def _short(text: str, room: int) -> str:
 _MARKS = {"yes": "+", "partly": "~", "no": "-", None: "?"}
 # Lines that rules can compare say more than "a team player", so only a few of those get in.
 LINES, VAGUE_LINES, DUTIES = 7, 2, 3
+# Ads mix what the company thinks of itself into what the work is.
+_ABOUT_THEM = re.compile(
+    r"^(?:we|our|at|as|join|this|~?\d|if)\b|^(?:title|department|location|reports to|team)\s*:|"
+    r"\b(?:values?|believe|benefits?|culture|parental|"
+    r"health ?care|salary|holidays?|team members|countries|founded|funding|mission|equal)\b",
+    re.IGNORECASE,
+)
 
 
 async def read_jobs(session: AsyncSession, viewer: Viewer, ids: Iterable[int]) -> list[JobRow]:
@@ -383,9 +429,23 @@ def describe(row: JobRow, viewer: Viewer, parts: ProfileParts) -> str:
             lines.append(f"{_MARKS[answer.met]} {_line(line, found)}{_facts(answer)}")
         if len(asked) > len(shown):
             lines.append(f"and {len(asked) - len(shown)} more")
-    if duties := duties_of(job, DUTIES):
-        lines.append("The work: " + "; ".join(_short(text, 120).rstrip(".") for text in duties))
+    if work := work_of(job, DUTIES):
+        lines.append("The work: " + "; ".join(_short(text, 120).rstrip(".") for text in work))
     return "\n".join(lines)
+
+
+def work_of(job: Job, most: int) -> list[str]:
+    """What someone in this job does, in the ad's own lines."""
+    blocks = [
+        block
+        for section in split_sections(parse_blocks(job.description_html))
+        if section.kind == "duties"
+        for block in section.blocks
+        if len(block.text) > 25 and not _ABOUT_THEM.search(block.text)
+    ]
+    # Lists are about the work more often than paragraphs are.
+    blocks.sort(key=lambda block: block.kind != "item")
+    return [block.text for block in blocks[:most]]
 
 
 def _line(line: Mapping[str, Any], found: JobRequirements) -> str:

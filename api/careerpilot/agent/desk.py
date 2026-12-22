@@ -43,7 +43,9 @@ class Desk:
     told: list[str] = field(default_factory=list)
     # Which of the jobs in a proposal the person ticked, by the call that proposed them.
     ticked: dict[str, list[int]] = field(default_factory=dict)
-    # Calls with arguments that a tool couldn't take.
+    # Whether they asked for jobs to be saved.
+    wants_saved: bool = False
+    # Calls that a tool couldn't do anything with, for whoever looks after the app.
     wrong_calls: list[str] = field(default_factory=list)
 
     def saw(self, rows: Iterable[JobRow]) -> list[int]:
@@ -70,12 +72,13 @@ class Desk:
             "read": self.read,
             "last_found": self.last_found,
             "told": self.told,
+            "wants_saved": self.wants_saved,
         }
 
     def remember(self, notes: dict[str, Any]) -> None:
         self.seen = {int(job_id): SeenJob(**job) for job_id, job in notes["seen"].items()}
         self.read, self.last_found = notes["read"], notes["last_found"]
-        self.told = notes["told"]
+        self.told, self.wants_saved = notes["told"], notes["wants_saved"]
 
 
 async def open_desk(

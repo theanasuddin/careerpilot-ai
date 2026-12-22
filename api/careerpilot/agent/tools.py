@@ -87,9 +87,10 @@ async def search_jobs(
         newest_first=newest_first,
         skip=skip,
     )
-    if any(wanted == earlier for earlier, _ in desk.searches):
-        return f"You did this search already. {_GO_ON}"
     what = _in_words(wanted)
+    if any(wanted == earlier for earlier, _ in desk.searches):
+        desk.wrong_calls.append(f"A second time: {what}")
+        return f"You did this search already. {_GO_ON}"
     async with desk.steps.working(
         "search_jobs", f"Looking for {what}", f"Looked for {what}", why
     ) as step:
@@ -98,9 +99,11 @@ async def search_jobs(
         step.jobs = desk.saw(found.rows)
         desk.last_found = step.jobs or desk.last_found
         strong, possible = found.counts["strong"], found.counts["possible"]
+        wider = "; ".join(f"with {how}: {count}" for how, count in found.more_with.items())
         if not found.total:
             step.found = "No jobs"
-            return " ".join([*found.notes, "No open jobs match. Try fewer conditions."])
+            hint = f"More {wider}." if wider else "Try another word for the work, or fewer skills."
+            return " ".join([*found.notes, "No open jobs match.", hint])
         step.found = _count(found.total, strong, possible)
         if found.where:
             step.found += f". {found.where[0].upper()}{found.where[1:]}"
@@ -111,7 +114,7 @@ async def search_jobs(
         first = wanted.skip + 1
         return desk.tells(
             f"{step.found}. Rows {first} to {wanted.skip + len(found.rows)}:\n"
-            f"{table(found, desk.viewer)}"
+            f"{table(found, desk.viewer)}" + (f"\nMore {wider}." if wider else "")
         )
 
 

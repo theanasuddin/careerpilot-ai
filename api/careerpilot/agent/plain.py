@@ -3,6 +3,8 @@
 import re
 
 _MARKS = re.compile(r"\*\*|__|`|\u3010[^\u3011]*\u3011")
+# Hyphens that don't break, spaces that don't either, and curly apostrophes.
+_PLAIN = str.maketrans({"\u2011": "-", "\u00a0": " ", "\u202f": " ", "\u2019": "'", "\u2018": "'"})
 _LINK = re.compile(r"https?://\S*|www\.\S+|[\w.+-]+@[\w-]+\.\w[\w.]*|\]\([^)]*\)", re.IGNORECASE)
 
 
@@ -11,7 +13,7 @@ def has_link(text: str) -> bool:
 
 
 def without_marks(text: str) -> str:
-    text = _MARKS.sub("", text).replace("\u2011", "-").replace("\u00a0", " ")
+    text = _MARKS.sub("", text).translate(_PLAIN)
     # "3-5 years" keeps its dash.
     text = re.sub(r"(?<=\d)\s?[\u2013\u2014]\s?(?=\d)", "-", text)
     for dash in (" \u2014 ", "\u2014", " \u2013 ", "\u2013", " - "):
