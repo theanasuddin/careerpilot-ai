@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from careerpilot.applications import board
 from careerpilot.core.config import Settings
 from careerpilot.core.live import Live, Tell
+from careerpilot.core.steps import Step
 from careerpilot.db.models import (
     Application,
     ApplicationText,
@@ -34,7 +35,7 @@ from careerpilot.letters.questions import ALIKE, alike, only_they_know
 from careerpilot.letters.review import RestsOn, Review, review, unchecked
 from careerpilot.letters.sources import grounds_of
 from careerpilot.letters.text import lines_of, names_of
-from careerpilot.letters.write import Step, Writer, Written
+from careerpilot.letters.write import Writer, Written
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import NoModelAvailable
 from careerpilot.matching.person import describe_person

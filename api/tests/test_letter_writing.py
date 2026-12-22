@@ -13,8 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
+from careerpilot.core.steps import Step
 from careerpilot.db.models import ModelCall
-from careerpilot.letters.write import Step, Writer
+from careerpilot.letters.write import Writer
 from careerpilot.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.letter_helpers import BUSY, PROFILE, grounds

@@ -767,7 +767,7 @@ class ApplicationText(Base):
     rests_on: Mapped[dict[str, Any]] = mapped_column(
         JSONB, server_default=text("'{}'::jsonb"), nullable=False
     )
-    # How it was written, from careerpilot.letters.write.Step.
+    # How it was written, from careerpilot.core.steps.Step.
     steps: Mapped[list[dict[str, Any]]] = _json_list()
     # The version before this one, with the same names as the columns above.
     previous: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

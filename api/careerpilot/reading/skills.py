@@ -38,6 +38,14 @@ _NOT_SKILLS = re.compile(
 )
 
 
+# These say what a job is. Nobody can put "learn data engineering" on a list for next week, or
+# "data engineering" among the skills on a CV.
+LINES_OF_WORK = frozenset({
+    "back-end-development", "front-end-development", "full-stack-development", "web-development",
+    "data-engineering", "data-science", "platform-engineering", "site-reliability-engineering",
+})  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Skill:
     slug: str

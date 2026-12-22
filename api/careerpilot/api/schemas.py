@@ -18,12 +18,12 @@ from pydantic import (
 
 from careerpilot.agent.steps import StepStatus
 from careerpilot.applications.board import Outcome, Stage
+from careerpilot.core.steps import StepKind
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
 from careerpilot.letters.store import Decision, Problem
 from careerpilot.letters.text import LineKind
-from careerpilot.letters.write import StepKind
 from careerpilot.matching.evidence import Met
 from careerpilot.matching.measure import Rating
 from careerpilot.matching.rating import WayName

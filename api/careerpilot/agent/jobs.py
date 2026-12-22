@@ -37,7 +37,7 @@ from careerpilot.matching.words import Strength, limit_label, points_of, strengt
 from careerpilot.profile.store import ProfileParts
 from careerpilot.reading.blocks import parse_blocks, split_sections
 from careerpilot.reading.roles import KINDS, ROLES, roles_in
-from careerpilot.reading.skills import catalog, find_skills, with_implied
+from careerpilot.reading.skills import LINES_OF_WORK, catalog, find_skills, with_implied
 from careerpilot.sources.locations import country_name
 
 ROWS = 12
@@ -476,12 +476,6 @@ def _facts(answer: Answer) -> str:
 
 # Skills worth learning
 
-# These say what a job is. Nobody can put "learn data engineering" on a list for next week.
-_LINES_OF_WORK = {
-    "back-end-development", "front-end-development", "full-stack-development", "web-development",
-    "data-engineering", "data-science", "platform-engineering", "site-reliability-engineering",
-}  # fmt: skip
-
 
 @dataclass(frozen=True)
 class Gap:
@@ -541,7 +535,7 @@ async def find_gaps(
         if not any(limit.certain and limit.name != "skills" for limit in fit.limits):
             missing = frozenset(row.must_skills) - viewer.skills
             ads.append((ad, row.similarity, missing, fit.total))
-    counts = Counter(slug for *_, missing, _ in ads for slug in missing - _LINES_OF_WORK)
+    counts = Counter(slug for *_, missing, _ in ads for slug in missing - LINES_OF_WORK)
     known = catalog().skills
     gaps: list[Gap] = []
     for slug, asked_by in counts.most_common(most * 2):
