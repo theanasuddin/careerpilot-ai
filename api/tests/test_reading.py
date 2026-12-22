@@ -327,9 +327,20 @@ def test_skills_in_text(text: str, names: list[str]) -> None:
 
 
 def test_skills_with_finnish_endings() -> None:
-    text = "Kokemusta Javalla, Kotlinilla, C#:lla tai Pythonilla sekä Azuressa"
+    text = (
+        "Kokemusta Javalla, Kotlinilla, C#:lla tai Pythonilla sekä Azuressa, työkokemusta Robot "
+        "Frameworkista ja Spring Bootista"
+    )
     names = [found.skill.name for found in find_skills(text, "fi")]
-    assert names == ["Java", "Kotlin", "C#", "Python", "Azure"]
+    assert names == [
+        "Java",
+        "Kotlin",
+        "C#",
+        "Python",
+        "Azure",
+        "Robot Framework",
+        "Spring Boot",
+    ]
 
 
 def test_skill_catalog_holds_together() -> None:
@@ -391,6 +402,72 @@ def test_a_whole_ad() -> None:
         "no_support",
         "clearance",
     }
+
+
+@pytest.mark.parametrize(
+    ("language", "line"),
+    [
+        (
+            "fi",
+            "Kokemus arkkitehtuurista, tietokannoista, OpenAPI:sta ja IaC:sta katsotaan eduksi.",
+        ),
+        ("fi", "Katsomme eduksi työehtosopimusten tuntemuksen sekä kokemuksen palkanlaskennasta."),
+        ("fi", "Aikaisempi työkokemus korkean tietoturvan projekteista nähdään etuna."),
+        ("fi", "Plussaa: kokemus terveydenhuollon tai sosiaalihuollon ohjelmistoista."),
+        ("sv", "Erfarenhet av cloud-teknologier (AWS, Azure, Google Cloud) är ett stort plus"),
+        ("sv", "Gärna 2 års erfarenhet inom datafältet, gärna som Data Engineer."),
+        ("da", "Det er en fordel, hvis du har et netværk fra salg af lignende løsninger."),
+        ("en", "Experience working with CRM systems (e.g. Salesforce or Pipedrive) is a plus"),
+        ("en", "Experience with log analytics, developer tools, or observability is a plus"),
+        ("en", "Programming skills for data analysis and tooling (e.g. Python; C/C++) a plus."),
+    ],
+)
+def test_lines_that_are_only_a_plus(language: str, line: str) -> None:
+    html = f"<h2>What you bring</h2><ul><li>SQL</li><li>{line}</li></ul>"
+    result = read_requirements("Developer", html, language)
+
+    assert [found.text for found in result.must] == ["SQL"]
+    assert [found.text for found in result.nice] == [line]
+    assert {slug for slug, need in result.skills.items() if need == "must"} == {"sql"}
+
+
+@pytest.mark.parametrize(
+    ("line", "must", "nice"),
+    [
+        (
+            "Familiarity with testing and CI/CD. Experience with Infrastructure as Code, such as "
+            "Terraform or Bicep, is an advantage.",
+            {"ci-cd"},
+            {"infrastructure-as-code", "terraform", "bicep"},
+        ),
+        (
+            "An interest in open source and GitLab (Git, DevOps or ALM experience is a bonus).",
+            {"gitlab"},
+            {"git", "devops"},
+        ),
+        ("Strong SQL, Go and Rust are a plus", {"sql"}, {"go", "rust"}),
+    ],
+)
+def test_lines_that_end_with_a_plus(line: str, must: set[str], nice: set[str]) -> None:
+    html = f"<h2>What you bring</h2><ul><li>{line}</li></ul>"
+    result = read_requirements("Developer", html, "en")
+
+    assert [found.text for found in result.must] == [line]
+    needs = {
+        need: {slug for slug, n in result.skills.items() if n == need} for need in ("must", "nice")
+    }
+    assert must <= needs["must"] and needs["must"].isdisjoint(nice)
+    assert needs["nice"] == nice
+
+
+def test_a_language_that_is_only_a_plus() -> None:
+    html = "<h2>What you bring</h2><ul><li>Fluent English, (Swiss-)German is a plus</li></ul>"
+    result = read_requirements("Developer", html, "en")
+
+    assert [(need.codes, need.need) for need in result.languages] == [
+        (("en",), "required"),
+        (("de",), "plus"),
+    ]
 
 
 def test_an_ad_in_finnish_implies_finnish() -> None:

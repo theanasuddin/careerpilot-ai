@@ -74,8 +74,15 @@ NestJS | Nest.js > Node.js, TypeScript
 Django | Django REST Framework > Python
 !Flask | =Flask > Python
 FastAPI | Fast API > Python
+Pydantic > Python
+Celery > Python
 !Spring | Spring Framework | ~Spring > Java
 Spring Boot | Springboot > Spring, Java
+Spring Security > Spring, Java
+Spring Data | Spring Data JPA > Spring, Java
+Spring Cloud > Spring, Java
+Jakarta Persistence | Java Persistence API | =JPA > Java
+JasperReports | Jasper Reports > Java
 !Hibernate | =Hibernate > Java
 Quarkus > Java
 Micronaut > Java
@@ -90,6 +97,7 @@ Tailwind CSS | Tailwind | TailwindCSS > CSS
 !Sass | =Sass | SCSS > CSS
 Material UI | MUI > React
 Redux > React
+Zustand > React
 TanStack Query | React Query > React
 GraphQL
 Apollo GraphQL | Apollo Client | Apollo Server > GraphQL
@@ -137,6 +145,8 @@ Databricks > Apache Spark
 Delta Lake
 Unity Catalog > Databricks
 Apache Iceberg | Iceberg
+Apache Hudi | Hudi
+Apache Parquet | Parquet
 Snowflake > SQL
 BigQuery | Google BigQuery | Big Query > SQL, Google Cloud
 Amazon Redshift | Redshift > SQL, AWS
@@ -168,6 +178,7 @@ pandas > Python
 NumPy > Python
 Polars > Python
 Jupyter | Jupyter notebooks | Jupyter Notebook > Python
+Streamlit > Python
 Data engineering
 Data modelling | data modeling | data models | data model | dimensional modelling | dimensional modeling | star schema | tietomallinnus | datamodellering
 Data Vault | Data Vault 2.0 > Data modelling
@@ -179,6 +190,7 @@ Data architecture | data platform architecture
 Data platforms | data platform
 Data governance
 Data quality
+Great Expectations > Data quality, Python
 Data visualisation | data visualization | data visualisations | data visualizations
 Big data
 Data analysis | data analytics | data-analytiikka | dataanalys
@@ -231,12 +243,15 @@ OpenAI Agents SDK | Agents SDK > AI agents
 Azure OpenAI | Azure OpenAI Service | Azure AI Foundry | Azure AI | Azure AI services > Azure, Large language models
 Claude | Anthropic | Anthropic API > Large language models
 !Gemini | =Gemini | Google Gemini > Large language models
+!Mistral | =Mistral | Mistral AI > Large language models
 AI coding assistants | GitHub Copilot | =Copilot | Claude Code | ~Cursor | Codex | AI coding tools | AI-assisted development | AI coding agents | coding agents | AI-assisted coding | AI assisted coding
 Vector databases | vector database | vector search | vector store | vector stores | pgvector | Pinecone | Weaviate | Qdrant | Milvus | FAISS
 Embeddings > Machine learning
 Knowledge graphs | knowledge graph
 MLflow > MLOps
 Kubeflow > MLOps, Kubernetes
+!Ray | ~Ray | Ray Serve > Python
+Gradio > Python
 Weights & Biases | wandb > Machine learning
 Amazon SageMaker | SageMaker | AWS SageMaker > AWS, Machine learning
 Vertex AI | Google Vertex AI > Google Cloud, Machine learning
@@ -275,6 +290,8 @@ Relational databases | relational database | RDBMS > SQL
 InfluxDB | TimescaleDB | time-series databases
 Prisma > SQL
 SQLAlchemy > Python, SQL
+Flyway > SQL
+Liquibase > SQL
 
 # Cloud and DevOps
 AWS | Amazon Web Services | EC2 | S3
@@ -288,8 +305,11 @@ Containers | containerisation | containerization | containerized applications | 
 Kubernetes | K8s | EKS | AKS | GKE | Kubernetesin > Containers
 !Helm | =Helm | Helm charts > Kubernetes
 OpenShift > Kubernetes
+Rancher > Kubernetes
+Podman > Containers
 Terraform | OpenTofu > Infrastructure as code
 Pulumi > Infrastructure as code
+Crossplane > Infrastructure as code, Kubernetes
 CloudFormation | AWS CloudFormation > AWS, Infrastructure as code
 AWS CDK | =CDK > AWS, Infrastructure as code
 !Bicep | =Bicep > Azure, Infrastructure as code
@@ -319,7 +339,10 @@ Distributed systems | distributed system
 Software architecture | solution architecture | solutions architecture | system design | systems design | software design | ohjelmistoarkkitehtuuri
 Cloud architecture | cloud-native | cloud native | cloud solutions | pilviarkkitehtuuri
 RabbitMQ | message queues | message queue | message brokers | ActiveMQ
+!NATS | =NATS
 Amazon SQS | ~SQS | ~SNS > AWS
+Amazon EventBridge | EventBridge | AWS EventBridge > AWS
+Amazon Kinesis | Kinesis | AWS Kinesis > AWS, Stream processing
 Google Pub/Sub | Pub/Sub > Google Cloud
 Observability | =APM | monitoring and alerting | application monitoring
 Prometheus > Observability

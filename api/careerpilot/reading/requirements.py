@@ -18,7 +18,7 @@ from careerpilot.reading.languages import (
 from careerpilot.reading.skills import find_skills, slugify
 
 # Raise this when the rules change, so every ad is read again.
-READER_VERSION = 1
+READER_VERSION = 2
 
 MAX_MUST = 16
 MAX_NICE = 10
@@ -78,13 +78,17 @@ _NICE_LINE = re.compile(
     r"(?:plus(?:es)?|advantage|bonus|asset)\b|\b(?:a|big|strong|huge)\s+plus\b|"
     r"\bnice[- ]to[- ]have\b|\bis (?:a )?merit\b|\bnot required\b|"
     r"\b(?:but|though|although)\s+not\s+(?:a\s+)?(?:must|required|requirement|prerequisite|"
-    r"mandatory|necessary)\b|^\W*(?:bonus|preferred|optional|ideally|preferably)\b|"
-    r"\b(?:katsotaan|luetaan|on)\s+(?:eduksi|plussaa)\b|\bmeriterande\b|\bet plus\b|"
-    r"\bvon vorteil\b",
+    r"mandatory|necessary)\b|"
+    r"^\W*(?:bonus|preferred|optional|ideally|preferably|mieluiten|gärna|idealerweise)\b|"
+    r"\beduksi\b|\beduksesi (?:katso|lue)\w+|\b(?:katso|lue)\w+ eduksesi\b|\betuna\b|"
+    r"\bplussaa\b|\bon (?:\w+ )?(?:etu|plussa)\b|"
+    r"\bmeriterande\b|\ben (?:\w+ )?f[oö]rdel\b|\bett? (?:\w+ )?plus\b|"
+    r"\bvon vorteil\b|\bein (?:\w+ )?plus\b|\bwünschenswert\b",
     re.IGNORECASE,
 )
 # Where a new clause starts: "SQL; Python is a plus", "English, German is a plus".
-_CLAUSE = re.compile(r"[;.(]\s*|,\s+(?=[A-ZÄÖÅ])")
+_CLAUSE = re.compile(r"[;.(]\s*|,\s+(?=\(?[A-ZÄÖÅ])")
+_AND = re.compile(r"\b(?:and|or|ja|tai|sekä|och|eller|samt|og|und|oder)\b", re.IGNORECASE)
 _IDEALLY = re.compile(r"(?<=[\s(])(?:ideally|preferably|mieluiten|gärna|idealerweise)\b", re.I)
 _ANY_OF = re.compile(
     r"\bor\b|\be\.?g\b|\bsuch as\b|\blike\b|\bsimilar\b|\bequivalent\b|\u00b7\s*/\s*\u00b7|"
@@ -293,9 +297,26 @@ def _optional_from(text: str) -> int | None:
     """Where a must-have line turns optional: 0 for all of it, None for none of it."""
     match = _NICE_LINE.search(text)
     if match:
-        return max((end.end() for end in _CLAUSE.finditer(text, 0, match.start())), default=0)
+        return _clause_start(text, match.start())
     ideally = _IDEALLY.search(text)
     return ideally.start() if ideally else None
+
+
+def _clause_start(text: str, end: int) -> int:
+    """Where the clause begins that says at `end` that something is a plus."""
+    start = 0
+    for mark in _CLAUSE.finditer(text, 0, end):
+        clause = text[mark.end() : end]
+        # "Cloud platforms (AWS, Azure) are a plus" is about all of it.
+        inside, bracket, _ = clause.partition(")")
+        if bracket and "(" not in inside:
+            continue
+        # So is "Kafka, Spark and Flink are a plus", but not "Strong SQL, Go and Rust are a plus".
+        in_a_list = mark[0].startswith(",") and _AND.search(clause)
+        if in_a_list and not _ASKS.search(text[: mark.start()]):
+            continue
+        start = mark.end()
+    return start
 
 
 def _line(text: str, language: str | None, optional_from: int | None) -> Line:

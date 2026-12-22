@@ -65,6 +65,8 @@ class _Catalog:
     skills: dict[str, Skill]
     forms: dict[str, list[_Form]]
     first_words: frozenset[str]
+    # Of the names with more than one word: "framework" in "Robot Framework".
+    last_words: frozenset[str]
 
 
 def slugify(name: str) -> str:
@@ -108,7 +110,12 @@ def catalog() -> _Catalog:
             bare = form if care == "any case" else form[1:]
             key = _key([token.group() for token in _tokens(bare)])
             forms.setdefault(key, []).append(_Form(skill, care, bare))
-    return _Catalog(skills, forms, frozenset(key.split(" ")[0] for key in forms))
+    return _Catalog(
+        skills,
+        forms,
+        first_words=frozenset(key.split(" ")[0] for key in forms),
+        last_words=frozenset(key.split(" ")[-1] for key in forms if " " in key),
+    )
 
 
 def find_skills(text: str, language: str | None = None) -> list[Found]:
@@ -160,10 +167,12 @@ def find_skills(text: str, language: str | None = None) -> list[Found]:
 
 def _without_ending(word: str, known: _Catalog) -> str:
     """ "Pythonilla" and "Azuressa" are "Python" and "Azure" with a Finnish case ending."""
-    if word[0].isupper() and word.lower() not in known.first_words:
+    lower = word.lower()
+    if word[0].isupper() and lower not in known.first_words and lower not in known.last_words:
         for ending in _FINNISH_ENDINGS:
-            if word.endswith(ending) and word[: -len(ending)].lower() in known.forms:
-                return word[: -len(ending)]
+            stem = lower.removesuffix(ending)
+            if stem != lower and (stem in known.forms or stem in known.last_words):
+                return word[: len(stem)]
     return word
 
 
