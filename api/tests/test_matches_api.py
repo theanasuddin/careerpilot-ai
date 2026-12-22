@@ -2,15 +2,16 @@
 
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
-from careerpilot.db.models import JobRequirements, MatchExplanation, ModelCall
+from careerpilot.db.models import Job, JobRequirements, MatchExplanation, ModelCall
 from careerpilot.db.usage import DAILY_LIMITS
 from tests.conftest import TokenFactory, auth
 from tests.matching_helpers import add_ads, add_person
@@ -229,6 +230,31 @@ async def test_the_best_matches(
         job_id for job_id in ids[:3] if job_id not in shown
     ]
     assert body["strong"] == 2
+
+
+async def test_ads_open_for_years_come_after_the_other_strong_ones(
+    app: FastAPI, client: httpx.AsyncClient, headers: dict[str, str], user_id: uuid.UUID
+) -> None:
+    async with app.state.sessionmaker() as session:
+        old, new, _ = await add_ads(
+            session,
+            ("Data Engineer", ["Python", "SQL", "Spark"], "Helsinki, Finland"),
+            ("Data Engineer II", ["Python", "SQL", "Spark", "Terraform"], "Helsinki, Finland"),
+            ("Backend Engineer", ["Java", "Go", "Python"], "Helsinki, Finland"),
+        )
+        years_ago = datetime.now(UTC) - timedelta(days=800)
+        await session.execute(update(Job).where(Job.id == old).values(listed_at=years_ago))
+        await session.commit()
+        await add_person(session, user_id)
+
+    body = await get(client, headers, "/matches/best")
+    scores = {item["id"]: item["match"]["score"] for item in body["items"]}
+    # Behind a strong match that fits a little less, but before one that's only possible.
+    assert [item["id"] for item in body["items"]] == [new, old]
+    assert scores[old] > scores[new] >= 75
+    assert (body["strong"], body["long_open"]) == (2, 1)
+    # The list of all jobs goes by fit alone.
+    assert (await get(client, headers, "/jobs"))["items"][0]["id"] == old
 
 
 async def test_employers_to_skip_are_no_best_match(

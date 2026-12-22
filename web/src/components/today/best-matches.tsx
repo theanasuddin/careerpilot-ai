@@ -10,12 +10,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { BestMatches as Best } from "@/lib/api/client";
 import { useBestMatches } from "@/lib/api/queries";
 
-function countLabel({ strong, possible, new_strong: fresh, new_days: days }: Best): string {
+function countLabel({ strong, possible, new_strong: fresh, new_days: days, long_open: old }: Best): string {
   if (!strong) return possible === 1 ? "One possible match so far." : `${possible} possible matches so far.`;
   const matches = strong === 1 ? "One strong match" : `${strong} strong matches`;
-  if (!fresh) return `${matches} so far.`;
-  if (fresh === strong) return `${matches}, found in the last ${days} days.`;
-  return `${matches}, ${fresh} of them found in the last ${days} days.`;
+  const which = !fresh
+    ? `${matches} so far.`
+    : fresh === strong
+      ? `${matches}, found in the last ${days} days.`
+      : `${matches}, ${fresh} of them found in the last ${days} days.`;
+  if (!old || old === strong) return which;
+  const last = old === 1 ? "The one that has been open for over a year comes" : `The ${old} that have been open for over a year come`;
+  return `${which} ${last} last.`;
 }
 
 /** The best jobs that someone hasn't looked at yet. Saying good or bad makes room for others. */

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import and_, delete, func, not_, or_, select
+from sqlalchemy import and_, case, delete, func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from careerpilot.api.job_views import (
@@ -42,6 +42,8 @@ BEST = 5
 # Someone with a dozen open jobs would otherwise fill the list on their own.
 BEST_PER_EMPLOYER = 2
 NEW_DAYS = 3
+# Some employers keep an ad open for years. It may be a fine job, but it isn't today's news.
+LONG_OPEN = timedelta(days=365)
 
 _NO_JOB: dict[int | str, dict[str, Any]] = {404: {"model": ErrorOut, "description": "No such job"}}
 
@@ -52,8 +54,9 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
     viewer = await read_viewer(session, user.id)
     if viewer.matcher is None:
         return BestMatchesOut(
-            scored=False, items=[], strong=0, possible=0, new_strong=0, new_days=NEW_DAYS
-        )
+            scored=False, items=[], strong=0, possible=0, new_strong=0, new_days=NEW_DAYS,
+            long_open=0,
+        )  # fmt: skip
     skipped, only_mine = (
         await session.execute(
             select(Preferences.excluded_companies, Preferences.only_my_places).where(
@@ -72,7 +75,9 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
     if skipped:
         worth_a_look.append(or_(Job.added_by.is_not(None), not_(at_companies(skipped))))
     strong = FITS["strong"][1]
-    recent = Job.first_seen_at >= datetime.now(UTC) - timedelta(days=NEW_DAYS)
+    now = datetime.now(UTC)
+    recent = Job.first_seen_at >= now - timedelta(days=NEW_DAYS)
+    long_open = Job.listed_at < now - LONG_OPEN
     counts = (
         await session.execute(
             with_details(
@@ -80,6 +85,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
                     func.count().filter(strong),
                     func.count().filter(FITS["possible"][1]),
                     func.count().filter(and_(strong, recent)),
+                    func.count().filter(and_(strong, long_open)),
                 ),
                 user.id,
             )
@@ -87,7 +93,13 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
             .where(*worth_a_look)
         )
     ).one()
-    best_first = (Match.score.desc(), Job.listed_at.desc(), Job.id.desc())
+    best_first = (
+        case((strong, 0), else_=1),
+        case((long_open, 1), else_=0),
+        Match.score.desc(),
+        Job.listed_at.desc(),
+        Job.id.desc(),
+    )
     ranked = (
         with_details(
             select(
@@ -115,6 +127,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
         possible=counts[1],
         new_strong=counts[2],
         new_days=NEW_DAYS,
+        long_open=counts[3],
     )
 
 

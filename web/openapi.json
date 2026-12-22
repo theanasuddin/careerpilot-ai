@@ -2346,6 +2346,10 @@
           "new_days": {
             "type": "integer",
             "title": "New Days"
+          },
+          "long_open": {
+            "type": "integer",
+            "title": "Long Open"
           }
         },
         "type": "object",
@@ -2355,7 +2359,8 @@
           "strong",
           "possible",
           "new_strong",
-          "new_days"
+          "new_days",
+          "long_open"
         ],
         "title": "BestMatchesOut"
       },

@@ -531,6 +531,8 @@ class BestMatchesOut(BaseModel):
     # Strong ones found in the last few days.
     new_strong: int
     new_days: int
+    # Strong ones open for over a year. They come after the other strong ones.
+    long_open: int
 
 
 class SampledJobOut(BaseModel):

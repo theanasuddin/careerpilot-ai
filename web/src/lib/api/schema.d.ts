@@ -550,6 +550,8 @@ export interface components {
             new_strong: number;
             /** New Days */
             new_days: number;
+            /** Long Open */
+            long_open: number;
         };
         /** Body_upload_document_documents_post */
         Body_upload_document_documents_post: {
