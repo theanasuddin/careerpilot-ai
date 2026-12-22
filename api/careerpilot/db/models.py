@@ -2,7 +2,7 @@
 expose, so the browser's publishable key can't reach these tables directly."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -11,6 +11,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -55,6 +56,10 @@ def _text_list() -> Mapped[list[str]]:
     return mapped_column(ARRAY(Text), server_default=text("'{}'"), nullable=False)
 
 
+def _json_list() -> Mapped[list[dict[str, Any]]]:
+    return mapped_column(JSONB, server_default=text("'[]'::jsonb"), nullable=False)
+
+
 class Profile(Base):
     __tablename__ = "profiles"
 
@@ -66,6 +71,7 @@ class Profile(Base):
     city: Mapped[str | None] = mapped_column(Text)
     country: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
+    links: Mapped[list[str]] = _text_list()
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -102,12 +108,121 @@ class Preferences(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
-# Job discovery. Companies and jobs are shared by everyone; nothing here belongs to one user.
+DOCUMENT_STATUSES = ("uploaded", "reading", "waiting", "ready", "failed")
+ITEM_KINDS = ("experience", "education", "project", "certificate")
+LANGUAGE_LEVELS = ("a1", "a2", "b1", "b2", "c1", "c2", "native")
+
+
+def _in_list(column: str, values: tuple[str, ...]) -> str:
+    quoted = ", ".join(f"'{value}'" for value in values)
+    return f"{column} in ({quoted})"
+
+
+def _owner() -> Mapped[uuid.UUID]:
+    return mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+
+class Document(Base):
+    """An uploaded CV. The file itself is in Supabase Storage; this row has its text."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("user_id", "sha256", name="uq_documents_user_id_sha256"),
+        CheckConstraint("kind in ('cv')", name="kind_known"),
+        CheckConstraint(_in_list("status", DOCUMENT_STATUSES), name="status_known"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = _owner()
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'cv'"), nullable=False)
+    file_name: Mapped[str] = mapped_column(Text, nullable=False)
+    mime_type: Mapped[str] = mapped_column(Text, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    storage_path: Mapped[str] = mapped_column(Text, nullable=False)
+    pages: Mapped[int | None] = mapped_column(SmallInteger)
+    plain_text: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'uploaded'"), nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    # What the model read, waiting for the person to check it.
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    read_by: Mapped[str | None] = mapped_column(Text)
+    reading_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class ProfileItem(Base):
+    """A job, a degree, a project or a certificate on someone's profile."""
+
+    __tablename__ = "profile_items"
+    __table_args__ = (
+        CheckConstraint(_in_list("kind", ITEM_KINDS), name="kind_known"),
+        Index("ix_profile_items_user_id", "user_id", "kind", "position"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = _owner()
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    organization: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
+    # "2024" or "2024-06": CVs often give only the year.
+    start_date: Mapped[str | None] = mapped_column(Text)
+    end_date: Mapped[str | None] = mapped_column(Text)
+    is_current: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    highlights: Mapped[list[str]] = _text_list()
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class ProfileSkill(Base):
+    __tablename__ = "profile_skills"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    # From the skill catalog when we know the skill, so it can be matched with job ads.
+    slug: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+
+
+class ProfileLanguage(Base):
+    __tablename__ = "profile_languages"
+    __table_args__ = (CheckConstraint(_in_list("level", LANGUAGE_LEVELS), name="level_known"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    level: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+
+
+# Job discovery. Companies and jobs are shared by everyone, except ads someone pasted in:
+# those carry `added_by` and only that person sees them.
 
 ATS_KINDS = ("greenhouse", "lever", "ashby", "recruitee", "teamtailor")
 WORK_MODES = ("onsite", "hybrid", "remote")
 EMPLOYMENT_TYPES = ("full_time", "part_time", "contract", "internship", "thesis")
 TASK_STATUSES = ("queued", "running", "done", "failed")
+FINNISH_NEEDS = ("required", "likely", "plus", "not_required", "not_mentioned")
+JOB_SENIORITIES = ("intern", "junior", "mid", "senior", "lead")
 
 JOB_SEARCH_VECTOR = (
     "setweight(to_tsvector('english', coalesce(title, '')), 'A') || "
@@ -116,11 +231,6 @@ JOB_SEARCH_VECTOR = (
     "setweight(to_tsvector('english', coalesce(location_text, '')), 'C') || "
     "setweight(to_tsvector('english', left(coalesce(description_text, ''), 20000)), 'D')"
 )
-
-
-def _in_list(column: str, values: tuple[str, ...]) -> str:
-    quoted = ", ".join(f"'{value}'" for value in values)
-    return f"{column} in ({quoted})"
 
 
 class Company(Base):
@@ -176,6 +286,7 @@ class Job(Base):
         Index("ix_jobs_open_listed", "closed_at", text("listed_at desc"), "id"),
         Index("ix_jobs_company_id", "company_id"),
         Index("ix_jobs_canonical_url", "canonical_url"),
+        Index("ix_jobs_added_by", "added_by", postgresql_where=text("added_by is not null")),
         CheckConstraint(
             "location_scope in ('europe', 'global', 'outside', 'unknown')",
             name="location_scope_known",
@@ -183,8 +294,12 @@ class Job(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    company_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey(f"{SCHEMA}.companies.id", ondelete="CASCADE"), nullable=False
+    # Pasted ads have no board to follow, so no company row.
+    company_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey(f"{SCHEMA}.companies.id", ondelete="CASCADE")
+    )
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE")
     )
     company_name: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -219,11 +334,51 @@ class Job(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The version of the reading rules that last read the ad. 0 means it needs reading.
+    reader_version: Mapped[int] = mapped_column(
+        SmallInteger, server_default=text("0"), nullable=False
+    )
     search_vector: Mapped[Any] = mapped_column(
         TSVECTOR, Computed(JOB_SEARCH_VECTOR, persisted=True), nullable=False
     )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+
+
+class JobRequirements(Base):
+    """What an ad asks for. Rules read every ad; a model adds English for the others."""
+
+    __tablename__ = "job_requirements"
+    __table_args__ = (
+        CheckConstraint(_in_list("finnish", FINNISH_NEEDS), name="finnish_known"),
+        CheckConstraint(
+            f"seniority is null or {_in_list('seniority', JOB_SENIORITIES)}",
+            name="seniority_known",
+        ),
+        Index("ix_job_requirements_finnish", "finnish"),
+        Index("ix_job_requirements_must_skills", "must_skills", postgresql_using="gin"),
+    )
+
+    job_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey(f"{SCHEMA}.jobs.id", ondelete="CASCADE"), primary_key=True
+    )
+    must: Mapped[list[dict[str, Any]]] = _json_list()
+    nice: Mapped[list[dict[str, Any]]] = _json_list()
+    languages: Mapped[list[dict[str, Any]]] = _json_list()
+    conditions: Mapped[list[dict[str, Any]]] = _json_list()
+    must_skills: Mapped[list[str]] = _text_list()
+    nice_skills: Mapped[list[str]] = _text_list()
+    mentioned_skills: Mapped[list[str]] = _text_list()
+    finnish: Mapped[str] = mapped_column(Text, nullable=False)
+    years: Mapped[int | None] = mapped_column(SmallInteger)
+    seniority: Mapped[str | None] = mapped_column(Text)
+    # For ads in other languages: {"summary": ..., "must": [...], "nice": [...]}.
+    english: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    english_by: Mapped[str | None] = mapped_column(Text)
+    english_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class JobPosting(Base):
@@ -274,6 +429,8 @@ class Task(Base):
     status: Mapped[str] = mapped_column(Text, server_default=text("'queued'"), nullable=False)
     attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
     max_attempts: Mapped[int] = mapped_column(Integer, server_default=text("4"), nullable=False)
+    # Higher goes first. Someone waiting for their CV goes before the job boards.
+    priority: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"), nullable=False)
     run_after: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -293,3 +450,41 @@ class InternalSetting(Base):
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = _updated_at()
+
+
+class ModelCall(Base):
+    """One request to a model provider, for budgets and debugging. Never the text itself."""
+
+    __tablename__ = "model_calls"
+    __table_args__ = (Index("ix_model_calls_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="SET NULL")
+    )
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
+    milliseconds: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    # Set when the provider says its free limit is used up: don't ask this model before then.
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class DailyUsage(Base):
+    """How often someone did something that has a daily limit, by UTC day."""
+
+    __tablename__ = "daily_usage"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    action: Mapped[str] = mapped_column(Text, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    used: Mapped[int] = mapped_column(Integer, nullable=False)

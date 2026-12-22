@@ -62,8 +62,9 @@ class Requirements:
 # Lines that sit among the requirements but aren't any.
 _NOISE = re.compile(
     r"\b(?:salary|compensation|remuneration|pay range|equity|benefits?|perks|equal opportunit\w+|"
-    r"we offer|we encourage|encourage you to apply|don['\u2019]t (?:worry|meet|tick)|apply (?:now|today|"
-    r"anyway)|please (?:apply|submit|note|send|include)|cover letter|palkka|hakemu\w+|lön(?!sam))\b|"
+    r"we offer|we encourage|encourage you to apply|don['\u2019]t (?:worry|meet|tick)|"
+    r"apply (?:now|today|anyway)|please (?:apply|submit|note|send|include)|cover letter|"
+    r"palkka|hakemu\w+|lön(?!sam))\b|"
     r"[\u20ac\u00a3$]\s?\d",
     re.IGNORECASE,
 )
@@ -75,10 +76,11 @@ _ASKS = re.compile(
 _NICE_LINE = re.compile(
     r"\b(?:is|are|be|considered|as|seen as)\s+(?:also\s+)?(?:an?\s+)?(?:\w+\s+)?"
     r"(?:plus(?:es)?|advantage|bonus|asset)\b|\b(?:a|big|strong|huge)\s+plus\b|"
-    r"\bnice[- ]to[- ]have\b|\b(?:but|though|although)\s+not\s+(?:a\s+)?(?:must|required|"
-    r"requirement|prerequisite|mandatory|necessary)\b|\bis (?:a )?merit\b|\bnot required\b|^\W*(?:bonus|preferred|optional|"
-    r"ideally|preferably)\b|\b(?:katsotaan|luetaan|on)\s+(?:eduksi|plussaa)\b|\bmeriterande\b|"
-    r"\bet plus\b|\bvon vorteil\b",
+    r"\bnice[- ]to[- ]have\b|\bis (?:a )?merit\b|\bnot required\b|"
+    r"\b(?:but|though|although)\s+not\s+(?:a\s+)?(?:must|required|requirement|prerequisite|"
+    r"mandatory|necessary)\b|^\W*(?:bonus|preferred|optional|ideally|preferably)\b|"
+    r"\b(?:katsotaan|luetaan|on)\s+(?:eduksi|plussaa)\b|\bmeriterande\b|\bet plus\b|"
+    r"\bvon vorteil\b",
     re.IGNORECASE,
 )
 # Where a new clause starts: "SQL; Python is a plus", "English, German is a plus".
@@ -127,7 +129,8 @@ _SENIORITY: tuple[tuple[Seniority, re.Pattern[str]], ...] = (
         "lead",
         re.compile(
             r"\b(?:lead|principal|staff|head|director|vp|vice president|chief|c[tieo]o|"
-            r"engineering manager|team lead\w*|architect|\w*arkkitehti|\w*arkitekt|distinguished)\b",
+            r"engineering manager|team lead\w*|architect|\w*arkkitehti|\w*arkitekt|"
+            r"distinguished)\b",
             re.IGNORECASE,
         ),
     ),
@@ -159,7 +162,8 @@ _CLEARANCE = re.compile(
     re.IGNORECASE,
 )
 _CITIZENSHIP = re.compile(
-    r"\brequires? (?:an? )?\w+ citizenship\b|\bmust (?:be|hold) (?:an? )?[\w/ ]{0,20}citizen(?:ship)?\b|"
+    r"\brequires? (?:an? )?\w+ citizenship\b|"
+    r"\bmust (?:be|hold) (?:an? )?[\w/ ]{0,20}citizen(?:ship)?\b|"
     r"\bcitizenship (?:is )?required\b|kansalaisuutta\b|kansalaisuus (?:on )?vaad",
     re.IGNORECASE,
 )
