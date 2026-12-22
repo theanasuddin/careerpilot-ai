@@ -12,6 +12,7 @@ flowchart LR
   api -->|check token signature| jwks[Supabase signing keys]
   api -->|CV files, with the person's token| storage[Supabase Storage]
   api -->|CV text without contact details| models[Groq, then Cloudflare]
+  api -->|ads and profiles, for vectors| embeddings[Cloudflare Workers AI]
 ```
 
 ## Web app (`web/`)
@@ -139,13 +140,52 @@ Files are in a private Storage bucket called `cvs`. The API has no key for it. I
 the person's own access token, and the bucket's policies let each person into the folder
 named after their user ID.
 
+## Matching
+
+`matching/score.py` gives every open job a score from 0 to 100 for one person. Decision 4
+lists its six parts, their weights and the limits. It's plain arithmetic over the profile, the
+preferences and `job_requirements`, so it needs no model and can say what each part rests on.
+
+```mermaid
+flowchart LR
+  ads[(job_requirements)] --> score[Six parts and four limits]
+  profile[(Profile and preferences)] --> score
+  ads --> vectors[Vectors of ads and profile]
+  profile --> vectors
+  vectors -->|part of the kind of work| score
+  score --> matches[(matches)]
+  matches --> pages[Jobs, Today and job pages]
+```
+
+Scores are stored in `matches`. Each person's row in `match_profiles` holds a hash of what the
+scores were made from, and each score the time it was made. When a page asks for jobs, the API
+first scores again whatever has changed since: everything after an edit of the profile or the
+settings, or only the ads that are new. For 1,400 ads that takes about 0.1 seconds.
+
+The scheduler makes the vectors, 16 ads at a time, and stores them in `job_vectors` as half
+precision numbers next to a hash of the text. Similarities are turned into a scale where an
+ordinary ad counts as 0 and the closest one percent as 1, since raw ones all lie close
+together. Until most ads have a vector, the title alone decides the kind of work.
+
+The job page shows more than it stores. `matching/evidence.py` goes through the ad's
+requirement lines and finds what answers each one: a point in the CV that names the skill, the
+years added up from dated jobs, a degree or a language level. `matching/words.py` puts the
+parts and limits into sentences. `matching/explain.py` asks a model to put the match in words,
+only when someone presses the button, and keeps the answer until the ad or the profile
+changes.
+
+People can call a job a good match or turn it down, which takes it off their lists. They can
+also rate a sample of 40 jobs without seeing the scores. `matching/rating.py` picks the sample
+and `matching/measure.py` compares the ratings with the scores and with other ways of ranking
+the same jobs, among them a second embedding model that's only there for this comparison.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
 Both providers are asked for JSON that follows a schema, and the answer is checked against
 it again. Every call is logged in `model_calls` with its status, tokens and time, never its
 text. When a provider says how long to wait, the router leaves that model alone until then.
-Decision 3 explains the choice of models.
+Decision 3 explains the choice of models, and decision 4 what they do for the scores.
 
 ## What comes later
 
@@ -153,6 +193,6 @@ Decision 3 explains the choice of models.
 | --- | --- |
 | M2 (done) | Job sources: public ATS feeds (Greenhouse, Lever, Ashby, Recruitee, Teamtailor), collected by a task queue in Postgres that Supabase Cron drives every minute |
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
-| M4 | Matching: hard filters, a weighted score and pgvector similarity, with the evidence shown |
+| M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
 | M5 | The agent: OpenAI Agents SDK over the same models, streamed to the browser, asking before it changes anything |
 | M6 to M9 | Applications board, cover letters, email digests, insights, the public demo and launch |

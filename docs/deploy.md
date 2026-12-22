@@ -69,8 +69,8 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com > Workers AI > Use REST API > Create a Workers AI API Token |
    | `CLOUDFLARE_ACCOUNT_ID` | the account ID on that same page |
 
-   The last three belong to the models. Without them CVs are read by rules only, and ads in
-   other languages stay as they are.
+   The last three belong to the models. Without them CVs are read by rules only, ads in
+   other languages stay as they are, and scores don't compare the meaning of texts.
 
 4. Deploy, then open `<api address>/health` and `<api address>/health/db`. Both should say
    `ok`.
@@ -148,8 +148,8 @@ select policyname, cmd from pg_policies where schemaname = 'storage' and tablena
 You should see one bucket with `public` set to `false`, and three policies for `cvs`: read,
 add and delete.
 
-To see whether every model answers, ask the API to try them on a made-up CV. The database
-sends the secret, so you don't have to look it up:
+To see whether every model answers, ask the API to try them on a made-up CV, the two
+embedding models included. The database sends the secret, so you don't have to look it up:
 
 ```sql
 select net.http_post(
@@ -169,7 +169,7 @@ select r.status_code, c->>'model' as model, c->>'status' as status, c->>'seconds
        c->>'mistakes' as mistakes, c->>'error' as error
 from net._http_response r, jsonb_array_elements(r.content::jsonb) c
 where r.content like '[%'
-order by r.created desc limit 5;
+order by r.created desc limit 7;
 ```
 
 How the models are doing day to day:
@@ -179,6 +179,19 @@ select provider, model, purpose, status, count(*), avg(milliseconds)::int as ms
 from app.model_calls where created_at > now() - interval '1 day'
 group by 1, 2, 3, 4 order by 1, 2;
 ```
+
+## 8. Check the scores
+
+The scheduler makes a vector for every ad within a few minutes of reading it, and scores for
+everyone with a profile. To see how far it is:
+
+```sql
+select model, count(*) from app.job_vectors group by 1;
+select count(*) filter (where score >= 75) as strong, count(*) as scored
+from app.matches where in_my_places group by user_id;
+```
+
+Each model should have about as many vectors as there are open jobs.
 
 ## Optional: preview deployments
 

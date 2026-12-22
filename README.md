@@ -7,9 +7,10 @@ applications.
 
 The project is being built in milestones (see `docs/`). Right now you can upload a CV, check
 what CareerPilot read from it and save it as your profile. The Jobs page has openings from
-the career sites of 47 employers, read every four hours, and shows for each one what it asks
-for, which of its skills you have and whether it needs Finnish. You can add ads from other
-sites by link or by pasting them in. Match scores and the agent come next.
+the career sites of 47 employers, read every four hours, with the best fit first. Each job
+shows how its score is made and what on your profile answers each requirement, and a language
+model can put the match in words. You decide how much each part of the score counts. You can
+add ads from other sites by link or by pasting them in. The agent comes next.
 
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
