@@ -34,20 +34,21 @@ describe("job filters in the address bar", () => {
     expect(activeFilterCount(filters)).toBe(5);
   });
 
-  it("keeps fit, kind of work, verdicts, places and order", () => {
-    const search = "?kind=data&fit=strong&fit=possible&said=good&places=all&sort=new";
+  it("keeps fit, kind of work, verdicts, saved jobs, places and order", () => {
+    const search = "?kind=data&fit=strong&fit=possible&said=good&saved=yes&places=all&sort=new";
     const filters = parseFilters(new URLSearchParams(search));
 
     expect(filters).toMatchObject({
       kind: ["data"],
       fit: ["strong", "possible"],
       feedback: ["good"],
+      saved: true,
       places: "all",
       sort: "new",
     });
     expect(filtersToSearch(filters)).toBe(search);
     // Places and order have buttons of their own, so they aren't filters to clear.
-    expect(activeFilterCount(filters)).toBe(4);
+    expect(activeFilterCount(filters)).toBe(5);
   });
 
   it("ignores values it doesn't know", () => {
@@ -64,10 +65,10 @@ describe("job filters in the address bar", () => {
   });
 });
 
-describe("a list after someone gave a verdict", () => {
-  const good = { feedback: "good" as const };
-  const bad = { feedback: "bad" as const };
-  const none = { feedback: null };
+describe("a list after someone changed a job in it", () => {
+  const good = { feedback: "good" as const, saved: null };
+  const bad = { feedback: "bad" as const, saved: null };
+  const none = { feedback: null, saved: null };
 
   it("leaves out jobs that were turned down", () => {
     expect([good, bad, none].map((job) => stillListed(job, NO_FILTERS))).toEqual([true, false, true]);
@@ -76,6 +77,12 @@ describe("a list after someone gave a verdict", () => {
   it("holds only the verdicts it was asked for", () => {
     const filters = { ...NO_FILTERS, feedback: ["bad" as const] };
     expect([good, bad, none].map((job) => stillListed(job, filters))).toEqual([false, true, false]);
+  });
+
+  it("holds only saved jobs when it's asked for those", () => {
+    const kept = { feedback: null, saved: { note: null, created_at: "2026-12-22T10:00:00Z" } };
+    const filters = { ...NO_FILTERS, saved: true };
+    expect([kept, none, good].map((job) => stillListed(job, filters))).toEqual([true, false, false]);
   });
 
   it("shows a job once when two pages have it", () => {

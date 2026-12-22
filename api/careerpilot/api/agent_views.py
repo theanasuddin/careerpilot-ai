@@ -108,7 +108,7 @@ def _step_out(
         comment=step.comment,
         model=asked.get("model"),
         tokens=asked.get("input_tokens", 0) + asked.get("output_tokens", 0),
-        milliseconds=step.milliseconds,
+        milliseconds=asked.get("milliseconds", 0) + step.milliseconds,
     )
 
 

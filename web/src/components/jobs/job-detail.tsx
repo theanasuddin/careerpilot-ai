@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowUpRight, CircleAlert, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { ArrowUpRight, CircleAlert, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -9,26 +8,23 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useClientValue } from "@/components/ui/use-client-value";
 import type { Job } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import { useDeleteJob, useJob } from "@/lib/api/queries";
+import { useDeleteJob, useJob, useSaveJob } from "@/lib/api/queries";
 import { allPlacesLabel, minutesAgoLabel, openSince, placeLabel, postedPhrase } from "@/lib/jobs";
 
+import { JobBackLink, useJobBack } from "./back-link";
 import { EnglishCard } from "./english-card";
 import { ExplanationCard } from "./explanation-card";
 import { FeedbackPanel } from "./feedback";
 import { JobAd } from "./job-ad";
 import { JobChips } from "./job-card";
-import { JOBS_LIST_KEY } from "./jobs-view";
 import { RequirementsCard } from "./requirements-card";
+import { SaveButton, SavedNote } from "./save-button";
 import { ScorePanel } from "./score";
-
-function readListUrl(): string {
-  return sessionStorage.getItem(JOBS_LIST_KEY) ?? "/jobs";
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -77,6 +73,7 @@ function listedSentence(job: Job): string {
 }
 
 function Header({ job, backHref }: { job: Job; backHref: string }) {
+  const save = useSaveJob(job.id);
   const places = allPlacesLabel(job);
   const facts = [
     job.pasted || job.closed_at ? null : listedSentence(job),
@@ -108,7 +105,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
         {job.department ? <Chip>{job.department}</Chip> : null}
       </div>
       {facts.length ? <p className="text-sm text-fg-muted">{facts.join(" ")}</p> : null}
-      <div className="flex flex-wrap items-center gap-3 empty:hidden">
+      <div className="flex flex-wrap items-center gap-3">
         {job.pasted ? (
           <>
             {job.url ? (
@@ -116,6 +113,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
                 Open the ad
               </ExternalLink>
             ) : null}
+            <SaveButton job={job} save={save} />
             <DeleteButton job={job} backHref={backHref} />
           </>
         ) : (
@@ -130,9 +128,12 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
                 Original ad
               </ExternalLink>
             ) : null}
+            <SaveButton job={job} save={save} />
           </>
         )}
       </div>
+      <FieldError>{messageOf(save.error)}</FieldError>
+      {job.saved ? <SavedNote saved={job.saved} /> : null}
     </header>
   );
 }
@@ -140,17 +141,11 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
 export function JobDetail({ id }: { id: number }) {
   const adTitle = useId();
   const { data: job, isPending, error, refetch } = useJob(id);
-  const backHref = useClientValue(readListUrl, "/jobs");
+  const backHref = useJobBack();
 
   return (
     <article className="space-y-6">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to jobs
-      </Link>
+      <JobBackLink />
 
       {isPending ? (
         <div className="space-y-4">

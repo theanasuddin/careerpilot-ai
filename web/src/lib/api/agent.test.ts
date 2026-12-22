@@ -1,0 +1,143 @@
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { follow } from "./agent";
+import type { AgentStart, Chat, Run } from "./client";
+import { agentKey, chatKey, jobListKey, meKey } from "./keys";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+  queryClient = new QueryClient();
+  queryClient.setQueryData<AgentStart>(agentKey, { chats: [], suggestions: [], runs_left: 10, runs_a_day: 10 });
+  queryClient.setQueryData(jobListKey, {});
+  queryClient.setQueryData(meKey, {});
+});
+
+function run(changes: Partial<Run> = {}): Run {
+  return {
+    id: "one",
+    chat_id: "one",
+    goal: "Find data jobs",
+    status: "working",
+    stopping: false,
+    steps: [],
+    answer: null,
+    cut_short: null,
+    retry_at: null,
+    models: [],
+    tokens: 0,
+    cached_tokens: 0,
+    milliseconds: 0,
+    created_at: "2026-12-22T10:00:00Z",
+    finished_at: null,
+    ...changes,
+  };
+}
+
+function step(kind: Run["steps"][number]["kind"], status: Run["steps"][number]["status"] = "done") {
+  return {
+    position: 1,
+    kind,
+    title: "",
+    why: null,
+    found: null,
+    status,
+    jobs: [],
+    proposal: null,
+    comment: null,
+    model: null,
+    tokens: 0,
+    milliseconds: 0,
+  };
+}
+
+/** The API's side of the connection. */
+function connection() {
+  let side!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start: (controller) => void (side = controller) });
+  return {
+    stream: Promise.resolve(stream),
+    says: (state: Run) => side.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(state)}\n\n`)),
+    ends: () => side.close(),
+    breaks: () => side.error(new TypeError("network error")),
+  };
+}
+
+/** Long enough for everything that has arrived to be read. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+const isOld = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
+const chat = () => queryClient.getQueryData<Chat>(chatKey("one"));
+
+describe("follow", () => {
+  it("is done with the first state, and shows the others as they come", async () => {
+    const api = connection();
+    api.says(run());
+    expect(await follow(queryClient, api.stream)).toEqual(run());
+    expect(chat()).toEqual({ id: "one", runs: [run()] });
+    expect(queryClient.getQueryData<AgentStart>(agentKey)?.chats).toMatchObject([
+      { id: "one", goal: "Find data jobs", status: "working", questions: 1 },
+    ]);
+
+    const next = run({ steps: [step("search_jobs", "working")] });
+    api.says(next);
+    await settled();
+    expect(chat()?.runs).toEqual([next]);
+
+    api.says(run({ status: "done", tokens: 900 }));
+    api.ends();
+    await settled();
+    expect(queryClient.getQueryData<AgentStart>(agentKey)?.chats).toMatchObject([{ status: "done", tokens: 900 }]);
+    // How many questions are left is for the API to say.
+    expect(isOld(agentKey)).toBe(true);
+    expect([isOld(chatKey("one")), isOld(jobListKey), isOld(meKey)]).toEqual([false, false, false]);
+  });
+
+  it.each([
+    ["save_jobs", { jobs: true, me: false }],
+    ["change_preferences", { jobs: true, me: true }],
+  ] as const)("looks again at what %s changed", async (kind, old) => {
+    const api = connection();
+    api.says(run());
+    await follow(queryClient, api.stream);
+    api.says(run({ status: "done", steps: [step(kind)] }));
+    api.ends();
+    await settled();
+    expect({ jobs: isOld(jobListKey), me: isOld(meKey) }).toEqual(old);
+  });
+
+  it("asks how a run is going when the connection breaks", async () => {
+    const api = connection();
+    api.says(run());
+    await follow(queryClient, api.stream);
+    api.breaks();
+    await settled();
+    expect(chat()?.runs).toEqual([run()]);
+    expect(isOld(chatKey("one"))).toBe(true);
+  });
+
+  it("puts a later question behind the ones before it", async () => {
+    const [first, second] = [run({ status: "done" }), run({ id: "two", goal: "Why?" })];
+    queryClient.setQueryData<Chat>(chatKey("one"), { id: "one", runs: [first] });
+    const api = connection();
+    api.says(second);
+    await follow(queryClient, api.stream);
+    expect(chat()?.runs).toEqual([first, second]);
+    api.ends();
+    await settled();
+  });
+
+  it("doesn't take one question for the whole chat", async () => {
+    const api = connection();
+    api.says(run({ id: "two" }));
+    await follow(queryClient, api.stream);
+    expect(chat()).toBeUndefined();
+    api.ends();
+    await settled();
+  });
+
+  it("fails when nothing comes at all", async () => {
+    const api = connection();
+    api.ends();
+    await expect(follow(queryClient, api.stream)).rejects.toMatchObject({ status: 0, code: "network" });
+  });
+});

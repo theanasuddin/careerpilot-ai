@@ -7,13 +7,14 @@ import { Chip } from "@/components/ui/chip";
 import { FieldError } from "@/components/ui/field";
 import type { JobSkill, JobSummary } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import { useFeedback } from "@/lib/api/queries";
+import { useFeedback, useSaveJob } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { EMPLOYMENT_LABELS, listedLabel, placeLabel, WORK_MODE_LABELS } from "@/lib/jobs";
 import { languageName } from "@/lib/languages";
 import { finnishChip } from "@/lib/requirements";
 
 import { FeedbackIcons, TurnedDown } from "./feedback";
+import { SaveIcon } from "./save-button";
 import { ScoreMark } from "./score";
 
 export function JobChips({ job }: { job: JobSummary }) {
@@ -23,6 +24,7 @@ export function JobChips({ job }: { job: JobSummary }) {
   const finnish = blocked ? null : finnishChip(job.finnish);
   return (
     <>
+      {job.closed_at ? <Chip tone="warning">Closed</Chip> : null}
       {job.pasted ? <Chip>Added by you</Chip> : null}
       {job.work_mode ? <Chip>{WORK_MODE_LABELS[job.work_mode]}</Chip> : null}
       {job.employment_type ? <Chip>{EMPLOYMENT_LABELS[job.employment_type]}</Chip> : null}
@@ -45,8 +47,18 @@ export function SkillName({ skill }: { skill: JobSkill }) {
   );
 }
 
-export function JobCard({ job, showTurnedDown = false }: { job: JobSummary; showTurnedDown?: boolean }) {
+export function JobCard({
+  job,
+  note,
+  showTurnedDown = false,
+}: {
+  job: JobSummary;
+  /** What the agent says about it, in place of the skills. */
+  note?: string | null;
+  showTurnedDown?: boolean;
+}) {
   const feedback = useFeedback(job.id);
+  const save = useSaveJob(job.id);
   if (job.feedback === "bad" && !showTurnedDown) return <TurnedDown job={job} feedback={feedback} />;
   return (
     <li className="group relative rounded-xl bg-surface/50 p-4 ring-1 ring-line transition-colors hover:bg-surface hover:ring-hue/50 md:px-5">
@@ -69,7 +81,9 @@ export function JobCard({ job, showTurnedDown = false }: { job: JobSummary; show
         </div>
         {job.match ? <ScoreMark match={job.match} /> : null}
       </div>
-      {job.skills.length ? (
+      {note ? (
+        <p className="mt-2.5 max-w-prose text-sm leading-relaxed text-fg-muted">{note}</p>
+      ) : job.skills.length ? (
         <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted" aria-label="Skills it asks for">
           {job.skills.map((skill) => (
             <li key={skill.slug}>
@@ -78,16 +92,21 @@ export function JobCard({ job, showTurnedDown = false }: { job: JobSummary; show
           ))}
         </ul>
       ) : null}
-      <div className="mt-3 flex items-end justify-between gap-4">
-        <div className="flex flex-wrap gap-1.5">
+      {/* On phones the date and the buttons get a line of their own. */}
+      <div className="mt-3 flex items-end justify-between gap-x-4 gap-y-3 max-sm:flex-col max-sm:items-stretch">
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
           <JobChips job={job} />
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-xs text-fg-muted">
+        <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-fg-muted max-sm:ml-0 max-sm:justify-between">
           {listedLabel(job.listed_at)}
-          <FeedbackIcons job={job} feedback={feedback} />
+          {/* These lie on top of the link that covers the card. */}
+          <div className="relative z-10 -my-1.5 -mr-2 flex">
+            <SaveIcon job={job} save={save} />
+            <FeedbackIcons job={job} feedback={feedback} />
+          </div>
         </div>
       </div>
-      <FieldError>{messageOf(feedback.error)}</FieldError>
+      <FieldError>{messageOf(feedback.error ?? save.error)}</FieldError>
     </li>
   );
 }

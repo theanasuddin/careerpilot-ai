@@ -40,6 +40,18 @@ export type Scoring = Schemas["ScoringOut"];
 export type ScoringInput = Schemas["ScoringIn"];
 export type Ratings = Schemas["RatingsOut"];
 export type RatingReport = Schemas["RatingReportOut"];
+export type Saved = Schemas["SavedOut"];
+/** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
+export type AgentStart = Schemas["AgentOut"];
+export type ChatRef = Schemas["ChatRefOut"];
+/** A goal and the questions that followed it. Each of them is a run. */
+export type Chat = Schemas["ChatOut"];
+export type Run = Schemas["RunOut"];
+export type RunStep = Schemas["StepOut"];
+export type Proposal = Schemas["ProposalOut"];
+export type NotedJob = Schemas["NotedJobOut"];
+export type GoalInput = Schemas["GoalIn"];
+export type ReplyInput = Schemas["ReplyIn"];
 /** What the list of jobs can be asked for. */
 export type JobQuery = NonNullable<paths["/jobs"]["get"]["parameters"]["query"]>;
 

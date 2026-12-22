@@ -738,6 +738,7 @@ class StepOut(BaseModel):
     # The model that decided on this step, and the tokens that took. Null for a wait.
     model: str | None
     tokens: int
+    # To decide on it and to do it.
     milliseconds: int
 
 

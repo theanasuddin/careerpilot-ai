@@ -1,11 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
+
+import { JOB_BACK_KEY } from "@/components/jobs/back-link";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClientValue } from "@/components/ui/use-client-value";
 import { useBestMatches, useMe, useProfile } from "@/lib/api/queries";
 
+import { AgentNotice } from "./agent-notice";
 import { BestMatches } from "./best-matches";
 import { RatePrompt } from "./rate-prompt";
 import { SetupChecklist } from "./setup-checklist";
@@ -21,6 +25,10 @@ export function TodayView() {
   const date = useClientValue(todayLabel, "");
   const firstName = profile.data?.full_name?.trim().split(/\s+/)[0];
   const error = me.error ?? profile.error;
+
+  useEffect(() => {
+    sessionStorage.setItem(JOB_BACK_KEY, "/today");
+  }, []);
 
   return (
     <>
@@ -43,6 +51,7 @@ export function TodayView() {
         </div>
       ) : (
         <div className="space-y-8">
+          <AgentNotice />
           <SetupChecklist profile={profile.data} preferences={me.data.preferences} />
           <BestMatches />
           {best.data?.scored ? <RatePrompt /> : null}

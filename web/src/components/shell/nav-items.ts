@@ -35,7 +35,7 @@ export const MAIN_NAV: NavItem[] = [
     keywords: ["experience", "education", "skills", "languages", "about", "name"],
   },
   { href: "/insights", label: "Insights", icon: ChartColumn, keywords: ["stats", "skills", "trends"] },
-  { href: "/agent", label: "Agent", icon: Bot, keywords: ["assistant", "chat", "ask"] },
+  { href: "/agent", label: "Agent", icon: Bot, keywords: ["assistant", "chat", "ask", "goal"] },
 ];
 
 export const SETTINGS_NAV: NavItem = {

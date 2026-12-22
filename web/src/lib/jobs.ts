@@ -67,6 +67,8 @@ export type JobFilters = {
   kind: JobKind[];
   fit: Strength[];
   feedback: Verdict[];
+  /** Only the jobs on their own list. */
+  saved: boolean;
   posted_within: number | null;
   /** Null for the usual choice, which the person sets in Settings. */
   places: Places | null;
@@ -85,6 +87,7 @@ export const NO_FILTERS: JobFilters = {
   kind: [],
   fit: [],
   feedback: [],
+  saved: false,
   posted_within: null,
   places: null,
   sort: null,
@@ -107,6 +110,7 @@ export function parseFilters(params: URLSearchParams): JobFilters {
     kind: pick(params.getAll("kind"), KINDS),
     fit: pick(params.getAll("fit"), FITS),
     feedback: pick(params.getAll("said"), VERDICTS),
+    saved: params.get("saved") === "yes",
     posted_within: POSTED_OPTIONS.some((option) => option.value === posted) ? posted : null,
     places: pick(params.getAll("places"), ["mine", "all"] as const)[0] ?? null,
     sort: pick(params.getAll("sort"), Object.keys(SORT_LABELS) as JobSort[])[0] ?? null,
@@ -125,6 +129,7 @@ export function filtersToSearch(filters: JobFilters): string {
   for (const kind of filters.kind) params.append("kind", kind);
   for (const fit of filters.fit) params.append("fit", fit);
   for (const verdict of filters.feedback) params.append("said", verdict);
+  if (filters.saved) params.set("saved", "yes");
   if (filters.posted_within) params.set("posted", String(filters.posted_within));
   if (filters.places) params.set("places", filters.places);
   if (filters.sort) params.set("sort", filters.sort);
@@ -144,12 +149,14 @@ export function activeFilterCount(filters: JobFilters): number {
     filters.kind.length +
     filters.fit.length +
     filters.feedback.length +
+    (filters.saved ? 1 : 0) +
     (filters.posted_within ? 1 : 0)
   );
 }
 
-/** Whether a job still belongs in a list, after what someone has just said about it. */
-export function stillListed(job: Pick<JobSummary, "feedback">, filters: JobFilters): boolean {
+/** Whether a job still belongs in a list, after what someone has just done with it. */
+export function stillListed(job: Pick<JobSummary, "feedback" | "saved">, filters: JobFilters): boolean {
+  if (filters.saved && !job.saved) return false;
   if (!filters.feedback.length) return job.feedback !== "bad";
   return job.feedback !== null && filters.feedback.includes(job.feedback);
 }

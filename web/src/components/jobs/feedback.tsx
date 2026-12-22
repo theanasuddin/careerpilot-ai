@@ -18,7 +18,7 @@ const linkClasses = "font-medium text-accent-text underline-offset-4 hover:under
 const ICONS = { good: ThumbsUp, bad: ThumbsDown };
 const LABELS: Record<Verdict, string> = { good: "Good match", bad: "Not for me" };
 
-/** Two small buttons for a job in a list. They sit on top of the link that covers the card. */
+/** Two small buttons for a job in a list. */
 export function FeedbackIcons({
   job,
   feedback,
@@ -27,7 +27,7 @@ export function FeedbackIcons({
   feedback: ReturnType<typeof useFeedback>;
 }) {
   return (
-    <div className="relative z-10 -my-1.5 -mr-2 flex">
+    <>
       {(["good", "bad"] as const).map((verdict) => {
         const Icon = ICONS[verdict];
         const chosen = job.feedback === verdict;
@@ -49,7 +49,7 @@ export function FeedbackIcons({
           </button>
         );
       })}
-    </div>
+    </>
   );
 }
 

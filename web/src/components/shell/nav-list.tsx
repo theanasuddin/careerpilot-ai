@@ -3,9 +3,30 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { PulseDot } from "@/components/ui/pulse-dot";
+import { useAgent } from "@/lib/api/agent";
 import { cn } from "@/lib/cn";
 
 import { isActive, MAIN_NAV, type NavItem } from "./nav-items";
+
+/** A dot after "Agent" while it works, and one of another colour while it waits for an answer. */
+function AgentDot() {
+  const { data: agent } = useAgent();
+  const standing = (["waiting", "working"] as const).find((status) =>
+    agent?.chats.some((chat) => chat.status === status),
+  );
+  if (!standing) return null;
+  return (
+    <>
+      <span className="sr-only">{standing === "waiting" ? "(waiting for your answer)" : "(at work)"}</span>
+      {standing === "waiting" ? (
+        <span className="ml-auto size-2 rounded-full bg-hue" aria-hidden="true" />
+      ) : (
+        <PulseDot className="relative ml-auto size-2" />
+      )}
+    </>
+  );
+}
 
 export function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -26,6 +47,7 @@ export function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () =
     >
       <Icon className={cn("size-4 shrink-0", active && "text-accent-text")} aria-hidden="true" />
       {item.label}
+      {item.href === "/agent" ? <AgentDot /> : null}
     </Link>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowUpDown, Check, ChevronDown, MapPin } from "lucide-react";
+import { ArrowUpDown, Bookmark, Check, ChevronDown, MapPin } from "lucide-react";
 
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
@@ -151,6 +151,30 @@ export function PlacesToggle({ pressed, onChange }: { pressed: boolean; onChange
         <MapPin className="size-3.5" aria-hidden="true" />
       )}
       In my places
+    </button>
+  );
+}
+
+/** Shows only the jobs someone has saved. */
+export function SavedToggle({
+  pressed,
+  count,
+  onChange,
+}: {
+  pressed: boolean;
+  count: number;
+  onChange: (pressed: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+      className={cn(triggerClasses, pressed ? triggerOn : triggerOff)}
+    >
+      <Bookmark className={cn("size-3.5", pressed && "fill-current text-accent-text")} aria-hidden="true" />
+      Saved
+      <span className="text-xs tabular-nums opacity-70">{count.toLocaleString("en")}</span>
     </button>
   );
 }

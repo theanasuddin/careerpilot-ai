@@ -16,10 +16,12 @@ import type { ItemKind } from "@/lib/profile";
 import {
   getApi,
   type BestMatches,
+  type Chat,
   type DocumentDetail,
   type FeedbackInput,
   type FullProfile,
   type Job,
+  type JobFilterOptions,
   type JobList,
   type JobPasteInput,
   type JobSummary,
@@ -29,23 +31,27 @@ import {
   type ProfileItemInput,
   type Ratings,
   type ReviewedCv,
+  type Saved,
   type ScoringInput,
   type SpokenLanguage,
 } from "./client";
 import { call } from "./errors";
-
-const meKey = ["me"] as const;
-const profileKey = ["profile"] as const;
-const replacementsKey = ["profile-replacements"] as const;
-const documentsKey = ["documents"] as const;
-const documentKey = (id: string) => ["document", id] as const;
-/** Everything that lists jobs: the Jobs page, its filters and the best matches on Today. */
-const jobsKey = ["jobs"] as const;
-const jobListKey = [...jobsKey, "list"] as const;
-const bestMatchesKey = [...jobsKey, "best"] as const;
-const jobKey = (id: number) => ["job", id] as const;
-const ratingsKey = ["ratings"] as const;
-const ratingReportKey = ["rating-report"] as const;
+import {
+  bestMatchesKey,
+  chatsKey,
+  documentKey,
+  documentsKey,
+  jobFiltersKey,
+  jobKey,
+  jobListKey,
+  jobPagesKey,
+  jobsKey,
+  meKey,
+  profileKey,
+  ratingReportKey,
+  ratingsKey,
+  replacementsKey,
+} from "./keys";
 
 /** The signed-in person's name, headline and preferences. The first call creates both. */
 export function useMe() {
@@ -79,9 +85,9 @@ export function useSaveScoring() {
 }
 
 /** The API scores every job again when it's next asked, so everything with a score is old. */
-function scoresChanged(queryClient: QueryClient) {
+export function scoresChanged(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: jobsKey });
-  void queryClient.invalidateQueries({ queryKey: ["job"] });
+  void queryClient.invalidateQueries({ queryKey: jobPagesKey });
   void queryClient.invalidateQueries({ queryKey: ratingReportKey });
 }
 
@@ -281,6 +287,7 @@ export function useJobs(filters: JobFilters) {
               kind: filters.kind,
               fit: filters.fit,
               feedback: filters.feedback,
+              saved: filters.saved || undefined,
               posted_within: filters.posted_within ?? undefined,
               places: filters.places ?? undefined,
               sort: filters.sort ?? undefined,
@@ -294,7 +301,7 @@ export function useJobs(filters: JobFilters) {
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       if (!last.items.length) return undefined;
-      // Jobs turned down since are gone from the API's list, so its next page starts earlier.
+      // Jobs that have left the API's list since then make its next page start earlier.
       const listed = pages.flatMap((page) => page.items).filter((job) => stillListed(job, filters)).length;
       return listed < last.total ? listed : undefined;
     },
@@ -305,7 +312,7 @@ export function useJobs(filters: JobFilters) {
 /** The choices each filter offers, with counts. */
 export function useJobFilterOptions(places: Places | null) {
   return useQuery({
-    queryKey: [...jobsKey, "filters", places],
+    queryKey: [...jobFiltersKey, places],
     queryFn: () => call(getApi().GET("/jobs/filters", { params: { query: { places: places ?? undefined } } })),
     staleTime: 5 * 60 * 1000,
     placeholderData: keepPreviousData,
@@ -368,15 +375,13 @@ export function useDeleteJob() {
 // Matches
 
 /**
- * Marks a job wherever it's shown. Lists keep a job that was turned down until they're next
- * opened, so that a slip of the finger can be taken back.
+ * Changes a job wherever it's shown: in lists, on its own page and in the agent's answers. Lists
+ * keep a job that no longer belongs there until they're next opened, so that a slip of the
+ * finger can be taken back.
  */
-function feedbackChanged(queryClient: QueryClient, id: number, feedback: FeedbackInput | null) {
-  const verdict = feedback?.verdict ?? null;
-  const mark = (job: JobSummary) => (job.id === id ? { ...job, feedback: verdict } : job);
-  queryClient.setQueryData<Job>(jobKey(id), (job) =>
-    job ? { ...job, feedback: verdict, feedback_reasons: feedback?.reasons ?? [] } : job,
-  );
+function markJob(queryClient: QueryClient, id: number, change: (job: JobSummary) => Partial<Job>) {
+  const mark = <T extends JobSummary>(job: T): T => (job.id === id ? { ...job, ...change(job) } : job);
+  queryClient.setQueryData<Job>(jobKey(id), (job) => (job ? mark(job) : job));
   queryClient.setQueriesData<InfiniteData<JobList>>({ queryKey: jobListKey }, (list) =>
     list
       ? { ...list, pages: list.pages.map((page) => ({ ...page, items: page.items.map(mark) })) }
@@ -384,6 +389,20 @@ function feedbackChanged(queryClient: QueryClient, id: number, feedback: Feedbac
   );
   queryClient.setQueryData<BestMatches>(bestMatchesKey, (best) =>
     best ? { ...best, items: best.items.map(mark) } : best,
+  );
+  queryClient.setQueriesData<Chat>({ queryKey: chatsKey }, (chat) =>
+    chat
+      ? {
+          ...chat,
+          runs: chat.runs.map(({ answer, ...run }) => ({
+            ...run,
+            answer: answer && {
+              ...answer,
+              jobs: answer.jobs.map((noted) => ({ ...noted, job: mark(noted.job) })),
+            },
+          })),
+        }
+      : chat,
   );
   void queryClient.invalidateQueries({ queryKey: jobsKey, refetchType: "none" });
 }
@@ -398,7 +417,35 @@ export function useFeedback(id: number) {
       await call(getApi().DELETE("/jobs/{job_id}/feedback", { params }));
       return null;
     },
-    onSuccess: (feedback) => feedbackChanged(queryClient, id, feedback),
+    onSuccess: (feedback) =>
+      markJob(queryClient, id, ({ saved }) => ({
+        feedback: feedback?.verdict ?? null,
+        feedback_reasons: feedback?.reasons ?? [],
+        // The API takes a job that isn't for them off their list too.
+        saved: feedback?.verdict === "bad" ? null : saved,
+      })),
+  });
+}
+
+/** Put a job on the person's own list, or take it off. */
+export function useSaveJob(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (save: boolean): Promise<Saved | null> => {
+      const params = { path: { job_id: id } };
+      if (save) return call(getApi().PUT("/jobs/{job_id}/saved", { params }));
+      await call(getApi().DELETE("/jobs/{job_id}/saved", { params }));
+      return null;
+    },
+    onSuccess: (saved) => {
+      markJob(queryClient, id, ({ feedback }) => ({
+        saved,
+        feedback: saved && feedback === "bad" ? null : feedback,
+      }));
+      queryClient.setQueriesData<JobFilterOptions>({ queryKey: jobFiltersKey }, (options) =>
+        options ? { ...options, saved: Math.max(0, options.saved + (saved ? 1 : -1)) } : options,
+      );
+    },
   });
 }
 
