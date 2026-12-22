@@ -566,6 +566,98 @@ class JobRating(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+RUN_STATUSES = ("working", "waiting", "done", "stopped", "failed")
+STEP_STATUSES = ("working", "waiting", "approved", "done", "declined", "failed")
+
+
+def _count() -> Mapped[int]:
+    return mapped_column(Integer, server_default=text("0"), nullable=False)
+
+
+class AgentRun(Base):
+    """A goal someone gave the agent, and what came of it."""
+
+    __tablename__ = "agent_runs"
+    __table_args__ = (
+        CheckConstraint(_in_list("status", RUN_STATUSES), name="status_known"),
+        Index("ix_agent_runs_user_id", "user_id", text("created_at desc")),
+        Index("ix_agent_runs_chat_id", "chat_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = _owner()
+    # A chat is a goal and the questions that followed it. It has the ID of its first run.
+    chat_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    goal: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'working'"), nullable=False)
+    # {"text": ..., "jobs": [{"job_id", "text", "by_model"}]}
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # Why the agent had to stop before it was done: "models_busy", "time".
+    cut_short: Mapped[str | None] = mapped_column(Text)
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What it takes to go on after the person's yes or no. It never leaves the server.
+    paused: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    stop_asked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), nullable=False)
+    # "gpt-oss-120b on Groq"
+    models: Mapped[list[str]] = _text_list()
+    input_tokens: Mapped[int] = _count()
+    cached_tokens: Mapped[int] = _count()
+    output_tokens: Mapped[int] = _count()
+    # Time at work, without the wait for the person.
+    milliseconds: Mapped[int] = _count()
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgentStep(Base):
+    """One thing the agent did, from careerpilot.agent.steps.Step."""
+
+    __tablename__ = "agent_steps"
+    __table_args__ = (CheckConstraint(_in_list("status", STEP_STATUSES), name="status_known"),)
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.agent_runs.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    why: Mapped[str | None] = mapped_column(Text)
+    found: Mapped[str | None] = mapped_column(Text)
+    jobs: Mapped[list[int]] = mapped_column(
+        ARRAY(BigInteger), server_default=text("'{}'"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    milliseconds: Mapped[int] = _count()
+    # The question to a model that led to this step: the model, its tokens and its time.
+    asked: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    proposal: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    call_id: Mapped[str | None] = mapped_column(Text)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class SavedJob(Base):
+    """A job on someone's list."""
+
+    __tablename__ = "saved_jobs"
+
+    user_id: Mapped[uuid.UUID] = _person()
+    job_id: Mapped[int] = _job()
+    # Why it's there, in the agent's words or the person's own.
+    note: Mapped[str | None] = mapped_column(Text)
+    # The run that saved it, when the agent did.
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.agent_runs.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
 class Task(Base):
     """Background work, picked up by the tick endpoint that Supabase Cron calls every minute."""
 
