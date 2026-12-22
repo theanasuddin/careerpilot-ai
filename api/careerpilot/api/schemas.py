@@ -14,6 +14,7 @@ from pydantic import (
     field_validator,
 )
 
+from careerpilot.agent.steps import StepStatus
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
@@ -350,6 +351,16 @@ class FeedbackOut(FeedbackIn):
     model_config = ConfigDict(from_attributes=True)
 
 
+class SavedOut(BaseModel):
+    """A job on the person's own list."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # Why it's there, in the agent's words. Null when they saved it themselves.
+    note: str | None
+    created_at: datetime
+
+
 class JobSummaryOut(BaseModel):
     id: int
     title: str
@@ -374,6 +385,7 @@ class JobSummaryOut(BaseModel):
     # Null until the ad has been read and the profile has something to compare.
     match: MatchOut | None
     feedback: Verdict | None
+    saved: SavedOut | None
 
 
 class FactOut(BaseModel):
@@ -606,6 +618,8 @@ class JobFiltersOut(BaseModel):
     feedback: list[FacetOut]
     # Whether the counts are for the person's places only. Countries always have them all.
     places: Places
+    # Jobs on the person's own list, closed ones too.
+    saved: int
     open_jobs: int
     company_count: int
     last_refreshed_at: datetime | None
@@ -656,3 +670,133 @@ class HealthOut(BaseModel):
 
 class DatabaseHealthOut(BaseModel):
     status: Literal["ok"]
+
+
+# The agent
+
+
+class GoalIn(BaseModel):
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    # The chat to go on with. Without one, the goal starts a new chat.
+    chat_id: uuid.UUID | None = None
+
+
+class ReplyIn(BaseModel):
+    """A yes or no to a step that asked for it."""
+
+    step: int
+    approved: bool
+    # The jobs they ticked, when it's about saving jobs. Null for all of them.
+    jobs: Annotated[list[int], Field(max_length=20)] | None = None
+    comment: Annotated[str | None, Field(max_length=300), AfterValidator(_blank_to_none)] = None
+
+
+class JobRefOut(BaseModel):
+    id: int
+    title: str
+    company: str
+
+
+class NotedJobOut(BaseModel):
+    job: JobSummaryOut
+    # What the agent says about it. Every sentence has been held to the ad and the profile.
+    note: str
+
+
+class ProposalOut(BaseModel):
+    """What the agent would change if the person says yes."""
+
+    # The jobs to save. Empty when it's about something else.
+    jobs: list[NotedJobOut]
+    # "Hide jobs at Canonical", for a change to the preferences.
+    changes: list[str]
+
+
+class StepOut(BaseModel):
+    position: int
+    # The tool, or "wait" when every model was busy.
+    kind: Literal[
+        "search_jobs",
+        "read_jobs",
+        "skill_gaps",
+        "read_profile",
+        "save_jobs",
+        "change_preferences",
+        "wait",
+    ]
+    title: str
+    # The agent's reason, in its own words.
+    why: str | None
+    # What came of it: "14 jobs, 7 strong and 3 possible".
+    found: str | None
+    status: StepStatus
+    jobs: list[JobRefOut]
+    # Only while the step waits for a yes or no.
+    proposal: ProposalOut | None
+    # What the person said along with it.
+    comment: str | None
+    # The model that decided on this step, and the tokens that took. Null for a wait.
+    model: str | None
+    tokens: int
+    milliseconds: int
+
+
+class AgentAnswerOut(BaseModel):
+    text: str
+    jobs: list[NotedJobOut]
+
+
+RunStatus = Literal["working", "waiting", "done", "stopped", "failed"]
+
+
+class RunOut(BaseModel):
+    """One question to the agent, everything it did, and its answer."""
+
+    id: uuid.UUID
+    chat_id: uuid.UUID
+    goal: str
+    status: RunStatus
+    # The person has asked it to stop, and it will after the step it's on.
+    stopping: bool
+    steps: list[StepOut]
+    answer: AgentAnswerOut | None
+    # Why it had to answer before it was done, and when a model is free again.
+    cut_short: Literal["models_busy", "models_missing", "time"] | None
+    retry_at: datetime | None
+    models: list[str]
+    # All tokens it read and wrote. Models charge less for the ones they had seen before.
+    tokens: int
+    cached_tokens: int
+    # Time at work, without the wait for a yes or no.
+    milliseconds: int
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class ChatOut(BaseModel):
+    """A goal and the questions that followed it."""
+
+    id: uuid.UUID
+    runs: list[RunOut]
+
+
+class ChatRefOut(BaseModel):
+    id: uuid.UUID
+    # The goal it began with.
+    goal: str
+    # How its last run stands.
+    status: RunStatus
+    questions: int
+    tokens: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class AgentOut(BaseModel):
+    """What the Agent page starts with."""
+
+    # The latest first.
+    chats: list[ChatRefOut]
+    suggestions: list[str]
+    runs_left: int
+    runs_a_day: int

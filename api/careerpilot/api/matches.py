@@ -1,10 +1,11 @@
 """What people say about their matches, and what a model says about one."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import and_, case, delete, func, not_, or_, select
+from sqlalchemy import Delete, and_, case, delete, func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from careerpilot.api.job_views import find_job, summary
@@ -15,12 +16,13 @@ from careerpilot.api.schemas import (
     ExplanationOut,
     FeedbackIn,
     FeedbackOut,
+    SavedOut,
 )
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
-from careerpilot.db.models import Job, JobFeedback, Match, Preferences
+from careerpilot.db.models import Job, JobFeedback, Match, Preferences, SavedJob
 from careerpilot.db.usage import DAILY_LIMITS, give_back, use_one
 from careerpilot.jobs.search import (
     FITS,
@@ -136,7 +138,8 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
 async def give_feedback(
     job_id: int, body: FeedbackIn, user: CurrentUserDep, session: SessionDep
 ) -> FeedbackOut:
-    """Call a job a good match, or say it isn't one. That hides it from the lists."""
+    """Call a job a good match, or say it isn't one. That hides it from the lists, and takes
+    it off the person's own."""
     await repositories.get_or_create_profile(session, user.id, user.email)
     await find_job(session, job_id, user.id)
     reasons = list(dict.fromkeys(body.reasons)) if body.verdict == "bad" else []
@@ -148,6 +151,8 @@ async def give_feedback(
             index_elements=["user_id", "job_id"], set_=values | {"updated_at": func.now()}
         )
     )
+    if body.verdict == "bad":
+        await session.execute(_off_the_list(user.id, job_id))
     await session.commit()
     return FeedbackOut.model_validate(values)
 
@@ -158,6 +163,37 @@ async def take_back_feedback(job_id: int, user: CurrentUserDep, session: Session
         delete(JobFeedback).where(JobFeedback.user_id == user.id, JobFeedback.job_id == job_id)
     )
     await session.commit()
+
+
+@router.put("/jobs/{job_id}/saved", responses=_NO_JOB)
+async def save_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> SavedOut:
+    """Put a job on the person's own list. One that's there already keeps its note."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    await find_job(session, job_id, user.id)
+    await session.execute(
+        insert(SavedJob).values(user_id=user.id, job_id=job_id).on_conflict_do_nothing()
+    )
+    # Someone who saves a job they had turned down has changed their mind.
+    await session.execute(
+        delete(JobFeedback).where(
+            JobFeedback.user_id == user.id,
+            JobFeedback.job_id == job_id,
+            JobFeedback.verdict == "bad",
+        )
+    )
+    saved = await session.get_one(SavedJob, (user.id, job_id))
+    await session.commit()
+    return SavedOut.model_validate(saved)
+
+
+@router.delete("/jobs/{job_id}/saved", status_code=204)
+async def unsave_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> None:
+    await session.execute(_off_the_list(user.id, job_id))
+    await session.commit()
+
+
+def _off_the_list(user_id: uuid.UUID, job_id: int) -> Delete:
+    return delete(SavedJob).where(SavedJob.user_id == user_id, SavedJob.job_id == job_id)
 
 
 @router.post(

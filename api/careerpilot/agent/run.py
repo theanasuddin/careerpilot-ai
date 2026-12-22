@@ -44,6 +44,8 @@ MAX_TURNS = 9
 RUN_SECONDS, RUN_TOKENS = 150.0, 45_000
 # With less time than this left, the next question has to be the last.
 LAST_SECONDS = 30.0
+# How often to see whether the person wants to stop, during a wait.
+LOOK_UP = 2.0
 
 CutShort = Literal["models_busy", "models_missing", "time"]
 
@@ -128,8 +130,14 @@ async def pursue(
 
     async def wait(seconds: float) -> None:
         title = f"Waiting {math.ceil(seconds)} seconds for a free model"
+        stopped = False
         async with steps.working("wait", title, "Waited for a free model"):
-            await pause(seconds)
+            while seconds > 0 and not stopped:
+                await pause(min(seconds, LOOK_UP))
+                seconds -= LOOK_UP
+                stopped = await stop_asked()
+        if stopped:
+            raise RunStopped
 
     routed = RoutedModel(
         desk.sessions, settings, user_id=desk.user_id, deadline=deadline,
@@ -196,7 +204,8 @@ async def pursue(
 def _left_undone(desk: Desk, said: str) -> str | None:
     """What the agent should have done before it answered, for models that take a shortcut."""
     todo: list[str] = []
-    if unread := [job_id for job_id in jobs_named(desk, said) if job_id not in desk.read]:
+    known = {*desk.read, *desk.earlier}
+    if unread := [job_id for job_id in jobs_named(desk, said) if job_id not in known]:
         ids = ", ".join(f"#{job_id}" for job_id in unread[:READ_AT_ONCE])
         todo.append(f"read the ads you haven't read yet ({ids})")
     if desk.wants_saved and desk.seen and all(step.kind != "save_jobs" for step in desk.steps.all):

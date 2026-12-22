@@ -20,6 +20,7 @@ from careerpilot.api.schemas import (
     MatchOut,
     RequirementLineOut,
     RequirementsOut,
+    SavedOut,
     ScorePartOut,
 )
 from careerpilot.core.errors import ApiError
@@ -49,7 +50,7 @@ def summary(row: JobRow, viewer: Viewer) -> JobSummaryOut:
 
 
 def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
-    job, company, found, _, feedback = row
+    job, company, found, _, feedback, saved = row
     return {
         "id": job.id,
         "title": job.title,
@@ -75,6 +76,7 @@ def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
         "skills": _skills(found.must_skills[:CARD_SKILLS], viewer) if found else [],
         "match": _match(fit) if fit else None,
         "feedback": feedback.verdict if feedback else None,
+        "saved": SavedOut.model_validate(saved) if saved else None,
     }
 
 

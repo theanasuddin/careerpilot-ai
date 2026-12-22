@@ -1069,7 +1069,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.",
+        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.\nWith `saved`, it's the jobs on their list, wherever those are and whether or not they're open.",
         "operationId": "list_jobs_jobs_get",
         "security": [
           {
@@ -1268,6 +1268,16 @@
                 }
               ],
               "title": "Posted Within"
+            }
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Saved"
             }
           },
           {
@@ -1823,7 +1833,7 @@
           "matches"
         ],
         "summary": "Give Feedback",
-        "description": "Call a job a good match, or say it isn't one. That hides it from the lists.",
+        "description": "Call a job a good match, or say it isn't one. That hides it from the lists, and takes\nit off the person's own.",
         "operationId": "give_feedback_jobs__job_id__feedback_put",
         "security": [
           {
@@ -1900,6 +1910,122 @@
         ],
         "summary": "Take Back Feedback",
         "operationId": "take_back_feedback_jobs__job_id__feedback_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/saved": {
+      "put": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Save Job",
+        "description": "Put a job on the person's own list. One that's there already keeps its note.",
+        "operationId": "save_job_jobs__job_id__saved_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Unsave Job",
+        "operationId": "unsave_job_jobs__job_id__saved_delete",
         "security": [
           {
             "HTTPBearer": []
@@ -2314,10 +2440,530 @@
           }
         ]
       }
+    },
+    "/agent": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Agent",
+        "description": "Earlier chats, goals to begin with, and how many are left today.",
+        "operationId": "read_agent_agent_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/agent/chats/{chat_id}": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Chat",
+        "operationId": "read_chat_agent_chats__chat_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Delete Chat",
+        "description": "Delete a chat with everything in it. Jobs that the agent saved stay on the list.",
+        "operationId": "delete_chat_agent_chats__chat_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The agent is busy, or waits for something else",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent/runs": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Start Run",
+        "description": "Give the agent a goal. The answer is a stream: the whole run again after every change.\n\nClosing the stream doesn't stop the run. GET the chat to see how it went.",
+        "operationId": "start_run_agent_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/RunOut"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chat",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The agent is busy, or waits for something else",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's questions are used up",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/agent/runs/{run_id}/reply": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Reply To Run",
+        "description": "Say yes or no to what the agent wants to change. It goes on, and so does the stream.",
+        "operationId": "reply_to_run_agent_runs__run_id__reply_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/RunOut"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chat",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The agent is busy, or waits for something else",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent/runs/{run_id}/stop": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Stop Run",
+        "description": "Stop after the step it's on.",
+        "operationId": "stop_run_agent_runs__run_id__stop_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AgentAnswerOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/NotedJobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "jobs"
+        ],
+        "title": "AgentAnswerOut"
+      },
+      "AgentOut": {
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRefOut"
+            },
+            "type": "array",
+            "title": "Chats"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
+          "runs_left": {
+            "type": "integer",
+            "title": "Runs Left"
+          },
+          "runs_a_day": {
+            "type": "integer",
+            "title": "Runs A Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chats",
+          "suggestions",
+          "runs_left",
+          "runs_a_day"
+        ],
+        "title": "AgentOut",
+        "description": "What the Agent page starts with."
+      },
       "BestMatchesOut": {
         "properties": {
           "scored": {
@@ -2408,6 +3054,82 @@
         ],
         "title": "BreakdownOut",
         "description": "What a score is made of."
+      },
+      "ChatOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "runs"
+        ],
+        "title": "ChatOut",
+        "description": "A goal and the questions that followed it."
+      },
+      "ChatRefOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "waiting",
+              "done",
+              "stopped",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "goal",
+          "status",
+          "questions",
+          "tokens",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ChatRefOut"
       },
       "CompanyOut": {
         "properties": {
@@ -3607,6 +4329,33 @@
         ],
         "title": "FullProfileOut"
       },
+      "GoalIn": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Goal"
+          },
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal"
+        ],
+        "title": "GoalIn"
+      },
       "HealthOut": {
         "properties": {
           "status": {
@@ -3721,6 +4470,10 @@
             ],
             "title": "Places"
           },
+          "saved": {
+            "type": "integer",
+            "title": "Saved"
+          },
           "open_jobs": {
             "type": "integer",
             "title": "Open Jobs"
@@ -3754,6 +4507,7 @@
           "fits",
           "feedback",
           "places",
+          "saved",
           "open_jobs",
           "company_count",
           "last_refreshed_at"
@@ -4028,6 +4782,16 @@
             ],
             "title": "Feedback"
           },
+          "saved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "department": {
             "anyOf": [
               {
@@ -4168,6 +4932,7 @@
           "skills",
           "match",
           "feedback",
+          "saved",
           "department",
           "description_html",
           "url",
@@ -4248,6 +5013,29 @@
           "text"
         ],
         "title": "JobPasteIn"
+      },
+      "JobRefOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company"
+        ],
+        "title": "JobRefOut"
       },
       "JobSkillOut": {
         "properties": {
@@ -4464,6 +5252,16 @@
               }
             ],
             "title": "Feedback"
+          },
+          "saved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4486,7 +5284,8 @@
           "years",
           "skills",
           "match",
-          "feedback"
+          "feedback",
+          "saved"
         ],
         "title": "JobSummaryOut"
       },
@@ -4928,6 +5727,23 @@
           "scoring"
         ],
         "title": "MeOut"
+      },
+      "NotedJobOut": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobSummaryOut"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "note"
+        ],
+        "title": "NotedJobOut"
       },
       "PointOut": {
         "properties": {
@@ -5558,6 +6374,31 @@
         ],
         "title": "ProfileOut"
       },
+      "ProposalOut": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/NotedJobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "changes"
+        ],
+        "title": "ProposalOut",
+        "description": "What the agent would change if the person says yes."
+      },
       "QualityOut": {
         "properties": {
           "top_strong": {
@@ -5680,6 +6521,52 @@
         },
         "type": "object",
         "title": "ReadIn"
+      },
+      "ReplyIn": {
+        "properties": {
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved"
+          },
+          "jobs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobs"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "approved"
+        ],
+        "title": "ReplyIn",
+        "description": "A yes or no to a step that asked for it."
       },
       "RequirementLineOut": {
         "properties": {
@@ -5850,6 +6737,140 @@
         "title": "ReviewedCvIn",
         "description": "What the person kept and corrected on the review page. Replaces the whole profile."
       },
+      "RunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "chat_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chat Id"
+          },
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "waiting",
+              "done",
+              "stopped",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "stopping": {
+            "type": "boolean",
+            "title": "Stopping"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cut_short": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "models_busy",
+                  "models_missing",
+                  "time"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut Short"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "cached_tokens": {
+            "type": "integer",
+            "title": "Cached Tokens"
+          },
+          "milliseconds": {
+            "type": "integer",
+            "title": "Milliseconds"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "chat_id",
+          "goal",
+          "status",
+          "stopping",
+          "steps",
+          "answer",
+          "cut_short",
+          "retry_at",
+          "models",
+          "tokens",
+          "cached_tokens",
+          "milliseconds",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "RunOut",
+        "description": "One question to the agent, everything it did, and its answer."
+      },
       "SampledJobOut": {
         "properties": {
           "job_id": {
@@ -5879,6 +6900,33 @@
           "rating"
         ],
         "title": "SampledJobOut"
+      },
+      "SavedOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note",
+          "created_at"
+        ],
+        "title": "SavedOut",
+        "description": "A job on the person's own list."
       },
       "ScorePartOut": {
         "properties": {
@@ -6187,6 +7235,128 @@
           "level"
         ],
         "title": "SpokenLanguage"
+      },
+      "StepOut": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "search_jobs",
+              "read_jobs",
+              "skill_gaps",
+              "read_profile",
+              "save_jobs",
+              "change_preferences",
+              "wait"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "waiting",
+              "approved",
+              "done",
+              "declined",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRefOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "milliseconds": {
+            "type": "integer",
+            "title": "Milliseconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "kind",
+          "title",
+          "why",
+          "found",
+          "status",
+          "jobs",
+          "proposal",
+          "comment",
+          "model",
+          "tokens",
+          "milliseconds"
+        ],
+        "title": "StepOut"
       },
       "WayOut": {
         "properties": {

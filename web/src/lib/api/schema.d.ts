@@ -298,6 +298,7 @@ export interface paths {
          *
          *     Unless `places` says otherwise, jobs outside the person's places stay out, except when they
          *     pick a country themselves. Jobs they turned down only come up when `feedback` asks for them.
+         *     With `saved`, it's the jobs on their list, wherever those are and whether or not they're open.
          */
         get: operations["list_jobs_jobs_get"];
         put?: never;
@@ -439,12 +440,34 @@ export interface paths {
         get?: never;
         /**
          * Give Feedback
-         * @description Call a job a good match, or say it isn't one. That hides it from the lists.
+         * @description Call a job a good match, or say it isn't one. That hides it from the lists, and takes
+         *     it off the person's own.
          */
         put: operations["give_feedback_jobs__job_id__feedback_put"];
         post?: never;
         /** Take Back Feedback */
         delete: operations["take_back_feedback_jobs__job_id__feedback_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Job
+         * @description Put a job on the person's own list. One that's there already keeps its note.
+         */
+        put: operations["save_job_jobs__job_id__saved_put"];
+        post?: never;
+        /** Unsave Job */
+        delete: operations["unsave_job_jobs__job_id__saved_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -532,10 +555,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Agent
+         * @description Earlier chats, goals to begin with, and how many are left today.
+         */
+        get: operations["read_agent_agent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/chats/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Chat */
+        get: operations["read_chat_agent_chats__chat_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Chat
+         * @description Delete a chat with everything in it. Jobs that the agent saved stay on the list.
+         */
+        delete: operations["delete_chat_agent_chats__chat_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Run
+         * @description Give the agent a goal. The answer is a stream: the whole run again after every change.
+         *
+         *     Closing the stream doesn't stop the run. GET the chat to see how it went.
+         */
+        post: operations["start_run_agent_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/runs/{run_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To Run
+         * @description Say yes or no to what the agent wants to change. It goes on, and so does the stream.
+         */
+        post: operations["reply_to_run_agent_runs__run_id__reply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/runs/{run_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Run
+         * @description Stop after the step it's on.
+         */
+        post: operations["stop_run_agent_runs__run_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentAnswerOut */
+        AgentAnswerOut: {
+            /** Text */
+            text: string;
+            /** Jobs */
+            jobs: components["schemas"]["NotedJobOut"][];
+        };
+        /**
+         * AgentOut
+         * @description What the Agent page starts with.
+         */
+        AgentOut: {
+            /** Chats */
+            chats: components["schemas"]["ChatRefOut"][];
+            /** Suggestions */
+            suggestions: string[];
+            /** Runs Left */
+            runs_left: number;
+            /** Runs A Day */
+            runs_a_day: number;
+        };
         /** BestMatchesOut */
         BestMatchesOut: {
             /** Scored */
@@ -572,6 +719,48 @@ export interface components {
             parts: components["schemas"]["ScorePartOut"][];
             /** Limits */
             limits: components["schemas"]["LimitOut"][];
+        };
+        /**
+         * ChatOut
+         * @description A goal and the questions that followed it.
+         */
+        ChatOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Runs */
+            runs: components["schemas"]["RunOut"][];
+        };
+        /** ChatRefOut */
+        ChatRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Goal */
+            goal: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "waiting" | "done" | "stopped" | "failed";
+            /** Questions */
+            questions: number;
+            /** Tokens */
+            tokens: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** CompanyOut */
         CompanyOut: {
@@ -946,6 +1135,13 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["LanguageOut"][];
         };
+        /** GoalIn */
+        GoalIn: {
+            /** Goal */
+            goal: string;
+            /** Chat Id */
+            chat_id?: string | null;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -988,6 +1184,8 @@ export interface components {
              * @enum {string}
              */
             places: "mine" | "all";
+            /** Saved */
+            saved: number;
             /** Open Jobs */
             open_jobs: number;
             /** Company Count */
@@ -1069,6 +1267,7 @@ export interface components {
             match: components["schemas"]["MatchOut"] | null;
             /** Feedback */
             feedback: ("good" | "bad") | null;
+            saved: components["schemas"]["SavedOut"] | null;
             /** Department */
             department: string | null;
             /** Description Html */
@@ -1112,6 +1311,15 @@ export interface components {
             text: string;
             /** Html */
             html?: string | null;
+        };
+        /** JobRefOut */
+        JobRefOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
         };
         /** JobSkillOut */
         JobSkillOut: {
@@ -1166,6 +1374,7 @@ export interface components {
             match: components["schemas"]["MatchOut"] | null;
             /** Feedback */
             feedback: ("good" | "bad") | null;
+            saved: components["schemas"]["SavedOut"] | null;
         };
         /** KindedItemIn */
         KindedItemIn: {
@@ -1284,6 +1493,12 @@ export interface components {
             profile: components["schemas"]["ProfileOut"];
             preferences: components["schemas"]["PreferencesOut"];
             scoring: components["schemas"]["ScoringOut"];
+        };
+        /** NotedJobOut */
+        NotedJobOut: {
+            job: components["schemas"]["JobSummaryOut"];
+            /** Note */
+            note: string;
         };
         /** PointOut */
         PointOut: {
@@ -1473,6 +1688,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ProposalOut
+         * @description What the agent would change if the person says yes.
+         */
+        ProposalOut: {
+            /** Jobs */
+            jobs: components["schemas"]["NotedJobOut"][];
+            /** Changes */
+            changes: string[];
+        };
         /** QualityOut */
         QualityOut: {
             /** Top Strong */
@@ -1515,6 +1740,20 @@ export interface components {
              * @enum {string}
              */
             method: "model" | "rules";
+        };
+        /**
+         * ReplyIn
+         * @description A yes or no to a step that asked for it.
+         */
+        ReplyIn: {
+            /** Step */
+            step: number;
+            /** Approved */
+            approved: boolean;
+            /** Jobs */
+            jobs?: number[] | null;
+            /** Comment */
+            comment?: string | null;
         };
         /** RequirementLineOut */
         RequirementLineOut: {
@@ -1561,12 +1800,72 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
         };
+        /**
+         * RunOut
+         * @description One question to the agent, everything it did, and its answer.
+         */
+        RunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Goal */
+            goal: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "waiting" | "done" | "stopped" | "failed";
+            /** Stopping */
+            stopping: boolean;
+            /** Steps */
+            steps: components["schemas"]["StepOut"][];
+            answer: components["schemas"]["AgentAnswerOut"] | null;
+            /** Cut Short */
+            cut_short: ("models_busy" | "models_missing" | "time") | null;
+            /** Retry At */
+            retry_at: string | null;
+            /** Models */
+            models: string[];
+            /** Tokens */
+            tokens: number;
+            /** Cached Tokens */
+            cached_tokens: number;
+            /** Milliseconds */
+            milliseconds: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
         /** SampledJobOut */
         SampledJobOut: {
             /** Job Id */
             job_id: number;
             /** Rating */
             rating: ("strong" | "possible" | "none") | null;
+        };
+        /**
+         * SavedOut
+         * @description A job on the person's own list.
+         */
+        SavedOut: {
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ScorePartOut */
         ScorePartOut: {
@@ -1646,6 +1945,38 @@ export interface components {
              * @enum {string}
              */
             level: "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
+        };
+        /** StepOut */
+        StepOut: {
+            /** Position */
+            position: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "search_jobs" | "read_jobs" | "skill_gaps" | "read_profile" | "save_jobs" | "change_preferences" | "wait";
+            /** Title */
+            title: string;
+            /** Why */
+            why: string | null;
+            /** Found */
+            found: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "waiting" | "approved" | "done" | "declined" | "failed";
+            /** Jobs */
+            jobs: components["schemas"]["JobRefOut"][];
+            proposal: components["schemas"]["ProposalOut"] | null;
+            /** Comment */
+            comment: string | null;
+            /** Model */
+            model: string | null;
+            /** Tokens */
+            tokens: number;
+            /** Milliseconds */
+            milliseconds: number;
         };
         /** WayOut */
         WayOut: {
@@ -2497,6 +2828,7 @@ export interface operations {
                 fit?: ("strong" | "possible" | "weak")[];
                 feedback?: ("good" | "bad")[];
                 posted_within?: number | null;
+                saved?: boolean;
                 places?: ("mine" | "all") | null;
                 sort?: ("fit" | "new" | "search") | null;
                 limit?: number;
@@ -2960,6 +3292,93 @@ export interface operations {
             };
         };
     };
+    save_job_jobs__job_id__saved_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    unsave_job_jobs__job_id__saved_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     explain_match_jobs__job_id__explanation_post: {
         parameters: {
             query?: never;
@@ -3237,6 +3656,320 @@ export interface operations {
             };
             /** @description Not signed in, or the session has ended */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_agent_agent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_chat_agent_chats__chat_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such chat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_chat_agent_chats__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The agent is busy, or waits for something else */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_run_agent_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such chat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The agent is busy, or waits for something else */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's questions are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reply_to_run_agent_runs__run_id__reply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such chat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The agent is busy, or waits for something else */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    stop_run_agent_runs__run_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such chat */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

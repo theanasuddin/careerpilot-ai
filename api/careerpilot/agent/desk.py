@@ -36,6 +36,8 @@ class Desk:
     seen: dict[int, SeenJob] = field(default_factory=dict)
     # Jobs whose ad the agent has read, not just a row about it.
     read: list[int] = field(default_factory=list)
+    # The jobs in the answer before this one, when this is a question about it.
+    earlier: frozenset[int] = frozenset()
     # The jobs of the last search that found any, and every search with the jobs it showed.
     last_found: list[int] = field(default_factory=list)
     searches: list[tuple[Any, list[int]]] = field(default_factory=list)

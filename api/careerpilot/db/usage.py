@@ -10,8 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.db.models import DailyUsage
 
-Action = Literal["read_cv", "add_job", "explain_match"]
-DAILY_LIMITS: dict[Action, int] = {"read_cv": 5, "add_job": 20, "explain_match": 15}
+Action = Literal["read_cv", "add_job", "explain_match", "run_agent"]
+DAILY_LIMITS: dict[Action, int] = {
+    "read_cv": 5,
+    "add_job": 20,
+    "explain_match": 15,
+    # About five questions to a model each, and the models take some 300 a day.
+    "run_agent": 10,
+}
 
 
 async def use_one(session: AsyncSession, user_id: uuid.UUID, action: Action) -> bool:

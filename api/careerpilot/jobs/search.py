@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
 
-from careerpilot.db.models import Company, Job, JobFeedback, JobRequirements, Match
+from careerpilot.db.models import Company, Job, JobFeedback, JobRequirements, Match, SavedJob
 from careerpilot.matching.person import skills_of
 from careerpilot.matching.score import POSSIBLE, STRONG, Fit
 from careerpilot.matching.service import Matcher, ad_of, refresh_matches
@@ -58,6 +58,7 @@ class JobRow(NamedTuple):
     found: JobRequirements | None
     match: Match | None
     feedback: JobFeedback | None
+    saved: SavedJob | None
 
 
 @dataclass(frozen=True)
@@ -99,12 +100,15 @@ def with_details[*Ts](statement: Select[*Ts], user_id: uuid.UUID) -> Select[*Ts]
         .outerjoin(JobRequirements, JobRequirements.job_id == Job.id)
         .outerjoin(Match, and_(Match.job_id == Job.id, Match.user_id == user_id))
         .outerjoin(JobFeedback, and_(JobFeedback.job_id == Job.id, JobFeedback.user_id == user_id))
+        .outerjoin(SavedJob, and_(SavedJob.job_id == Job.id, SavedJob.user_id == user_id))
     )
 
 
 def select_jobs(user_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
     """Rows with everything a JobRow holds, in its order."""
-    statement: Select[*tuple[Any, ...]] = select(Job, Company, JobRequirements, Match, JobFeedback)
+    statement: Select[*tuple[Any, ...]] = select(
+        Job, Company, JobRequirements, Match, JobFeedback, SavedJob
+    )
     return with_details(statement, user_id).where(visible_to(user_id))
 
 
@@ -122,10 +126,14 @@ class JobFilters:
     fits: list[Strength] = field(default_factory=list)
     feedback: list[Verdict] = field(default_factory=list)
     posted_within: int | None = None
+    # Only the jobs on their own list. Those stay there when the ad closes.
+    saved: bool = False
 
     def conditions(self) -> list[ColumnElement[bool]]:
         """Everything but the person's places, for a query made with `with_details`."""
-        found: list[ColumnElement[bool]] = [Job.closed_at.is_(None)]
+        found: list[ColumnElement[bool]] = [
+            SavedJob.job_id.is_not(None) if self.saved else Job.closed_at.is_(None)
+        ]
         if self.q:
             query = search_query(self.q)
             found.append(or_(func.numnode(query) == 0, Job.search_vector.op("@@")(query)))
@@ -148,7 +156,7 @@ class JobFilters:
             found.append(Job.employment_type.in_(self.employment_types))
         if self.companies:
             found.append(Company.slug.in_(self.companies))
-        elif self.skipped:
+        elif self.skipped and not self.saved:
             # Someone who picks an employer, or pastes in its ad, does want to see it.
             found.append(or_(Job.added_by.is_not(None), not_(at_companies(self.skipped))))
         if self.languages:
@@ -162,7 +170,7 @@ class JobFilters:
             found.append(or_(*(FITS[fit] for fit in self.fits)))
         if self.feedback:
             found.append(JobFeedback.verdict.in_(self.feedback))
-        else:
+        elif not self.saved:
             found.append(NOT_TURNED_DOWN)
         if self.posted_within:
             found.append(Job.listed_at >= datetime.now(UTC) - timedelta(days=self.posted_within))
