@@ -5,30 +5,15 @@ are only theirs. Scores and feedback belong to one person.
 """
 
 import uuid
-from collections.abc import Iterable
-from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, and_, case, cast, func, literal, not_, or_, select
-from sqlalchemy.dialects.postgresql import ARRAY, REGCONFIG
-from sqlalchemy.types import Text
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
 
-from careerpilot.api.job_views import (
-    LANGUAGE_LABELS,
-    JobRow,
-    job_out,
-    read_viewer,
-    select_jobs,
-    summary,
-    visible_to,
-    with_details,
-)
+from careerpilot.api.job_views import LANGUAGE_LABELS, job_out, summary
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
     CompanyOut,
-    EmploymentType,
     ErrorOut,
     FacetOut,
     JobFiltersOut,
@@ -38,8 +23,6 @@ from careerpilot.api.schemas import (
     JobPasteIn,
     JobSort,
     Places,
-    Verdict,
-    WorkMode,
 )
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
@@ -50,7 +33,23 @@ from careerpilot.db.usage import DAILY_LIMITS, use_one
 from careerpilot.jobs.pasted import NotAnAd, add_pasted_ad
 from careerpilot.jobs.reading import read_ads
 from careerpilot.jobs.refresh import LinkImportError, import_job_link
-from careerpilot.matching.score import POSSIBLE, STRONG
+from careerpilot.jobs.search import (
+    FINNISH_VERDICTS,
+    FITS,
+    EmploymentType,
+    FinnishChoice,
+    JobFilters,
+    JobRow,
+    KindChoice,
+    Verdict,
+    WorkMode,
+    of_kinds,
+    read_viewer,
+    search_query,
+    select_jobs,
+    visible_to,
+    with_details,
+)
 from careerpilot.matching.words import Strength
 from careerpilot.reading.roles import KINDS
 from careerpilot.sources.base import make_client
@@ -66,110 +65,13 @@ EMPLOYMENT_LABELS = {
     "internship": "Internship",
     "thesis": "Thesis",
 }
-# The Finnish filter's choices, each covering one or two of the reader's verdicts.
-FinnishChoice = Literal["not_asked", "plus", "needed"]
-FINNISH_LABELS = {"not_asked": "Not asked for", "plus": "A plus", "needed": "Needed"}
-FINNISH_VERDICTS: dict[str, tuple[str, ...]] = {
-    "not_asked": ("not_mentioned", "not_required"),
-    "plus": ("plus",),
-    "needed": ("required", "likely"),
+FINNISH_LABELS: dict[FinnishChoice, str] = {
+    "not_asked": "Not asked for",
+    "plus": "A plus",
+    "needed": "Needed",
 }
-KindChoice = Literal[
-    "software",
-    "data",
-    "cloud",
-    "security",
-    "testing",
-    "hardware",
-    "solutions",
-    "leading",
-    "design",
-    "business",
-]
-FITS: dict[Strength, tuple[str, ColumnElement[bool]]] = {
-    "strong": ("Strong", Match.score >= STRONG),
-    "possible": ("Possible", Match.score.between(POSSIBLE, STRONG - 1)),
-    "weak": ("Weak", Match.score < POSSIBLE),
-}
+FIT_LABELS: dict[Strength, str] = {"strong": "Strong", "possible": "Possible", "weak": "Weak"}
 FEEDBACK_LABELS: dict[Verdict, str] = {"good": "Good match", "bad": "Not for me"}
-
-
-@dataclass(frozen=True)
-class _Filters:
-    q: str | None = None
-    countries: list[str] = field(default_factory=list)
-    work_modes: list[WorkMode] = field(default_factory=list)
-    employment_types: list[EmploymentType] = field(default_factory=list)
-    companies: list[str] = field(default_factory=list)
-    skipped: list[str] = field(default_factory=list)
-    languages: list[str] = field(default_factory=list)
-    finnish: list[FinnishChoice] = field(default_factory=list)
-    kinds: list[KindChoice] = field(default_factory=list)
-    fits: list[Strength] = field(default_factory=list)
-    feedback: list[Verdict] = field(default_factory=list)
-    posted_within: int | None = None
-
-    def conditions(self) -> list[ColumnElement[bool]]:
-        """Everything but the person's places, for a query made with `with_details`."""
-        found: list[ColumnElement[bool]] = [Job.closed_at.is_(None)]
-        if self.q:
-            query = _search_query(self.q)
-            found.append(or_(func.numnode(query) == 0, Job.search_vector.op("@@")(query)))
-        if self.countries:
-            codes = cast([code.upper() for code in self.countries], ARRAY(Text))
-            # Remote jobs open to all of Europe (or anywhere) belong in every country's list.
-            found.append(
-                or_(
-                    Job.countries.op("&&")(codes),
-                    and_(
-                        Job.work_mode == "remote",
-                        Job.location_scope.in_(("europe", "global")),
-                        func.cardinality(Job.countries) == 0,
-                    ),
-                )
-            )
-        if self.work_modes:
-            found.append(Job.work_mode.in_(self.work_modes))
-        if self.employment_types:
-            found.append(Job.employment_type.in_(self.employment_types))
-        if self.companies:
-            found.append(Company.slug.in_(self.companies))
-        elif self.skipped:
-            # Someone who picks an employer, or pastes in its ad, does want to see it.
-            found.append(or_(Job.added_by.is_not(None), not_(at_companies(self.skipped))))
-        if self.languages:
-            found.append(Job.language.in_(self.languages))
-        if self.finnish:
-            verdicts = [verdict for choice in self.finnish for verdict in FINNISH_VERDICTS[choice]]
-            found.append(JobRequirements.finnish.in_(verdicts))
-        if self.kinds:
-            roles = [role for kind in self.kinds for role in KINDS[kind][1]]
-            found.append(JobRequirements.roles.op("&&")(cast(roles, ARRAY(Text))))
-        if self.fits:
-            found.append(or_(*(FITS[fit][1] for fit in self.fits)))
-        if self.feedback:
-            found.append(JobFeedback.verdict.in_(self.feedback))
-        else:
-            found.append(NOT_TURNED_DOWN)
-        if self.posted_within:
-            found.append(Job.listed_at >= datetime.now(UTC) - timedelta(days=self.posted_within))
-        return found
-
-
-NOT_TURNED_DOWN = JobFeedback.verdict.is_distinct_from("bad")
-
-
-def at_companies(names: Iterable[str]) -> ColumnElement[bool]:
-    """Jobs at these employers. "Siili" stands for Siili Solutions too."""
-    employer = func.lower(Job.company_name)
-    typed = [" ".join(name.lower().split()) for name in names]
-    return or_(
-        *(or_(employer == name, employer.startswith(f"{name} ", autoescape=True)) for name in typed)
-    )
-
-
-def _search_query(q: str) -> ColumnElement[Any]:
-    return func.websearch_to_tsquery(cast(literal("english"), REGCONFIG), q)
 
 
 async def _usual_places(session: SessionDep, user_id: uuid.UUID, *, scored: bool) -> Places:
@@ -213,7 +115,7 @@ async def list_jobs(
     skipped = await session.scalar(
         select(Preferences.excluded_companies).where(Preferences.user_id == user.id)
     )
-    filters = _Filters(
+    filters = JobFilters(
         q=q,
         countries=country,
         work_modes=work_mode,
@@ -249,7 +151,7 @@ async def list_jobs(
     if sort == "fit":
         order.insert(0, Match.score.desc().nulls_last())
     elif sort == "search" and q:
-        order.insert(0, func.ts_rank_cd(Job.search_vector, _search_query(q)).desc())
+        order.insert(0, func.ts_rank_cd(Job.search_vector, search_query(q)).desc())
     rows = await session.execute(
         select_jobs(user.id).where(*conditions).order_by(*order).limit(limit).offset(offset)
     )
@@ -324,19 +226,12 @@ async def job_filters(
             for value, verdicts in FINNISH_VERDICTS.items()
         )
     )
-    fits = case(*((condition, value) for value, (_, condition) in FITS.items()))
+    fits = case(*((condition, value) for value, condition in FITS.items()))
     # A job can be of two kinds: "Data and Machine Learning Engineer".
     kind_rows = (
         await session.execute(
             with_details(
-                select(
-                    *(
-                        func.count().filter(
-                            JobRequirements.roles.op("&&")(cast(list(roles), ARRAY(Text)))
-                        )
-                        for _, roles in KINDS.values()
-                    )
-                ),
+                select(*(func.count().filter(of_kinds(roles)) for _, roles in KINDS.values())),
                 user.id,
             )
             .select_from(Job)
@@ -369,11 +264,7 @@ async def job_filters(
             FacetOut(value=value, label=label, count=count)
             for (value, (label, _)), count in zip(KINDS.items(), kind_rows, strict=True)
         ],
-        fits=in_order(
-            {value: label for value, (label, _) in FITS.items()}, await count_by(fits, counted)
-        )
-        if scored
-        else [],
+        fits=in_order(dict(FIT_LABELS), await count_by(fits, counted)) if scored else [],
         feedback=in_order(dict(FEEDBACK_LABELS), await count_by(JobFeedback.verdict, open_jobs)),
         places=places,
         open_jobs=stats[0] or 0,

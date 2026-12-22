@@ -1,11 +1,9 @@
 """Jobs as people see them, next to their own profile."""
 
 import uuid
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from typing import Any, NamedTuple
+from collections.abc import Iterable
+from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.api.schemas import (
@@ -25,12 +23,12 @@ from careerpilot.api.schemas import (
     ScorePartOut,
 )
 from careerpilot.core.errors import ApiError
-from careerpilot.db.models import Company, Job, JobFeedback, JobRequirements, Match
+from careerpilot.db.models import Job, JobRequirements
+from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from careerpilot.matching import explain
 from careerpilot.matching.evidence import Evidence
-from careerpilot.matching.person import skills_of
 from careerpilot.matching.score import Ad, Fit
-from careerpilot.matching.service import Matcher, ad_of, refresh_matches
+from careerpilot.matching.service import Matcher, ad_of
 from careerpilot.matching.words import (
     explain_limit,
     explain_part,
@@ -46,65 +44,8 @@ LANGUAGE_LABELS: dict[str, str] = {**LANGUAGE_NAMES}
 CARD_SKILLS = 6
 
 
-class JobRow(NamedTuple):
-    job: Job
-    company: Company | None
-    found: JobRequirements | None
-    match: Match | None
-    feedback: JobFeedback | None
-
-
-@dataclass(frozen=True)
-class Viewer:
-    """Whoever is looking, and what we compare jobs with."""
-
-    user_id: uuid.UUID
-    skills: frozenset[str]
-    levels: Mapping[str, Any]
-    # None while the profile has nothing to compare.
-    matcher: Matcher | None
-
-
-async def read_viewer(session: AsyncSession, user_id: uuid.UUID) -> Viewer:
-    """Brings the person's scores up to date first. Commits."""
-    matcher = await refresh_matches(session, user_id)
-    await session.commit()
-    if matcher:
-        return Viewer(user_id, matcher.person.skills, matcher.person.languages, matcher)
-    parts = await store.read_parts(session, user_id)
-    levels = {language.code: language.level for language in parts.languages}
-    return Viewer(user_id, skills_of(parts), levels, None)
-
-
-def visible_to(user_id: uuid.UUID) -> ColumnElement[bool]:
-    return or_(Job.added_by.is_(None), Job.added_by == user_id)
-
-
-def with_details[*Ts](statement: Select[*Ts], user_id: uuid.UUID) -> Select[*Ts]:
-    """Pasted ads have no company row, and an ad found a minute ago hasn't been read yet."""
-    return (
-        statement.outerjoin(Company, Company.id == Job.company_id)
-        .outerjoin(JobRequirements, JobRequirements.job_id == Job.id)
-        .outerjoin(Match, and_(Match.job_id == Job.id, Match.user_id == user_id))
-        .outerjoin(JobFeedback, and_(JobFeedback.job_id == Job.id, JobFeedback.user_id == user_id))
-    )
-
-
-def select_jobs(user_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
-    """Rows with everything a JobRow holds, in its order."""
-    statement: Select[*tuple[Any, ...]] = select(Job, Company, JobRequirements, Match, JobFeedback)
-    return with_details(statement, user_id).where(visible_to(user_id))
-
-
 def summary(row: JobRow, viewer: Viewer) -> JobSummaryOut:
-    return JobSummaryOut(**_summary(row, viewer, _fit(row, viewer)))
-
-
-def _fit(row: JobRow, viewer: Viewer) -> Fit | None:
-    if viewer.matcher is None or row.found is None:
-        return None
-    similarity = row.match.similarity if row.match else None
-    return viewer.matcher.fit(ad_of(row.job, row.found), similarity)
+    return JobSummaryOut(**_summary(row, viewer, viewer.fit(row)))
 
 
 def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
@@ -169,7 +110,7 @@ async def job_out(session: AsyncSession, job_id: int, user_id: uuid.UUID) -> Job
     viewer = await read_viewer(session, user_id)
     row = await find_job(session, job_id, user_id)
     job, found = row.job, row.found
-    fit = _fit(row, viewer)
+    fit = viewer.fit(row)
     evidence: Evidence | None = None
     explanation: ExplanationOut | None = None
     if viewer.matcher and found:

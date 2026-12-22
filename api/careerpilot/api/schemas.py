@@ -16,6 +16,7 @@ from pydantic import (
 
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
+from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
 from careerpilot.matching.evidence import Met
 from careerpilot.matching.measure import Rating
 from careerpilot.matching.rating import WayName
@@ -35,8 +36,6 @@ from careerpilot.profile.shapes import (
 )
 from careerpilot.reading.language_names import LanguageCode
 
-WorkMode = Literal["onsite", "hybrid", "remote"]
-EmploymentType = Literal["full_time", "part_time", "contract", "internship", "thesis"]
 Seniority = Literal["junior", "mid", "senior", "lead"]
 
 
@@ -338,7 +337,6 @@ class MatchOut(BaseModel):
     in_my_places: bool
 
 
-Verdict = Literal["good", "bad"]
 FeedbackReason = Literal["work", "level", "skills", "language", "place", "employer"]
 
 

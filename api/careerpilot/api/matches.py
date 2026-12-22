@@ -7,16 +7,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import and_, case, delete, func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
-from careerpilot.api.job_views import (
-    JobRow,
-    find_job,
-    read_viewer,
-    select_jobs,
-    summary,
-    visible_to,
-    with_details,
-)
-from careerpilot.api.jobs import FITS, NOT_TURNED_DOWN, at_companies
+from careerpilot.api.job_views import find_job, summary
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
     BestMatchesOut,
@@ -31,6 +22,16 @@ from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
 from careerpilot.db.models import Job, JobFeedback, Match, Preferences
 from careerpilot.db.usage import DAILY_LIMITS, give_back, use_one
+from careerpilot.jobs.search import (
+    FITS,
+    NOT_TURNED_DOWN,
+    JobRow,
+    at_companies,
+    read_viewer,
+    select_jobs,
+    visible_to,
+    with_details,
+)
 from careerpilot.llm.router import NoModelAvailable
 from careerpilot.matching import explain
 from careerpilot.matching.score import POSSIBLE
@@ -74,7 +75,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
         worth_a_look.append(or_(Match.in_my_places, Job.added_by.is_not(None)))
     if skipped:
         worth_a_look.append(or_(Job.added_by.is_not(None), not_(at_companies(skipped))))
-    strong = FITS["strong"][1]
+    strong = FITS["strong"]
     now = datetime.now(UTC)
     recent = Job.first_seen_at >= now - timedelta(days=NEW_DAYS)
     long_open = Job.listed_at < now - LONG_OPEN
@@ -83,7 +84,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
             with_details(
                 select(
                     func.count().filter(strong),
-                    func.count().filter(FITS["possible"][1]),
+                    func.count().filter(FITS["possible"]),
                     func.count().filter(and_(strong, recent)),
                     func.count().filter(and_(strong, long_open)),
                 ),

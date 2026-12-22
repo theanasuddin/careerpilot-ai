@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Request
 from sqlalchemy import delete, select
 
-from careerpilot.api.job_views import read_viewer
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
     ErrorOut,
@@ -18,6 +17,7 @@ from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db.models import JobRating
+from careerpilot.jobs.search import read_viewer
 from careerpilot.matching.rating import ENOUGH, make_report, make_sample, rate
 
 router = APIRouter(prefix="/ratings", tags=["ratings"], responses=ERROR_RESPONSES)
