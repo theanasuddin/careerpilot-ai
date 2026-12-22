@@ -95,6 +95,16 @@ def propose_change(
     )
 
 
+# How the title of a change reads once the person has said yes.
+_DONE = {"Add": "Added", "Take": "Took", "Hide": "Hid", "Show": "Showed", "Change": "Changed"}
+
+
+def changed_title(title: str) -> str:
+    """ "Added Turku to your places" """
+    verb, rest = title.split(" ", 1)
+    return f"{_DONE[verb]} {rest}"
+
+
 def _tidy(what: What, values: Iterable[str]) -> list[str]:
     tidy = [tidy_line(value, 80) for value in values]
     if what in _CHOICES:

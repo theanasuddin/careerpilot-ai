@@ -128,6 +128,21 @@ def on(day: date, today: date) -> str:
 # Looking
 
 
+async def test_a_job_they_took_off_their_board(there: Board) -> None:
+    """A run can wait for days, and the board doesn't."""
+    await there.put(SAUNAS)
+    desk = await there.desk()
+    await call(desk, "list_applications")
+    job_id = there.ids[SAUNAS]
+    assert desk.stands == {job_id: "saved today"}
+
+    async with there.app.state.sessionmaker() as session:
+        assert await board.let_go(session, there.user_id, job_id)
+        await session.commit()
+    assert "On their board" not in await call(desk, "read_jobs", ids=[job_id])
+    assert not desk.stands
+
+
 async def test_the_board_begins_with_what_needs_them(there: Board) -> None:
     await there.put(SAUNAS)
     await there.put(BERLIN, "applied", days_ago=19)

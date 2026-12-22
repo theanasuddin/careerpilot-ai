@@ -207,16 +207,16 @@ async def test_a_no_changes_nothing(
 
 
 @pytest.mark.parametrize(
-    ("wanted", "after", "found"),
+    ("wanted", "after", "title", "found"),
     [
         ({"what": "places", "add": ["Berlin"], "remove": ["Helsinki"]},
-         (["Berlin"], []), "2 strong matches now, 2 before"),
+         (["Berlin"], []), "Changed what you look for", "2 strong matches now, 2 before"),
         ({"what": "hidden_employers", "add": ["Acme"]},
-         (["Helsinki"], ["Acme"]), "1 strong match now, 2 before"),
+         (["Helsinki"], ["Acme"]), "Hid jobs at Acme", "1 strong match now, 2 before"),
     ],
 )  # fmt: skip
 async def test_changing_preferences(
-    app: FastAPI, user_id: uuid.UUID, desk: Desk, wanted: Any, after: Any, found: str
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, wanted: Any, after: Any, title: str, found: str
 ) -> None:
     outcome, _ = await follow(desk, calls("change_preferences", "c1", **wanted), goal="Change it")
     assert outcome.status == "waiting"
@@ -229,7 +229,8 @@ async def test_changing_preferences(
         now = await session.get_one(Preferences, user_id)
         assert (now.locations, now.excluded_companies) == after
     # The scores are up to date with it already.
-    assert (desk.steps.all[-1].status, desk.steps.all[-1].found) == ("done", found)
+    step = desk.steps.all[-1]
+    assert (step.title, step.status, step.found) == (title, "done", found)
     assert heard(model)[-1] == f"Done. In their places they have {found}."
 
 

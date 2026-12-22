@@ -22,7 +22,15 @@ from careerpilot.agent.applications import (
     read_board,
     updated_title,
 )
-from careerpilot.agent.changes import Proposal, What, change, propose_change, propose_jobs, save
+from careerpilot.agent.changes import (
+    Proposal,
+    What,
+    change,
+    changed_title,
+    propose_change,
+    propose_jobs,
+    save,
+)
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
 from careerpilot.agent.papers import draft_letter, tailor_cv
@@ -301,7 +309,7 @@ async def change_preferences(
     if step is None or step.proposal is None:
         return "Nothing was changed."
     async with desk.steps.working(
-        "change_preferences", "Changing your preferences", step.title, approved=step
+        "change_preferences", "Changing your preferences", changed_title(step.title), approved=step
     ):
         before = await _strong_matches(desk)
         await change(desk, step.proposal["change"])

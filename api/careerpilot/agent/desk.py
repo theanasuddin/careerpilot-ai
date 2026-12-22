@@ -88,6 +88,9 @@ class Desk:
             if row.application:
                 step = next_step(row.application, self.today)
                 self.stands[row.job.id] = "; ".join(filter(None, [self.standing(row), step]))
+            else:
+                # They may have taken it off their board while a run waited for them.
+                self.stands.pop(row.job.id, None)
             ids.append(row.job.id)
         return ids
 

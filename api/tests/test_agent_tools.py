@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.agent.changes import Proposal
+from careerpilot.agent.changes import Proposal, changed_title
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.tools import TOOLS, propose
 from careerpilot.db.models import Application, Job
@@ -331,19 +331,25 @@ async def test_saving_what_makes_no_sense(
 
 
 @pytest.mark.parametrize(
-    ("what", "add", "remove", "says"),
+    ("what", "add", "remove", "says", "done"),
     [
-        ("hidden_employers", ["Acme"], [], ["Hide jobs at Acme"]),
-        ("hidden_employers", [], ["cargo"], ["Show jobs at Cargo again"]),
+        ("hidden_employers", ["Acme"], [], ["Hide jobs at Acme"], "Hid jobs at Acme"),
+        ("hidden_employers", [], ["cargo"],
+         ["Show jobs at Cargo again"], "Showed jobs at Cargo again"),
         ("places", ["Tampere"], ["Helsinki"],
-         ["Add Tampere to your places", "Take Helsinki off your places"]),
-        ("contracts", ["part-time"], [], ["Add part-time to your types of contract"]),
+         ["Add Tampere to your places", "Take Helsinki off your places"],
+         "Changed what you look for"),
+        ("places", [], ["Helsinki"],
+         ["Take Helsinki off your places"], "Took Helsinki off your places"),
+        ("contracts", ["part-time"], [],
+         ["Add part-time to your types of contract"], "Added part-time to your types of contract"),
         ("job_titles", ["  **ML**  engineer "], None,
-         ["Add ML engineer to the job titles you want"]),
+         ["Add ML engineer to the job titles you want"],
+         "Added ML engineer to the job titles you want"),
     ],
 )  # fmt: skip
 async def test_a_change_in_plain_words(
-    app: FastAPI, user_id: uuid.UUID, what: str, add: Any, remove: Any, says: list[str]
+    app: FastAPI, user_id: uuid.UUID, what: str, add: Any, remove: Any, says: list[str], done: str
 ) -> None:
     await set_up(app, user_id, SALES, excluded_companies=["Cargo"])
     desk = await desk_of(app, user_id)
@@ -352,6 +358,7 @@ async def test_a_change_in_plain_words(
     assert isinstance(asked, Proposal), asked
     assert asked.data["says"] == says
     assert asked.title == (says[0] if len(says) == 1 else "Change what you look for")
+    assert changed_title(asked.title) == done
 
 
 async def test_changes_that_change_nothing(desk: Desk) -> None:
