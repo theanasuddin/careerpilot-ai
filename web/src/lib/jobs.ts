@@ -203,6 +203,9 @@ export function allPlacesLabel(job: Place): string | null {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Some employers never take an ad down, because they always hire for it. */
+const LONG_OPEN = 365;
+
 /** "Today", "Yesterday", "5 days ago", or the date once it's over a month old. */
 export function postedLabel(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
@@ -211,6 +214,19 @@ export function postedLabel(iso: string, now: Date = new Date()): string {
   if (days === 1) return "Yesterday";
   if (days < 31) return `${days} days ago`;
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The same for an ad, which may have been open for years: "Open since June 2021". */
+export function listedLabel(iso: string, now: Date = new Date()): string {
+  const month = openSince(iso, now);
+  return month ? `Open since ${month}` : postedLabel(iso, now);
+}
+
+/** "June 2021" for an ad that has been open for over a year, else null. */
+export function openSince(iso: string, now: Date = new Date()): string | null {
+  const date = new Date(iso);
+  if (now.getTime() - date.getTime() < LONG_OPEN * DAY) return null;
+  return date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
 
 /** The same, for the middle of a sentence: "today", "5 days ago", "on 4 Sept 2026". */

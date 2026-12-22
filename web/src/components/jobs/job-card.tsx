@@ -9,7 +9,7 @@ import type { JobSkill, JobSummary } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { useFeedback } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
-import { EMPLOYMENT_LABELS, placeLabel, postedLabel, WORK_MODE_LABELS } from "@/lib/jobs";
+import { EMPLOYMENT_LABELS, listedLabel, placeLabel, WORK_MODE_LABELS } from "@/lib/jobs";
 import { languageName } from "@/lib/languages";
 import { finnishChip } from "@/lib/requirements";
 
@@ -83,7 +83,7 @@ export function JobCard({ job, showTurnedDown = false }: { job: JobSummary; show
           <JobChips job={job} />
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs text-fg-muted">
-          {postedLabel(job.listed_at)}
+          {listedLabel(job.listed_at)}
           <FeedbackIcons job={job} feedback={feedback} />
         </div>
       </div>

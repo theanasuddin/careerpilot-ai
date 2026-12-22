@@ -8,6 +8,8 @@ import {
   NO_FILTERS,
   parseFilters,
   placeLabel,
+  listedLabel,
+  openSince,
   postedLabel,
   postedPhrase,
   stillListed,
@@ -133,6 +135,14 @@ describe("dates", () => {
     expect(postedPhrase("2026-12-11T12:00:00Z", now)).toBe("10 days ago");
     expect(postedPhrase("2026-10-01T12:00:00Z", now)).toBe("on 1 Oct 2026");
     expect(postedPhrase("2026-12-21T08:00:00Z", now)).toBe("today");
+  });
+
+  it("says how long an old ad has been open", () => {
+    expect(listedLabel("2026-12-11T12:00:00Z", now)).toBe("10 days ago");
+    expect(listedLabel("2026-01-04T12:00:00Z", now)).toBe("4 Jan 2026");
+    expect(listedLabel("2021-06-15T12:00:00Z", now)).toBe("Open since June 2021");
+    expect(openSince("2025-12-21T12:00:00Z", now)).toBe("December 2025");
+    expect(openSince("2026-03-01T12:00:00Z", now)).toBeNull();
   });
 
   it("says when the feeds were last read", () => {

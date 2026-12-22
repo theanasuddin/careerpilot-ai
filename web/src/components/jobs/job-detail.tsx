@@ -15,7 +15,7 @@ import { useClientValue } from "@/components/ui/use-client-value";
 import type { Job } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { useDeleteJob, useJob } from "@/lib/api/queries";
-import { allPlacesLabel, minutesAgoLabel, placeLabel, postedPhrase } from "@/lib/jobs";
+import { allPlacesLabel, minutesAgoLabel, openSince, placeLabel, postedPhrase } from "@/lib/jobs";
 
 import { EnglishCard } from "./english-card";
 import { ExplanationCard } from "./explanation-card";
@@ -69,8 +69,19 @@ function DeleteButton({ job, backHref }: { job: Job; backHref: string }) {
   );
 }
 
+function listedSentence(job: Job): string {
+  const since = openSince(job.listed_at);
+  return since
+    ? `Open since ${since}, so they probably hire for it all the time.`
+    : `Posted ${postedPhrase(job.listed_at)}.`;
+}
+
 function Header({ job, backHref }: { job: Job; backHref: string }) {
   const places = allPlacesLabel(job);
+  const facts = [
+    job.pasted || job.closed_at ? null : listedSentence(job),
+    places ? `The job is in ${places}.` : null,
+  ].filter(Boolean);
   return (
     <header className="space-y-4">
       <div className="space-y-2">
@@ -96,7 +107,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
         <JobChips job={job} />
         {job.department ? <Chip>{job.department}</Chip> : null}
       </div>
-      {places ? <p className="text-sm text-fg-muted">Open in {places}.</p> : null}
+      {facts.length ? <p className="text-sm text-fg-muted">{facts.join(" ")}</p> : null}
       <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {job.pasted ? (
           <>
@@ -193,9 +204,9 @@ export function JobDetail({ id }: { id: number }) {
                 <>You added this ad {postedPhrase(job.first_seen_at)}. Only you can see it.</>
               ) : (
                 <>
-                  Posted {postedPhrase(job.listed_at)}. CareerPilot last saw this ad on the
-                  employer&apos;s site {minutesAgoLabel(job.last_seen_at)}. The text is the
-                  employer&apos;s own, with only unsafe formatting removed.
+                  CareerPilot last saw this ad on the employer&apos;s site{" "}
+                  {minutesAgoLabel(job.last_seen_at)}. The text is the employer&apos;s own, with only
+                  unsafe formatting removed.
                 </>
               )}
             </p>
