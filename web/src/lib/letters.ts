@@ -1,4 +1,5 @@
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
+import { paperName } from "@/lib/print";
 
 /** A claim that nothing backs up, and that the person hasn't vouched for. */
 export function isInDoubt({ doubts, vouched }: Pick<CheckedSentence, "doubts" | "vouched">): boolean {
@@ -36,12 +37,7 @@ export function openLabel({ in_doubt: doubt, could_be_plainer: plainer }: Pick<W
 
 /** What someone's letter is called as a file: "Mira Lind, cover letter, Tulva". */
 export function letterName(person: string | null, company: string): string {
-  return [person, "cover letter", company]
-    .filter(Boolean)
-    .join(", ")
-    .replace(/[\\/:*?"<>|\s]+/g, " ")
-    .trim()
-    .replace(/^c/, "C");
+  return paperName(person, "cover letter", company);
 }
 
 /** Words the way the API counts them, for a text that's still being typed. */

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
+import { saveFile } from "@/lib/save-file";
+
 import {
   getApi,
   type LetterInput,
@@ -194,14 +196,6 @@ export type TextActions = ReturnType<typeof useText>;
 export function useDownloadWord(id: string, name: string) {
   return useMutation({
     mutationFn: () => call(getApi().GET("/texts/{text_id}/word", { params: { path: { text_id: id } }, parseAs: "blob" })),
-    onSuccess: (file) => {
-      const url = URL.createObjectURL(file as Blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${name}.docx`;
-      link.click();
-      // Safari reads the file a moment after the click.
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    },
+    onSuccess: (file) => saveFile(file as Blob, `${name}.docx`),
   });
 }

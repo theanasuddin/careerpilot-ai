@@ -36,9 +36,11 @@ import {
 } from "./client";
 import { call } from "./errors";
 import {
+  allTextsKey,
   applicationsKey,
   bestMatchesKey,
   chatsKey,
+  cvsKey,
   documentKey,
   documentsKey,
   jobFiltersKey,
@@ -114,6 +116,13 @@ function profileChanged(queryClient: QueryClient, profile: FullProfile) {
   queryClient.setQueryData(profileKey, profile);
   void queryClient.invalidateQueries({ queryKey: meKey });
   scoresChanged(queryClient);
+  papersChanged(queryClient);
+}
+
+/** CVs say what's on the profile, and letters are checked against it. */
+function papersChanged(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: cvsKey });
+  void queryClient.invalidateQueries({ queryKey: allTextsKey });
 }
 
 export function useSaveProfile() {
@@ -125,6 +134,7 @@ export function useSaveProfile() {
       queryClient.setQueryData<FullProfile>(profileKey, (full) => (full ? { ...full, ...profile } : full));
       // Where someone lives and what they call themselves count in the scores.
       scoresChanged(queryClient);
+      papersChanged(queryClient);
     },
   });
 }

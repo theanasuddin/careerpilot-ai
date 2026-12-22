@@ -1,0 +1,131 @@
+"use client";
+
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { useId, useRef } from "react";
+
+import { Card, CardHeader } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { LoadError } from "@/components/ui/load-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useApplication } from "@/lib/api/applications";
+import type { ApplicationDetail, CvForJob, Profile } from "@/lib/api/client";
+import { useCv } from "@/lib/api/cvs";
+import { useMe } from "@/lib/api/queries";
+import { cvName, pagesLabel } from "@/lib/cv";
+
+import { CvExports } from "./cv-exports";
+import { CvSheet } from "./cv-sheet";
+import { SuggestionsCard } from "./suggestions-card";
+
+function TakeIt({ application, cv, profile }: { application: ApplicationDetail; cv: CvForJob; profile: Profile }) {
+  const titleId = useId();
+  const { open } = cv;
+  return (
+    <Card aria-labelledby={titleId}>
+      <CardHeader
+        id={titleId}
+        title="Take it with you"
+        description={`One column and plain headings, so the employer's system can read it. It's ${pagesLabel(cv.pages)}.`}
+      />
+      <CvExports applicationId={application.id} name={cvName(profile.full_name, application.job.company.name)} />
+      {open ? (
+        <p className="mt-3 text-sm leading-relaxed text-fg-muted">
+          {open === 1 ? "The suggestion you haven't decided on isn't" : `The ${open} suggestions you haven't decided on aren't`} in
+          the file.
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
+function Gaps({ gaps }: { gaps: string[] }) {
+  const titleId = useId();
+  if (!gaps.length) return null;
+  return (
+    <Card aria-labelledby={titleId}>
+      <CardHeader
+        id={titleId}
+        title="What your profile doesn't show"
+        description="The ad asks for these. If you've worked with one, say where."
+      />
+      <ul className="flex flex-wrap gap-1.5">
+        {gaps.map((gap) => (
+          <li key={gap}>
+            <Chip>{gap}</Chip>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-sm">
+        <Link href="/profile" className="font-medium text-accent-text underline-offset-4 hover:underline">
+          Go to your profile
+        </Link>
+      </p>
+    </Card>
+  );
+}
+
+/** The CV for one job: what to change, the CV itself, and taking it along. */
+export function CvView({ applicationId }: { applicationId: string }) {
+  const application = useApplication(applicationId);
+  const cv = useCv(applicationId);
+  const me = useMe();
+  const sheet = useRef<HTMLElement>(null);
+  const queries = [application, cv, me];
+  const error = queries.find((query) => query.error)?.error;
+
+  function showFirst() {
+    const first = sheet.current?.querySelector("[data-open]");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    first?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    first?.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  return (
+    <article className="space-y-6">
+      <Link
+        href={`/applications/${applicationId}`}
+        className="inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Back to the application
+      </Link>
+      {application.data && cv.data && me.data ? (
+        <div data-wide className="space-y-8">
+          {/* React puts this in front of the page's own title, so tabs can be told apart. */}
+          <title>{`CV for ${application.data.job.company.name} | Applications | CareerPilot`}</title>
+          <header className="space-y-2">
+            <h1 className="text-3xl font-bold tracking-tight text-fg [overflow-wrap:anywhere]">
+              CV for {application.data.job.company.name}
+            </h1>
+            <p className="text-fg-muted">{application.data.job.title}</p>
+          </header>
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="min-w-0 space-y-6">
+              <SuggestionsCard applicationId={applicationId} cv={cv.data} onShowFirst={showFirst} />
+              <CvSheet ref={sheet} applicationId={applicationId} cv={cv.data} profile={me.data.profile} />
+            </div>
+            <aside className="min-w-0 space-y-6 xl:sticky xl:top-8">
+              <TakeIt application={application.data} cv={cv.data} profile={me.data.profile} />
+              <Gaps gaps={cv.data.gaps} />
+            </aside>
+          </div>
+        </div>
+      ) : error ? (
+        <LoadError
+          error={error}
+          onRetry={() => {
+            for (const query of queries) if (query.error) void query.refetch();
+          }}
+        />
+      ) : (
+        <div className="space-y-4">
+          <Skeleton className="h-9 w-2/3" />
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-40 rounded-xl" />
+          <Skeleton className="h-96 rounded-lg" />
+        </div>
+      )}
+    </article>
+  );
+}

@@ -30,14 +30,23 @@ export function BeingWritten({ text, title }: { text: WrittenText; title: ReactN
 }
 
 /** Why the last try brought nothing, and a way to try again. */
-export function WritingProblem({ text, pending, onRetry }: { text: WrittenText; pending: boolean; onRetry: () => void }) {
-  const { problem, retry_at: retryAt } = text;
+export function WritingProblem({
+  text: { problem, retry_at: retryAt },
+  pending,
+  onRetry,
+  brokeOff = "The last draft broke off halfway.",
+}: {
+  text: Pick<WrittenText, "problem" | "retry_at">;
+  pending: boolean;
+  onRetry: () => void;
+  brokeOff?: string;
+}) {
   if (!problem) return null;
   const free = retryAt ? new Date(retryAt) : null;
   const said = {
     models_busy: `The free models are all busy. ${free && free > new Date() ? `The first one is free again at ${timeLabel(free)}.` : "Try again in a few minutes."}`,
     models_missing: "There's no model on this server that could write one.",
-    broke_off: "The last draft broke off halfway.",
+    broke_off: brokeOff,
   }[problem];
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg bg-surface px-4 py-3 text-sm text-fg ring-1 ring-line">

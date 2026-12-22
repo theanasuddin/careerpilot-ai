@@ -18,6 +18,16 @@ export function contactLine({ city, country, phone, email, links }: Contact): { 
   ];
 }
 
+/** What a file is called: "Mira Lind, CV, Tulva". */
+export function paperName(...parts: (string | null)[]): string {
+  const name = parts
+    .filter(Boolean)
+    .join(", ")
+    .replace(/[\\/:*?"<>|\s]+/g, " ")
+    .trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /** "22 December 2026" */
 export function longDate(date: Date): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });

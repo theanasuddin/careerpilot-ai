@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { fileSize, standing } from "@/lib/documents";
 import { postedPhrase } from "@/lib/jobs";
 
+import { CvList } from "./cv-list";
 import { LetterList } from "./letter-list";
 import { PrivacyNote } from "./privacy-note";
 import { UploadBox } from "./upload-box";
@@ -101,7 +102,7 @@ export function DocumentsView() {
     <>
       <PageHeader
         title="Documents"
-        description="Your CVs, and the letters for the jobs you apply to."
+        description="Your CVs and cover letters, for any job and for the ones you apply to."
       />
       <div className="space-y-6">
         <UploadBox />
@@ -112,7 +113,7 @@ export function DocumentsView() {
         ) : data.items.length ? (
           <section aria-labelledby="cvs-title" className="space-y-3">
             <h2 id="cvs-title" className="text-lg font-semibold text-fg">
-              Your CVs
+              CVs you uploaded
             </h2>
             <ul className="space-y-3">
               {data.items.map((document) => (
@@ -121,6 +122,7 @@ export function DocumentsView() {
             </ul>
           </section>
         ) : null}
+        <CvList />
         <LetterList />
         <PrivacyNote />
       </div>

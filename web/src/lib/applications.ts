@@ -107,10 +107,17 @@ export function followUpDay(now: Date): string {
 
 // The board
 
-/** What a card on the board says about the letter, until the application is sent. */
-export function letterLabel({ stage, letter }: Pick<Application, "stage" | "letter">): string | null {
-  if (stage !== "saved" || !letter) return null;
-  return { writing: "Letter being written", draft: "Letter drafted", approved: "Letter ready" }[letter.state];
+/** What a card on the board says about the CV and the letter, until the application is sent:
+ * "CV ready, letter drafted". */
+export function papersLabel({ stage, letter, cv }: Pick<Application, "stage" | "letter" | "cv">): string | null {
+  if (stage !== "saved") return null;
+  if (cv?.state === "ready" && letter?.state === "approved") return "CV and letter ready";
+  const parts = [
+    cv && { writing: "CV being read", open: "CV started", ready: "CV ready" }[cv.state],
+    letter && { writing: "letter being written", draft: "letter drafted", approved: "letter ready" }[letter.state],
+  ].filter(Boolean);
+  const said = parts.join(", ");
+  return said ? said.charAt(0).toUpperCase() + said.slice(1) : null;
 }
 
 /** What has a date comes first, the soonest on top. After that, whatever moved last. */
@@ -133,7 +140,7 @@ const EVENT_TITLES: Record<Exclude<ApplicationEvent["kind"], "stage">, string> =
   note: "Note",
   letter: "Cover letter approved",
   answer: "Answer ready",
-  cv: "CV approved",
+  cv: "CV ready",
 };
 
 /** What happened, in the words of the person's own history. `before` is the move before it. */

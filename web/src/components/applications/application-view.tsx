@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { CvCard } from "@/components/cv/cv-card";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
 import { ScoreMark } from "@/components/jobs/score";
 import { SendIt } from "@/components/jobs/send-it";
@@ -94,6 +95,7 @@ export function ApplicationView({ id }: { id: string }) {
           <StageSteps application={application} />
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="min-w-0 space-y-6">
+              <CvCard application={application} />
               <LetterCard application={application} />
               <AnswersCard application={application} />
             </div>

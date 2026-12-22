@@ -11,8 +11,8 @@ import {
   followUpDay,
   inOrder,
   isGoodNews,
-  letterLabel,
   momentLabel,
+  papersLabel,
   pastLabel,
   pastPhrase,
   stageBeforeClosing,
@@ -72,14 +72,18 @@ function application(id: string, moved: string, on?: string | null): Application
   return { id, stage: "applied", outcome: null, moved_at: moved, next } as unknown as Application;
 }
 
-describe("the letter on a card", () => {
+describe("the CV and the letter on a card", () => {
   const at = "2026-12-22T10:00:00Z";
 
-  it("matters until the application is sent", () => {
-    expect(letterLabel({ stage: "saved", letter: { state: "approved", at } })).toBe("Letter ready");
-    expect(letterLabel({ stage: "saved", letter: { state: "draft", at } })).toBe("Letter drafted");
-    expect(letterLabel({ stage: "applied", letter: { state: "approved", at } })).toBeNull();
-    expect(letterLabel({ stage: "saved", letter: null })).toBeNull();
+  it("matter until the application is sent", () => {
+    const letter = { state: "approved" as const, at };
+    expect(papersLabel({ stage: "saved", cv: null, letter })).toBe("Letter ready");
+    expect(papersLabel({ stage: "saved", cv: null, letter: { state: "draft", at } })).toBe("Letter drafted");
+    expect(papersLabel({ stage: "saved", cv: { state: "ready", at }, letter })).toBe("CV and letter ready");
+    expect(papersLabel({ stage: "saved", cv: { state: "open", at }, letter })).toBe("CV started, letter ready");
+    expect(papersLabel({ stage: "saved", cv: { state: "ready", at }, letter: null })).toBe("CV ready");
+    expect(papersLabel({ stage: "applied", cv: { state: "ready", at }, letter })).toBeNull();
+    expect(papersLabel({ stage: "saved", cv: null, letter: null })).toBeNull();
   });
 });
 

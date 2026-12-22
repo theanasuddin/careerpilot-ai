@@ -17,6 +17,7 @@ import { Sheet } from "./sheet";
 export function PrintFrame({
   name,
   back,
+  backLabel = "Back to the application",
   error,
   onRetry,
   notReady,
@@ -26,6 +27,7 @@ export function PrintFrame({
   name: string | null;
   /** The page it belongs to. */
   back: string;
+  backLabel?: string;
   error: unknown;
   onRetry: () => void;
   /** Why there's nothing to print yet. */
@@ -50,7 +52,7 @@ export function PrintFrame({
           className="inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to the application
+          {backLabel}
         </Link>
         {ready ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -17,8 +17,13 @@ export const jobKey = (id: number) => [...jobPagesKey, id] as const;
 export const applicationsKey = ["applications"] as const;
 export const applicationPagesKey = ["application"] as const;
 export const applicationKey = (id: string) => [...applicationPagesKey, id] as const;
-/** The letter of an application. */
-export const textsKey = (applicationId: string) => ["texts", applicationId] as const;
+/** The letter and the answers of an application. */
+export const allTextsKey = ["texts"] as const;
+export const textsKey = (applicationId: string) => [...allTextsKey, applicationId] as const;
+export const cvsKey = ["cv"] as const;
+export const cvKey = (applicationId: string) => [...cvsKey, applicationId] as const;
+/** What's on paper: the CV for a job, or the whole profile when there's no job. */
+export const cvOnPaperKey = (applicationId: string | null) => [...cvsKey, applicationId, "paper"] as const;
 export const ratingsKey = ["ratings"] as const;
 export const ratingReportKey = ["rating-report"] as const;
 /** What the Agent page starts with. */

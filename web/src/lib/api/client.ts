@@ -59,6 +59,15 @@ export type SourceLine = Schemas["SourceLineOut"];
 export type LetterInput = Schemas["LetterIn"];
 export type QuestionInput = Schemas["QuestionIn"];
 export type SentenceDecision = Schemas["DecisionIn"]["decision"];
+/** The CV for one job, with every change in its place. */
+export type CvForJob = Schemas["CvOut"];
+export type CvDocument = Schemas["CvDocumentOut"];
+export type CvEntry = Schemas["CvEntryOut"];
+export type CvText = Schemas["CvTextOut"];
+export type CvChange = Schemas["CvChangeOut"];
+export type CvWording = Schemas["CvWordingIn"];
+/** How far the CV for an application is. */
+export type CvStanding = Schemas["CvStandingOut"];
 /** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
 export type AgentStart = Schemas["AgentOut"];
 export type ChatRef = Schemas["ChatRefOut"];
