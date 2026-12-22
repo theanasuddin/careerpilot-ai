@@ -1,0 +1,426 @@
+"""Reading ads with rules. The sentences are real, from ads on the boards we follow."""
+
+import pytest
+
+from careerpilot.reading.blocks import (
+    Block,
+    Section,
+    classify_heading,
+    parse_blocks,
+    split_sections,
+)
+from careerpilot.reading.languages import finnish_need, read_languages
+from careerpilot.reading.requirements import read_requirements, read_seniority
+from careerpilot.reading.skills import catalog, find_skills, skill_named, slugify, with_implied
+
+# A sentence, the kind of section it's in, and the languages it asks for.
+LANGUAGE_CASES = [
+    ("Finnish Security and Intelligence Service SUPO, where required).", "must", ""),
+    ("We were established in 1995 with strong roots in the Finnish demoscene.", "other", ""),
+    ("Finnish language skills", "must", "fi:required"),
+    (
+        "Fluency in Finnish and English, as many of our customer projects require both languages.",
+        "must",
+        "fi:required en:required",
+    ),
+    (
+        "Finnish language skills are considered an advantage, as some of our projects are conducted in Finnish.",
+        "must",
+        "fi:plus",
+    ),
+    ("Finnish or another Nordic language is considered an advantage.", "must", "fi|other:plus"),
+    ("Kommunikoit sujuvasti sekä suomeksi että englanniksi.", "must", "fi:required en:required"),
+    ("A fluent level of English (Finnish is considered a plus)", "must", "en:required fi:plus"),
+    (
+        "Experience across multiple sites, countries or cultures; a language of your cluster (Finnish, German, Polish, Japanese, Spanish, Portuguese or Greek) is a plus.",
+        "must",
+        "fi|de|pl|ja|es|pt|el:plus",
+    ),
+    ("Knowledge of Finnish Accounting Standards", "must", ""),
+    (
+        "Strong spoken and written English and C2/near-native proficiency in Finnish",
+        "must",
+        "en:required fi:required",
+    ),
+    (
+        "Working Language: English (Finnish language skills are not required).",
+        "other",
+        "en:required fi:not_required",
+    ),
+    (
+        "Finnish and English proficiency, both needed for vendor and building-management liaison and internal reporting.",
+        "must",
+        "fi:required en:required",
+    ),
+    (
+        "Finnish is not required; any other language our customers work in is a plus.",
+        "nice",
+        "fi:not_required other:plus",
+    ),
+    ("Fluency in both English and Finnish is preferable", "must", "en:plus fi:plus"),
+    (
+        "This position requires Finnish citizenship due to client and security regulations.",
+        "must",
+        "",
+    ),
+    (
+        "A Finnish-born, global-leading procurement analytics SaaS company, and our European sales team is entering its next growth phase.",
+        "other",
+        "",
+    ),
+    ("Puhut ja kirjoitat sujuvasti suomea ja englantia.", "must", "fi:required en:required"),
+    ("Sujuvaa suomen kielitaitoa.", "must", "fi:required"),
+    (
+        "Asiakkaita tavataan tarvittaessa myös heidän luonaan, joten työhön kuuluu jonkin verran matkustamista eri puolille Suomea.",
+        "duties",
+        "",
+    ),
+    ("Edellytämme sujuvaa suomen kielen taitoa tehtävänkuvasta johtuen.", "must", "fi:required"),
+    (
+        "We're looking for a Finnish-speaking SAP Lead Integration Consultant to join our SAP community.",
+        "other",
+        "fi:required",
+    ),
+    (
+        "your focus will be on the Finnish market, with opportunities to contribute to our international expansion as we grow.",
+        "duties",
+        "",
+    ),
+    (
+        "Excellent Finnish/Polish and English communication skills - written, verbal, and interpersonal.",
+        "must",
+        "fi|pl:required en:required",
+    ),
+    (
+        "You are fluent in written and spoken English; Finnish language skills are a plus.",
+        "must",
+        "en:required fi:plus",
+    ),
+    (
+        "Wolt is a Finnish technology company and we're best known for our food delivery platform.",
+        "other",
+        "",
+    ),
+    (
+        "Huomioithan, että useat asiakasprojektimme edellyttävät sujuvaa suomen kielen taitoa.",
+        "must",
+        "fi:plus",
+    ),
+    (
+        "Your spoken and written skills in English are in excellent professional level, Finnish skills are an advantage, because it offers you more project opportunities e.g., in public sector",
+        "must",
+        "en:required fi:plus",
+    ),
+    (
+        "Please note that some of our current projects require fluency in Finnish.",
+        "must",
+        "fi:plus",
+    ),
+    ("Danish, Finnish or Swedish is a plus.", "must", "da|fi|sv:plus"),
+    ("A good understanding of Finnish accounting and the monthly close", "must", ""),
+    (
+        "This role requires native-level German and strong professional English language skills.",
+        "must",
+        "de:required en:required",
+    ),
+    ("Second language - Spanish or French preferred", "must", "es|fr:plus"),
+    ("Join Wolt as a Serbian-Speaking Support Associate", "other", "sr:required"),
+    (
+        "Communicate confidently in both English and German, with English serving as the primary company language and German required for local market engagement and relationship management.",
+        "must",
+        "en:required de:required",
+    ),
+    (
+        "Turning what works into reusable methods: playbooks, templates, French-language content and training.",
+        "duties",
+        "",
+    ),
+    ("Preferred: Advanced/Bilingual (B2-C2) Swedish/Norwegian/Danish", "must", "sv|no|da:plus"),
+    ("Fluency in Dutch and English, or French and English.", "must", "en:required nl|fr:required"),
+    (
+        "Supporting engagement with the Estonian, Latvian and Lithuanian ministries of defense and armed forces",
+        "duties",
+        "",
+    ),
+    ("Fluency in one or more of Estonian, Latvian, or Lithuanian", "must", "et|lv|lt:required"),
+    ("German security clearance (Sicherheitsüberprüfung Ü1/Ü2/Ü3)", "must", ""),
+    ("Qualified lawyer in Germany (with strong German law expertise).", "must", ""),
+    ("Spanish, for working with local suppliers and facilities", "nice", "es:plus"),
+    ("Working English (Spanish helps and isn't required)", "must", "en:required es:plus"),
+    (
+        "Strong communication skills in English (written & spoken), German is considered a plus.",
+        "must",
+        "en:required de:plus",
+    ),
+    (
+        "Hands-on knowledge of US export rules (ITAR and EAR) as well as German and EU export controls",
+        "must",
+        "",
+    ),
+    (
+        "Solid familiarity with the German-speaking market (DACH) and a good understanding of its business culture",
+        "must",
+        "",
+    ),
+    ("Speak German, French or another EMEA language", "must", "de|fr|other:required"),
+    (
+        "In addition to French and English, ability to hold discussions in other languages, such as Spanish, Italian or German, is considered as an advantage",
+        "must",
+        "fr:required en:required es|it|de:plus",
+    ),
+    ("Knowledge of or connections within the Portuguese energy market", "must", ""),
+    ("Polish, polish, and polish.", "must", ""),
+    ("Advise on Swedish and EU payments and open banking regulation, including PSD2", "duties", ""),
+    (
+        "Professional fluency in English (C1 or above); additional languages such as Spanish or Japanese, and experience sharing knowledge through training or enablement, are a plus",
+        "must",
+        "en:required es|ja:plus",
+    ),
+    (
+        "additional languages such as Spanish or Japanese, and experience sharing knowledge through training or enablement, are a plus",
+        "must",
+        "es|ja:plus",
+    ),
+    (
+        "French language proficiency is an advantage, though not a requirement for this role.",
+        "must",
+        "fr:plus",
+    ),
+    (
+        "Danish-qualified, or qualified elsewhere with strong Danish and a good understanding of the Danish and Nordic legal market.",
+        "must",
+        "da:required",
+    ),
+    (
+        "Du kan kommunicera på svenska och engelska, i både tal och skrift.",
+        "must",
+        "sv:required en:required",
+    ),
+    ("Fließende Deutsch- und Englischkenntnisse", "must", "de:required en:required"),
+    ("Du taler og skriver flydende dansk og engelsk", "must", "da:required en:required"),
+    (
+        "English is our working language, so no Finnish needed",
+        "other",
+        "en:required fi:not_required",
+    ),
+    ("You don't need to speak Finnish", "other", "fi:not_required"),
+    ("We don't require Finnish, but it helps when dealing with the authorities", "must", "fi:plus"),
+    (
+        "Other CEE languages - Czech, Slovak, Hungarian, Romanian - are a real advantage.",
+        "must",
+        "cs:plus sk:plus hu:plus ro:plus",
+    ),
+    ("Job Title: Sales Specialist (French-Speaking Market, Switzerland)", "other", ""),
+    (
+        "Helpful, not required: cross-border works council or employment law experience, or proficiency in German, Dutch or French",
+        "must",
+        "de|nl|fr:plus",
+    ),
+    (
+        "Dqlite is available as a pure C library or through a Go package that we also maintain, and we intend to provide bindings for Python and other languages.",
+        "other",
+        "",
+    ),
+    (
+        "You are fluent in Georgian language and preferable if you have professional working proficiency in English.",
+        "must",
+        "ka:required en:plus",
+    ),
+    (
+        "It now covers 40+ languages, including Greek, Hindi and Urdu written in both native and Latin script.",
+        "other",
+        "",
+    ),
+    (
+        "Professional proficiency in English is required, Norwegian is a big plus!",
+        "must",
+        "en:required no:plus",
+    ),
+    ("Edellytämme sujuvaa suomen ja englannin kielen taitoa.", "nice", "fi:required en:required"),
+    (
+        "You are fluent in Norwegian and English, both spoken and written Experience with CRM tools is an advantage, but not a requirement",
+        "must",
+        "no:required en:required",
+    ),
+    (
+        "Fluent Dutch is strongly preferred, and excellent English is a must.",
+        "must",
+        "nl:plus en:required",
+    ),
+    ("Fluency in English and either French or Dutch.", "must", "en:required fr|nl:required"),
+]
+
+
+@pytest.mark.parametrize(("sentence", "section", "expected"), LANGUAGE_CASES)
+def test_languages_a_sentence_asks_for(sentence: str, section: str, expected: str) -> None:
+    sections = [Section(section, "", 2, [Block("item", sentence)])]  # type: ignore[arg-type]
+    found = {f"{'|'.join(need.codes)}:{need.need}" for need in read_languages(sections, "en")}
+    assert found == set(expected.split())
+
+
+@pytest.mark.parametrize(
+    ("heading", "kind"),
+    [
+        ("Who we are looking for", "must"),
+        ("What makes you a great fit", "must"),
+        ("Our humble expectations", "must"),
+        ("Tällä osaamisella onnistut roolissa", "must"),
+        ("Känner du igen dig i följande?", "must"),
+        ("Nice to have", "nice"),
+        ("Bonus points if you have", "nice"),
+        ("Katsotaan eduksi", "nice"),
+        ("What you'll be doing", "duties"),
+        ("The impact you bring to Cognite", "duties"),
+        ("Our tech stack", "stack"),
+        ("Who we are", "other"),
+        ("What we offer", "other"),
+        ("You are not your job title", "other"),
+        ("We'd love to hear from you!", "other"),
+        ("Valencia", None),
+    ],
+)
+def test_what_a_heading_introduces(heading: str, kind: str | None) -> None:
+    assert classify_heading(heading) == kind
+
+
+def test_sections_follow_bold_lines_and_smaller_headings() -> None:
+    html = (
+        "<p>We build games.</p>"
+        "<h2>What we're looking for</h2>"
+        "<h3>Technical skills</h3><ul><li>Unity and C#</li></ul>"
+        "<h3>As a person</h3><ul><li>Curious</li></ul>"
+        "<p><strong>Bonus points</strong></p><p>\u2022 Shipped a mobile game</p>"
+        "<h2>What we offer</h2><ul><li>Lunch</li></ul>"
+    )
+    sections = split_sections(parse_blocks(html))
+    assert [(s.kind, s.heading, [b.text for b in s.blocks]) for s in sections] == [
+        ("other", "", ["We build games."]),
+        ("must", "Technical skills", ["Unity and C#"]),
+        ("must", "As a person", ["Curious"]),
+        ("nice", "Bonus points", ["Shipped a mobile game"]),
+        ("other", "What we offer", ["Lunch"]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("Python, Go and Rust", ["Python", "Go", "Rust"]),
+        ("Go beyond the brief and excel at your craft", []),
+        ("Too Good To Go is hiring for go-to-market", []),
+        ("C-level buyers, Series C, R&D", []),
+        ("Experience with C, C++ or R", ["C", "C++", "R"]),
+        ("React Native, React.js and Next.js", ["React Native", "React", "Next.js"]),
+        ("React to incidents quickly", []),
+        ("Java (Spring, Hibernate), hired for Spring 2027", ["Java", "Spring", "Hibernate"]),
+        ("SWIFT payments", []),
+        ("CI/CD with GitLab CI/CD", ["CI/CD", "GitLab CI"]),
+        (".NET Core and T-SQL", [".NET", "T-SQL"]),
+        ("scikit-learn, dbt and K8s", ["scikit-learn", "dbt", "Kubernetes"]),
+        ("Senior Go Developer", ["Go"]),
+        ("project management, networking and sales", ["Project management", "Networking"]),
+        ("prospecting, networking and referrals", []),
+    ],
+)
+def test_skills_in_text(text: str, names: list[str]) -> None:
+    assert [found.skill.name for found in find_skills(text)] == names
+
+
+def test_skills_with_finnish_endings() -> None:
+    text = "Kokemusta Javalla, Kotlinilla, C#:lla tai Pythonilla sekä Azuressa"
+    names = [found.skill.name for found in find_skills(text, "fi")]
+    assert names == ["Java", "Kotlin", "C#", "Python", "Azure"]
+
+
+def test_skill_catalog_holds_together() -> None:
+    skills = catalog().skills
+    assert all(slug in skills for skill in skills.values() for slug in skill.implies)
+    assert skills["cpp"].name == "C++"
+    assert slugify("Node.js") == "nodejs"
+    assert slugify(".NET") == "dotnet"
+    assert skill_named("k8s") is skills["kubernetes"]
+    assert skill_named("golang") is skills["go"]
+    assert skill_named("Basket weaving") is None
+    assert with_implied({"nextjs"}) == {"nextjs", "react", "javascript"}
+
+
+AD = """
+<p>Nosto builds search for shops. We use Python everywhere.</p>
+<h2>What you'll do</h2><ul><li>Run our Kubernetes clusters</li></ul>
+<h2>What you bring</h2>
+<p>We care about the following:</p>
+<ul>
+<li>5+ years of experience with Python, Go or similar</li>
+<li>At least two years with PostgreSQL and AWS</li>
+<li>A degree in Computer Science, Statistics or similar</li>
+<li>Fluent English; Finnish is a plus</li>
+<li>Terraform is a big plus</li>
+</ul>
+<h2>Nice to have</h2><ul><li>Kafka</li></ul>
+<h2>Good to know</h2>
+<p>You need a valid work permit for Finland. We are unable to sponsor visas.</p>
+<p>A security clearance may be required.</p>
+<p>The salary is \u20ac5,000 to \u20ac6,000 a month.</p>
+"""
+
+
+def test_a_whole_ad() -> None:
+    result = read_requirements("Senior Data Engineer", AD, "en", "Nosto")
+    assert [line.text for line in result.must] == [
+        "5+ years of experience with Python, Go or similar",
+        "At least two years with PostgreSQL and AWS",
+        "A degree in Computer Science, Statistics or similar",
+        "Fluent English; Finnish is a plus",
+    ]
+    assert [line.any_of for line in result.must] == [True, False, False, False]
+    assert [line.text for line in result.nice] == ["Terraform is a big plus", "Kafka"]
+    assert result.years == 5
+    assert result.seniority == "senior"
+    assert result.finnish == "plus"
+    assert {slug for slug, need in result.skills.items() if need == "must"} == {
+        "data-engineering",
+        "python",
+        "go",
+        "postgresql",
+        "aws",
+    }
+    assert result.skills["kubernetes"] == "mentioned"
+    assert "statistics" not in result.skills
+    assert {condition.kind for condition in result.conditions} == {
+        "right_to_work",
+        "no_support",
+        "clearance",
+    }
+
+
+def test_an_ad_in_finnish_implies_finnish() -> None:
+    html = "<h2>Odotamme sinulta</h2><ul><li>Vähintään 3 vuoden kokemus Pythonista</li></ul>"
+    result = read_requirements("Data-asiantuntija", html, "fi")
+    assert result.finnish == "likely"
+    assert result.years == 3
+    assert result.skills["python"] == "must"
+    assert finnish_need(list(result.languages)) == "likely"
+
+
+def test_a_companys_own_product_is_not_a_skill_the_job_needs() -> None:
+    html = "<h2>The role</h2><p>Bring Grafana to more teams, with Kubernetes.</p>"
+    assert read_requirements("Engineer", html, "en", "Grafana Labs").skills == {
+        "kubernetes": "mentioned"
+    }
+
+
+@pytest.mark.parametrize(
+    ("title", "seniority"),
+    [
+        ("Senior Backend Engineer", "senior"),
+        ("Staff Engineer, Platform", "lead"),
+        ("Head of Data", "lead"),
+        ("Junior Developer", "junior"),
+        ("Machine Learning Intern", "intern"),
+        ("Internal Tools Engineer", None),
+        ("Kokenut Node.js-kehittäjä", "senior"),
+        ("Product Manager", None),
+    ],
+)
+def test_seniority_from_the_title(title: str, seniority: str | None) -> None:
+    assert read_seniority(title) == seniority

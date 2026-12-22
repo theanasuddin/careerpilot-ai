@@ -46,6 +46,8 @@ ignore = ["S101"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
 "careerpilot/db/migrations/**" = ["E501", "S608"]
+"careerpilot/reading/skill_catalog.py" = ["E501"]
+"tests/test_reading.py" = ["E501"]
 
 [tool.pyright]
 include = ["careerpilot", "tests"]

@@ -1,0 +1,484 @@
+"""The skills CareerPilot knows by name, for reading ads and CVs the same way.
+
+One skill per line: its name, then other ways to write it, then after ">" the skills that
+come with it. Someone who knows Next.js knows React, so a job asking for React fits.
+
+Names match in any case. Two marks limit that, for names that are also everyday words:
+
+    =Rust   only with this capitalisation
+    ~Go     only with this capitalisation, and only next to another skill from the list or
+            before a word such as "developer". "Go" in "Python, Go and Rust" is a language;
+            in "Go beyond the brief" it isn't.
+
+A leading "!" on the name means the name itself isn't matched, only the forms after it.
+"""
+
+CATALOG = """
+# Programming languages
+Python | Python3
+JavaScript | JS | ES6 | ECMAScript
+TypeScript | ~TS > JavaScript
+Java
+Kotlin
+Scala
+!C | ~C | C programming
+C++ | cpp | Modern C++
+C# | C sharp | csharp > .NET
+!Go | Golang | ~Go
+!Rust | =Rust
+!Ruby | =Ruby
+PHP
+!Swift | ~Swift | Swift UI
+Objective-C
+!R | ~R | R programming
+!Julia | ~Julia
+!Dart | ~Dart
+Elixir
+Erlang
+Haskell
+Clojure
+F#
+!Perl | =Perl
+!Lua | =Lua
+MATLAB
+SQL
+PL/SQL > SQL
+T-SQL | Transact-SQL > SQL
+Bash | shell scripting | shell scripts | shell script | Unix shell
+PowerShell
+Groovy
+Solidity
+!Zig | =Zig
+COBOL
+VBA
+ABAP > SAP
+HTML | HTML5
+CSS | CSS3
+VHDL
+Verilog | SystemVerilog
+
+# Web and mobile
+!React | =React | React.js | ReactJS | =REACT > JavaScript
+React Native > React, JavaScript
+Next.js | NextJS > React, JavaScript
+Vue | Vue.js | VueJS | Vue 3 > JavaScript
+Nuxt | Nuxt.js > Vue, JavaScript
+!Angular | =Angular | AngularJS | Angular.js > TypeScript
+Svelte | SvelteKit > JavaScript
+!Remix | ~Remix > React
+Node.js | NodeJS | ~Node | Node js > JavaScript
+!Express | Express.js | ExpressJS | ~Express > Node.js
+NestJS | Nest.js > Node.js, TypeScript
+!Deno | =Deno > TypeScript
+!Bun | ~Bun > TypeScript
+Django | Django REST Framework > Python
+!Flask | =Flask > Python
+FastAPI | Fast API > Python
+!Spring | Spring Framework | ~Spring > Java
+Spring Boot | Springboot > Spring, Java
+!Hibernate | =Hibernate > Java
+Quarkus > Java
+Micronaut > Java
+.NET | dotnet | .NET Core | ASP.NET | ASP.NET Core
+Entity Framework | EF Core > .NET
+Ruby on Rails | =Rails | RoR > Ruby
+Laravel > PHP
+Symfony > PHP
+WordPress
+Drupal
+Tailwind CSS | Tailwind | TailwindCSS > CSS
+!Sass | =Sass | SCSS > CSS
+Material UI | MUI > React
+Redux > React
+TanStack Query | React Query > React
+GraphQL
+Apollo GraphQL | Apollo Client | Apollo Server > GraphQL
+REST APIs | RESTful APIs | REST API | =REST | RESTful | RESTful API | RESTful services | REST interfaces
+gRPC | protobuf | Protocol Buffers
+WebSockets | WebSocket
+WebAssembly | WASM
+Webpack
+!Vite | =Vite
+Storybook
+Three.js | ThreeJS
+WebGL | WebGPU
+D3.js | D3
+Web accessibility | WCAG | a11y | accessibility standards
+Micro frontends | microfrontends | microfrontend | micro frontend
+Progressive web apps | PWA | PWAs
+iOS development | iOS
+Android development | Android
+SwiftUI > Swift, iOS development
+UIKit > Swift, iOS development
+Jetpack Compose > Kotlin, Android development
+Kotlin Multiplatform | KMP > Kotlin
+Flutter > Dart
+!Electron | ~Electron > JavaScript
+!Unity | ~Unity | Unity3D | Unity 3D
+Unreal Engine | Unreal | UE5 | UE4
+Godot
+Web development | web applications | web application development
+Front-end development | frontend development | front end development | frontend engineering | front-end engineering
+Back-end development | backend development | back end development | backend engineering | back-end engineering
+Full-stack development | fullstack development | full stack development | full-stack engineering | full-stack
+
+# Data
+Apache Spark | =Spark | Spark SQL | Spark Streaming
+PySpark > Apache Spark, Python
+Apache Kafka | Kafka | Kafka Streams
+Confluent > Apache Kafka
+Apache Flink | Flink
+Apache Beam | Google Dataflow | Cloud Dataflow | ~Dataflow
+Apache Airflow | Airflow | Cloud Composer > Python
+Dagster > Python
+!Prefect | =Prefect > Python
+!dbt | dbt | dbt Core | dbt Cloud | data build tool > SQL
+Databricks > Apache Spark
+Delta Lake
+Unity Catalog > Databricks
+Apache Iceberg | Iceberg
+Snowflake > SQL
+BigQuery | Google BigQuery | Big Query > SQL, Google Cloud
+Amazon Redshift | Redshift > SQL, AWS
+Azure Synapse | Synapse Analytics | Azure Synapse Analytics | ~Synapse > SQL, Azure
+Microsoft Fabric | MS Fabric | ~Fabric
+Azure Data Factory | Data Factory | ~ADF > Azure
+AWS Glue | ~Glue > AWS
+Amazon Athena | ~Athena > AWS, SQL
+Hadoop | HDFS | MapReduce
+Apache Hive | ~Hive > SQL
+Trino | Presto | PrestoDB > SQL
+ClickHouse > SQL
+DuckDB > SQL
+Fivetran
+Airbyte
+Informatica
+Talend
+Power BI | PowerBI | MS Power BI | Microsoft Power BI
+Tableau
+Looker | LookML
+Looker Studio | Google Data Studio | Data Studio
+Qlik | QlikView | Qlik Sense
+Metabase
+!Hex | ~Hex
+Apache Superset | ~Superset
+!Excel | Microsoft Excel | MS Excel | =Excel | advanced Excel
+Google Sheets
+pandas > Python
+NumPy > Python
+Polars > Python
+Jupyter | Jupyter notebooks | Jupyter Notebook > Python
+Data engineering
+Data modelling | data modeling | data models | data model | dimensional modelling | dimensional modeling | star schema | tietomallinnus | datamodellering
+Data Vault | Data Vault 2.0 > Data modelling
+ETL | ELT | ETL/ELT | ETL processes
+Data warehousing | data warehouse | data warehouses | DWH | tietovarasto
+Data lakes | data lake | lakehouse | data lakehouse
+Data pipelines | data pipeline
+Data architecture | data platform architecture
+Data platforms | data platform
+Data governance
+Data quality
+Data visualisation | data visualization | data visualisations | data visualizations
+Big data
+Data analysis | data analytics | data-analytiikka | dataanalys
+Data science
+Stream processing | streaming data | real-time data | event streaming
+A/B testing | AB testing | A/B tests | experimentation
+Product analytics
+Statistics | statistical analysis | statistical modelling | statistical modeling | statistical methods
+Business intelligence | =BI | BI tools
+Google Analytics | GA4
+Mixpanel
+!Amplitude | ~Amplitude
+PostHog
+Master data management | ~MDM
+Cognite Data Fusion
+
+# AI and machine learning
+Machine learning | =ML | koneoppiminen | koneoppimisen | maskininlärning
+Deep learning | neural networks
+Generative AI | GenAI | Gen AI | ChatGPT | generatiivinen tekoäly
+Large language models | LLM | LLMs | large language model | kielimallit > Generative AI
+AI agents | AI agent | agentic AI | agentic systems | agentic workflows | agentic workflow | agentic | agentic applications | multi-agent | multi-agent systems | autonomous agents | tekoälyagentit > Large language models
+RAG | retrieval-augmented generation | retrieval augmented generation > Large language models
+Prompt engineering | prompting | prompt design | context engineering
+Model Context Protocol | =MCP > AI agents
+LLM evaluation | evals | LLM evals | AI evaluation | evaluation frameworks | evaluation pipelines
+Fine-tuning | finetuning | LoRA | RLHF
+Natural language processing | NLP
+Computer vision
+Reinforcement learning
+Recommender systems | recommendation systems | recommendation engines | recommendation system
+Time series | time series analysis | time-series forecasting | demand forecasting
+Speech recognition | ASR | text-to-speech | speech-to-text
+MLOps | LLMOps | ML Ops
+PyTorch > Python, Deep learning
+TensorFlow > Python, Deep learning
+Keras > Python, Deep learning
+!JAX | =JAX > Python
+scikit-learn | sklearn > Python, Machine learning
+XGBoost | LightGBM > Machine learning
+Hugging Face | HuggingFace > Machine learning
+LangChain > Large language models, Python
+LangGraph > AI agents, Python
+LlamaIndex > Large language models, Python
+CrewAI > AI agents, Python
+AutoGen > AI agents, Python
+Semantic Kernel > AI agents
+OpenAI API | =OpenAI | OpenAI APIs > Large language models
+OpenAI Agents SDK | Agents SDK > AI agents
+Azure OpenAI | Azure OpenAI Service | Azure AI Foundry | Azure AI | Azure AI services > Azure, Large language models
+Claude | Anthropic | Anthropic API > Large language models
+!Gemini | =Gemini | Google Gemini > Large language models
+AI coding assistants | GitHub Copilot | =Copilot | Claude Code | ~Cursor | Codex | AI coding tools | AI-assisted development | AI coding agents | coding agents | AI-assisted coding | AI assisted coding
+Vector databases | vector database | vector search | vector store | vector stores | pgvector | Pinecone | Weaviate | Qdrant | Milvus | FAISS
+Embeddings > Machine learning
+Knowledge graphs | knowledge graph
+MLflow > MLOps
+Kubeflow > MLOps, Kubernetes
+Weights & Biases | wandb > Machine learning
+Amazon SageMaker | SageMaker | AWS SageMaker > AWS, Machine learning
+Vertex AI | Google Vertex AI > Google Cloud, Machine learning
+Amazon Bedrock | AWS Bedrock | ~Bedrock > AWS, Large language models
+Azure Machine Learning | Azure ML > Azure, Machine learning
+vLLM > Large language models
+Ollama > Large language models
+GPU computing | CUDA | GPU programming
+High-performance computing | =HPC
+ONNX
+OpenCV > Computer vision
+Langfuse | LangSmith > LLM evaluation
+
+# Databases
+PostgreSQL | Postgres > SQL
+MySQL > SQL
+MariaDB > SQL
+SQL Server | Microsoft SQL Server | MSSQL | MS SQL | Azure SQL > SQL
+Oracle Database | Oracle DB | ~Oracle > SQL
+MongoDB | Mongo > NoSQL
+Redis | Valkey
+Cassandra | ScyllaDB > NoSQL
+DynamoDB > NoSQL, AWS
+Elasticsearch | Elastic Search | ELK | ELK Stack | Elastic Stack | Kibana
+Apache Solr | Solr | Lucene | Apache Lucene
+OpenSearch
+Neo4j | graph databases | graph database
+SQLite > SQL
+Cosmos DB | CosmosDB | Azure Cosmos DB > NoSQL, Azure
+Firebase | Firestore > NoSQL
+Cloud Spanner | Google Spanner | =Spanner > SQL, Google Cloud
+Supabase > PostgreSQL
+CockroachDB > SQL
+NoSQL | non-relational databases
+Relational databases | relational database | RDBMS > SQL
+InfluxDB | TimescaleDB | time-series databases
+Prisma > SQL
+SQLAlchemy > Python, SQL
+
+# Cloud and DevOps
+AWS | Amazon Web Services | EC2 | S3
+Azure | Microsoft Azure
+Google Cloud | GCP | Google Cloud Platform
+Cloudflare | Cloudflare Workers
+Vercel
+Heroku
+Docker | Dockerfile | Docker Compose > Containers
+Containers | containerisation | containerization | containerized applications | container orchestration
+Kubernetes | K8s | EKS | AKS | GKE | Kubernetesin > Containers
+!Helm | =Helm | Helm charts > Kubernetes
+OpenShift > Kubernetes
+Terraform | OpenTofu > Infrastructure as code
+Pulumi > Infrastructure as code
+CloudFormation | AWS CloudFormation > AWS, Infrastructure as code
+AWS CDK | =CDK > AWS, Infrastructure as code
+!Bicep | =Bicep > Azure, Infrastructure as code
+Ansible > Infrastructure as code
+!Puppet | =Puppet
+!Chef | ~Chef
+Infrastructure as code | IaC | infrastructure-as-code | infra-as-code
+CI/CD | CI/CD pipelines | CI/CD pipeline | continuous integration | continuous delivery | continuous deployment | CI-CD | =CI
+GitHub Actions > CI/CD, Git
+GitLab CI | GitLab CI/CD | GitLab pipelines > CI/CD, Git
+Jenkins > CI/CD
+CircleCI > CI/CD
+Buildkite > CI/CD
+Azure DevOps | Azure Pipelines > CI/CD, Azure
+Argo CD | ArgoCD | Argo > GitOps, Kubernetes
+GitOps
+Git | version control
+!GitHub | GitHub > Git
+!GitLab | GitLab > Git
+Bitbucket > Git
+Linux | Ubuntu | Debian | Red Hat | RHEL | CentOS | Unix
+Nginx
+Serverless | AWS Lambda | ~Lambda | Azure Functions | Cloud Functions | Cloud Run | serverless architectures
+Microservices | microservice | micro-services | microservice architecture | microservices architecture | mikropalvelut
+Event-driven architecture | event-driven | event-driven systems | event-driven architectures | event sourcing
+Distributed systems | distributed system
+Software architecture | solution architecture | solutions architecture | system design | systems design | software design | ohjelmistoarkkitehtuuri
+Cloud architecture | cloud-native | cloud native | cloud solutions | pilviarkkitehtuuri
+RabbitMQ | message queues | message queue | message brokers | ActiveMQ
+Amazon SQS | ~SQS | ~SNS > AWS
+Google Pub/Sub | Pub/Sub > Google Cloud
+Observability | =APM | monitoring and alerting | application monitoring
+Prometheus > Observability
+Grafana | =Loki | =Mimir | Grafana Tempo | Grafana Cloud > Observability
+OpenTelemetry | OTel > Observability
+Datadog > Observability
+New Relic > Observability
+Splunk
+!Sentry | =Sentry > Observability
+Site reliability engineering | =SRE | site reliability | =SLOs | =SLIs
+DevOps
+DevSecOps > DevOps
+Platform engineering | internal developer platform | developer platforms
+FinOps
+!Networking | ~networking | computer networking | cloud networking | network engineering | network protocols | networking protocols | networking concepts | networking fundamentals | networking technologies | computer networks | TCP/IP | =DNS | =VPN | =VPNs | load balancing | load balancers | tietoliikenne
+Istio | service mesh > Kubernetes
+!Temporal | ~Temporal | Temporal.io
+OpenStack
+VMware | vSphere
+KVM | QEMU | virtualization | virtualisation | hypervisors
+Ceph
+LXD | LXC
+Device management | Intune | Jamf
+Bazel
+
+# Testing
+Test automation | automated testing | automated tests | testiautomaatio | testautomation
+Unit testing | unit tests | integration tests | integration testing
+Test-driven development | TDD
+Playwright > Test automation
+Cypress > Test automation
+Selenium > Test automation
+!Jest | =Jest | Vitest > Unit testing, JavaScript
+pytest > Unit testing, Python
+JUnit > Unit testing, Java
+Appium > Test automation
+Robot Framework > Test automation
+Postman
+Load testing | performance testing | k6 | JMeter
+Behaviour-driven development | BDD | Cucumber
+Quality assurance | =QA | software testing | ohjelmistotestaus
+
+# Security
+Application security | AppSec | secure coding | secure software development | product security
+Cloud security
+Cybersecurity | cyber security | information security | infosec | tietoturva | IT security
+OWASP | OWASP Top 10 > Application security
+Penetration testing | pentesting | penetration tests | ethical hacking
+Threat modelling | threat modeling
+Identity and access management | =IAM | access management | =RBAC | =SCIM
+HashiCorp Vault | ~Vault | OpenBao
+OAuth | OAuth 2.0 | OAuth2 | OIDC | OpenID Connect
+Single sign-on | =SSO | SAML
+Keycloak
+!Okta | =Okta | Auth0
+Microsoft Entra ID | Entra ID | Azure AD | Active Directory
+SIEM | Microsoft Sentinel
+Incident response
+Vulnerability management
+Cryptography | =PKI | encryption | =TLS
+Zero trust
+SOC 2
+ISO 27001
+NIST
+NIS2
+GDPR | data privacy | data protection
+PCI DSS | PCI-DSS
+
+# Ways of working
+Agile | agile development | agile methodologies | agile methods | ketterä | ketterät menetelmät | agila
+Scrum > Agile
+Kanban > Agile
+Jira
+Confluence
+Code reviews | code review
+Pair programming
+Domain-driven design | DDD
+API design | API development | APIs | API integrations | API integration | rajapinnat
+System integrations | integrations | integration development | integraatiot
+Object-oriented programming | =OOP | object-oriented design
+Functional programming
+Algorithms and data structures | data structures | algorithms
+Open source | open-source
+Technical writing | technical documentation | developer documentation
+Requirements engineering | requirements gathering | requirements analysis | vaatimusmäärittely
+Project management | projektinhallinta | projektledning
+Product management
+Stakeholder management | sidosryhmähallinta
+Service management | ITIL | ITSM
+Technical leadership | tech lead | technical lead
+
+# Design and product
+Figma
+UX design | =UX | user experience | user experience design | UX/UI | UI/UX | käyttökokemus
+UI design | user interface design
+User research | usability testing
+Design systems | design system
+Prototyping | wireframing
+Adobe Creative Suite | Adobe Creative Cloud | Photoshop | Illustrator | InDesign
+Product discovery
+
+# Business tools
+Salesforce | SFDC | Salesforce CRM
+HubSpot
+Pipedrive
+LinkedIn Sales Navigator | Sales Navigator
+!SAP | =SAP
+SAP S/4HANA | S/4HANA | SAP S4 | S/4 HANA | SAP HANA > SAP
+NetSuite
+!Workday | =Workday
+Microsoft Dynamics 365 | Dynamics 365 | MS Dynamics | D365
+ServiceNow
+Zendesk
+!Intercom | =Intercom
+Microsoft 365 | M365 | Office 365 | MS Office | Microsoft Office | Office 365 suite
+Google Workspace | G Suite
+SharePoint
+Power Platform | Power Apps | PowerApps | Power Automate | Microsoft Power Platform
+Workflow automation | Zapier | n8n | Make.com
+Shopify
+!Stripe | =Stripe
+CRM | CRM systems | CRM tools
+ERP | ERP systems | ERP system
+SEO | search engine optimisation | search engine optimization
+Google Ads
+Financial modelling | financial modeling
+Financial reporting | IFRS | US GAAP | GAAP
+MEDDPICC | MEDDIC | MEDDICC | MEDD
+Lean Six Sigma | Six Sigma | Lean manufacturing | Kaizen
+Manufacturing execution systems | =MES
+
+# Embedded and hardware
+Embedded systems | embedded software | embedded development | embedded C | sulautetut järjestelmät | inbyggda system
+Embedded Linux > Embedded systems, Linux
+Firmware | firmware development | microcontrollers | microcontroller | STM32 | ARM Cortex | UART | I2C > Embedded systems
+RTOS | FreeRTOS | Zephyr > Embedded systems
+Yocto > Embedded Linux, Linux
+Linux kernel | kernel development | device drivers > Linux
+FPGA
+PCB design | Altium | KiCad | Altium Designer
+IoT | internet of things
+!Arduino | Arduino | Raspberry Pi > Embedded systems
+!CAN bus | CAN bus | CANbus
+MQTT > IoT
+OPC UA
+!ROS | =ROS | =ROS2 | ROS 2 > Robotics
+Robotics
+Signal processing | digital signal processing | =DSP
+RF engineering | RF design | RF systems | antenna design
+Bluetooth Low Energy | BLE | Bluetooth
+!Qt | =Qt | =QML > C++
+CMake > C++
+SolidWorks
+CAD | AutoCAD | CATIA
+Simulink > MATLAB
+LabVIEW
+!PLC | =PLC | PLC programming
+Quantum computing | Qiskit | Cirq
+GIS | PostGIS | QGIS | ArcGIS
+Computer graphics | Vulkan | OpenGL | DirectX | rendering engine
+Blender
+"""
