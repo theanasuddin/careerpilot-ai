@@ -60,6 +60,10 @@ class Cvs(Letters):
     async def suggest(self) -> Any:
         return (await self.states(f"/applications/{self.application}/cv"))[-1]
 
+    async def on_the_board(self) -> str | None:
+        [application] = (await self.done("GET", "/applications"))["items"]
+        return application["cv"] and application["cv"]["state"]
+
     async def say(self, change: Any, state: str) -> Any:
         return await self.cv("PUT", f"/changes/{change['id']}", state=state)
 
@@ -134,7 +138,9 @@ async def test_suggestions_come_step_by_step(cvs: Cvs) -> None:
 
 
 async def test_accepting_and_skipping(cvs: Cvs) -> None:
+    assert await cvs.on_the_board() is None
     done = await cvs.suggest()
+    assert await cvs.on_the_board() == "open"
     after = await cvs.say(of(done, "line", LINE), "accepted")
     assert (after["open"], after["accepted"]) == (4, 1)
     assert lines(await cvs.cv("GET", "/final")) == [BETTER, MODELS]
@@ -155,6 +161,7 @@ async def test_accepting_and_skipping(cvs: Cvs) -> None:
     # With the last one settled, the CV is ready, and the history says so.
     after = await cvs.say(doubted, "accepted")
     assert after["open"] == 0
+    assert await cvs.on_the_board() == "ready"
     application = await cvs.done("GET", f"/applications/{cvs.application}")
     assert [event["kind"] for event in application["events"]] == ["cv", "stage"]
     final = await cvs.cv("GET", "/final")

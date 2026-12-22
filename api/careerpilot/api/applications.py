@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
@@ -16,6 +17,7 @@ from careerpilot.api.schemas import (
     ApplicationListOut,
     ApplicationOut,
     ApplicationRefOut,
+    CvStandingOut,
     ErrorOut,
     EventOut,
     LetterStandingOut,
@@ -26,9 +28,10 @@ from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
+from careerpilot.cv import store as cvs
 from careerpilot.db.models import Application
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
-from careerpilot.letters.store import Standing, standings
+from careerpilot.letters import store as letters
 
 router = APIRouter(prefix="/applications", tags=["applications"], responses=ERROR_RESPONSES)
 
@@ -47,9 +50,22 @@ def _in_plain_words() -> Iterator[None]:
         raise ApiError(404, "not_found", "We couldn't find that note.") from exc
 
 
-def _out(row: JobRow, viewer: Viewer, letters: Mapping[uuid.UUID, Standing]) -> ApplicationOut:
+@dataclass(frozen=True)
+class _Papers:
+    """How far the letters and the CVs are, by application."""
+
+    letters: Mapping[uuid.UUID, letters.Standing]
+    cvs: Mapping[uuid.UUID, cvs.CvStanding]
+
+
+async def _papers(session: SessionDep, user_id: uuid.UUID) -> _Papers:
+    return _Papers(await letters.standings(session, user_id), await cvs.standings(session, user_id))
+
+
+def _out(row: JobRow, viewer: Viewer, papers: _Papers) -> ApplicationOut:
     application = row.application
     assert application is not None
+    letter, cv = papers.letters.get(application.id), papers.cvs.get(application.id)
     return ApplicationOut(
         **ApplicationRefOut.model_validate(application).model_dump(),
         job=summary(row, viewer),
@@ -58,9 +74,8 @@ def _out(row: JobRow, viewer: Viewer, letters: Mapping[uuid.UUID, Standing]) -> 
         next=NextStep(text=application.next_step, on=application.next_on)
         if application.next_step and application.stage != "closed"
         else None,
-        letter=LetterStandingOut.model_validate(letters[application.id])
-        if application.id in letters
-        else None,
+        letter=LetterStandingOut.model_validate(letter) if letter else None,
+        cv=CvStandingOut.model_validate(cv) if cv else None,
         moved_at=application.moved_at,
     )
 
@@ -78,7 +93,7 @@ async def _detail(
     )
     row = JobRow(*found.one())
     return ApplicationDetailOut(
-        **_out(row, viewer, await standings(session, user_id)).model_dump(),
+        **_out(row, viewer, await _papers(session, user_id)).model_dump(),
         apply_url=row.job.apply_url or row.job.url or None,
         events=[
             EventOut.model_validate(event) for event in await board.history(session, application)
@@ -95,8 +110,8 @@ async def list_applications(user: CurrentUserDep, session: SessionDep) -> Applic
         .where(Application.id.is_not(None))
         .order_by(Application.moved_at.desc(), Application.id)
     )
-    letters = await standings(session, user.id)
-    return ApplicationListOut(items=[_out(JobRow(*row), viewer, letters) for row in rows])
+    papers = await _papers(session, user.id)
+    return ApplicationListOut(items=[_out(JobRow(*row), viewer, papers) for row in rows])
 
 
 @router.get("/{application_id}", responses=_NONE)

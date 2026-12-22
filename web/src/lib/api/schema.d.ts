@@ -1190,6 +1190,7 @@ export interface components {
             applied_on: string | null;
             next: components["schemas"]["NextStep"] | null;
             letter: components["schemas"]["LetterStandingOut"] | null;
+            cv: components["schemas"]["CvStandingOut"] | null;
             /**
              * Moved At
              * Format: date-time
@@ -1246,6 +1247,7 @@ export interface components {
             applied_on: string | null;
             next: components["schemas"]["NextStep"] | null;
             letter: components["schemas"]["LetterStandingOut"] | null;
+            cv: components["schemas"]["CvStandingOut"] | null;
             /**
              * Moved At
              * Format: date-time
@@ -1566,6 +1568,22 @@ export interface components {
             entries: components["schemas"]["CvEntryOut"][];
             /** Order */
             order: string | null;
+        };
+        /**
+         * CvStandingOut
+         * @description How far the CV for a job is.
+         */
+        CvStandingOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "writing" | "open" | "ready";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** CvTextOut */
         CvTextOut: {

@@ -5497,6 +5497,16 @@
               }
             ]
           },
+          "cv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "moved_at": {
             "type": "string",
             "format": "date-time",
@@ -5533,6 +5543,7 @@
           "applied_on",
           "next",
           "letter",
+          "cv",
           "moved_at",
           "apply_url",
           "events"
@@ -5709,6 +5720,16 @@
               }
             ]
           },
+          "cv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "moved_at": {
             "type": "string",
             "format": "date-time",
@@ -5727,6 +5748,7 @@
           "applied_on",
           "next",
           "letter",
+          "cv",
           "moved_at"
         ],
         "title": "ApplicationOut"
@@ -6656,6 +6678,31 @@
           "order"
         ],
         "title": "CvSectionOut"
+      },
+      "CvStandingOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "writing",
+              "open",
+              "ready"
+            ],
+            "title": "State"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "at"
+        ],
+        "title": "CvStandingOut",
+        "description": "How far the CV for a job is."
       },
       "CvTextOut": {
         "properties": {

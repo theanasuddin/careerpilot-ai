@@ -710,11 +710,22 @@ class LetterStandingOut(BaseModel):
     at: datetime
 
 
+class CvStandingOut(BaseModel):
+    """How far the CV for a job is."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # "open" while there are suggestions to look at.
+    state: Literal["writing", "open", "ready"]
+    at: datetime
+
+
 class ApplicationOut(ApplicationRefOut):
     job: JobSummaryOut
     applied_on: date | None
     next: NextStep | None
     letter: LetterStandingOut | None
+    cv: CvStandingOut | None
     # When it came to this stage.
     moved_at: datetime
 

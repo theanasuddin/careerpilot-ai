@@ -10,8 +10,10 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
+from typing import Literal
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, cast, func, select, update
+from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.applications import board
@@ -62,6 +64,44 @@ class Look:
 
     def count(self, state: ChangeState) -> int:
         return sum(change.state == state for change in self.changes)
+
+
+@dataclass(frozen=True)
+class CvStanding:
+    """How far the CV for a job is, for lists of applications."""
+
+    # "open" while there are suggestions that the person hasn't looked at.
+    state: Literal["writing", "open", "ready"]
+    at: datetime
+
+
+async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID, CvStanding]:
+    """How far someone's CVs are, by application. One without changes is only their profile."""
+
+    def how_many(state: ChangeState) -> ColumnElement[int]:
+        path = cast(f'$[*] ? (@.state == "{state}")', JSONPATH)
+        return func.jsonb_array_length(func.jsonb_path_query_array(ApplicationCv.changes, path))
+
+    rows = await session.execute(
+        select(
+            ApplicationCv.application_id,
+            ApplicationCv.status,
+            how_many("open"),
+            how_many("accepted"),
+            ApplicationCv.updated_at,
+        )
+        .join(Application, Application.id == ApplicationCv.application_id)
+        .where(Application.user_id == user_id)
+    )
+    found: dict[uuid.UUID, CvStanding] = {}
+    for application_id, status, still_open, accepted, at in rows:
+        if status == "writing" and at > datetime.now(UTC) - QUIET:
+            found[application_id] = CvStanding("writing", at)
+        elif still_open:
+            found[application_id] = CvStanding("open", at)
+        elif accepted:
+            found[application_id] = CvStanding("ready", at)
+    return found
 
 
 async def look(session: AsyncSession, application: Application) -> Look:
