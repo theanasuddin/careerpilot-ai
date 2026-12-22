@@ -39,7 +39,8 @@ export function letterName(person: string | null, company: string): string {
   return [person, "cover letter", company]
     .filter(Boolean)
     .join(", ")
-    .replace(/[\\/:*?"<>|]+/g, " ")
+    .replace(/[\\/:*?"<>|\s]+/g, " ")
+    .trim()
     .replace(/^c/, "C");
 }
 

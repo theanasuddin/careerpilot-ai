@@ -11,6 +11,7 @@ import {
   followUpDay,
   inOrder,
   isGoodNews,
+  letterLabel,
   momentLabel,
   pastLabel,
   pastPhrase,
@@ -56,11 +57,13 @@ describe("days", () => {
     expect(momentLabel(new Date(2025, 10, 3, 14, 0).toISOString(), now)).toBe("3 Nov 2025, 14:00");
   });
 
-  it("asks again after ten days, but not at the weekend", () => {
-    expect(followUpDay(new Date(2026, 11, 22))).toBe("2027-01-01");
-    // The 2nd and the 3rd of January are a Saturday and a Sunday.
-    expect(followUpDay(new Date(2026, 11, 23))).toBe("2027-01-04");
-    expect(followUpDay(new Date(2026, 11, 24))).toBe("2027-01-04");
+  it("asks again after ten days, when someone is there to answer", () => {
+    expect(followUpDay(new Date(2026, 11, 1))).toBe("2026-12-11");
+    // The 20th of December is a Sunday.
+    expect(followUpDay(new Date(2026, 11, 10))).toBe("2026-12-21");
+    // Christmas, and the weekend it runs into.
+    expect(followUpDay(new Date(2026, 11, 14))).toBe("2026-12-28");
+    expect(followUpDay(new Date(2026, 11, 22))).toBe("2027-01-04");
   });
 });
 
@@ -68,6 +71,17 @@ function application(id: string, moved: string, on?: string | null): Application
   const next = on === undefined ? null : { text: "Call them", on };
   return { id, stage: "applied", outcome: null, moved_at: moved, next } as unknown as Application;
 }
+
+describe("the letter on a card", () => {
+  const at = "2026-12-22T10:00:00Z";
+
+  it("matters until the application is sent", () => {
+    expect(letterLabel({ stage: "saved", letter: { state: "approved", at } })).toBe("Letter ready");
+    expect(letterLabel({ stage: "saved", letter: { state: "draft", at } })).toBe("Letter drafted");
+    expect(letterLabel({ stage: "applied", letter: { state: "approved", at } })).toBeNull();
+    expect(letterLabel({ stage: "saved", letter: null })).toBeNull();
+  });
+});
 
 describe("the order on the board", () => {
   const list = [

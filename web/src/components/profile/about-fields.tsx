@@ -17,7 +17,7 @@ export function firstError(error: unknown): string | undefined {
 }
 
 /**
- * Name, headline, place, links and summary. The profile page and the CV review share them,
+ * Name, phone, headline, place, links and summary. The profile page and the CV review share them,
  * so the names get a prefix there: "profile.full_name".
  */
 export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; unsure?: string[] }) {
@@ -37,6 +37,7 @@ export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; uns
   }
 
   const fullName = field("full_name");
+  const phone = field("phone", "Goes at the top of your letters. No model gets to see it.");
   const headline = field("headline", "One line, like the one under your name on LinkedIn.");
   const city = field("city");
   const country = field("country");
@@ -51,7 +52,23 @@ export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; uns
       <Field id={fullName.id} label="Full name" error={fullName.error} hint={fullName.hint}>
         <Input id={fullName.id} autoComplete="name" {...register(`${prefix}full_name`)} {...fullName.aria} />
       </Field>
-      <Field id={headline.id} label="Headline" error={headline.error} hint={headline.hint}>
+      <Field id={phone.id} label="Phone" optional error={phone.error} hint={phone.hint}>
+        <Input
+          id={phone.id}
+          type="tel"
+          autoComplete="tel"
+          placeholder="+358 40 123 4567"
+          {...register(`${prefix}phone`)}
+          {...phone.aria}
+        />
+      </Field>
+      <Field
+        id={headline.id}
+        label="Headline"
+        className="md:col-span-2"
+        error={headline.error}
+        hint={headline.hint}
+      >
         <Input
           id={headline.id}
           placeholder="Data engineer, Python and Spark"

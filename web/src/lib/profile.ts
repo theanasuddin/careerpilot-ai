@@ -149,12 +149,15 @@ export function isWebAddress(value: string): boolean {
 }
 
 const NOT_A_LINK = "This doesn't look like a web address.";
+/** The API's rule too. */
+const PHONE = /^(?:[+(\d][\d\s()./-]{5,})?$/;
 
 export const aboutSchema = z.object({
   full_name: text(120),
   headline: text(160),
   city: text(80),
   country: text(80),
+  phone: text(40).regex(PHONE, "Write it with digits, such as +358 40 123 4567."),
   summary: text(2000),
   links: z
     .array(z.string().trim().max(500, tooLong(500)).refine(isWebAddress, NOT_A_LINK))
@@ -171,6 +174,7 @@ export function toAboutValues(about: About): AboutValues {
     headline: about.headline ?? "",
     city: about.city ?? "",
     country: about.country ?? "",
+    phone: about.phone ?? "",
     summary: about.summary ?? "",
     links: about.links,
   };
@@ -182,6 +186,7 @@ export function toProfileInput(values: AboutValues): ProfileInput {
     headline: values.headline || null,
     city: values.city || null,
     country: values.country || null,
+    phone: values.phone || null,
     summary: values.summary || null,
     links: values.links,
   };

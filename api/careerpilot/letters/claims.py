@@ -309,44 +309,45 @@ _PLAIN_IN_LETTERS = stems_of(
     checked checks choice choose city class clean clear clearly close closed closely closer
     colleague colleagues comfortable common complete computer connect consider constraint contact
     context continue contribute control conversation core correct couple course curious current
-    currently daily date december decide deep depend depending describe desk detail details did didn
-    didnt difference different difficult direct direction directly discuss discussion discussions
-    doc docs document documented documents does doesn doing don done down during each earlier early
-    easier easily easy edge effort eight either else email empty end ended ends enjoy enjoyed enough
-    entire error errors especially etc evening eventually everyday everyone everything exact exactly
-    exist existing expectation explain explained eye face fail failed fails fair familiar far
-    favourite february feedback feel few file files final finally find fine finish finished five fix
-    fixed flow focus follow followed form forward found four free friday friend friends front full
-    further future gap gaps general getting give glad goal goals goes going good got great ground
-    group guess had half hand handful hands happen happened hard having head hear heard heart here
-    him his home honest hour hours house human idea ideas important individual input inside
-    interested interesting issue issues january job july june keep kept key kind large larger later
-    law lead left less let life limited line list listen listened lists little live lived lives
-    local logic long longer lost lot lots love low lunch machine made main major making march matter
-    matters maybe mean meaning measure measured meet meeting meetings memory mention mentioned
-    message met middle mind minute minutes miss missing mistake mistakes moment monday money month
-    monthly more morning mostly move moved moving name names near nearby nearly necessary need never
-    nice nightly nine nobody non note notes nothing notice november number numbers object objective
-    october office often old older ones ongoing online open opened option options order ordinary
-    original our ours outside overall page paper part particular particularly parts past path
-    patient people perhaps period personal phone pick picked piece pieces place places plain plan
-    planned plans play please plenty plus point points position positive possible practical prefer
-    prepare prepared present previous problem problems progress promise properly pull purpose push
+    currently daily date december decide deep depend depending describe desk detail details did
+    didn didnt difference different difficult direct direction directly discuss discussion
+    discussions doc docs document documented documents does doesn doing don done down during each
+    earlier early easier easily easy edge effort eight either else email empty end ended ends enjoy
+    enjoyed enough entire error errors especially etc evening eventually everyday everyone
+    everything exact exactly excited excites exciting exist existing expectation explain explained
+    eye face fail failed fails fair familiar far favourite february feedback feel few file files
+    final finally find fine finish finished five fix fixed flow focus follow followed form forward
+    found four free friday friend friends front full further future gap gaps general getting give
+    glad goal goals goes going good got great ground group guess had half hand handful hands happen
+    happened hard having head hear heard heart here him his home honest hour hours house human idea
+    ideas important individual input inside interested interesting issue issues january job july
+    june keep kept key kind large larger later law lead left less let life limited line list listen
+    listened lists little live lived lives local logic long longer lost lot lots love low lunch
+    machine made main major making march matter matters maybe mean meaning measure measured meet
+    meeting meetings memory mention mentioned message met middle mind minute minutes miss missing
+    mistake mistakes moment monday money month monthly more morning mostly move moved moving name
+    names near nearby nearly necessary need never nice nightly nine nobody non note notes nothing
+    notice november number numbers object objective october office often old older ones ongoing
+    online open opened option options order ordinary original our ours outside overall page paper
+    part particular particularly parts passion passionate past path patient people perhaps period
+    personal phone pick picked piece pieces place places plain plan planned plans play please
+    plenty plus point points position positive possible practical prefer prepare prepared present
+    previous problem problems progress promise properly proud prove proved proven pull purpose push
     question questions quick quicker quickly quiet quite raise range rate rather reach read reader
-    readers reading ready real really reason reasonable reasons recent recently regular regularly
-    remain remaining remember remove repeat repeated reply request requests rest right room root
-    round routine rule said same saturday save second seconds see seem seen self send sending sense
-    sent september server servers seven share shared ship shipped short show side sides sign silent
-    simple simpler since single sit site six size slow slowly small smaller smooth sometimes
-    somewhere soon sort sound sounds source space speak specific spend spent spoke spoken spot
-    spring stage stand start started starts state stay stayed step steps stick still stop stopped
-    stops straight style subject successful such suddenly suit sunday sure surprise surprised table
-    talk talked talking target team teams tell term text thank think thinking third thought three
-    throughout thursday tidy today told tomorrow too took top topic topics touch touched track
-    travel treat trouble true try trying tuesday turn twice two typical under unless until update
-    updates usage useful usual usually various version versions very via view visit voice wait
-    waiting walk wednesday week weekly went whether whole wide winter without woke wonder word words
-    world worry worse worth wrong yesterday yet yourself
+    readers reading ready real really reason reasonable reasons recent recently record records
+    regular regularly remain remaining remember remove repeat repeated reply request requests rest
+    right room root round routine rule said same saturday save second seconds see seem seen self
+    send sending sense sent september server servers seven share shared ship shipped short show
+    side sides sign silent simple simpler since single sit site six size slow slowly small smaller
+    smooth sometimes somewhere soon sort sound sounds source space speak specific spend spent spoke
+    spoken spot spring stage stand start started starts state stay stayed step steps stick still
+    stop stopped stops straight style subject successful such suddenly suit sunday sure surprise
+    surprised table talk talked talking target team teams tell term text thank think thinking third
+    thought three thrilled throughout thursday tidy today told tomorrow too took top topic topics
+    touch touched track travel treat trouble true try trying tuesday turn twice two typical under
+    unless until update updates usage useful usual usually various version versions very via view
+    visit voice wait waiting walk wednesday week weekly went whether whole wide winter without woke
+    wonder word words world worry worse worth wrong yesterday yet yourself
     """
 ).keys()
 

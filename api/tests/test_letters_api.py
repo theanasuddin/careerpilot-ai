@@ -74,6 +74,11 @@ class Letters:
     async def now(self) -> Any:
         return (await self.texts())["letter"]
 
+    async def standing(self) -> str | None:
+        """What a list of applications says about it."""
+        [application] = (await self.done("GET", "/applications"))["items"]
+        return application["letter"] and application["letter"]["state"]
+
     async def states(self, **body: Any) -> list[Any]:
         """Every state that comes while a letter is written."""
         response = await self.ask("POST", f"/applications/{self.application}/letter", **body)
@@ -258,6 +263,23 @@ async def test_an_edit_keeps_what_was_decided(letters: Letters) -> None:
     assert code(await letters.ask("PUT", path, body="  ")) == (422, "invalid_input")
 
 
+async def test_an_approved_letter_that_changes(letters: Letters) -> None:
+    assert await letters.standing() is None
+    letter = await letters.own(LETTER)
+    assert await letters.standing() == "draft"
+    path = f"/texts/{letter['id']}"
+    approved = await letters.done("POST", f"{path}/approve")
+    assert await letters.standing() == "approved"
+
+    changed = await letters.decide(letter, SECOND, "remove")
+    assert (changed["status"], changed["has_previous"]) == ("draft", True)
+    # The one they approved stays the version before, however much changes after that.
+    await letters.done("PUT", path, body=changed["body"].replace(LAST, "Let me show you one."))
+    assert await letters.standing() == "draft"
+    back = await letters.done("POST", f"{path}/previous")
+    assert (back["body"], back["approved_at"]) == (LETTER, approved["approved_at"])
+
+
 async def test_a_new_draft_and_back_again(letters: Letters, models: respx.Route) -> None:
     models.mock(return_value=GOOD_DRAFT)
     letter = await letters.write(own_words="I grew up next to a ferry line.")
@@ -287,6 +309,7 @@ async def test_no_model_has_time(letters: Letters, models: respx.Route) -> None:
     assert failed["steps"][-1]["title"] == "No first draft"
     # It doesn't count.
     assert (await letters.texts())["letters_left"] == 8
+    assert await letters.standing() is None
     assert (await letters.ask("POST", f"/texts/{failed['id']}/previous")).status_code == 409
 
     # One that's there already is still there, and still approved.
@@ -312,6 +335,7 @@ async def test_a_letter_whose_server_went_away(
         )
         await store.begin_letter(session, application)
     assert (await letters.now())["status"] == "writing"
+    assert await letters.standing() == "writing"
     path = f"/texts/{letter['id']}"
     assert code(await letters.ask("PUT", path, body="Hello.")) == (409, "still_writing")
     begin = await letters.ask("POST", f"/applications/{letters.application}/letter", short=True)
@@ -321,6 +345,7 @@ async def test_a_letter_whose_server_went_away(
         long_ago = datetime.now(UTC) - store.QUIET - timedelta(seconds=1)
         await session.execute(update(ApplicationText).values(updated_at=long_ago))
         await session.commit()
+    assert await letters.standing() == "draft"
     found = await letters.now()
     assert (found["status"], found["problem"], found["body"]) == ("draft", "broke_off", LETTER)
     models.mock(return_value=GOOD_DRAFT)

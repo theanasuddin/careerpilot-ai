@@ -76,9 +76,11 @@ function itemProblems(items: ReviewItem[]): Record<number, string> {
   return problems;
 }
 
-function toReviewedCv(values: ReviewValues): ReviewedCv {
+function toReviewedCv(values: ReviewValues, draft: Draft): ReviewedCv {
+  const { phone, ...about } = toProfileInput(values.profile);
   return {
-    profile: toProfileInput(values.profile),
+    // A CV without a phone number leaves the one on the profile alone.
+    profile: phone || draft.phone ? { ...about, phone } : about,
     items: values.items.map(
       ({ kind, title, organization, location, start_date, end_date, is_current, url, highlights }) => ({
         kind,
@@ -168,7 +170,7 @@ export function ReviewForm({
   }
 
   function save(values: ReviewValues) {
-    apply.mutate(toReviewedCv(values), {
+    apply.mutate(toReviewedCv(values, draft), {
       onSuccess: () => {
         unsaved.delete(key);
         onSaved();

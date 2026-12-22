@@ -49,7 +49,7 @@ export function SentencePanel({
     <section
       id={id}
       aria-label="About this sentence"
-      className="my-4 animate-fade space-y-4 rounded-lg bg-surface p-4 text-sm leading-relaxed ring-1 ring-line"
+      className="-mx-2.5 my-4 animate-fade space-y-4 rounded-lg bg-surface p-4 text-sm leading-relaxed ring-1 ring-line sm:mx-0"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1.5">
@@ -74,7 +74,7 @@ export function SentencePanel({
           <SourceLines from={doubt ? "Closest in the ad" : "In the ad"} lines={sentence.ad} />
           <SourceLines from={doubt ? "Closest on your profile" : "On your profile"} lines={sentence.profile} />
         </dl>
-      ) : doubt ? null : (
+      ) : sentence.doubts.length || plainer ? null : (
         <p className="text-fg-muted">Nothing in the ad or on your profile is close to this, and it claims nothing that needs it.</p>
       )}
 
@@ -103,7 +103,7 @@ export function SentencePanel({
       <form onSubmit={submit} className="flex flex-wrap gap-2 sm:flex-nowrap">
         <Input
           aria-label="What to change"
-          placeholder={doubt ? "What's true instead?" : "Shorter, or with the bus map in it"}
+          placeholder={doubt ? "What's true instead?" : "Shorter, or with a number"}
           value={wish}
           maxLength={300}
           onChange={(event) => setWish(event.target.value)}

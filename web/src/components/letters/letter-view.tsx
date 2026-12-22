@@ -65,7 +65,7 @@ export function LetterView({
   const [open, setOpen] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [undo, setUndo] = useState<{ body: string; said: string } | null>(null);
+  const [undo, setUndo] = useState<{ said: string; back: () => void } | null>(null);
   const sentences = checkedSentences(letter);
   const sentence = open === null ? undefined : sentences[open];
   const toSettle = letter.in_doubt + letter.could_be_plainer;
@@ -77,16 +77,22 @@ export function LetterView({
     return () => window.clearTimeout(timer);
   }, [undo]);
 
+  /** Offer to take a change back. One that was approved is kept, so it comes back approved. */
+  function offerUndo(said: string) {
+    const { approved_at: approved, body } = letter;
+    setUndo({ said, back: () => (approved ? goBack.mutate() : edit.mutate(body)) });
+  }
+
   function decide(decision: SentenceDecision) {
     if (!sentence) return;
-    const { body } = letter;
     actions.decide.mutate(
       { sentence: sentence.text, decision },
       {
         onSuccess: (changed) => {
           // On to the next one that needs a look. This one, when there's something else about it.
           if (decision !== "reopen") setOpen(nextOpen(checkedSentences(changed), open ?? 0));
-          setUndo(decision === "remove" ? { body, said: "That sentence is out." } : null);
+          if (decision === "remove") offerUndo("That sentence is out.");
+          else setUndo(null);
         },
       },
     );
@@ -94,11 +100,16 @@ export function LetterView({
 
   function sayAgain(wish: string | null) {
     if (!sentence) return;
-    const { body } = letter;
     actions.sayAgain.mutate(
       { sentence: sentence.text, wish },
-      { onSuccess: () => setUndo({ body, said: "That sentence is new." }) },
+      { onSuccess: () => offerUndo("That sentence is new.") },
     );
+  }
+
+  /** What was open and what could be taken back belong to the text from before. */
+  function settle() {
+    setOpen(null);
+    setUndo(null);
   }
 
   return (
@@ -112,14 +123,21 @@ export function LetterView({
         </div>
         {editing ? null : (
           <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setEditing(true);
+                setUndo(null);
+              }}
+            >
               <Pencil aria-hidden="true" />
               Edit
             </Button>
             <LetterMenu
               letter={letter}
               onNew={onNew}
-              onGoBack={() => goBack.mutate(undefined, { onSuccess: () => setOpen(null) })}
+              onGoBack={() => goBack.mutate(undefined, { onSuccess: settle })}
               onDelete={() => setDeleting(true)}
             />
           </div>
@@ -130,6 +148,7 @@ export function LetterView({
         <LetterEditor
           text={letter.body}
           button="Save"
+          hint={letter.approved_at ? "After a change it needs your approval again." : undefined}
           pending={edit.isPending}
           error={edit.error}
           onSave={(body) =>
@@ -191,7 +210,7 @@ export function LetterView({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Button
                   disabled={letter.in_doubt > 0 || approve.isPending}
-                  onClick={() => approve.mutate(undefined, { onSuccess: () => setOpen(null) })}
+                  onClick={() => approve.mutate(undefined, { onSuccess: settle })}
                 >
                   {approve.isPending ? (
                     <LoaderCircle className="animate-spin" aria-hidden="true" />
@@ -228,7 +247,7 @@ export function LetterView({
       {undo ? (
         <UndoNote
           onUndo={() => {
-            edit.mutate(undo.body);
+            undo.back();
             setUndo(null);
           }}
           onClose={() => setUndo(null)}

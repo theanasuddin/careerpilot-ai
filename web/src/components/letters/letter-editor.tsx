@@ -16,6 +16,7 @@ const LONGEST = 8000;
 export function LetterEditor({
   text = "",
   button,
+  hint,
   pending,
   error,
   onSave,
@@ -23,6 +24,7 @@ export function LetterEditor({
 }: {
   text?: string;
   button: string;
+  hint?: string;
   pending: boolean;
   error: unknown;
   onSave: (text: string) => void;
@@ -55,6 +57,7 @@ export function LetterEditor({
         <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
+        {hint ? <p className="text-xs text-fg-muted">{hint}</p> : null}
         <p className="ml-auto text-xs tabular-nums text-fg-muted">{countOf(countWords(draft), "word")}</p>
       </div>
       <FieldError>{messageOf(error)}</FieldError>

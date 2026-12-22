@@ -1,7 +1,7 @@
 import { ChevronRight, LockKeyhole } from "lucide-react";
 
 /** Who gets to see a CV. Keep it true: it describes storage.py, redact.py, meaning.py,
- * explain.py and the model providers. */
+ * explain.py, the letters and the model providers. */
 export function PrivacyNote() {
   return (
     <details className="group rounded-xl bg-surface/50 text-sm ring-1 ring-line">
@@ -34,8 +34,9 @@ export function PrivacyNote() {
           schools stay out of that text, unless you mention them in the summary or in what you did.
         </p>
         <p>
-          When you ask for a match in words, your experience, studies, skills and languages go to a
-          model at Groq or Cloudflare together with the ad. Your name and contact details don&apos;t.
+          When you ask for a match in words or for a cover letter, your experience, studies, skills
+          and languages go to a model at Groq or Cloudflare together with the ad. What you say about
+          the job goes along with them. Your name and contact details don&apos;t.
         </p>
         <p>
           Deleting a CV here deletes the file, its text and the draft. What you saved to your profile

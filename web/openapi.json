@@ -4410,6 +4410,16 @@
               }
             ]
           },
+          "letter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "moved_at": {
             "type": "string",
             "format": "date-time",
@@ -4445,6 +4455,7 @@
           "job",
           "applied_on",
           "next",
+          "letter",
           "moved_at",
           "apply_url",
           "events"
@@ -4611,6 +4622,16 @@
               }
             ]
           },
+          "letter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "moved_at": {
             "type": "string",
             "format": "date-time",
@@ -4628,6 +4649,7 @@
           "job",
           "applied_on",
           "next",
+          "letter",
           "moved_at"
         ],
         "title": "ApplicationOut"
@@ -7581,6 +7603,31 @@
         },
         "type": "object",
         "title": "LetterIn"
+      },
+      "LetterStandingOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "writing",
+              "draft",
+              "approved"
+            ],
+            "title": "State"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "at"
+        ],
+        "title": "LetterStandingOut",
+        "description": "How far the cover letter is."
       },
       "LimitOut": {
         "properties": {

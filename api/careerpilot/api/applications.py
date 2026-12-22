@@ -1,7 +1,7 @@
 """The board: every job someone saved or applied to, and what happened since."""
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
@@ -18,6 +18,7 @@ from careerpilot.api.schemas import (
     ApplicationRefOut,
     ErrorOut,
     EventOut,
+    LetterStandingOut,
     NextStep,
     NoteIn,
 )
@@ -27,6 +28,7 @@ from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db.models import Application
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
+from careerpilot.letters.store import Standing, standings
 
 router = APIRouter(prefix="/applications", tags=["applications"], responses=ERROR_RESPONSES)
 
@@ -45,7 +47,7 @@ def _in_plain_words() -> Iterator[None]:
         raise ApiError(404, "not_found", "We couldn't find that note.") from exc
 
 
-def _out(row: JobRow, viewer: Viewer) -> ApplicationOut:
+def _out(row: JobRow, viewer: Viewer, letters: Mapping[uuid.UUID, Standing]) -> ApplicationOut:
     application = row.application
     assert application is not None
     return ApplicationOut(
@@ -55,6 +57,9 @@ def _out(row: JobRow, viewer: Viewer) -> ApplicationOut:
         applied_on=application.applied_on if application.stage != "saved" else None,
         next=NextStep(text=application.next_step, on=application.next_on)
         if application.next_step and application.stage != "closed"
+        else None,
+        letter=LetterStandingOut.model_validate(letters[application.id])
+        if application.id in letters
         else None,
         moved_at=application.moved_at,
     )
@@ -73,7 +78,7 @@ async def _detail(
     )
     row = JobRow(*found.one())
     return ApplicationDetailOut(
-        **_out(row, viewer).model_dump(),
+        **_out(row, viewer, await standings(session, user_id)).model_dump(),
         apply_url=row.job.apply_url or row.job.url or None,
         events=[
             EventOut.model_validate(event) for event in await board.history(session, application)
@@ -90,7 +95,8 @@ async def list_applications(user: CurrentUserDep, session: SessionDep) -> Applic
         .where(Application.id.is_not(None))
         .order_by(Application.moved_at.desc(), Application.id)
     )
-    return ApplicationListOut(items=[_out(JobRow(*row), viewer) for row in rows])
+    letters = await standings(session, user.id)
+    return ApplicationListOut(items=[_out(JobRow(*row), viewer, letters) for row in rows])
 
 
 @router.get("/{application_id}", responses=_NONE)

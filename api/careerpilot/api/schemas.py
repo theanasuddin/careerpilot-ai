@@ -699,10 +699,21 @@ class NextStep(BaseModel):
     on: date | None = None
 
 
+class LetterStandingOut(BaseModel):
+    """How far the cover letter is."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    state: Literal["writing", "draft", "approved"]
+    # When it was approved, or else when it last changed.
+    at: datetime
+
+
 class ApplicationOut(ApplicationRefOut):
     job: JobSummaryOut
     applied_on: date | None
     next: NextStep | None
+    letter: LetterStandingOut | None
     # When it came to this stage.
     moved_at: datetime
 

@@ -9,6 +9,7 @@ import { Field, FieldError, Textarea } from "@/components/ui/field";
 import { countOf, nextDay, timeLabel } from "@/lib/agent";
 import type { LetterInput, WrittenTexts } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
+import { languageName } from "@/lib/languages";
 
 const LENGTHS = [
   { value: "full" as const, label: "Three quarters of a page" },
@@ -18,6 +19,7 @@ const LENGTHS = [
 /** What a letter should build on, and a button to have it written. */
 export function LetterForm({
   texts,
+  language,
   starting,
   error,
   onWrite,
@@ -25,6 +27,8 @@ export function LetterForm({
   onCancel,
 }: {
   texts: WrittenTexts;
+  /** The ad's. */
+  language: string | null;
   starting: boolean;
   error: unknown;
   onWrite: (wanted: LetterInput) => void;
@@ -87,7 +91,8 @@ export function LetterForm({
       <p className="text-xs leading-relaxed text-fg-muted">
         {left ? (
           <>
-            A model writes it from the ad and your profile, without your name or your contact details. Every sentence is
+            {language && language !== "en" ? `The ad is in ${languageName(language)}. The draft will be in English. ` : ""}A
+            model writes it from the ad and your profile, without your name or your contact details. Every sentence is
             checked before you see it. {countOf(left, "letter")} left today.
           </>
         ) : (

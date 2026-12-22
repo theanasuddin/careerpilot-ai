@@ -1,5 +1,7 @@
 """What the two checks find in a letter, and what they leave alone."""
 
+from dataclasses import replace
+
 import pytest
 
 from careerpilot.letters.claims import check_claims
@@ -135,6 +137,14 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
 )
 def test_true_sentences_pass(sentence: str) -> None:
     assert check_claims(sentence, grounds()).doubts == ()
+
+
+def test_words_that_say_nothing_are_no_claim() -> None:
+    """The style check has something to say about them already."""
+    ad = (*AD, Line("A proven track record and a passion for clean data", "Must have"))
+    asked = replace(grounds(), ad=ad, whole_ad=ad)
+    sentence = "I'd bring a proven track record and a passion for this."
+    assert check_claims(sentence, asked).doubts == () and habits_in(sentence)
 
 
 @pytest.mark.parametrize(

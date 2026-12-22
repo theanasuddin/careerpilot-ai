@@ -63,8 +63,8 @@ describe("NextStepCard", () => {
 
   it("offers to ask how it's going after ten days", () => {
     show("applied");
-    fireEvent.click(screen.getByRole("button", { name: "plan to ask how it's going on Fri 1 Jan 2027" }));
-    expect(said()).toEqual([{ id: "a", next: { text: "Ask how it's going", on: "2027-01-01" } }]);
+    fireEvent.click(screen.getByRole("button", { name: "Plan to ask how it's going on Mon 4 Jan 2027" }));
+    expect(said()).toEqual([{ id: "a", next: { text: "Ask how it's going", on: "2027-01-04" } }]);
   });
 
   it("has nothing to say about a closed application", () => {

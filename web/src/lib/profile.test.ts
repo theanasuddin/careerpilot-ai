@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  aboutSchema,
   dateRange,
   EMPTY_ITEM,
   formatDate,
   isWebAddress,
   itemSchema,
   splitPoints,
+  toAboutValues,
   toItemInput,
   toItemValues,
+  toProfileInput,
 } from "./profile";
 
 describe("dates on a profile", () => {
@@ -25,6 +28,25 @@ describe("dates on a profile", () => {
     expect(dateRange({ ...dates, is_current: false })).toBe("From Jun 2024");
     expect(dateRange({ start_date: null, end_date: "2023", is_current: false })).toBe("2023");
     expect(dateRange({ start_date: null, end_date: null, is_current: false })).toBe("");
+  });
+});
+
+describe("a phone number", () => {
+  const about = toAboutValues({ full_name: "Mira Lind", links: [] });
+  const problem = (phone: string) => aboutSchema.safeParse({ ...about, phone }).error?.issues[0]?.message;
+
+  it("can be written the way people write them, or left out", () => {
+    for (const phone of ["", "+358 40 123 4567", "040-1234567", "(03) 555 0100", " 040 123 4567 "]) {
+      expect(problem(phone)).toBeUndefined();
+    }
+    for (const phone of ["forty", "123", "040 123 4567 (work)"]) {
+      expect(problem(phone)).toBe("Write it with digits, such as +358 40 123 4567.");
+    }
+  });
+
+  it("is nothing rather than an empty text", () => {
+    expect(toProfileInput(about).phone).toBeNull();
+    expect(toProfileInput({ ...about, phone: "040 123 4567" }).phone).toBe("040 123 4567");
   });
 });
 

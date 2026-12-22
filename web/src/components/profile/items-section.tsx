@@ -12,6 +12,7 @@ import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import type { LineRange, ProfileItemInput } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
+import { bareLink } from "@/lib/print";
 import { dateRange, errorForItem, KINDS, MAX_ITEMS, whatToCheck, type EditableItem, type ItemKind } from "@/lib/profile";
 
 import { ItemForm } from "./item-form";
@@ -133,7 +134,7 @@ function Entry({
           rel="noopener noreferrer"
           className="mt-2 flex w-fit max-w-full items-center gap-1 text-sm text-accent-text underline-offset-4 hover:underline"
         >
-          <span className="truncate">{item.url.replace(/^https?:\/\/(?:www\.)?|\/$/g, "")}</span>
+          <span className="truncate">{bareLink(item.url)}</span>
           <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="sr-only">(opens in a new tab)</span>
         </a>

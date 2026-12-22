@@ -16,7 +16,7 @@ import { aboutSchema, toAboutValues, toProfileInput, type AboutValues } from "@/
 
 import { AboutFields } from "./about-fields";
 
-const FIELDS = ["full_name", "headline", "city", "country", "summary", "links"] as const;
+const FIELDS = ["full_name", "phone", "headline", "city", "country", "summary", "links"] as const;
 
 export function AboutForm({ profile }: { profile: Omit<Profile, "email" | "updated_at"> }) {
   const save = useSaveProfile();

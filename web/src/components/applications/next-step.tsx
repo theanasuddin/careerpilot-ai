@@ -122,18 +122,14 @@ export function NextStepCard({ application }: { application: Application }) {
             onCancel={editing ? () => setEditing(false) : undefined}
           />
           {stage === "applied" && !next ? (
-            <p className="text-sm text-fg-muted">
-              Or{" "}
-              <button
-                type="button"
-                disabled={change.isPending}
-                onClick={() => save({ text: LIKE.applied, on: followUp })}
-                className="font-medium text-accent-text underline-offset-4 hover:underline"
-              >
-                plan to ask how it&apos;s going on {dayLabel(followUp)}
-              </button>
-              .
-            </p>
+            <button
+              type="button"
+              disabled={change.isPending}
+              onClick={() => save({ text: LIKE.applied, on: followUp })}
+              className="text-left text-sm font-medium text-accent-text underline-offset-4 hover:underline"
+            >
+              Plan to ask how it&apos;s going on {dayLabel(followUp)}
+            </button>
           ) : null}
         </div>
       )}

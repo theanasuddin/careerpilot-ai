@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { fileSize, standing } from "@/lib/documents";
 import { postedPhrase } from "@/lib/jobs";
 
+import { LetterList } from "./letter-list";
 import { PrivacyNote } from "./privacy-note";
 import { UploadBox } from "./upload-box";
 
@@ -100,7 +101,7 @@ export function DocumentsView() {
     <>
       <PageHeader
         title="Documents"
-        description="Your CVs. The letters you write for each job will join them here."
+        description="Your CVs, and the letters for the jobs you apply to."
       />
       <div className="space-y-6">
         <UploadBox />
@@ -120,6 +121,7 @@ export function DocumentsView() {
             </ul>
           </section>
         ) : null}
+        <LetterList />
         <PrivacyNote />
       </div>
     </>

@@ -95,16 +95,23 @@ export function momentLabel(iso: string, now: Date = new Date()): string {
   return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year })}, ${time}`;
 }
 
-/** Ten days on, or the Monday after when that's a weekend. */
+/** When most offices in Europe are closed. Easter moves, so it isn't here. */
+const CLOSED = ["12-24", "12-25", "12-26", "01-01", "01-06", "05-01"];
+
+/** Ten days on, or the next day after that when someone is there to answer. */
 export function followUpDay(now: Date): string {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 10);
-  const weekday = day.getDay();
-  if (weekday === 6) day.setDate(day.getDate() + 2);
-  if (weekday === 0) day.setDate(day.getDate() + 1);
+  while ([0, 6].includes(day.getDay()) || CLOSED.includes(isoDay(day).slice(5))) day.setDate(day.getDate() + 1);
   return isoDay(day);
 }
 
 // The board
+
+/** What a card on the board says about the letter, until the application is sent. */
+export function letterLabel({ stage, letter }: Pick<Application, "stage" | "letter">): string | null {
+  if (stage !== "saved" || !letter) return null;
+  return { writing: "Letter being written", draft: "Letter drafted", approved: "Letter ready" }[letter.state];
+}
 
 /** What has a date comes first, the soonest on top. After that, whatever moved last. */
 export function inOrder(applications: Application[]): Application[] {

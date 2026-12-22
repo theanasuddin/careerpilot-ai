@@ -952,6 +952,7 @@ export interface components {
             /** Applied On */
             applied_on: string | null;
             next: components["schemas"]["NextStep"] | null;
+            letter: components["schemas"]["LetterStandingOut"] | null;
             /**
              * Moved At
              * Format: date-time
@@ -1007,6 +1008,7 @@ export interface components {
             /** Applied On */
             applied_on: string | null;
             next: components["schemas"]["NextStep"] | null;
+            letter: components["schemas"]["LetterStandingOut"] | null;
             /**
              * Moved At
              * Format: date-time
@@ -1881,6 +1883,22 @@ export interface components {
              * @default false
              */
             short: boolean;
+        };
+        /**
+         * LetterStandingOut
+         * @description How far the cover letter is.
+         */
+        LetterStandingOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "writing" | "draft" | "approved";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** LimitOut */
         LimitOut: {

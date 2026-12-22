@@ -1,12 +1,12 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, PenLine } from "lucide-react";
 import Link from "next/link";
 import type { DragEvent } from "react";
 
 import { Chip } from "@/components/ui/chip";
 import type { Application } from "@/lib/api/client";
-import { appliedLabel, dayLabel, daysUntil, type Outcome, type Stage } from "@/lib/applications";
+import { appliedLabel, dayLabel, daysUntil, letterLabel, type Outcome, type Stage } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { placeLabel } from "@/lib/jobs";
 import { STRENGTH_TONES, STRENGTH_WORDS } from "@/lib/match";
@@ -61,6 +61,7 @@ export function ApplicationCard({
   onDragEnd: () => void;
 }) {
   const { job, stage, next, applied_on: appliedOn } = application;
+  const letter = letterLabel(application);
 
   function start(event: DragEvent) {
     event.dataTransfer.effectAllowed = "move";
@@ -103,6 +104,12 @@ export function ApplicationCard({
         {job.match ? <Score match={job.match} /> : null}
       </div>
       {next ? <NextLine next={next} /> : null}
+      {letter ? (
+        <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+          <PenLine className="size-3.5 shrink-0" aria-hidden="true" />
+          {letter}
+        </p>
+      ) : null}
       {appliedOn ? <p className="text-xs text-fg-muted">{appliedLabel(appliedOn)}</p> : null}
       {stage === "saved" && job.closed_at ? <Chip tone="warning">Ad closed</Chip> : null}
     </li>

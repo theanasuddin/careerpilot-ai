@@ -32,21 +32,30 @@
   color-scheme: light;
 }
 
-.dark {
-  --cp-fill: #0f0f0f;
-  --cp-surface: #161616;
-  --cp-line: #202020;
-  --cp-input: #131313;
-  --cp-field: #646464;
-  --cp-fg: #ffffff;
-  --cp-fg-muted: #a0a0a0;
-  --cp-hue: #ff2d2d;
-  --cp-accent-text: #ff2d2d;
-  --cp-accent-fill: #d41f1f;
-  --cp-accent-fill-hover: #b91c1c;
-  --cp-success: #4ade80;
-  --cp-warning: #fbbf24;
-  color-scheme: dark;
+/* Paper is light in every theme. */
+@media screen {
+  .dark {
+    --cp-fill: #0f0f0f;
+    --cp-surface: #161616;
+    --cp-line: #202020;
+    --cp-input: #131313;
+    --cp-field: #646464;
+    --cp-fg: #ffffff;
+    --cp-fg-muted: #a0a0a0;
+    --cp-hue: #ff2d2d;
+    --cp-accent-text: #ff2d2d;
+    --cp-accent-fill: #d41f1f;
+    --cp-accent-fill-hover: #b91c1c;
+    --cp-success: #4ade80;
+    --cp-warning: #fbbf24;
+    color-scheme: dark;
+  }
+}
+
+@media print {
+  :root {
+    --cp-fill: #ffffff;
+  }
 }
 
 @theme inline {
@@ -184,6 +193,27 @@
     background: var(--cp-hue);
     box-shadow: 0 0 0 1px var(--cp-hue);
   }
+}
+
+/* A letter or a CV the way it comes out of the printer, on the screen too. Word files have the
+   same font and sizes. */
+@layer components {
+  .sheet {
+    page: sheet;
+    /* A second page starts as far from the edge as the first one. */
+    box-decoration-break: clone;
+    background: #ffffff;
+    color: #000000;
+    font-family: Calibri, Carlito, var(--font-sans);
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+}
+
+/* The sheet brings its own margins. In those of a page, browsers print a date and an address. */
+@page sheet {
+  size: A4;
+  margin: 0;
 }
 
 /* Job ad text from employers' sites: readable spacing for whatever structure they used. */

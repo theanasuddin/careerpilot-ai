@@ -9,7 +9,7 @@ import logging
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -141,6 +141,39 @@ def look_over(text: ApplicationText, grounds: Grounds) -> Review:
         vouched=text.vouched,
         kept=text.kept,
     )
+
+
+@dataclass(frozen=True)
+class Standing:
+    """How far a letter is, for lists of applications."""
+
+    state: Literal["writing", "draft", "approved"]
+    # When it was approved, or else when it last changed.
+    at: datetime
+
+
+async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID, Standing]:
+    """How far someone's letters are, by application. Empty ones aren't there."""
+    rows = await session.execute(
+        select(
+            ApplicationText.application_id,
+            ApplicationText.status,
+            ApplicationText.body != "",
+            ApplicationText.approved_at,
+            ApplicationText.updated_at,
+        )
+        .join(Application, Application.id == ApplicationText.application_id)
+        .where(Application.user_id == user_id, ApplicationText.kind == "letter")
+    )
+    found: dict[uuid.UUID, Standing] = {}
+    for application_id, status, there, approved_at, updated_at in rows:
+        if status == "writing" and updated_at > datetime.now(UTC) - QUIET:
+            found[application_id] = Standing("writing", updated_at)
+        elif there and approved_at:
+            found[application_id] = Standing("approved", approved_at)
+        elif there:
+            found[application_id] = Standing("draft", updated_at)
+    return found
 
 
 def _from_json(lines: dict[str, list[dict[str, Any]]]) -> RestsOn:
@@ -312,8 +345,8 @@ async def save_own(session: AsyncSession, application: Application, body: str) -
         )  # fmt: skip
         session.add(letter)
     elif letter.body and letter.body != _tidy(body):
-        letter.previous = _version(letter)
-    letter.steps, letter.made_by, letter.problem, letter.retry_at = [], None, None, None
+        letter.previous, letter.approved_at = _version(letter), None
+    letter.steps, letter.made_by = [], None
     change(letter, body)
     await session.flush()
     await board.see_if_started(session, application)
@@ -321,10 +354,14 @@ async def save_own(session: AsyncSession, application: Application, body: str) -
 
 
 def change(text: ApplicationText, body: str) -> None:
-    """Save an edit. Decisions about sentences that are still there stay."""
+    """Save an edit. Decisions about sentences that are still there stay. One that was approved
+    is kept as the version before."""
     body = _tidy(body)
+    text.problem = text.retry_at = None
     if body == text.body:
         return
+    if text.approved_at:
+        text.previous = _version(text)
     text.body = body
     there = {sentence for line in lines_of(body) for sentence in line.sentences}
     text.vouched = [sentence for sentence in text.vouched if sentence in there]
@@ -356,6 +393,7 @@ async def approve(
     """The person has read it and would send it like this."""
     if look_over(text, grounds).in_doubt or not text.body:
         raise InDoubt
+    text.problem = text.retry_at = None
     if text.status != "approved":
         text.status, text.approved_at = "approved", datetime.now(UTC)
         await board.write_down(session, application, text.kind, text.question)

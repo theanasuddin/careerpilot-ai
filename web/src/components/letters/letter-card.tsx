@@ -54,8 +54,8 @@ function BeingWritten({ letter, titleId }: { letter: WrittenText; titleId: strin
         <h2 id={titleId} className="text-lg font-semibold leading-tight text-fg">
           Cover letter
         </h2>
-        <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
-          <PulseDot />
+        <p role="status" className="flex items-start gap-2 text-sm text-fg-muted">
+          <PulseDot className="relative mt-1.5 size-2" />
           Being written. You can leave this page, and it will be here when you&apos;re back.
         </p>
       </header>
@@ -84,6 +84,7 @@ function Letters({
   const [mode, setMode] = useState<Mode>("letter");
   const { letter, can_write: canWrite } = texts;
   const there = letter && letter.body ? letter : null;
+  const sent = application.stage !== "saved";
 
   function start(wanted: LetterInput) {
     write.mutate(wanted, { onSuccess: () => setMode("letter") });
@@ -102,6 +103,27 @@ function Letters({
           onSave={(body) => own.mutate(body, { onSuccess: () => setMode("letter") })}
           onCancel={() => setMode("letter")}
         />
+      </>
+    );
+  }
+
+  // It's too late for a draft to be the first thing they see.
+  if (!letter && sent && mode === "letter") {
+    return (
+      <>
+        <CardHeader
+          id={titleId}
+          title="Cover letter"
+          description="If you sent one, keep a copy here. It's good to have when they call."
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setMode("own")}>
+            Paste the one you sent
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setMode("new")}>
+            Write a draft
+          </Button>
+        </div>
       </>
     );
   }
@@ -146,11 +168,12 @@ function Letters({
         {canWrite ? (
           <LetterForm
             texts={texts}
+            language={application.job.language}
             starting={write.isPending}
             error={write.error}
             onWrite={start}
             onOwn={() => setMode("own")}
-            onCancel={there ? () => setMode("letter") : undefined}
+            onCancel={there || sent ? () => setMode("letter") : undefined}
           />
         ) : (
           <p className="text-sm leading-relaxed text-fg-muted">
