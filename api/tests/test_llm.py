@@ -3,7 +3,7 @@
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -215,13 +215,19 @@ async def test_an_answer_that_was_cut_off_is_not_asked_for_twice(settings: Setti
 
 @pytest.mark.db
 @respx.mock
+@pytest.mark.parametrize(
+    "used_up",
+    [
+        # The first is from the docs, and the second is what they send.
+        {"code": 3036, "message": "Account limited"},
+        {"code": 4006, "message": "AiError: you have used up your daily free allocation of 10,000"},
+    ],
+)
 async def test_when_all_are_busy_we_know_when_to_come_back(
-    session: AsyncSession, settings: Settings
+    session: AsyncSession, settings: Settings, used_up: dict[str, Any]
 ) -> None:
     respx.post(GROQ).mock(return_value=httpx.Response(429, headers={"retry-after": "900"}, json={}))
-    respx.post(CLOUDFLARE).mock(
-        return_value=httpx.Response(429, json={"errors": [{"code": 3036, "message": "used up"}]})
-    )
+    respx.post(CLOUDFLARE).mock(return_value=httpx.Response(429, json={"errors": [used_up]}))
 
     with pytest.raises(NoModelAvailable) as busy:
         await question(session, settings)

@@ -6,6 +6,7 @@ requests and tokens per minute and per day for each model, Cloudflare gives the 
 """
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -302,9 +303,14 @@ def _error_text(response: Response) -> str:
     return "no details"
 
 
+# What Cloudflare says when the day's allowance is used up. The code is 3036 in its docs and 4006
+# in its answers.
+_USED_UP = re.compile(r"^(?:3036|4006)\b|daily free allocation", re.I)
+
+
 def _retry_at(provider: Provider, response: Response, now: datetime) -> datetime:
-    if provider == "cloudflare" and "3036" in _error_text(response):
-        # The daily allowance is used up. It starts again at midnight UTC.
+    if provider == "cloudflare" and _USED_UP.search(_error_text(response)):
+        # The daily allowance starts again at midnight UTC.
         return (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     try:
         seconds = float(response.headers.get("retry-after", ""))
