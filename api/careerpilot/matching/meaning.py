@@ -26,6 +26,7 @@ from careerpilot.db.models import (
     Profile,
 )
 from careerpilot.documents.redact import redact
+from careerpilot.jobs.visible import for_models
 from careerpilot.llm.providers import Embedder
 from careerpilot.llm.router import EMBEDDERS, make_vectors
 from careerpilot.profile.store import ProfileParts, read_parts
@@ -96,6 +97,7 @@ async def embed_ads(
             .where(
                 Job.closed_at.is_(None),
                 Job.reader_version == READER_VERSION,
+                for_models(),
                 or_(JobVector.job_id.is_(None), JobVector.made_at < JobRequirements.read_at),
             )
             .order_by(Job.listed_at.desc(), Job.id.desc())

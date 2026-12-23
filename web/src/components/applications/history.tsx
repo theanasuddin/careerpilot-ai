@@ -6,7 +6,8 @@ import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { FieldError, Textarea } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useAddNote, useDeleteNote, useEditNote } from "@/lib/api/applications";
 import type { ApplicationDetail, ApplicationEvent } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -56,7 +57,7 @@ function NewNote({ id }: { id: string }) {
         {add.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
         Add note
       </Button>
-      <FieldError>{messageOf(add.error)}</FieldError>
+      <Problem error={add.error} />
     </form>
   );
 }
@@ -92,7 +93,7 @@ function Note({ applicationId, note }: { applicationId: string; note: Applicatio
             Cancel
           </Button>
         </div>
-        <FieldError>{messageOf(edit.error)}</FieldError>
+        <Problem error={edit.error} />
       </div>
     );
   }

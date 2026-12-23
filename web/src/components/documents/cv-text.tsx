@@ -4,9 +4,8 @@ import { ChevronDown, Download, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { DocumentDetail, LineRange } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useDownloadDocument } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 
@@ -71,7 +70,7 @@ export function CvText({
         </Button>
       </header>
       <div className="px-4 pb-3 empty:hidden" role="alert">
-        <FieldError>{messageOf(download.error)}</FieldError>
+        <Problem error={download.error} />
       </div>
       <div
         id={`${id}-text`}

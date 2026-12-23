@@ -3,6 +3,9 @@
 /* Dark mode follows a class on <html>, set by the theme script before first paint. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* What's only there in the demo. A script marks <html> when someone has a copy of it. */
+@custom-variant demo (&:where([data-demo] *));
+
 /* A page that needs room for two columns marks one of its elements with data-wide. Next keeps
    the pages someone left in the document, hidden, and those don't count. */
 @custom-variant wide (&:has([data-wide]:not([style*="display: none"], [style*="display: none"] *)));

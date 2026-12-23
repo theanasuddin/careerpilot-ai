@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { EmailSwitches } from "@/lib/api/client";
 import { useEmailSwitches, useSaveEmailSwitches } from "@/lib/api/emails";
-import { ApiError, messageOf } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 
 export function StopEmails() {
   const token = useSearchParams().get("token");
@@ -25,7 +25,7 @@ function Switches({ token }: { token: string }) {
     if (error instanceof ApiError && [404, 422].includes(error.status)) return <NoSuchLink />;
     return (
       <div className="mt-4 space-y-4">
-        <FieldError>{messageOf(error)}</FieldError>
+        <Problem error={error} />
         <Button variant="secondary" size="sm" onClick={() => void refetch()}>
           Try again
         </Button>
@@ -58,7 +58,7 @@ function Switches({ token }: { token: string }) {
         disabled={save.isPending}
         onChange={(event) => save.mutate({ ...data, alerts: event.target.checked })}
       />
-      <FieldError>{messageOf(save.error)}</FieldError>
+      <Problem error={save.error} />
       <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
         {off ? null : (
           <Button disabled={save.isPending} onClick={() => save.mutate({ daily: false, alerts: false })}>

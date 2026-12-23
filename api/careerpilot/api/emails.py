@@ -15,7 +15,7 @@ from careerpilot.api.schemas import (
     ErrorOut,
     LastEmailOut,
 )
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.config import Settings
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
@@ -76,7 +76,11 @@ async def save_settings(
     return await _out(session, request.app.state.settings, user)
 
 
-@router.post("/try", responses=ERROR_RESPONSES | NOT_NOW | LIMIT | NOT_SENT)
+@router.post(
+    "/try",
+    responses=ERROR_RESPONSES | NOT_NOW | LIMIT | NOT_SENT,
+    dependencies=[not_in_the_demo("The demo has no address to send an email to.")],
+)
 async def send_me_one(
     user: CurrentUserDep, session: SessionDep, request: Request
 ) -> EmailSettingsOut:

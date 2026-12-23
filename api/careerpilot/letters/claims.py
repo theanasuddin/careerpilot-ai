@@ -537,7 +537,8 @@ def in_common(sentence: str, line: Line) -> float:
     """How much a sentence and a line are about the same thing. Everyday words count little."""
     shared = (stems_of(sentence).keys() & stems_of(str(line)).keys()) - _SMALL
     everyday = len(shared & (PLAIN | _PLAIN_IN_LETTERS))
-    skills = skills_in(sentence) & skills_in(str(line))
+    # What it names, not what comes along: "I haven't used Airflow" says nothing about Python.
+    skills = {match.skill.slug for match in find_skills(sentence)} & skills_in(str(line))
     return len(shared) - everyday + everyday / 4 + bool(skills)
 
 

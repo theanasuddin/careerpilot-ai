@@ -27,7 +27,7 @@ from careerpilot.api.schemas import (
     WritingStepOut,
 )
 from careerpilot.applications import board
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
@@ -184,6 +184,12 @@ async def _begun(
     "/applications/{application_id}/letter",
     response_class=EventSourceResponse,
     responses={**NONE, **NOT_NOW, **LIMIT},
+    dependencies=[
+        not_in_the_demo(
+            "The demo asks no models, so it can't write a new letter. Paste one of your own to "
+            "have it checked, or open the draft for Kaarnavene Labs."
+        )
+    ],
 )
 async def write_letter(
     live: Annotated[Live, Depends(_begun)], request: Request
@@ -240,6 +246,12 @@ async def _answer_begun(
     "/texts/{text_id}/draft",
     response_class=EventSourceResponse,
     responses={**NONE, **NOT_NOW, **LIMIT},
+    dependencies=[
+        not_in_the_demo(
+            "The demo asks no models, so it can't answer this. Type an answer yourself, and "
+            "you'll see what the checks make of it."
+        )
+    ],
 )
 async def write_answer(
     live: Annotated[Live, Depends(_answer_begun)], request: Request
@@ -290,6 +302,12 @@ async def decide_on_sentence(
         **LIMIT,
         503: {"model": ErrorOut, "description": "Every model is busy"},
     },
+    dependencies=[
+        not_in_the_demo(
+            "The demo asks no models. You can change the sentence yourself, stand behind it or "
+            "take it out."
+        )
+    ],
 )
 async def say_again(
     text_id: uuid.UUID,

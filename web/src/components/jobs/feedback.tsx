@@ -6,9 +6,8 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { Job, JobSummary } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useFeedback, useMe, useSavePreferences } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { REASONS, type Reason, type Verdict } from "@/lib/match";
@@ -91,7 +90,7 @@ function SkipEmployer({ name }: { name: string }) {
           Skip every job from {name}
         </Button>
       )}
-      <FieldError>{messageOf(save.error)}</FieldError>
+      <Problem error={save.error} />
     </div>
   );
 }
@@ -177,7 +176,7 @@ export function TurnedDown({ job, feedback }: { job: JobSummary; feedback: Retur
           feedback.mutate({ verdict: "bad", reasons: next });
         }}
       />
-      <FieldError>{messageOf(feedback.error)}</FieldError>
+      <Problem error={feedback.error} />
     </li>
   );
 }
@@ -242,7 +241,7 @@ export function FeedbackPanel({ job }: { job: Job }) {
           Jobs that aren&apos;t for you leave your lists. Good ones are kept together.
         </p>
       )}
-      <FieldError>{messageOf(feedback.error)}</FieldError>
+      <Problem error={feedback.error} />
     </Card>
   );
 }

@@ -4,11 +4,10 @@ import { ArrowUp, LoaderCircle } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
+import { Problem } from "@/components/ui/problem";
 import { countOf, nextDay, timeLabel } from "@/lib/agent";
 import { useAgent } from "@/lib/api/agent";
-import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 
 const SHORTEST = 3;
@@ -118,7 +117,7 @@ export function GoalBox({
           </div>
         </div>
       </div>
-      <FieldError>{messageOf(error)}</FieldError>
+      <Problem error={error} />
     </form>
   );
 }

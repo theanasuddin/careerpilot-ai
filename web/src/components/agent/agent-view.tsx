@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+import { DemoOr } from "@/components/demo/demo-or";
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
+import { Problem } from "@/components/ui/problem";
 import { PulseDot } from "@/components/ui/pulse-dot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countOf, STATUS_WORDS, titleOf } from "@/lib/agent";
@@ -53,6 +56,7 @@ export function AgentView() {
   const { data: agent, isPending, error, refetch } = useAgent();
   const ask = useAskAgent();
   const router = useRouter();
+  const inDemo = useInDemo();
   const [opening, startOpening] = useTransition();
   const starting = ask.isPending || opening;
 
@@ -74,21 +78,31 @@ export function AgentView() {
       />
       <div className="space-y-10">
         <div className="space-y-8">
-          <GoalBox
-            label="What should the agent do?"
-            placeholder="Find data jobs in Helsinki that don't need Finnish, and shortlist the three that fit me best"
-            button={starting ? "Starting" : "Start"}
-            pending={starting}
-            error={ask.error}
-            framed
-            onSend={start}
-          />
-          {agent ? (
+          <DemoOr
+            demo={
+              <p className="max-w-prose text-sm leading-relaxed text-fg-muted">
+                With an account you type a goal of your own here. In the demo you watch the agent work on
+                one of Mira&apos;s. These are recordings of real runs over today&apos;s jobs, so nobody
+                has to wait for a free model.
+              </p>
+            }
+          >
+            <GoalBox
+              label="What should the agent do?"
+              placeholder="Find data jobs in Helsinki that don't need Finnish, and shortlist the three that fit me best"
+              button={starting ? "Starting" : "Start"}
+              pending={starting}
+              error={ask.error}
+              framed
+              onSend={start}
+            />
+          </DemoOr>
+          {agent?.suggestions.length ? (
             <section aria-labelledby="ideas" className="space-y-3">
               <h2 id="ideas" className="text-sm text-fg-muted">
-                Or start with one of these
+                {inDemo ? "Pick a goal" : "Or start with one of these"}
               </h2>
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className={cn("grid gap-2", !inDemo && "sm:grid-cols-2")}>
                 {agent.suggestions.map((goal) => (
                   <li key={goal}>
                     <button
@@ -106,7 +120,13 @@ export function AgentView() {
                   </li>
                 ))}
               </ul>
+              {/* The box shows it, when there's one. */}
+              {inDemo ? <Problem error={ask.error} /> : null}
             </section>
+          ) : agent && inDemo ? (
+            <p className="text-sm text-fg-muted">
+              There&apos;s no recording to show right now. The next one is made as soon as a model is free.
+            </p>
           ) : null}
         </div>
 

@@ -100,6 +100,7 @@ export function ApplicationCard({
           <span className="text-fg">{job.company.name}</span>
           <span aria-hidden="true"> · </span>
           {placeLabel(job)}
+          {job.made_up ? <span className="block">Made up for the demo</span> : null}
         </p>
         {job.match ? <Score match={job.match} /> : null}
       </div>

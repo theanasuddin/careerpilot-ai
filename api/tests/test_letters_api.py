@@ -411,7 +411,7 @@ async def test_checking_a_letter(
             select(InternalSetting.value).where(InternalSetting.key == "tick_secret")
         )
     headers = {"X-Tick-Secret": secret or ""}
-    built = "At Example Oy I built a booking service in Python and FastAPI."
+    built = "At Saunavuoro I built a booking service in Python and FastAPI."
     claim = "I led nine people there."
     long_enough = "Some of it was new to me, and I liked that. " * 12
     models.mock(side_effect=[draft([built, claim], [long_enough]), fix(2, claim), fix(2, claim)])

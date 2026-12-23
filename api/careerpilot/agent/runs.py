@@ -103,7 +103,7 @@ async def reply(
     )
     if run is None:
         raise NoSuchRun
-    waiting = {step.position: step for step in await _steps_of(session, run_id, "waiting")}
+    waiting = {step.position: step for step in await steps_of(session, run_id, "waiting")}
     step = waiting.pop(position, None)
     if run.status != "waiting" or step is None:
         raise NothingToAnswer
@@ -131,7 +131,7 @@ async def ask_to_stop(session: AsyncSession, user_id: uuid.UUID, run_id: uuid.UU
     if run.status == "working":
         run.stop_asked = True
     elif run.status == "waiting":
-        for step in await _steps_of(session, run_id, "waiting"):
+        for step in await steps_of(session, run_id, "waiting"):
             step.status = "declined"
         run.status, run.paused, run.finished_at = "stopped", None, func.now()
     await session.commit()
@@ -169,7 +169,7 @@ async def delete_chat(session: AsyncSession, user_id: uuid.UUID, chat_id: uuid.U
     await session.commit()
 
 
-async def _steps_of(session: AsyncSession, run_id: uuid.UUID, *statuses: str) -> list[AgentStep]:
+async def steps_of(session: AsyncSession, run_id: uuid.UUID, *statuses: str) -> list[AgentStep]:
     query = select(AgentStep).where(AgentStep.run_id == run_id).order_by(AgentStep.position)
     if statuses:
         query = query.where(AgentStep.status.in_(statuses))
@@ -200,11 +200,11 @@ async def _work(
     try:
         async with sessions() as session:
             run = await session.get_one(AgentRun, run_id)
-            rows = await _steps_of(session, run_id)
+            rows = await steps_of(session, run_id)
 
         async def store(step: Step) -> None:
             async with sessions() as session:
-                await _store_step(session, run_id, step)
+                await store_step(session, run_id, asdict(step))
                 await session.commit()
             tell()
 
@@ -294,8 +294,8 @@ async def _work(
         await session.commit()
 
 
-async def _store_step(session: AsyncSession, run_id: uuid.UUID, step: Step) -> None:
-    values = asdict(step)
+async def store_step(session: AsyncSession, run_id: uuid.UUID, values: dict[str, Any]) -> None:
+    """`values` are those of a Step. One with the same position makes way."""
     await session.execute(
         insert(AgentStep)
         .values(run_id=run_id, **values)
@@ -344,7 +344,7 @@ async def _earlier(sessions: async_sessionmaker[AsyncSession], desk: Any, run: A
             return None
         said = {job["job_id"]: job["text"] for job in before.answer["jobs"]}
         # "Make it shorter" is about a job that the answer only named in passing.
-        for step in await _steps_of(session, before.id, "done"):
+        for step in await steps_of(session, before.id, "done"):
             if step.kind in _ABOUT_THESE:
                 said |= {job_id: "" for job_id in step.jobs if job_id not in said}
         rows = await read_jobs(session, desk.viewer, said)

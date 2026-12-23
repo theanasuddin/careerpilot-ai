@@ -209,7 +209,7 @@ export function ScoringForm({ scoring }: { scoring: Scoring }) {
             setFormError(null);
           }}
         />
-        <p className="text-xs text-fg-muted">
+        <p className="text-xs text-fg-muted demo:hidden">
           Want to know how often the scores are right?{" "}
           <Link href="/jobs/rate" className="font-medium text-accent-text underline-offset-4 hover:underline">
             Rate 40 jobs

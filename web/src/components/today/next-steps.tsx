@@ -4,10 +4,9 @@ import { EyeOff } from "lucide-react";
 
 import { FollowUp } from "@/components/applications/follow-up";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useApplications, useNotNow, useNudges } from "@/lib/api/applications";
 import type { Nudge } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useMe, useSavePreferences } from "@/lib/api/queries";
 
 import { Section } from "./section";
@@ -39,7 +38,7 @@ function SkipEmployer({ name }: { name: string }) {
         <EyeOff aria-hidden="true" />
         Skip its jobs
       </Button>
-      <FieldError>{messageOf(save.error)}</FieldError>
+      <Problem error={save.error} />
     </>
   );
 }

@@ -22,7 +22,7 @@ from careerpilot.api.schemas import (
     WritingStepOut,
 )
 from careerpilot.applications import board
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.live import Live
 from careerpilot.cv import store
@@ -117,6 +117,12 @@ async def _begun(
     "/applications/{application_id}/cv",
     response_class=EventSourceResponse,
     responses={**NONE, **NOT_NOW, **LIMIT},
+    dependencies=[
+        not_in_the_demo(
+            "The demo asks no models. You can change any line of this CV yourself. To see what a "
+            "model suggests, open the CV for Kaarnavene Labs."
+        )
+    ],
 )
 async def suggest_changes(
     live: Annotated[Live, Depends(_begun)], request: Request

@@ -3,10 +3,10 @@
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { FieldError, Input } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useChangeApplication } from "@/lib/api/applications";
 import type { Application } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { dayOf, isoDay } from "@/lib/applications";
 
 /** The day someone applied, which they can put right. */
@@ -58,7 +58,7 @@ export function AppliedOn({ application }: { application: Application }) {
           Cancel
         </Button>
       ) : null}
-      <FieldError>{messageOf(change.error)}</FieldError>
+      <Problem error={change.error} />
     </form>
   );
 }

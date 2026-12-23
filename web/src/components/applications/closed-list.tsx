@@ -24,7 +24,10 @@ export function ClosedList({ applications, onMove }: { applications: Application
                 {application.job.title}
               </Link>
             </h3>
-            <p className="text-xs text-fg-muted">{application.job.company.name}</p>
+            <p className="text-xs text-fg-muted">
+              {application.job.company.name}
+              {application.job.made_up ? ", made up for the demo" : null}
+            </p>
           </div>
           <Chip tone={isGoodNews(application) ? "success" : "muted"}>{whereLabel(application)}</Chip>
           <span className="text-xs text-fg-muted sm:w-28 sm:text-right">

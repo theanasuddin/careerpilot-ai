@@ -69,9 +69,14 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
 
 
 def _look_first(desk: Desk, wanted: Sequence[int]) -> str | None:
-    """What to do before these can be saved. A row in a table says too little about a job, and
-    a weak match only gets on the list when they asked for it."""
+    """What to do before these can be saved. One that's on their board has been saved. A row in a
+    table says too little about a job, and a weak match only gets on the list when they asked for
+    it."""
     said: list[str] = []
+    if there := [job_id for job_id in wanted if job_id in desk.stands]:
+        ids = ", ".join(f"#{job_id}" for job_id in there)
+        are = f"{ids} is" if len(there) == 1 else f"{ids} are"
+        said.append(f"{are} on their board already, so leave that out.")
     unread = [job_id for job_id in wanted if job_id not in desk.knows]
     if unread and len(wanted) - len(unread) < READ_AT_ONCE:
         ids = ", ".join(f"#{job_id}" for job_id in unread[:READ_AT_ONCE])

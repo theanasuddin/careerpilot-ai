@@ -3,10 +3,11 @@
 import { LoaderCircle, PenLine, Trash2 } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, Textarea } from "@/components/ui/field";
+import { Field, Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { WrittenText, WrittenTexts } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useText, type WriteAnswer } from "@/lib/api/texts";
 import { charsLabel, countChars } from "@/lib/letters";
 import { postedPhrase } from "@/lib/jobs";
@@ -47,7 +48,9 @@ export function AnswerStart({
   const { edit, remove } = useText(applicationId, text.id);
   const [words, setWords] = useState(text.own_words ?? "");
   const { only_you: onlyYou, asks, earlier, max_chars: room } = text;
-  const canDraft = !onlyYou && texts.can_write && texts.answers_left > 0;
+  // The demo asks no models, but the checks look at an answer that a visitor types.
+  const inDemo = useInDemo();
+  const canDraft = !onlyYou && !inDemo && texts.can_write && texts.answers_left > 0;
   const busy = edit.isPending || write.isPending || remove.isPending;
   const typed = words.trim();
 
@@ -118,7 +121,7 @@ export function AnswerStart({
           <p className="ml-auto text-xs tabular-nums text-fg-muted">{charsLabel(countChars(words), room)}</p>
         ) : null}
       </div>
-      <FieldError>{messageOf(edit.error ?? write.error ?? remove.error)}</FieldError>
+      <Problem error={edit.error ?? write.error ?? remove.error} />
     </form>
   );
 }

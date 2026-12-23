@@ -8,11 +8,12 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from sqlalchemy import any_, literal, select
+from sqlalchemy import any_, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Application, Job, JobRequirements
+from careerpilot.demo import DEMO_PERSON
 from careerpilot.letters.review import review
 from careerpilot.letters.store import read_grounds
 from careerpilot.letters.write import SYSTEM, Writer, problems_of
@@ -38,18 +39,18 @@ class LetterCheck:
 
 async def an_ad(sessions: async_sessionmaker[AsyncSession], job_id: int | None) -> Job | None:
     """One to try things on: the newest that asks for Python, unless it's a certain one."""
-    # Ads that someone pasted in are theirs alone.
-    ads = select(Job).where(Job.added_by.is_(None))
+    ads = select(Job)
     if job_id is None:
         ads = (
             ads.join(JobRequirements, JobRequirements.job_id == Job.id)
-            .where(Job.closed_at.is_(None), Job.language == "en")
+            .where(Job.added_by.is_(None), Job.closed_at.is_(None), Job.language == "en")
             .where(literal("python") == any_(JobRequirements.must_skills))
             .order_by(Job.listed_at.desc(), Job.id)
             .limit(1)
         )
     else:
-        ads = ads.where(Job.id == job_id)
+        # An ad that someone pasted in is theirs alone.
+        ads = ads.where(Job.id == job_id, or_(Job.added_by.is_(None), Job.added_by == DEMO_PERSON))
     async with sessions() as session:
         return await session.scalar(ads)
 

@@ -6,9 +6,9 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Ratings } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -41,7 +41,7 @@ function Start() {
           {start.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
           {start.isPending ? "Choosing the jobs" : "Start rating"}
         </Button>
-        <FieldError>{messageOf(start.error)}</FieldError>
+        <Problem error={start.error} />
       </div>
     </Card>
   );

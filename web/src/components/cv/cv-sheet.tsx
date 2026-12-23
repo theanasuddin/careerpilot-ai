@@ -5,10 +5,9 @@ import Link from "next/link";
 import { Fragment, useMemo, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { CvChange, CvDocument, CvEntry, CvForJob, CvText, CvWording, Profile } from "@/lib/api/client";
 import { useLeaveOut, useWriteByHand } from "@/lib/api/cvs";
-import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { changesById, keysOf, movedUp, paragraphsOf } from "@/lib/cv";
 import { bareLink, contactLine } from "@/lib/print";
@@ -232,7 +231,7 @@ function Entry({ entry }: { entry: CvEntry }) {
             onClick={() => leaveOut.mutate({ key: entry.key, leftOut: true })}
           />
         )}
-        <FieldError>{messageOf(leaveOut.error)}</FieldError>
+        <Problem error={leaveOut.error} />
       </Spot>
       <OrderNote id={entry.order} what="point" />
       {entry.lines.length ? <Lines entry={entry} /> : null}

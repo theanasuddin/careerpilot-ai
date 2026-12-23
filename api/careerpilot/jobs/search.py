@@ -33,6 +33,7 @@ from careerpilot.db.models import (
     JobRequirements,
     Match,
 )
+from careerpilot.jobs.visible import visible_to
 from careerpilot.matching.person import skills_of
 from careerpilot.matching.score import POSSIBLE, STRONG, Fit
 from careerpilot.matching.service import Matcher, ad_of, refresh_matches
@@ -112,10 +113,6 @@ async def read_viewer(session: AsyncSession, user_id: uuid.UUID) -> Viewer:
     parts = await store.read_parts(session, user_id)
     levels = {language.code: language.level for language in parts.languages}
     return Viewer(user_id, skills_of(parts), levels, None)
-
-
-def visible_to(user_id: uuid.UUID) -> ColumnElement[bool]:
-    return or_(Job.added_by.is_(None), Job.added_by == user_id)
 
 
 def with_details[*Ts](statement: Select[*Ts], user_id: uuid.UUID) -> Select[*Ts]:

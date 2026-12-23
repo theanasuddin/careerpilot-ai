@@ -15,14 +15,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
 import { SingleChoiceChips } from "@/components/ui/choice-chips";
-import { Field, FieldError, Select } from "@/components/ui/field";
+import { Field, Select } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useClientValue } from "@/components/ui/use-client-value";
 import { momentPhrase } from "@/lib/applications";
 import type { EmailSettings } from "@/lib/api/client";
 import { useEmailSettings, useSaveEmailSettings, useTryEmail } from "@/lib/api/emails";
-import { messageOf } from "@/lib/api/errors";
 import { countOf } from "@/lib/agent";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -45,9 +45,7 @@ function toValues(settings: EmailSettings): EmailsValues {
   return { daily, hour, timezone, alerts, alerts_from };
 }
 
-export function EmailsSection() {
-  const { data: settings, error, refetch } = useEmailSettings();
-
+export function EmailsSection({ inDemo = false }: { inDemo?: boolean }) {
   return (
     <Card id="emails" aria-labelledby="emails-title" className="scroll-mt-24">
       <CardHeader
@@ -55,19 +53,30 @@ export function EmailsSection() {
         title="Emails"
         description="CareerPilot looks for jobs every day, also when you don't open it. This is how you hear about them."
       />
-      {settings ? (
-        <EmailsForm settings={settings} />
-      ) : error ? (
-        <div className="space-y-3">
-          <FieldError>{messageOf(error)}</FieldError>
-          <Button variant="secondary" size="sm" onClick={() => void refetch()}>
-            Try again
-          </Button>
-        </div>
+      {inDemo ? (
+        <p className="max-w-prose text-sm leading-relaxed text-fg-muted">
+          The demo has nobody to write to. With an account, you get an email at the hour you choose, with
+          up to five jobs and a reason for each. You only get one on days when there&apos;s something to
+          say. When a new job fits you very well, another one comes right away.
+        </p>
       ) : (
-        <Skeleton className="h-56 rounded-lg" />
+        <Emails />
       )}
     </Card>
+  );
+}
+
+function Emails() {
+  const { data: settings, error, refetch } = useEmailSettings();
+  if (settings) return <EmailsForm settings={settings} />;
+  if (!error) return <Skeleton className="h-56 rounded-lg" />;
+  return (
+    <div className="space-y-3">
+      <Problem error={error} />
+      <Button variant="secondary" size="sm" onClick={() => void refetch()}>
+        Try again
+      </Button>
+    </div>
   );
 }
 
@@ -218,7 +227,7 @@ function TryIt({ settings }: { settings: EmailSettings }) {
             minute, look in your spam folder and mark it as not spam.
           </p>
         ) : null}
-        <FieldError>{messageOf(send.error)}</FieldError>
+        <Problem error={send.error} />
         <p>
           {left
             ? `You can have one sent right away, ${countOf(left, "more time")} today.`

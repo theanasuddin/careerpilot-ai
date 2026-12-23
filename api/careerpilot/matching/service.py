@@ -27,6 +27,7 @@ from careerpilot.db.models import (
     Profile,
 )
 from careerpilot.db.vectors import similarity
+from careerpilot.jobs.visible import visible_to
 from careerpilot.matching.meaning import EMBEDDER
 from careerpilot.matching.person import Person, describe_person
 from careerpilot.matching.score import SCORER_VERSION, Ad, Fit, score
@@ -220,7 +221,7 @@ def _out_of_date(user_id: uuid.UUID, source: str) -> Select[*tuple[Any, ...]]:
         .outerjoin(Match, and_(Match.job_id == Job.id, Match.user_id == user_id))
         .where(
             Job.closed_at.is_(None),
-            or_(Job.added_by.is_(None), Job.added_by == user_id),
+            visible_to(user_id),
             or_(
                 Match.job_id.is_(None),
                 Match.source != source,

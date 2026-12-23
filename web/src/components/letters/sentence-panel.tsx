@@ -5,9 +5,9 @@ import { useState, type FormEvent } from "react";
 
 import { SourceLines } from "@/components/jobs/source-lines";
 import { Button } from "@/components/ui/button";
-import { FieldError, Input } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { CheckedSentence, SentenceDecision } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import type { TextActions } from "@/lib/api/texts";
 import { couldBePlainer, isInDoubt } from "@/lib/letters";
 
@@ -118,7 +118,7 @@ export function SentencePanel({
           Write it again
         </Button>
       </form>
-      <FieldError>{messageOf(decide.error ?? sayAgain.error)}</FieldError>
+      <Problem error={decide.error ?? sayAgain.error} />
     </section>
   );
 }

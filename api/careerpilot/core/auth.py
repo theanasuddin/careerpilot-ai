@@ -3,6 +3,8 @@
 Supabase signs access tokens with the project's signing keys and publishes the public halves
 as a JWKS document. We fetch that document, cache it, and verify every token locally, so a
 request never waits on Supabase unless a key is new to us.
+
+Visitors of the demo have no account. They bring a token of ours, which the database knows.
 """
 
 import time
@@ -18,7 +20,9 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from careerpilot.core.config import Settings, get_settings
+from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
+from careerpilot.demo.visitors import PREFIX, find_visitor
 
 ASYMMETRIC_ALGORITHMS = {"ES256", "RS256", "EdDSA"}
 
@@ -33,6 +37,7 @@ class CurrentUser:
     email: str | None
     # Supabase Storage checks it again, so files are only reachable by their owner.
     access_token: str = field(default="", repr=False)
+    in_demo: bool = False
 
 
 JwksFetcher = Callable[[], Awaitable[dict[str, Any]]]
@@ -163,13 +168,30 @@ _bearer = HTTPBearer(auto_error=False)
 async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     verifier: Annotated[TokenVerifier, Depends(get_token_verifier)],
+    session: SessionDep,
 ) -> CurrentUser:
-    if credentials is None or not credentials.credentials:
+    token = credentials.credentials if credentials else ""
+    if not token:
         raise ApiError(401, "not_signed_in", "Sign in to continue.")
+    if token.startswith(PREFIX):
+        if visitor := await find_visitor(session, token):
+            return CurrentUser(visitor, email=None, in_demo=True)
+        raise ApiError(401, "demo_over", "Your copy of the demo is gone. Open the demo again.")
     try:
-        return await verifier.verify(credentials.credentials)
+        return await verifier.verify(token)
     except AuthError as exc:
         raise ApiError(401, "session_expired", "Your session has ended. Sign in again.") from exc
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+def not_in_the_demo(why: str) -> Any:
+    """For a route that needs a model, a file or an address. `why` tells the visitor what to
+    do instead."""
+
+    async def check(user: CurrentUserDep) -> None:
+        if user.in_demo:
+            raise ApiError(403, "demo", why)
+
+    return Depends(check)

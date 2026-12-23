@@ -5,9 +5,9 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
-import { FieldError, Textarea } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { CvWording } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 
 const LABELS: Record<CvWording["kind"], string> = {
   headline: "Headline",
@@ -83,7 +83,7 @@ export function WordingEditor({
           </p>
         ) : null}
       </div>
-      <FieldError>{messageOf(error)}</FieldError>
+      <Problem error={error} />
     </form>
   );
 }

@@ -7,11 +7,11 @@ import { useId, useState } from "react";
 import { CopyButton } from "@/components/letters/exports";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { DialogPanel } from "@/components/ui/dialog";
-import { Field, FieldError, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import { useChangeApplication, useFollowedUp } from "@/lib/api/applications";
 import type { Application, FullProfile } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useProfile } from "@/lib/api/queries";
 import { dayLabel, followUpDay, followUpMessage } from "@/lib/applications";
 
@@ -85,7 +85,7 @@ function Message({
         <p className="text-sm text-fg-muted">
           Once it&apos;s sent, we&apos;ll note it down and remind you on {dayLabel(lookAgain)} to look for an answer.
         </p>
-        <FieldError>{messageOf(sent.error ?? close.error)}</FieldError>
+        <Problem error={sent.error ?? close.error} />
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"

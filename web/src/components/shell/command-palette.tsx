@@ -20,13 +20,13 @@ import {
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { ThemeIcon } from "@/components/theme/theme-icon";
 import { useThemePreference } from "@/components/theme/use-theme-preference";
-import { FieldError } from "@/components/ui/field";
 import { Kbd } from "@/components/ui/kbd";
+import { Problem } from "@/components/ui/problem";
 import { useAskAgent } from "@/lib/api/agent";
-import { messageOf } from "@/lib/api/errors";
-import { signOut } from "@/lib/auth";
+import { leaveDemo, signOut } from "@/lib/auth";
 import { filtersToSearch, NO_FILTERS } from "@/lib/jobs";
 import { THEME_OPTIONS } from "@/lib/theme";
 
@@ -71,6 +71,8 @@ const A_SENTENCE = 4;
 function WithTheirWords({ words, close }: { words: string; close: () => void }) {
   const router = useRouter();
   const ask = useAskAgent();
+  // There it only plays back what it did before.
+  const inDemo = useInDemo();
   const count = words.split(/\s+/).length;
 
   const find = (
@@ -112,10 +114,10 @@ function WithTheirWords({ words, close }: { words: string; close: () => void }) 
 
   return (
     <Command.Group heading="With your words" forceMount className={groupClasses}>
-      {count >= A_SENTENCE ? [agent, find] : count > 1 ? [find, agent] : find}
+      {count > 1 && !inDemo ? (count >= A_SENTENCE ? [agent, find] : [find, agent]) : find}
       {ask.error ? (
         <div className="px-2 pb-2">
-          <FieldError>{messageOf(ask.error)}</FieldError>
+          <Problem error={ask.error} />
         </div>
       ) : null}
     </Command.Group>
@@ -143,6 +145,7 @@ export function CommandPalette() {
 function Palette({ close }: { close: () => void }) {
   const router = useRouter();
   const [theme, setTheme] = useThemePreference();
+  const inDemo = useInDemo();
   const [typed, setTyped] = useState("");
   const words = typed.trim();
 
@@ -236,14 +239,16 @@ function Palette({ close }: { close: () => void }) {
             <Mail aria-hidden="true" />
             Choose your emails
           </Item>
-          <Item
-            value="Rate 40 jobs"
-            keywords={["check", "scores", "evaluate", "measure"]}
-            onSelect={() => run(() => router.push("/jobs/rate"))}
-          >
-            <ThumbsUp aria-hidden="true" />
-            Rate 40 jobs
-          </Item>
+          {inDemo ? null : (
+            <Item
+              value="Rate 40 jobs"
+              keywords={["check", "scores", "evaluate", "measure"]}
+              onSelect={() => run(() => router.push("/jobs/rate"))}
+            >
+              <ThumbsUp aria-hidden="true" />
+              Rate 40 jobs
+            </Item>
+          )}
         </Command.Group>
 
         <Command.Group heading="Theme" className={groupClasses}>
@@ -262,9 +267,13 @@ function Palette({ close }: { close: () => void }) {
         </Command.Group>
 
         <Command.Group heading="Account" className={groupClasses}>
-          <Item value="Sign out" keywords={["log out", "logout"]} onSelect={() => run(() => void signOut())}>
+          <Item
+            value={inDemo ? "Leave the demo" : "Sign out"}
+            keywords={["log out", "logout", "exit"]}
+            onSelect={() => run(() => void (inDemo ? leaveDemo() : signOut()))}
+          >
             <LogOut aria-hidden="true" />
-            Sign out
+            {inDemo ? "Leave the demo" : "Sign out"}
           </Item>
         </Command.Group>
 

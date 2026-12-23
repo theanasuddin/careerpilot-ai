@@ -11,6 +11,7 @@ from sqlalchemy import select, update
 from careerpilot.agent.changes import Proposal, changed_title
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.tools import TOOLS, best_to_learn, propose
+from careerpilot.applications import board
 from careerpilot.db.models import Application, Job
 from careerpilot.insights.market import Gap
 from tests.agent_helpers import (
@@ -377,6 +378,20 @@ async def test_a_job_is_read_before_it_is_saved(desk: Desk, ids: dict[Opening, i
     # They may have asked for exactly that one, so it only says so once.
     asked = await save(SAUNAS, FINNISH)
     assert isinstance(asked, Proposal) and asked.title == "Save 2 jobs"
+
+
+async def test_a_job_is_saved_only_once(app: FastAPI, desk: Desk, ids: dict[Opening, int]) -> None:
+    async with app.state.sessionmaker() as session:
+        await board.keep(session, desk.user_id, ids[SAUNAS])
+        await session.commit()
+    await call(desk, "search_jobs", work="backend", places=["Tampere"])
+    await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[FERRIES]])
+    jobs = [{"id": ids[opening], "note": "You know Python."} for opening in (SAUNAS, FERRIES)]
+    assert await propose(desk, "save_jobs", {"jobs": jobs}) == (
+        f"#{ids[SAUNAS]} is on their board already, so leave that out."
+    )
+    asked = await propose(desk, "save_jobs", {"jobs": jobs[1:]})
+    assert isinstance(asked, Proposal) and asked.jobs == (ids[FERRIES],)
 
 
 async def test_saving_what_makes_no_sense(

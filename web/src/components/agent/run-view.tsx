@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { JobCard } from "@/components/jobs/job-card";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { PulseDot } from "@/components/ui/pulse-dot";
 import {
   changedBoard,
@@ -21,7 +21,6 @@ import {
 } from "@/lib/agent";
 import { useStopAgent } from "@/lib/api/agent";
 import type { Run } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 
 import { AnswerText } from "./answer-text";
@@ -57,7 +56,7 @@ function AtWork({ run }: { run: Run }) {
           </Button>
         )}
       </div>
-      <FieldError>{messageOf(stop.error)}</FieldError>
+      <Problem error={stop.error} />
     </div>
   );
 }

@@ -13,6 +13,8 @@ const actions = {
   edit: action(), decide: action(), sayAgain: action(), goBack: action(), approve: action(), remove: action(),
 };
 let texts: WrittenTexts;
+const inDemo = vi.fn(() => false);
+vi.mock("@/components/demo/use-in-demo", () => ({ useInDemo: () => inDemo() }));
 vi.mock("@/lib/api/texts", () => ({
   useTexts: () => ({ data: texts }),
   useAddQuestion: () => add,
@@ -50,6 +52,19 @@ describe("AnswersCard", () => {
     expect(add.mutate.mock.lastCall?.[0]).toEqual({ question: "Why us?", max_chars: 300 });
     add.mutate.mock.lastCall?.[1]?.onSuccess?.(question());
     expect(write.mutate.mock.lastCall?.[0]).toEqual({ id: "a", own_words: null });
+  });
+
+  it("asks no model in the demo, where they type the answer themselves", () => {
+    inDemo.mockReturnValue(true);
+    show([question()]);
+    type("A question from the form", "Why us?");
+    press("Add it");
+    add.mutate.mock.lastCall?.[1]?.onSuccess?.(question());
+    expect(write.mutate).not.toHaveBeenCalled();
+    type("Your answer", "I like boats.");
+    press("Save");
+    expect(actions.edit.mutate.mock.lastCall?.[0]).toBe("I like boats.");
+    inDemo.mockReturnValue(false);
   });
 
   it("leaves the ones to them that only they can answer, or have answered before", () => {

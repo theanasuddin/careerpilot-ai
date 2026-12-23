@@ -4,9 +4,8 @@ import { Check, Copy, Download, LoaderCircle, Printer } from "lucide-react";
 
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { WrittenText } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useDownloadWord } from "@/lib/api/texts";
 
 /** Puts a text on the clipboard, and says so for a moment. */
@@ -43,7 +42,7 @@ export function Exports({ applicationId, letter, name }: { applicationId: string
         </a>
         <CopyButton text={letter.body} label="Copy the text" />
       </div>
-      <FieldError>{messageOf(word.error)}</FieldError>
+      <Problem error={word.error} />
     </div>
   );
 }

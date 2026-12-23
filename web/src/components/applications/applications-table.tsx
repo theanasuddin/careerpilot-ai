@@ -81,7 +81,10 @@ export function ApplicationsTable({ applications, onMove }: { applications: Appl
                   >
                     {job.title}
                   </Link>
-                  <p className="text-xs text-fg-muted">{job.company.name}</p>
+                  <p className="text-xs text-fg-muted">
+                    {job.company.name}
+                    {job.made_up ? ", made up for the demo" : null}
+                  </p>
                 </th>
                 <td className="px-4 py-3">
                   <Chip tone={isGoodNews(application) ? "success" : "muted"}>{whereLabel(application)}</Chip>

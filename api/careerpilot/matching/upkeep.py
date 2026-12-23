@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
 from careerpilot.db.models import (
+    DemoVisitor,
     JobRequirements,
     JobVector,
     MatchProfile,
@@ -70,7 +71,8 @@ async def keep_scores_fresh(
 
 
 async def _people(session: AsyncSession, condition: ColumnElement[bool]) -> list[uuid.UUID]:
-    """People with something to compare who meet the condition, longest waiting first."""
+    """People with something to compare who meet the condition, longest waiting first.
+    Visitors of the demo get theirs when they look at a page."""
     has_something = or_(
         exists().where(ProfileSkill.user_id == Profile.user_id),
         exists().where(ProfileItem.user_id == Profile.user_id, ProfileItem.kind == "experience"),
@@ -79,7 +81,7 @@ async def _people(session: AsyncSession, condition: ColumnElement[bool]) -> list
         select(Profile.user_id)
         .join(Preferences, Preferences.user_id == Profile.user_id)
         .outerjoin(MatchProfile, MatchProfile.user_id == Profile.user_id)
-        .where(has_something, condition)
+        .where(has_something, condition, ~exists().where(DemoVisitor.user_id == Profile.user_id))
         .order_by(MatchProfile.checked_at.asc().nulls_first(), Profile.user_id)
         .limit(PEOPLE_PER_TICK)
     )

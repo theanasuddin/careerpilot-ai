@@ -5,29 +5,35 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { signOut } from "@/lib/auth";
+import { leaveDemo, signOut } from "@/lib/auth";
 
-export function AccountSection({ email }: { email: string | null | undefined }) {
-  const [signingOut, setSigningOut] = useState(false);
+export function AccountSection({ email, inDemo }: { email: string | null | undefined; inDemo: boolean }) {
+  const [leaving, setLeaving] = useState(false);
 
   return (
     <Card id="account" aria-labelledby="account-title" className="scroll-mt-24">
       <CardHeader id="account-title" title="Account" />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-fg-muted">
-          Signed in as <span className="font-medium text-fg">{email ?? "unknown"}</span>
+          {inDemo ? (
+            "You're in your own copy of the demo. When you leave, it's deleted."
+          ) : (
+            <>
+              Signed in as <span className="font-medium text-fg">{email ?? "unknown"}</span>
+            </>
+          )}
         </p>
         <Button
           variant="secondary"
           size="sm"
-          disabled={signingOut}
+          disabled={leaving}
           onClick={() => {
-            setSigningOut(true);
-            void signOut();
+            setLeaving(true);
+            void (inDemo ? leaveDemo() : signOut());
           }}
         >
           <LogOut aria-hidden="true" />
-          {signingOut ? "Signing out..." : "Sign out"}
+          {inDemo ? "Leave the demo" : leaving ? "Signing out..." : "Sign out"}
         </Button>
       </div>
     </Card>

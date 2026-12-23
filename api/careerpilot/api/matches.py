@@ -32,9 +32,9 @@ from careerpilot.jobs.search import (
     at_companies,
     read_viewer,
     select_jobs,
-    visible_to,
     with_details,
 )
+from careerpilot.jobs.visible import listed_for
 from careerpilot.llm.router import NoModelAvailable
 from careerpilot.matching import explain
 from careerpilot.matching.score import POSSIBLE
@@ -73,7 +73,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
     worth_a_look = [
         Job.closed_at.is_(None),
         TAKES_APPLICATIONS,
-        visible_to(user.id),
+        listed_for(user.id),
         NOT_TURNED_DOWN,
         Match.score >= POSSIBLE,
     ]
@@ -234,6 +234,13 @@ async def explain_match(
     sources = explain.read_sources(row.job, row.found, person, parts)
     if said := await explain.stored(session, user.id, job_id, sources):
         return ExplanationOut.model_validate(said)
+    if user.in_demo:
+        raise ApiError(
+            403,
+            "demo",
+            "The demo asks no models, so only Mira's best matches and the jobs on her board are "
+            "put into words. Every job has its score and what it's made of.",
+        )
     if not await use_one(session, user.id, "explain_match"):
         raise ApiError(
             429,

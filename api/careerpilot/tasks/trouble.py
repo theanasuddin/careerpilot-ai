@@ -36,6 +36,8 @@ _TASKS = {
     "daily_round": ("A daily round failed", "{} daily rounds failed", 1),
     "alert_look": ("A look for new jobs failed", "{} looks for new jobs failed", 1),
     "send_email": ("An email didn't go out", "{} emails didn't go out", 1),
+    "demo_day": ("The demo is still at yesterday", "The demo failed to begin a day {} times", 1),
+    "demo_ahead": ("The demo gets nothing new", "The demo got nothing new {} times", 1),
     # An ad in Finnish is still there to read, and the free models do run out some days.
     "english_ad": ("", "{} ads couldn't be put into English", 5),
 }

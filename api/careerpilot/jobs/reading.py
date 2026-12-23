@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Job, JobRequirements
+from careerpilot.jobs.visible import for_models
 from careerpilot.llm.router import NoModelAvailable, ask
 from careerpilot.reading.blocks import parse_blocks
 from careerpilot.reading.closing import read_closing
@@ -164,7 +165,7 @@ async def write_english(session: AsyncSession, settings: Settings, job_id: int) 
         await session.execute(
             select(Job, JobRequirements)
             .join(JobRequirements, JobRequirements.job_id == Job.id)
-            .where(Job.id == job_id, Job.closed_at.is_(None))
+            .where(Job.id == job_id, Job.closed_at.is_(None), for_models())
         )
     ).one_or_none()
     if row is None:

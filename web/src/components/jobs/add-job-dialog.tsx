@@ -9,10 +9,12 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { applyServerErrors } from "@/components/forms/apply-server-errors";
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
 import { SingleChoiceChips } from "@/components/ui/choice-chips";
 import { DialogPanel } from "@/components/ui/dialog";
 import { describedBy, Field, FieldError, Input, Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { Job } from "@/lib/api/client";
 import { ApiError, messageOf } from "@/lib/api/errors";
@@ -44,6 +46,7 @@ function Buttons({ pending, disabled }: { pending: boolean; disabled?: boolean }
 function LinkForm({ onAdded }: { onAdded: (job: Job) => void }) {
   const [url, setUrl] = useState("");
   const add = useImportJob();
+  const refused = add.error instanceof ApiError && add.error.code === "demo";
   const error = add.error instanceof ApiError ? (add.error.fields.url ?? add.error.message) : messageOf(add.error);
   const hint =
     "Works for ads on Greenhouse, Lever, Ashby, Recruitee and Teamtailor. The employer's other openings come along with it.";
@@ -55,7 +58,7 @@ function LinkForm({ onAdded }: { onAdded: (job: Job) => void }) {
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <Field id="job-link" label="Job link" hint={hint} error={error}>
+      <Field id="job-link" label="Job link" hint={hint} error={refused ? undefined : error}>
         <Input
           id="job-link"
           type="url"
@@ -65,9 +68,10 @@ function LinkForm({ onAdded }: { onAdded: (job: Job) => void }) {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           disabled={add.isPending}
-          {...describedBy("job-link", { hint, error })}
+          {...describedBy("job-link", { hint, error: refused ? undefined : error })}
         />
       </Field>
+      {refused ? <Problem error={add.error} /> : null}
       <Buttons pending={add.isPending} disabled={!url.trim()} />
     </form>
   );
@@ -183,7 +187,10 @@ function PasteForm({ onAdded }: { onAdded: (job: Job) => void }) {
 /** With `toBoard` the job is saved too, and its application opens instead of the ad. */
 export function AddJobDialog({ toBoard = false }: { toBoard?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [way, setWay] = useState<Way>("link");
+  // The demo opens no links.
+  const inDemo = useInDemo();
+  const [chosen, setChosen] = useState<Way | null>(null);
+  const way = chosen ?? (inDemo ? "text" : "link");
   const router = useRouter();
   const save = useAddToBoard();
   useOnLeave(() => setOpen(false));
@@ -224,7 +231,7 @@ export function AddJobDialog({ toBoard = false }: { toBoard?: boolean }) {
             legend="How do you want to add it?"
             options={WAYS}
             value={way}
-            onChange={(next) => setWay(next ?? "link")}
+            onChange={setChosen}
           />
           {way === "link" ? <LinkForm onAdded={onAdded} /> : <PasteForm onAdded={onAdded} />}
         </div>

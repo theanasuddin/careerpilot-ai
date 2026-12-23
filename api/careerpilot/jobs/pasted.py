@@ -9,6 +9,7 @@ import html
 import re
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -58,6 +59,31 @@ async def add_pasted_ad(
     url: str | None = None,
 ) -> int:
     """Store and read a pasted ad. Returns the job's ID. The caller commits."""
+    values = as_a_job(title, company, text, pasted_html=pasted_html, location=location, url=url)
+    digest = hashlib.sha256(f"{fold(title)}|{fold(values['description_text'])}".encode())
+    fingerprint = f"pasted:{user_id}:{digest.hexdigest()[:40]}"
+    await session.execute(
+        insert(Job)
+        .values(added_by=user_id, fingerprint=fingerprint, **values)
+        .on_conflict_do_nothing(index_elements=["fingerprint"])
+    )
+    job_id = (
+        await session.execute(select(Job.id).where(Job.fingerprint == fingerprint))
+    ).scalar_one()
+    await read_ads(session, job_ids=[job_id])
+    return job_id
+
+
+def as_a_job(
+    title: str,
+    company: str,
+    text: str,
+    *,
+    pasted_html: str | None = None,
+    location: str | None = None,
+    url: str | None = None,
+) -> dict[str, Any]:
+    """What a job has in its columns when all we have is the text of its ad."""
     description = sanitize_html(_NOT_BOLD.sub("<b>", pasted_html)) if pasted_html else ""
     if pasted_html and _NOT_BOLD.search(pasted_html):
         description = re.sub(r"</?b>", "", description)
@@ -72,37 +98,24 @@ async def add_pasted_ad(
     if len(description_text) > MAX_TEXT:
         raise NotAnAd("This is too long for a job ad. Paste only the ad itself.")
 
-    digest = hashlib.sha256(f"{fold(title)}|{fold(description_text)}".encode()).hexdigest()[:40]
-    fingerprint = f"pasted:{user_id}:{digest}"
     placement = place([location] if location else [], [])
     mode_cue = _WORK_MODE.search(description_text)
     work_mode = work_mode_from(title, location, mode_cue.group() if mode_cue else None)
-    await session.execute(
-        insert(Job)
-        .values(
-            added_by=user_id,
-            company_name=company,
-            title=title,
-            location_text=location,
-            countries=placement.countries,
-            cities=placement.cities,
-            location_scope=placement.scope(work_mode == "remote"),
-            work_mode=work_mode,
-            employment_type=employment_type_from(title),
-            description_html=description,
-            description_text=description_text,
-            language=guess_language(description_text),
-            url=url or "",
-            canonical_url=canonical_url(url) if url else "",
-            fingerprint=fingerprint,
-        )
-        .on_conflict_do_nothing(index_elements=["fingerprint"])
-    )
-    job_id = (
-        await session.execute(select(Job.id).where(Job.fingerprint == fingerprint))
-    ).scalar_one()
-    await read_ads(session, job_ids=[job_id])
-    return job_id
+    return {
+        "company_name": company,
+        "title": title,
+        "location_text": location,
+        "countries": placement.countries,
+        "cities": placement.cities,
+        "location_scope": placement.scope(work_mode == "remote"),
+        "work_mode": work_mode,
+        "employment_type": employment_type_from(title),
+        "description_html": description,
+        "description_text": description_text,
+        "language": guess_language(description_text),
+        "url": url or "",
+        "canonical_url": canonical_url(url) if url else "",
+    }
 
 
 # Plain text to HTML

@@ -3,9 +3,8 @@
 import { Download, LoaderCircle, Printer } from "lucide-react";
 
 import { Button, buttonClasses } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useDownloadCv } from "@/lib/api/cvs";
-import { messageOf } from "@/lib/api/errors";
 
 /** Ways to take a CV along: the one for a job, or the whole profile when there's no job. */
 export function CvExports({ applicationId, name }: { applicationId: string | null; name: string }) {
@@ -28,7 +27,7 @@ export function CvExports({ applicationId, name }: { applicationId: string | nul
           <span className="sr-only">(opens in a new tab)</span>
         </a>
       </div>
-      <FieldError>{messageOf(word.error)}</FieldError>
+      <Problem error={word.error} />
     </div>
   );
 }

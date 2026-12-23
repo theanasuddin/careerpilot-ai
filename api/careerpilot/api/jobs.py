@@ -25,7 +25,7 @@ from careerpilot.api.schemas import (
     Places,
 )
 from careerpilot.applications import board
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db import repositories
@@ -56,9 +56,9 @@ from careerpilot.jobs.search import (
     read_viewer,
     search_query,
     select_jobs,
-    visible_to,
     with_details,
 )
+from careerpilot.jobs.visible import listed_for
 from careerpilot.matching.words import Strength
 from careerpilot.reading.roles import KINDS
 from careerpilot.sources.base import make_client
@@ -146,7 +146,7 @@ async def list_jobs(
         places = "all"
     elif places is None:
         places = "all" if country else await _usual_places(session, user.id, scored=scored)
-    conditions = filters.conditions()
+    conditions = [listed_for(user.id), *filters.conditions()]
     if within_reach and scored:
         conditions.append(Job.id.in_(await jobs_within_reach(session, viewer)))
     # A pasted ad is someone's own choice, wherever the job is.
@@ -155,7 +155,7 @@ async def list_jobs(
         await session.execute(
             with_details(select(func.count(), func.count().filter(in_places)), user.id)
             .select_from(Job)
-            .where(visible_to(user.id), *conditions)
+            .where(*conditions)
         )
     ).one()
     if places == "mine":
@@ -191,7 +191,7 @@ async def job_filters(
     scored = viewer.matcher is not None
     if not scored or places is None:
         places = await _usual_places(session, user.id, scored=scored)
-    open_jobs = and_(Job.closed_at.is_(None), visible_to(user.id))
+    open_jobs = and_(Job.closed_at.is_(None), listed_for(user.id))
     counted = open_jobs
     if places == "mine":
         counted = and_(open_jobs, or_(Match.in_my_places, Job.added_by.is_not(None)))
@@ -314,6 +314,12 @@ _TOO_MANY: dict[int | str, dict[str, Any]] = {
         502: {"model": ErrorOut, "description": "The job board couldn't be read"},
         **_TOO_MANY,
     },
+    dependencies=[
+        not_in_the_demo(
+            "The demo doesn't open links. Paste the text of the ad instead, and you'll see how "
+            "Mira fits."
+        )
+    ],
 )
 async def import_job(body: JobImportIn, user: CurrentUserDep, session: SessionDep) -> JobOut:
     """Add a job from its link on a supported board, along with the rest of that board."""

@@ -4,10 +4,11 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { useMe } from "@/lib/api/queries";
-import { signOut } from "@/lib/auth";
+import { leaveDemo, signOut } from "@/lib/auth";
 
 function initials(name: string | null | undefined, email: string | null | undefined): string {
   const source = name?.trim() || email?.split("@")[0] || "?";
@@ -18,6 +19,7 @@ function initials(name: string | null | undefined, email: string | null | undefi
 
 export function UserMenu() {
   const { data: me, isPending } = useMe();
+  const inDemo = useInDemo();
 
   if (isPending) {
     return (
@@ -42,7 +44,7 @@ export function UserMenu() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-fg">{name || "Your account"}</span>
-          <span className="block truncate text-xs text-fg-muted">{email}</span>
+          <span className="block truncate text-xs text-fg-muted">{inDemo ? "Made up for the demo" : email}</span>
         </span>
         <ChevronDown
           className="size-4 shrink-0 text-fg-muted transition-transform group-data-[state=open]:-rotate-180"
@@ -58,9 +60,9 @@ export function UserMenu() {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          <DropdownMenu.Item className={menuItemClasses} onSelect={() => void signOut()}>
+          <DropdownMenu.Item className={menuItemClasses} onSelect={() => void (inDemo ? leaveDemo() : signOut())}>
             <LogOut className="size-4" aria-hidden="true" />
-            Sign out
+            {inDemo ? "Leave the demo" : "Sign out"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

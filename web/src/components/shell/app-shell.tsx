@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { DemoBar } from "@/components/demo/demo-bar";
 import { Glow } from "@/components/ui/glow";
 
 import { CommandPalette } from "./command-palette";
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <MobileHeader />
         <div className="relative isolate lg:pl-64">
+          <DemoBar />
           <Glow />
           <main id="main" className="mx-auto w-full max-w-4xl px-5 py-8 wide:max-w-7xl md:px-10 md:py-12">
             {children}

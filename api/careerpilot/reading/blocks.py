@@ -122,7 +122,7 @@ _NOT_REQUIREMENTS = re.compile(
 )
 _NICE = re.compile(
     r"nice to have|nice if|\bbonus\b|\bpreferred\b|\bplus(?:es)?\b|good to have|great to have|"
-    r"would be (?:great|nice|an? )|also (?:appreciate|bring|value|like)|\bdesirable\b|"
+    r"would be (?:great|nice|an? )|also (?:appreciate|bring|value|like|love)|\bdesirable\b|"
     r"\badvantage(?:s|ous)?\b|even better|extra (?:credit|points)|\bideally\b|stand out|"
     r"\boptional|additional (?:optional )?skills|added value|"
     r"\beduksi\b|\bplussaa\b|arvostamme|\bmeriterande\b|\bfordel\b|von vorteil|wunschenswert"
@@ -131,8 +131,9 @@ _MUST_PHRASES = re.compile(
     r"looking for|we look for|must haves?\b|\brequirements?\b|qualifications?\b|\brequired\b|"
     r"(?:good|great|right|strong|perfect) (?:fit|match)|might be a (?:good )?fit|our person|"
     r"right at home|ideal candidate|consider you|expect you to|(?:humble|our) expectations|"
-    r"what we expect|wish for you|sounds like you|hear from you if|who you are|is this you|"
-    r"help(?:s)? you (?:to )?(?:thrive|succeed|be successful)|thrive in|success factors|"
+    r"what we expect|^we expect|^you need|wish for you|sounds like you|hear from you if|"
+    r"who you are|is this you|help(?:s)? you (?:to )?(?:thrive|succeed|be successful)|"
+    r"thrive in|success factors|"
     r"who are you|excited about you|(?:strong|successful) candidate|^the successful\b|"
     r"\bdesired\b|do we expect|can you contribute|"
     r"odotamme|toivomme|etsimme|edellyt|vaatimukset|osaamis|sinulla on|sina olet|oletko|"
@@ -160,7 +161,7 @@ _OTHER = re.compile(
 )
 _MUST = re.compile(
     r"about you\b|(?<!impact )you (?:ll |will |should )?bring\b|bring to the|what makes you|"
-    r"what you (?:ll |will )?(?:have|need)|^you have|you ll need|you should have|"
+    r"what you (?:ll |will )?(?:have|need)|^you have|you (?:ll|will) need|you should have|"
     r"you (?:might|may) be|your (?:profile|background|skills|experience|toolkit)|\bskills\b|"
     r"^(?:core |your |relevant )?experience|^background|^education|to succeed|succeed in this|"
     r"what it takes|competenc|important traits|we value|this is you|^are you|^you are|"

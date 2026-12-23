@@ -22,9 +22,9 @@ from careerpilot.jobs.search import (
     FinnishChoice,
     Viewer,
     at_companies,
-    visible_to,
     with_details,
 )
+from careerpilot.jobs.visible import listed_for
 from careerpilot.matching.score import POSSIBLE, SPEAKS_IT, STRONG, Ad, Fit
 from careerpilot.matching.service import AD_COLUMNS, Matcher, ad_from
 from careerpilot.reading.language_names import LANGUAGE_NAMES
@@ -72,7 +72,7 @@ async def read_openings(
     """Every open job in the right place that they haven't turned down."""
     matcher = viewer.matcher
     assert matcher is not None
-    wanted = [Job.closed_at.is_(None), TAKES_APPLICATIONS, visible_to(viewer.user_id)]
+    wanted = [Job.closed_at.is_(None), TAKES_APPLICATIONS, listed_for(viewer.user_id)]
     skipped = await session.scalar(
         select(Preferences.excluded_companies).where(Preferences.user_id == viewer.user_id)
     )
@@ -298,7 +298,7 @@ async def read_market(session: AsyncSession, viewer: Viewer) -> Market | None:
     open_jobs = await session.scalar(
         select(func.count())
         .select_from(Job)
-        .where(Job.closed_at.is_(None), visible_to(viewer.user_id))
+        .where(Job.closed_at.is_(None), listed_for(viewer.user_id))
     )
     reach = [opening for opening in openings if opening.within_reach]
     totals = [opening.fit.total for opening in reach]

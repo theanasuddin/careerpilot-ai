@@ -4,11 +4,10 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
 import { menuContentClasses } from "@/components/ui/menu";
+import { Problem } from "@/components/ui/problem";
 import { useChangeApplication } from "@/lib/api/applications";
 import type { ApplicationDetail } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import {
   isoDay,
   pastPhrase,
@@ -115,7 +114,7 @@ export function StageSteps({ application }: { application: ApplicationDetail }) 
           </DropdownMenu.Root>
         )}
       </div>
-      <FieldError>{messageOf(change.error)}</FieldError>
+      <Problem error={change.error} />
     </section>
   );
 }

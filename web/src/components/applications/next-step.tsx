@@ -5,10 +5,10 @@ import { useId, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Field, FieldError, Input } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useChangeApplication } from "@/lib/api/applications";
 import type { Application, NextStep } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { dayLabel, daysUntil, followUpDay, type OpenStage } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 
@@ -140,7 +140,7 @@ export function NextStepCard({ application }: { application: Application }) {
           ) : null}
         </div>
       )}
-      <FieldError>{messageOf(change.error)}</FieldError>
+      <Problem error={change.error} />
       {mayAsk && !editing ? (
         <div className="mt-4 space-y-2 border-t border-line pt-4">
           <p className="text-sm text-fg-muted">

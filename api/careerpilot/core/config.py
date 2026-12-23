@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Who hears about it when something keeps failing.
     owner_email: str | None = None
 
+    # Whether people without an account can look around in a made-up person's search.
+    has_demo: bool = True
+
     # Browser origins allowed to call the API, comma separated. Links in emails lead to the
     # first one.
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(

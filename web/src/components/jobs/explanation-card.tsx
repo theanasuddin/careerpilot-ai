@@ -5,9 +5,8 @@ import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { Explanation, Job } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useExplainMatch } from "@/lib/api/queries";
 import { postedPhrase } from "@/lib/jobs";
 
@@ -73,7 +72,7 @@ export function ExplanationCard({ job }: { job: Job }) {
             {explain.isPending ? "Reading both" : "Explain this match"}
           </Button>
         </div>
-        <FieldError>{messageOf(explain.error)}</FieldError>
+        <Problem error={explain.error} />
       </Card>
     );
   }

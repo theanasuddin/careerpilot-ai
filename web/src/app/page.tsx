@@ -13,7 +13,7 @@ const STEPS = [
     body: "Upload your CV and choose the roles, cities and ways of working you want. CareerPilot reads your skills and experience from the CV, and you can fix anything it gets wrong.",
   },
   {
-    title: "It reads the job boards every morning",
+    title: "It reads the job boards all day",
     body: "It collects openings from the public job feeds that Finnish and European employers publish, and you can paste in any ad you find yourself. The same job posted twice shows up once.",
   },
   {
@@ -88,13 +88,13 @@ export default function LandingPage() {
           <div className="space-y-6">
             <p className="inline-flex w-fit items-center gap-2 rounded-full bg-surface px-3 py-1 text-xs text-fg ring-1 ring-inset ring-line">
               <span className="size-2 rounded-full bg-hue" aria-hidden="true" />
-              Invite-only while in testing
+              Accounts by invite, the demo is open
             </p>
             <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
               Find the jobs worth applying to
             </h1>
             <p className="max-w-prose text-base leading-relaxed text-fg-muted md:text-lg">
-              CareerPilot checks employers&apos; job boards every morning, scores each opening
+              CareerPilot checks employers&apos; job boards every four hours, scores each opening
               against your CV and tells you why it fits or doesn&apos;t. When one looks right, it
               helps you write the application.
             </p>
@@ -102,7 +102,7 @@ export default function LandingPage() {
               Made for software, data and AI roles in Finland and the rest of Europe.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <ButtonLink href="/sign-in">Sign in</ButtonLink>
+              <ButtonLink href="/demo">Try the demo</ButtonLink>
               <ButtonLink href="#how-it-works" variant="secondary">
                 How it works
               </ButtonLink>

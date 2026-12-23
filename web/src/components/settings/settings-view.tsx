@@ -1,5 +1,6 @@
 "use client";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +23,7 @@ const SECTIONS = [
 
 export function SettingsView() {
   const { data: me, isPending, error, refetch } = useMe();
+  const inDemo = useInDemo();
   useScrollToHash(me !== undefined);
 
   return (
@@ -49,9 +51,9 @@ export function SettingsView() {
         <div className="space-y-8">
           <PreferencesForm preferences={me.preferences} />
           <ScoringForm scoring={me.scoring} />
-          <EmailsSection />
+          <EmailsSection inDemo={inDemo} />
           <AppearanceSection />
-          <AccountSection email={me.email} />
+          <AccountSection email={me.email} inDemo={inDemo} />
         </div>
       )}
     </>

@@ -6,9 +6,8 @@ import { useState } from "react";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { FullProfile } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useSaveLanguages } from "@/lib/api/queries";
 import { languageName, levelLabel } from "@/lib/languages";
 
@@ -65,7 +64,7 @@ export function LanguagesSection({ languages }: { languages: FullProfile["langua
       {draft ? (
         <div className="space-y-5">
           <LanguageRows rows={draft} onChange={setDraft} problems={problems} />
-          <FieldError>{messageOf(save.error)}</FieldError>
+          <Problem error={save.error} />
           <div className="flex gap-2">
             <Button size="sm" disabled={save.isPending} onClick={() => void submit(draft)}>
               {save.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}

@@ -959,3 +959,37 @@ class DailyUsage(Base):
     action: Mapped[str] = mapped_column(Text, primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     used: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DemoVisitor(Base):
+    """Someone who looks around the demo. The rest of what they have is a copy of the made-up
+    person's, and goes with it a day later."""
+
+    __tablename__ = "demo_visitors"
+
+    user_id: Mapped[uuid.UUID] = _person()
+    # They show this token with every request. We keep only its hash, like a password.
+    token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class DemoRun(Base):
+    """A real run of the agent for the made-up person, to play back in the demo."""
+
+    __tablename__ = "demo_runs"
+
+    goal: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Every state that its steps went through, from careerpilot.demo.reel.Frame.
+    frames: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    # The version of her story it was made with.
+    story: Mapped[str] = mapped_column(Text, nullable=False)
+    # What AgentRun has under the same names.
+    answer: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    models: Mapped[list[str]] = _text_list()
+    input_tokens: Mapped[int] = _count()
+    cached_tokens: Mapped[int] = _count()
+    output_tokens: Mapped[int] = _count()
+    milliseconds: Mapped[int] = _count()
+    made_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

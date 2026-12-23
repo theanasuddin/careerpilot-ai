@@ -57,6 +57,8 @@ def settings() -> Settings:
         groq_api_key=SecretStr("test-groq-key"),
         cloudflare_api_token=SecretStr("test-cloudflare-token"),
         cloudflare_account_id="test-account",
+        # It would add its own ads to every test with a scheduler in it.
+        has_demo=False,
     )
 
 
@@ -134,7 +136,7 @@ async def db(migrated_database: str, app: FastAPI) -> AsyncIterator[None]:
         await connection.execute(
             text(
                 "truncate app.preferences, app.profiles, app.job_postings, app.jobs, "
-                "app.model_calls, app.daily_usage, "
+                "app.model_calls, app.daily_usage, app.demo_runs, "
                 "app.companies, app.tasks cascade"
             )
         )

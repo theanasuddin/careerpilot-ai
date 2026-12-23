@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 
+import { demoToken } from "@/lib/demo";
 import { publicEnv } from "@/lib/env";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -77,10 +78,10 @@ export type CvChange = Schemas["CvChangeOut"];
 export type CvWording = Schemas["CvWordingIn"];
 /** How far the CV for an application is. */
 export type CvStanding = Schemas["CvStandingOut"];
-/** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
+/** What the jobs within reach ask for, and how far applications got. */
 export type Market = Schemas["MarketOut"];
 export type Progress = Schemas["ProgressOut"];
-
+/** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
 export type AgentStart = Schemas["AgentOut"];
 export type ChatRef = Schemas["ChatRefOut"];
 /** A goal and the questions that followed it. Each of them is a run. */
@@ -94,11 +95,17 @@ export type ReplyInput = Schemas["ReplyIn"];
 /** What the list of jobs can be asked for. */
 export type JobQuery = NonNullable<paths["/jobs"]["get"]["parameters"]["query"]>;
 
+async function accessToken(): Promise<string | undefined> {
+  const visitor = demoToken();
+  if (visitor) return visitor;
+  // getSession refreshes the access token first if it has expired.
+  const { data } = await getSupabase().auth.getSession();
+  return data.session?.access_token;
+}
+
 const withAccessToken: Middleware = {
   async onRequest({ request }) {
-    // getSession refreshes the access token first if it has expired.
-    const { data } = await getSupabase().auth.getSession();
-    const token = data.session?.access_token;
+    const token = await accessToken();
     if (token) request.headers.set("Authorization", `Bearer ${token}`);
     return request;
   },

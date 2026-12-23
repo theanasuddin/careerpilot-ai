@@ -5,12 +5,13 @@ import { Download, Ellipsis, FileText, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { DemoOr } from "@/components/demo/demo-or";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { PageHeader } from "@/components/ui/page-header";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DocumentSummary } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -52,7 +53,7 @@ function DocumentRow({ document }: { document: DocumentSummary }) {
           <span aria-hidden="true"> · </span>
           {facts.join(", ")}
         </p>
-        <FieldError>{messageOf(download.error)}</FieldError>
+        <Problem error={download.error} />
       </div>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
@@ -105,7 +106,17 @@ export function DocumentsView() {
         description="Your CVs and cover letters, for any job and for the ones you apply to."
       />
       <div className="space-y-6">
-        <UploadBox />
+        <DemoOr
+          demo={
+            <p className="rounded-xl border border-dashed border-field bg-surface/50 px-5 py-8 text-center text-sm leading-relaxed text-fg-muted">
+              With an account, this is where you upload your CV as PDF or Word. CareerPilot reads your
+              jobs, studies and skills from it, and you check the result before it becomes your profile.
+              The demo takes no files.
+            </p>
+          }
+        >
+          <UploadBox />
+        </DemoOr>
         {isPending ? (
           <Skeleton className="h-20 rounded-xl" />
         ) : error ? (

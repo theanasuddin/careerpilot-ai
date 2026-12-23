@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
+import { ButtonLink } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isOver, nextHint, titleOf } from "@/lib/agent";
@@ -20,6 +22,7 @@ export function ChatView({ id }: { id: string }) {
   const { data: chat, isPending, error, refetch } = useChat(id);
   const ask = useAskAgent();
   const router = useRouter();
+  const inDemo = useInDemo();
   const latest = chat?.runs.at(-1);
 
   useEffect(() => {
@@ -70,7 +73,14 @@ export function ChatView({ id }: { id: string }) {
               />
             ))}
           </div>
-          {latest && isOver(latest.status) ? (
+          {!latest || !isOver(latest.status) ? null : inDemo ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-surface/50 px-4 py-3 ring-1 ring-line">
+              <p className="text-sm text-fg-muted">With an account, you could go on asking here.</p>
+              <ButtonLink href="/agent" variant="secondary" size="sm">
+                Pick another goal
+              </ButtonLink>
+            </div>
+          ) : (
             <GoalBox
               label="Ask about this, or give it the next goal"
               placeholder={nextHint(latest.steps)}
@@ -79,7 +89,7 @@ export function ChatView({ id }: { id: string }) {
               error={ask.error}
               onSend={askHere}
             />
-          ) : null}
+          )}
         </>
       )}
     </article>

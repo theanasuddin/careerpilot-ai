@@ -5,10 +5,10 @@ import { useId, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { SingleChoiceChips } from "@/components/ui/choice-chips";
-import { Field, FieldError, Textarea } from "@/components/ui/field";
+import { Field, Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { countOf, nextDay, timeLabel } from "@/lib/agent";
 import type { LetterInput, WrittenTexts } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { languageName } from "@/lib/languages";
 
 const LENGTHS = [
@@ -87,13 +87,14 @@ export function LetterForm({
           </Button>
         ) : null}
       </div>
-      <FieldError>{messageOf(error)}</FieldError>
+      <Problem error={error} />
       <p className="text-xs leading-relaxed text-fg-muted">
         {left ? (
           <>
             {language && language !== "en" ? `The ad is in ${languageName(language)}. The draft will be in English. ` : ""}A
             model writes it from the ad and your profile, without your name or your contact details. Every sentence is
-            checked before you see it. {countOf(left, "letter")} left today.
+            checked before you see it.{" "}
+            <span className="demo:hidden">{countOf(left, "letter")} left today.</span>
           </>
         ) : (
           <>

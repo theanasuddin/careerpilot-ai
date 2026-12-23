@@ -5,7 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { UndoNote } from "@/components/ui/undo-note";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import { countOf } from "@/lib/agent";
@@ -237,10 +237,10 @@ export function TextView({
                     : `It's true and you'd send it like this.${isLetter ? " Then you can download it." : ""}`}
                 </p>
               </div>
-              <FieldError>{messageOf(approve.error)}</FieldError>
+              <Problem error={approve.error} />
             </div>
           )}
-          <FieldError>{messageOf(goBack.error)}</FieldError>
+          <Problem error={goBack.error} />
 
           {text.steps.length ? (
             <details className="group">

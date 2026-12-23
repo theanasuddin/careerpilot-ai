@@ -184,6 +184,15 @@ class PreferencesOut(BaseModel):
     updated_at: datetime
 
 
+class DemoOut(BaseModel):
+    """What it takes to look around in the demo."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    token: str
+    until: datetime
+
+
 class MeOut(BaseModel):
     user_id: uuid.UUID
     email: str | None
@@ -355,6 +364,7 @@ class ErrorOut(BaseModel):
 
 ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     401: {"model": ErrorOut, "description": "Not signed in, or the session has ended"},
+    403: {"model": ErrorOut, "description": "The demo doesn't do this"},
     422: {"model": ErrorOut, "description": "Some fields need fixing"},
 }
 
@@ -436,6 +446,8 @@ class JobSummaryOut(BaseModel):
     closes_on: date | None
     # An ad this person pasted in. Only they see it.
     pasted: bool
+    # Written for the demo. The employer doesn't exist.
+    made_up: bool
     # Null until the ad has been read, about a minute after it's found.
     finnish: FinnishNeed | None
     seniority: Literal["intern", "junior", "mid", "senior", "lead"] | None

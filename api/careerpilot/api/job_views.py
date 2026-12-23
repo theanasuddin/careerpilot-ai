@@ -25,6 +25,7 @@ from careerpilot.api.schemas import (
 )
 from careerpilot.core.errors import ApiError
 from careerpilot.db.models import Job, JobRequirements
+from careerpilot.demo import DEMO_PERSON
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from careerpilot.matching import explain
 from careerpilot.matching.evidence import Evidence
@@ -70,7 +71,8 @@ def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
         "listed_at": job.listed_at,
         "closed_at": job.closed_at,
         "closes_on": found.closes_on if found else None,
-        "pasted": job.added_by is not None,
+        "pasted": job.added_by == viewer.user_id,
+        "made_up": job.added_by == DEMO_PERSON,
         "finnish": found.finnish if found else None,
         "seniority": found.seniority if found else None,
         "years": found.years if found else None,

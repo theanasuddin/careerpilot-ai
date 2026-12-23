@@ -3,11 +3,12 @@
 import { LoaderCircle, PenLine } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { countOf, nextDay, timeLabel } from "@/lib/agent";
 import type { WrittenTexts } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useAddQuestion, type WriteAnswer } from "@/lib/api/texts";
 
 const FEWEST = 20;
@@ -30,6 +31,7 @@ export function QuestionForm({
   const [question, setQuestion] = useState("");
   const [room, setRoom] = useState("");
   const { can_write: canWrite, answers_left: left, answers_a_day: aDay } = texts;
+  const inDemo = useInDemo();
   const busy = add.isPending || write.isPending;
 
   function submit(event: FormEvent) {
@@ -45,7 +47,7 @@ export function QuestionForm({
           // For some it takes something they know before anyone can write.
           const theirs =
             text.only_you || text.asks || text.earlier || text.body || text.status === "writing";
-          if (!theirs && canWrite && left) write.mutate({ id: text.id, own_words: null });
+          if (!theirs && canWrite && left && !inDemo) write.mutate({ id: text.id, own_words: null });
         },
       },
     );
@@ -89,13 +91,18 @@ export function QuestionForm({
           ) : null}
           <Button type="submit" variant="secondary" disabled={!question.trim() || busy}>
             {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <PenLine aria-hidden="true" />}
-            Answer it
+            {inDemo ? "Add it" : "Answer it"}
           </Button>
         </div>
       </div>
-      <FieldError>{messageOf(add.error ?? write.error)}</FieldError>
+      <Problem error={add.error ?? write.error} />
       <p className="text-xs leading-relaxed text-fg-muted">
-        {left ? (
+        {inDemo ? (
+          <>
+            With an account, a model writes it from the question, the ad and your profile. Here you type an answer
+            yourself, and see what the checks make of it.
+          </>
+        ) : left ? (
           <>
             A model writes it from the question, the ad and your profile, and you check it. What only you can know, such
             as your salary request, stays with you. {countOf(left, "answer")} left today.

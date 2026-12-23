@@ -4,9 +4,8 @@ import { Check } from "lucide-react";
 import Link from "next/link";
 
 import { Chip } from "@/components/ui/chip";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { JobSkill, JobSummary } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { useFeedback, useSaveJob } from "@/lib/api/queries";
 import { isGoodNews, whereLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
@@ -45,6 +44,7 @@ export function JobChips({ job }: { job: JobSummary }) {
       ) : null}
       <ClosingChip job={job} />
       {job.pasted ? <Chip>Added by you</Chip> : null}
+      {job.made_up ? <Chip>Made up for the demo</Chip> : null}
       {job.work_mode ? <Chip>{WORK_MODE_LABELS[job.work_mode]}</Chip> : null}
       {job.employment_type ? <Chip>{EMPLOYMENT_LABELS[job.employment_type]}</Chip> : null}
       {job.language && job.language !== "en" ? <Chip>Ad in {languageName(job.language)}</Chip> : null}
@@ -127,7 +127,7 @@ export function JobCard({
           </div>
         </div>
       </div>
-      <FieldError>{messageOf(feedback.error ?? save.error)}</FieldError>
+      <Problem error={feedback.error ?? save.error} />
     </li>
   );
 }

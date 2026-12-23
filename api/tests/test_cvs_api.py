@@ -392,7 +392,7 @@ async def test_checking_a_cv(
     assert (response.status_code, found["job"]) == (200, "Data Engineer, Acme")
     assert found["changes"][0] == {
         "kind": "headline",
-        "before": ["Software developer"],
+        "before": ["Backend developer"],
         "after": [headline],
         "why": "It names Python, which the ad asks for.",
     }

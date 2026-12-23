@@ -21,7 +21,7 @@ from careerpilot.api.schemas import (
     ReadIn,
     ReviewedCvIn,
 )
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.config import Settings
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
@@ -102,7 +102,16 @@ async def list_documents(user: CurrentUserDep, session: SessionDep) -> DocumentL
     )
 
 
-@router.post("", responses={409: {"model": ErrorOut, "description": "Too many CVs stored"}})
+@router.post(
+    "",
+    responses={409: {"model": ErrorOut, "description": "Too many CVs stored"}},
+    dependencies=[
+        not_in_the_demo(
+            "The demo doesn't take files. With an account, your CV is read in a few seconds and "
+            "becomes your profile."
+        )
+    ],
+)
 async def upload_document(
     request: Request, file: Annotated[UploadFile, File()], user: CurrentUserDep, session: SessionDep
 ) -> DocumentDetailOut:
@@ -139,9 +148,13 @@ async def read_document(
     return _detail(await _own(session, user.id, document_id))
 
 
+_MADE_UP = not_in_the_demo("Mira's CV was made up for the demo, so there's no file behind it.")
+
+
 @router.post(
     "/{document_id}/read",
     responses={429: {"model": ErrorOut, "description": "Today's reads are used up"}},
+    dependencies=[_MADE_UP],
 )
 async def start_reading(
     request: Request,
@@ -194,7 +207,7 @@ async def apply_document(
     return await full_profile(session, user)
 
 
-@router.get("/{document_id}/file")
+@router.get("/{document_id}/file", dependencies=[_MADE_UP])
 async def download_document(
     request: Request, document_id: uuid.UUID, user: CurrentUserDep, session: SessionDep
 ) -> DownloadOut:
@@ -211,7 +224,7 @@ async def download_document(
     return DownloadOut(url=url)
 
 
-@router.delete("/{document_id}", status_code=204)
+@router.delete("/{document_id}", status_code=204, dependencies=[_MADE_UP])
 async def delete_document(
     request: Request, document_id: uuid.UUID, user: CurrentUserDep, session: SessionDep
 ) -> None:

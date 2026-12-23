@@ -6,10 +6,10 @@ import { useId, useState } from "react";
 
 import { ScoreMark } from "@/components/jobs/score";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, Input } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useReplyToAgent } from "@/lib/api/agent";
 import type { NotedJob, Proposal, Run, RunStep } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { placeLabel } from "@/lib/jobs";
 
@@ -154,7 +154,7 @@ export function Approval({
             {words.no}
           </Button>
         </div>
-        <FieldError>{messageOf(reply.error)}</FieldError>
+        <Problem error={reply.error} />
       </div>
     </div>
   );

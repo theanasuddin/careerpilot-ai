@@ -5,10 +5,10 @@ import { useState, type FormEvent } from "react";
 
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
-import { FieldError, Textarea } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { countOf } from "@/lib/agent";
 import type { WrittenText } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { charsLabel, countChars, countWords } from "@/lib/letters";
 
@@ -72,7 +72,7 @@ export function TextEditor({
           {kind === "letter" ? countOf(countWords(draft), "word") : charsLabel(countChars(draft), maxChars)}
         </p>
       </div>
-      <FieldError>{messageOf(error)}</FieldError>
+      <Problem error={error} />
     </form>
   );
 }

@@ -32,6 +32,7 @@ from careerpilot.db.models import (
     ScoutedJob,
     Task,
 )
+from careerpilot.demo import DEMO_PERSON
 from careerpilot.emails.daily import put_daily
 from careerpilot.llm.router import Model, NoModelAvailable
 from careerpilot.scout.candidates import Shortlist, shortlist
@@ -78,7 +79,8 @@ async def queue_rounds(
         select(Preferences.user_id, day)
         .join(Profile, Profile.user_id == Preferences.user_id)
         .where(
-            Profile.email.is_not(None),
+            # Nobody signs in as the person of the demo, but her page needs picks too.
+            or_(Profile.email.is_not(None), Profile.user_id == DEMO_PERSON),
             hour >= Preferences.digest_hour,
             hour < Preferences.digest_hour + HOURS_OPEN,
             has_use_for_it,

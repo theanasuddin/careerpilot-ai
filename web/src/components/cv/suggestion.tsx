@@ -5,10 +5,9 @@ import type { ReactNode } from "react";
 
 import { SourceLines } from "@/components/jobs/source-lines";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import type { CvChange } from "@/lib/api/client";
 import { useDecideOnChange } from "@/lib/api/cvs";
-import { messageOf } from "@/lib/api/errors";
 import { settledWords, suggestionWords } from "@/lib/cv";
 
 import { usePlace } from "./place";
@@ -84,7 +83,7 @@ export function Suggestion({
           </Button>
         ) : null}
       </div>
-      <FieldError>{messageOf(decide.error)}</FieldError>
+      <Problem error={decide.error} />
     </div>
   );
 }
@@ -107,7 +106,7 @@ export function Settled({ change }: { change: CvChange }) {
           {back}
         </button>
       </p>
-      <FieldError>{messageOf(decide.error)}</FieldError>
+      <Problem error={decide.error} />
     </div>
   );
 }

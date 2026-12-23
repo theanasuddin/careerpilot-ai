@@ -1,9 +1,9 @@
 """One scheduler run. Supabase Cron calls POST /internal/tick every minute.
 
 Each run follows the watchlist and queues what's due: boards to fetch, the daily rounds of
-everyone whose hour it is, and a look for those with a new job that fits very well. Then it
-works through queued tasks, reads what new ads ask for and brings everyone's scores up to date,
-until its time budget is spent. Whatever is left waits for the next minute.
+everyone whose hour it is, a look for those with a new job that fits very well, and the demo's
+new day. Then it works through queued tasks, reads what new ads ask for and brings everyone's
+scores up to date, until its time budget is spent. Whatever is left waits for the next minute.
 """
 
 import logging
@@ -19,6 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.db.repositories import write_setting
+from careerpilot.demo import ahead
+from careerpilot.demo.stage import DEMO_DAY, queue_demo_day, set_the_stage
+from careerpilot.demo.visitors import clear_out
 from careerpilot.documents.service import READ_CV, read_in_background
 from careerpilot.emails.outbox import SEND_EMAIL, prune_emails, send_stored
 from careerpilot.emails.owner import OWNER_REPORT, put_report, queue_report
@@ -89,6 +92,15 @@ async def _owner_report(context: Context, payload: dict[str, Any]) -> object:
     return await put_report(context.session)
 
 
+async def _demo_day(context: Context, payload: dict[str, Any]) -> object:
+    await set_the_stage(context.session, date.fromisoformat(payload["day"]))
+    return await ahead.begin(context.session)
+
+
+async def _demo_ahead(context: Context, payload: dict[str, Any]) -> object:
+    return await ahead.take_turn(context.sessions, context.settings, ahead.Turn.of(payload))
+
+
 async def _send_email(context: Context, payload: dict[str, Any]) -> object:
     return await send_stored(context.session, context.settings, uuid.UUID(payload["email_id"]))
 
@@ -101,6 +113,8 @@ HANDLERS: dict[str, Handler] = {
     ALERT_LOOK: _alert_look,
     OWNER_REPORT: _owner_report,
     SEND_EMAIL: _send_email,
+    DEMO_DAY: _demo_day,
+    ahead.DEMO_AHEAD: _demo_ahead,
 }
 
 
@@ -139,6 +153,9 @@ async def run_tick(
             summary.alerts = await queue_alerts(session)
             if settings.owner_email:
                 await queue_report(session)
+        if settings.has_demo:
+            await queue_demo_day(session)
+            await clear_out(session)
         await expire_abandoned(session)
         await session.commit()
 

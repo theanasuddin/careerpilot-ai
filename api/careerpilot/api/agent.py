@@ -22,13 +22,14 @@ from careerpilot.api.schemas import (
     RunOut,
 )
 from careerpilot.applications.board import count_stages
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUser, CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
 from careerpilot.db import repositories
 from careerpilot.db.models import AgentRun
 from careerpilot.db.usage import DAILY_LIMITS, left_today
+from careerpilot.demo import reel
 from careerpilot.jobs.search import read_viewer
 from careerpilot.scout.round import last_round
 
@@ -56,6 +57,10 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
         f"You've used today's {RUNS_A_DAY} questions to the agent. Try again tomorrow.",
     ),
 }
+_ONLY_RECORDED = (
+    "The agent in the demo plays back real runs, so it only knows the goals on this page. With an "
+    "account you can ask it anything about your search."
+)
 _NO_CHAT: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorOut, "description": "No such chat"}
 }
@@ -89,7 +94,9 @@ async def read_agent(user: CurrentUserDep, session: SessionDep) -> AgentOut:
     chats = chat_refs(reversed((await session.scalars(latest)).all()))
     return AgentOut(
         chats=chats[:CHATS],
-        suggestions=suggestions(
+        suggestions=await reel.goals_on_show(session)
+        if user.in_demo
+        else suggestions(
             await read_viewer(session, user.id),
             await repositories.get_preferences(session, user.id),
             await count_stages(session, user.id),
@@ -132,11 +139,19 @@ async def _started(
     body: GoalIn, user: CurrentUserDep, session: SessionDep, request: Request
 ) -> AsyncIterator[Live]:
     await repositories.get_or_create_profile(session, user.id, user.email)
+    if user.in_demo and (body.chat_id or body.goal not in await reel.goals_on_show(session)):
+        raise ApiError(403, "demo", _ONLY_RECORDED)
     with _in_plain_words():
         run_id = await runs.begin(session, user.id, body.goal, body.chat_id)
-    state = request.app.state
-    async with runs.live_run(state.sessionmaker, state.settings, run_id) as live:
+    async with _live(run_id, user, request) as live:
         yield live
+
+
+def _live(run_id: uuid.UUID, user: CurrentUser, request: Request) -> Live:
+    state = request.app.state
+    if user.in_demo:
+        return reel.replay(state.sessionmaker, run_id)
+    return runs.live_run(state.sessionmaker, state.settings, run_id)
 
 
 @router.post(
@@ -170,8 +185,7 @@ async def _resumed(
     if not ready:
         yield None
         return
-    state = request.app.state
-    async with runs.live_run(state.sessionmaker, state.settings, run_id) as live:
+    async with _live(run_id, user, request) as live:
         yield live
 
 

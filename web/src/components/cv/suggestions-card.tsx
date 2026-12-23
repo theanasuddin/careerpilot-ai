@@ -9,7 +9,7 @@ import { WritingSteps } from "@/components/letters/writing-steps";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { PulseDot } from "@/components/ui/pulse-dot";
 import { nextDay, timeLabel } from "@/lib/agent";
 import type { CvForJob } from "@/lib/api/client";
@@ -141,11 +141,19 @@ export function SuggestionsCard({
           "You get suggestions for what to put first, a headline, a summary and a few clearer lines. Nothing changes until you say so, and your profile stays as it is.",
         )}
         {look}
-        <FieldError>{messageOf(suggest.error)}</FieldError>
+        <Problem error={suggest.error} />
         <p className="text-xs leading-relaxed text-fg-muted">
-          {left
-            ? `A model reads the ad and your profile, without your name or your contact details. Whatever it writes is checked against your profile. ${left} of ${aDay} left today.`
-            : used}
+          {left ? (
+            <>
+              A model reads the ad and your profile, without your name or your contact details. Whatever it writes is
+              checked against your profile.{" "}
+              <span className="demo:hidden">
+                {left} of {aDay} left today.
+              </span>
+            </>
+          ) : (
+            used
+          )}
         </p>
       </Card>
     );
@@ -186,7 +194,7 @@ export function SuggestionsCard({
           </Button>
         ) : null}
       </div>
-      <FieldError>{messageOf(suggest.error ?? acceptAll.error)}</FieldError>
+      <Problem error={suggest.error ?? acceptAll.error} />
       {left ? null : <p className="text-xs leading-relaxed text-fg-muted">{used}</p>}
       <details className="group">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm text-fg-muted transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">

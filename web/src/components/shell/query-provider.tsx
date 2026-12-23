@@ -4,9 +4,16 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useState, type ReactNode } from "react";
 
 import { ApiError } from "@/lib/api/errors";
+import { demoToken, endDemo } from "@/lib/demo";
 
 function sendToSignIn(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
+    if (demoToken()) {
+      endDemo();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load clears the copy's data
+      window.location.assign("/demo?over=1");
+      return;
+    }
     const next = `${window.location.pathname}${window.location.search}`;
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load clears data cached for the old session
     window.location.assign(`/sign-in?next=${encodeURIComponent(next)}&reason=expired`);

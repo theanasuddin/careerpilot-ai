@@ -29,9 +29,9 @@ from careerpilot.jobs.search import (
     of_kinds,
     search_query,
     select_jobs,
-    visible_to,
     with_details,
 )
+from careerpilot.jobs.visible import listed_for
 from careerpilot.matching.evidence import Answer, Evidence
 from careerpilot.matching.person import Person, Places, places_of
 from careerpilot.matching.score import POSSIBLE, STRONG, Fit, place_reason
@@ -181,7 +181,7 @@ async def _candidates(session: AsyncSession, viewer: Viewer, wanted: Wanted) -> 
     conditions: list[ColumnElement[bool]] = [
         Job.closed_at.is_(None),
         TAKES_APPLICATIONS,
-        visible_to(viewer.user_id),
+        listed_for(viewer.user_id),
         NOT_TURNED_DOWN,
         NOT_APPLIED_TO,
     ]

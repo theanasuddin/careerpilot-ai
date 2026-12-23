@@ -8,6 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { DocumentDetail, LineRange } from "@/lib/api/client";
@@ -137,7 +138,7 @@ function DraftNote({ document, read }: { document: DocumentDetail; read: Reading
         </Button>
         {byRules ? null : <span className="text-xs">Read by {document.read_by}</span>}
       </div>
-      <FieldError>{messageOf(read.error)}</FieldError>
+      <Problem error={read.error} />
     </div>
   );
 }

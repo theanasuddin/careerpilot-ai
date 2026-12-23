@@ -1,5 +1,6 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
+import { DEMO_COOKIE } from "@/lib/demo";
 import { HOME_PATH, safeNextPath } from "@/lib/redirect";
 import { redirectKeepingCookies, updateSession } from "@/lib/supabase/proxy";
 
@@ -37,8 +38,11 @@ function isAppPath(pathname: string): boolean {
  * it. The API checks the token on every request, so this is about comfort, not security.
  */
 export async function proxy(request: NextRequest) {
-  const { response, signedIn } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
+  // The demo needs no account, and nothing from Supabase.
+  if (request.cookies.get(DEMO_COOKIE)?.value && isAppPath(pathname)) return NextResponse.next();
+
+  const { response, signedIn } = await updateSession(request);
 
   if (!signedIn && isAppPath(pathname)) {
     const url = request.nextUrl.clone();

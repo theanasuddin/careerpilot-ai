@@ -4,11 +4,10 @@ import { ArrowUpRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button, buttonClasses } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Problem } from "@/components/ui/problem";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import { useMoveJob } from "@/lib/api/applications";
 import type { JobSummary } from "@/lib/api/client";
-import { messageOf } from "@/lib/api/errors";
 
 export function ExternalLink({
   href,
@@ -59,6 +58,12 @@ export function SendIt({
         ) : null}
         {children}
       </div>
+      {job.made_up && !job.closed_at && !sent ? (
+        <p className="text-sm text-fg-muted">
+          {job.company.name} is made up, so there&apos;s nowhere to send this. For a real job, the
+          employer&apos;s form is one click away from here.
+        </p>
+      ) : null}
       {asking && !sent ? (
         <div
           role="status"
@@ -73,7 +78,7 @@ export function SendIt({
               Not yet
             </Button>
           </div>
-          <FieldError>{messageOf(move.error)}</FieldError>
+          <Problem error={move.error} />
         </div>
       ) : null}
     </div>

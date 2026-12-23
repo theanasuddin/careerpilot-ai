@@ -1,7 +1,9 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
+import { DEMO_COOKIE } from "@/lib/demo";
 import { safeNextPath } from "@/lib/redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -29,15 +31,21 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type && EMAIL_LINK_TYPES.includes(type)) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) redirect(next);
+    if (!error) await enter(next);
     redirect("/sign-in?error=link_expired");
   }
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) redirect(next);
+    if (!error) await enter(next);
     redirect("/sign-in?error=other_browser");
   }
 
   redirect("/sign-in?error=sign_in_failed");
+}
+
+/** Someone who looked around in the demo before is in their own account from here on. */
+async function enter(next: string): Promise<never> {
+  (await cookies()).delete(DEMO_COOKIE);
+  redirect(next);
 }

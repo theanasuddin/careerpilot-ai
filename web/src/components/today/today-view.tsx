@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { StartHere } from "@/components/demo/start-here";
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
@@ -27,6 +29,7 @@ export function TodayView() {
   const profile = useProfile();
   const best = useBestMatches();
   const date = useClientValue(todayLabel, "");
+  const inDemo = useInDemo();
   const firstName = profile.data?.full_name?.trim().split(/\s+/)[0];
   const error = me.error ?? profile.error;
   // What these find comes before the best matches, which would jump down the page.
@@ -58,13 +61,14 @@ export function TodayView() {
         </div>
       ) : (
         <div className="space-y-8">
+          {inDemo ? <StartHere /> : null}
           <AgentNotice />
           <SetupChecklist profile={profile.data} preferences={me.data.preferences} />
           <ComingUp />
           <NextSteps />
           <DailyPicks />
           <BestMatches />
-          {best.data?.scored ? <RatePrompt /> : null}
+          {best.data?.scored && !inDemo ? <RatePrompt /> : null}
         </div>
       )}
     </>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
+import { DEMO_SCRIPT } from "@/lib/demo";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
@@ -24,8 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Paints the saved or system theme before first render, so dark mode never flashes light. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Before first render, so dark mode never flashes light and the demo's bar doesn't jump in. */}
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${DEMO_SCRIPT}` }} />
       </head>
       <body className="min-h-dvh bg-fill text-fg">{children}</body>
     </html>

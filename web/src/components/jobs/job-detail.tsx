@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { FieldError } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Job } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -106,7 +106,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
         <SaveButton job={job} save={save} />
         {job.pasted ? <DeleteButton job={job} backHref={backHref} /> : null}
       </SendIt>
-      <FieldError>{messageOf(save.error)}</FieldError>
+      <Problem error={save.error} />
       {job.application ? <ApplicationNote application={job.application} /> : null}
     </header>
   );
@@ -171,6 +171,8 @@ export function JobDetail({ id }: { id: number }) {
             <p className="text-xs leading-relaxed text-fg-muted">
               {job.pasted ? (
                 <>You added this ad {postedPhrase(job.first_seen_at)}. Only you can see it.</>
+              ) : job.made_up ? (
+                <>The ad was written for the demo. CareerPilot read it like any other.</>
               ) : (
                 <>
                   CareerPilot last saw this ad on the employer&apos;s site{" "}

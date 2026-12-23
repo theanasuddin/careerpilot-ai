@@ -119,11 +119,14 @@ _NOT_A_LANGUAGE = re.compile(
     r"^[\s-]*(?:and|or|&)\s+[a-z]+[\s-](?:law|market|regulat\w+|authorit\w+|customers)\b"
 )
 
+# "We work in English". What follows has to be a language, so "in Finnish healthcare" isn't one.
+_WORKS_IN = r"\b(?:we|you|team|everyone|company|office) (?:\w+ )?works? in (?:both )?(?=[A-Z])"
 # Something in the sentence has to be about knowing a language.
 _ABILITY = re.compile(
     r"fluen|proficien|\bnative|bilingual|mother tongue|\bspeak|\bspoken|\bwritten|\bverbal|"
     r"\boral\b|languages?\b|\bskills?\b|command of|communicat|\bmaster|conversational|"
     r"\b[ABC][12]\b|knowledge of|\blevel\b|working english|business english|"
+    rf"{_WORKS_IN}|"
     r"(?:strong|excellent|good|solid|great|perfect|basic|advanced|professional)\s+"
     r"(?:\w+\s+)?[A-Z][a-z]+|"
     r"sujuva|kielitai|kielen|kommunikoi|puhut|kirjoitat|viesti|\btaito|taidot|taitoja|"
@@ -138,6 +141,7 @@ _ABILITY = re.compile(
 _CLEAR_ABILITY = re.compile(
     r"fluen|proficien|\bspeak|\bnative[- ](?:level|speak)|mother tongue|command of|skills in|"
     r"language skills|communicat\w* (?:[\w-]+ ){0,4}in |working language|"
+    rf"{_WORKS_IN}|"
     r"sujuva|kielitai|kielen tai|kommunikoi|puhut|flytande|kommunicera|behärska|flydende|"
     r"kommuniker|sproglig|fließend|kenntnisse|verhandlungssicher|vloeiend|maîtrise",
     re.IGNORECASE,

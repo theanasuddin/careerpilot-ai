@@ -13,7 +13,7 @@ from careerpilot.api.schemas import (
     RatingsOut,
     SampledJobOut,
 )
-from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.db.models import JobRating
@@ -41,7 +41,16 @@ async def read_ratings(user: CurrentUserDep, session: SessionDep) -> RatingsOut:
     return await _ratings(session, user)
 
 
-@router.post("", responses={409: {"model": ErrorOut, "description": "There are no scores yet"}})
+@router.post(
+    "",
+    responses={409: {"model": ErrorOut, "description": "There are no scores yet"}},
+    dependencies=[
+        not_in_the_demo(
+            "Ratings tell us how good the scores are. That takes people who are really looking for "
+            "a job, so the demo doesn't keep any."
+        )
+    ],
+)
 async def start_rating(request: Request, user: CurrentUserDep, session: SessionDep) -> RatingsOut:
     """Choose the jobs to rate. This drops an earlier sample and its ratings."""
     viewer = await read_viewer(session, user.id)
