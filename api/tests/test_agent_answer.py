@@ -252,6 +252,7 @@ async def test_what_may_be_said_about_the_last_day_to_apply(
         ("You built pipelines at Example Oy.", False),
         ("The first one, #{saunas}, is remote.", "The first one, Backend Engineer at Borealis, "
          "is remote."),
+        ("One is #{saunas} at Borealis.", "One is Backend Engineer at Borealis."),
         ("The best is #{berlin}.", False),
     ],
 )  # fmt: skip

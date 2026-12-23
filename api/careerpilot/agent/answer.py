@@ -22,7 +22,7 @@ from careerpilot.agent.jobs import (
     place_label,
     read_jobs,
 )
-from careerpilot.agent.stages import closing_label, next_step
+from careerpilot.agent.stages import closing_label, next_step, tell_them
 from careerpilot.agent.steps import Step
 from careerpilot.cv.rules import listing
 from careerpilot.jobs.search import JobRow
@@ -231,6 +231,8 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
         there = saved.issuperset(note.job_id for note in notes)
         also = ", and they're on your board now" if there else ""
         text = f"These fit you best of what I found{also}."
+        if all(row.application and row.application.stage != "saved" for row in rows):
+            text = "This is how they stand."
     older = None if _SAYS_OLD.search(text) else _how_old(rows, goal)
     text = " ".join(filter(None, [text, older, undone])) or NOTHING_LEFT
     return Answer(text, tuple(notes), said, tuple([*dropped, *left_out, *also_out]))
@@ -337,7 +339,9 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
     if row.found and desk.viewer.matcher:
         person = desk.viewer.matcher.person
         sources = read_sources(row.job, row.found, person, desk.parts)
-        ad, profile, skills = sources.ad, [*sources.profile, *profile], person.skills
+        # They may have applied to "Tampere Data", or got an offer from it.
+        known = [*sources.profile, *profile, Line(row.job.company_name)]
+        ad, profile, skills = sources.ad, known, person.skills
         ad = [*ad, Line(f"{place_label(row.job)}. {listed_label(row.job)}")]
         if row.found.closing_text:
             closing = closing_label(row, desk.today)
@@ -361,10 +365,18 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
             and not unknown_names(sentence, names)
         )
         (kept if good else dropped).append(sentence)
-    if not any(_WHOSE.match(sentence) for sentence in kept):
-        # "It's a good match." on its own says nothing.
-        return "", [*kept, *dropped]
-    return " ".join(kept), dropped
+    employer = f"{row.job.company_name.lower()} "
+    if any(_WHOSE.match(each) or each.lower().startswith(employer) for each in kept):
+        return " ".join(kept), dropped
+    if kept and row.application and row.application.stage != "saved":
+        # "Ask them how it's going" needs to say since when.
+        return " ".join([_told_by_us(row, desk), *kept]), dropped
+    # "It's a good match." on its own says nothing.
+    return "", [*kept, *dropped]
+
+
+def _told_by_us(row: JobRow, desk: Desk) -> str:
+    return tell_them(row, desk.today, desk.preferences.timezone)
 
 
 def _with_names(desk: Desk) -> list[Line]:
@@ -501,7 +513,9 @@ def _with_titles(sentence: str, desk: Desk) -> str | None:
 
     def title(found: re.Match[str]) -> str:
         job = desk.seen[int(found[1])]
-        return f"{job.title} at {job.company}"
+        # "#123 at Solita" has the employer already.
+        named = found.string[found.end() :].lower().startswith(f" at {job.company.lower()}")
+        return job.title if named else f"{job.title} at {job.company}"
 
     return _JOB_ID.sub(title, sentence)
 
@@ -608,6 +622,7 @@ def _without_title(text: str, row: JobRow) -> str:
     text = " ".join(re.sub(r"^\s*\([^)]*\)", "", text).split())
     # "Applied 19 days ago" is about them, and "you know Go" begins a sentence now.
     text = re.sub(r"^(applied|saved)\b", lambda did: f"You {did[0].lower()}", text, flags=re.I)
+    text = re.sub(r"^(has|is|was)\b", lambda did: f"It {did[0].lower()}", text, flags=re.I)
     return text[:1].upper() + text[1:]
 
 
@@ -632,9 +647,9 @@ def rules_say(row: JobRow, desk: Desk) -> str:
         if step.kind in _WAITS_FOR_YOU and step.status == "done" and step.jobs == [row.job.id]:
             return _WAITS_FOR_YOU[step.kind]
     if row.application and row.application.stage != "saved":
-        stands = desk.standing(row)
+        stands = _told_by_us(row, desk)
         step = next_step(row.application, desk.today)
-        return f"{stands[0].upper()}{stands[1:]}." + (f" Next: {step}." if step else "")
+        return f"{stands} Next: {step}." if step else stands
     viewer = desk.viewer
     fit = viewer.fit(row)
     if fit is None or row.found is None or viewer.matcher is None:

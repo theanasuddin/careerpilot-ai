@@ -44,6 +44,8 @@ class Turn:
     """How far a day's work is."""
 
     day: str
+    # After a deployment that changed the story, the turns begin anew.
+    story: str = VERSION
     number: int = 0
     runs: int = 0
     # Jobs whose match no model could put in words.
@@ -80,7 +82,8 @@ async def take_turn(
 ) -> None:
     """Do one thing, and queue the next turn while there may be more."""
     now = datetime.now(UTC)
-    if turn.day != now.astimezone(ZONE).date().isoformat() or turn.number >= MOST_THINGS:
+    over = turn.day != now.astimezone(ZONE).date().isoformat() or turn.story != VERSION
+    if over or turn.number >= MOST_THINGS:
         return
     async with sessions() as session:
         goals = await goals_to_record(session, now) if turn.runs < MOST_RUNS else []

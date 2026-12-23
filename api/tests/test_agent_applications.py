@@ -442,8 +442,15 @@ async def said_of(desk: Desk, line: str, job_id: int) -> tuple[str, tuple[str, .
     [
         ("You applied 19 days ago and haven't heard back. Ask them how it's going.", None),
         ("You applied about 3 weeks ago. It's time to ask.", None),
-        ("You applied 40 days ago and haven't heard back. Ask them.", ""),
-        ("You have an interview soon. Ask them.", ""),
+        # The advice is good, so it stays, after how the application stands.
+        ("You applied 40 days ago and haven't heard back. Ask them.", "{rules} Ask them."),
+        ("You have an interview soon.", ""),
+        (
+            "has waited the longest. Write to {employer} this week.",
+            "{rules} It has waited the longest. Write to {employer} this week.",
+        ),
+        ("You applied to {employer} 19 days ago.", None),
+        ("{employer} hasn't answered yet.", None),
         ("They said no. You can let this one go.", "You can let this one go."),
         ("You have an offer from them.", ""),
         ("You applied 19 days ago. I sent them a message.", "You applied 19 days ago."),
@@ -458,10 +465,14 @@ async def test_what_may_be_said_about_an_application(
     await call(desk, "list_applications")
     ago = desk.today - timedelta(days=19)
     # Without anything true to say, it's how the application stands.
-    rules = f"Applied 19 days ago, on {on(ago, desk.today)}."
+    names = {
+        "rules": f"You applied 19 days ago, on {on(ago, desk.today)}.",
+        "employer": desk.seen[there.ids[BERLIN]].company,
+    }
+    line = line.format(**names)
     text, dropped = await said_of(desk, line, there.ids[BERLIN])
-    assert text == (line if kept is None else kept or rules)
-    assert (dropped == ()) == (kept is None)
+    assert text == (line if kept is None else (kept or "{rules}").format(**names))
+    assert (dropped == ()) == (kept is None or "It has waited" in kept)
 
 
 async def test_a_saved_job_has_no_application_yet(there: Board) -> None:
@@ -520,6 +531,6 @@ async def test_a_run_about_the_board_that_ends_early(there: Board) -> None:
     )
     ago = desk.today - timedelta(days=19)
     assert [note.text for note in answer.jobs] == [
-        f"Applied 19 days ago, on {on(ago, desk.today)}. Next: Ask how it's going, today.",
+        f"You applied 19 days ago, on {on(ago, desk.today)}. Next: Ask how it's going, today.",
         "You meet 2 of its 3 skill requirements, and come close on 1 more.",
     ]

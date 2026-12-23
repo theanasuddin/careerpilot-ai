@@ -49,6 +49,24 @@ def how_it_stands(row: JobRow, today: date, timezone: str) -> str:
     return said
 
 
+def tell_them(row: JobRow, today: date, timezone: str) -> str:
+    """ "You got an offer yesterday. You applied on 3 December." """
+    application = row.application
+    assert application is not None
+    stage, applied_on = application.stage, application.applied_on
+    moved = application.moved_at.astimezone(ZoneInfo(timezone)).date()
+    if stage == "applied":
+        return f"You applied {_ago(applied_on or moved, today)}."
+    ended = f": {ENDED[application.outcome]}" if application.outcome else ""  # type: ignore[index]
+    said = {
+        "saved": f"You saved it {_ago(moved, today)}.",
+        "interview": f"It moved to interview {_ago(moved, today)}.",
+        "offer": f"You got an offer {_ago(moved, today)}.",
+        "closed": f"It ended {_ago(moved, today)}{ended}.",
+    }[stage]
+    return f"{said} You applied on {day_label(applied_on, today)}." if applied_on else said
+
+
 def next_step(application: Application, today: date) -> str:
     """ "Call Laura, on Tue 5 January 2027" """
     if not application.next_step or application.stage == "closed":

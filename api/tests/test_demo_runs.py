@@ -420,8 +420,9 @@ async def test_when_every_model_is_busy(
     turn, wait = await after(replace(turn, number=9, runs=6))
     assert (turn.number, turn.runs) == (10, 6) and wait > timedelta(minutes=29)
 
-    # Yesterday's turn doesn't go on today, and there's an end to it.
+    # Neither yesterday's turn nor another story's goes on, and there's an end to it.
     before = len(await turns(app))
     await take_turn(app.state.sessionmaker, settings, replace(turn, day="2026-01-01"))
+    await take_turn(app.state.sessionmaker, settings, replace(turn, story="the one before"))
     await take_turn(app.state.sessionmaker, settings, replace(turn, number=ahead.MOST_THINGS))
     assert len(await turns(app)) == before
