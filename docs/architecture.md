@@ -94,6 +94,9 @@ Reading a board:
 5. Postings missing from the feed are closed, and a job closes when all its postings have.
    A job that comes back within two days keeps its place in the list.
 
+A job that has been closed for 90 days is deleted with everything we worked out about it
+(`jobs/cleanup.py`). It stays when it's on somebody's board or when they judged it.
+
 The Jobs page searches with Postgres full-text search over title, employer, department,
 location and ad text, weighted in that order.
 

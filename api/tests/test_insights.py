@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -189,7 +190,9 @@ async def test_how_far_applications_got(
     assert found["longest"]["application_id"] == str(waiting)
     assert found["longest"]["title"] == FERRIES.title
     assert found["longest"]["employer"] == "Acme"
-    assert found["longest"]["days"] == (datetime.now(UTC).date() - APPLIED).days
+    # Days are counted where they live.
+    here = datetime.now(ZoneInfo("Europe/Helsinki")).date()
+    assert found["longest"]["days"] == (here - APPLIED).days
 
 
 async def test_an_application_that_was_moved_back(

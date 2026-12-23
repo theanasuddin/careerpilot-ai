@@ -25,6 +25,7 @@ from careerpilot.demo.visitors import clear_out
 from careerpilot.documents.service import READ_CV, read_in_background
 from careerpilot.emails.outbox import SEND_EMAIL, prune_emails, send_stored
 from careerpilot.emails.owner import OWNER_REPORT, put_report, queue_report
+from careerpilot.jobs.cleanup import delete_old_jobs
 from careerpilot.jobs.reading import ENGLISH_AD, read_ads, write_english
 from careerpilot.jobs.refresh import (
     FETCH_BOARD,
@@ -128,6 +129,7 @@ class TickSummary:
     failed: int = 0
     retrying: int = 0
     pruned: int = 0
+    jobs_deleted: int = 0
     ads_read: int = 0
     ads_embedded: int = 0
     people_scored: int = 0
@@ -207,6 +209,7 @@ async def run_tick(
         summary.people_scored = upkeep.people_scored
 
         summary.pruned = await prune(session) + await prune_emails(session)
+        summary.jobs_deleted = await delete_old_jobs(session)
         # Whoever watches from outside can see that it got through to the end.
         await write_setting(session, LAST_TICK, datetime.now(UTC).isoformat())
         await session.commit()

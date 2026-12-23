@@ -288,7 +288,7 @@ async def test_what_they_change_is_theirs_alone(
     assert (await one.done("POST", f"{path}/approve"))["status"] == "approved"
     assert (await one.ask("GET", f"{path}/word")).status_code == 200
     moved = await one.done("PATCH", f"/applications/{mine['id']}", stage="applied")
-    assert (moved["stage"], moved["applied_on"]) == ("applied", str(datetime.now(UTC).date()))
+    assert (moved["stage"], moved["applied_on"]) == ("applied", str(datetime.now(ZONE).date()))
     cv = await one.done("POST", f"/applications/{mine['id']}/cv/accept")
     assert cv
     profile = (await one.done("GET", "/me"))["profile"]
