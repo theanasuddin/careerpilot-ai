@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Step
 from careerpilot.cv.changes import Change, key_of
-from careerpilot.cv.tailor import Tailor
+from careerpilot.cv.tailor import Tailor, _headline  # pyright: ignore[reportPrivateUsage]
 from careerpilot.letters.sources import BothSides
 from careerpilot.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ
@@ -122,6 +122,22 @@ async def test_a_headline_a_summary_and_a_clearer_line(
     assert f"\n{RUN_TESTS}. {TESTS}\n14. Bus times on a map (2023)\n" in question
     assert question.endswith("\n\nNOT ON THE CV\nLines 8 of the ad")
     assert "mira@example.com" not in question
+
+
+@pytest.mark.parametrize(
+    ("said", "headline"),
+    [
+        ("Software developer Python Docker", "Software developer, Python and Docker"),
+        ("Headline: data engineer | Airflow | dbt | SQL", "Data engineer, Airflow, dbt and SQL"),
+        ("Data engineer, Airflow dbt.", "Data engineer, Airflow and dbt"),
+        ("Data engineer, Airflow and dbt", "Data engineer, Airflow and dbt"),
+        ("Backend developer with Kotlin", "Backend developer with Kotlin"),
+        ("Python developer", "Python developer"),
+        ("", ""),
+    ],
+)
+def test_a_headline_gets_its_commas(said: str, headline: str) -> None:
+    assert _headline(said) == headline
 
 
 async def test_what_says_too_much_is_written_again_or_left_out(

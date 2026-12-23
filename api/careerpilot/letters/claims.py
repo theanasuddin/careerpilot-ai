@@ -7,6 +7,7 @@ job, and "led" where the profile says "helped". They can't tell whether a senten
 only that nothing backs it, so the person has the last word.
 """
 
+import math
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -24,6 +25,7 @@ from careerpilot.llm.grounding import (
     stems_of,
 )
 from careerpilot.llm.plain import has_link
+from careerpilot.matching.evidence import years_label
 from careerpilot.reading.skills import find_skills, is_a_kind_of_work
 from careerpilot.sources.text import fold
 
@@ -210,7 +212,7 @@ _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Found) -> None:
     text = part.text
     own = grounds.mine
-    if _NOT_YET.search(text):
+    if NOT_YET.search(text):
         # "I haven't used Kafka" is honest when the profile doesn't have it.
         if known := [name for slug, name in _skills(text) if slug in grounds.skills]:
             found.doubts.append(f"Your profile says you know {_list(known)}.")
@@ -274,12 +276,11 @@ def _check_years(text: str, grounds: Grounds, found: _Found) -> str:
         at = next((entry for entry in _entries_named(clause, grounds.entries) if entry.years), None)
         most = at.years if at else grounds.years
         for match in _YEARS.finditer(clause):
-            years = 10 if match[1] is None else _as_number(match[1])
-            if years > max(round(most + 0.2), 1):
-                total = f"about {round(most)}" if round(most) else "less than one"
-                unit = "year" if round(most) <= 1 else "years"
+            # Up to the next half year.
+            if _years_of(match) > max(math.ceil(most * 2 - 0.1) / 2, 1):
+                total = years_label(most) if most < 1 else f"about {years_label(most)}"
                 where = f"at {at.known_as[0]}" if at else "of related work"
-                found.doubts.append(f"Your profile has {total} {unit} {where}.")
+                found.doubts.append(f"Your profile has {total} {where}.")
     return _YEARS.sub("years", text)
 
 
@@ -369,7 +370,7 @@ _PROMISE = re.compile(
     re.IGNORECASE,
 )
 # "New to", "still learning" and "haven't used".
-_NOT_YET = re.compile(
+NOT_YET = re.compile(
     r"\b(?:(?:haven't|hadn't|don't|didn't|have not|had not|do not|did not|have never|never|no|"
     r"not yet)\s+(?:\w+\s+){0,2}?(?:used|worked|built|run|done|tried|had|have|know|touched|written|"
     r"experience|spent|studied|designed|deployed|managed|maintained|operated|programmed|taught|led)|"
@@ -392,7 +393,9 @@ _NUMBER_WORDS = {
 }  # fmt: skip
 _ANY_NUMBER = "|".join(_NUMBER_WORDS)
 _YEARS = re.compile(
-    rf"\b(?:(\d+|{_ANY_NUMBER})(?:\+| or more|-plus)?\s+years?|a decade)\b", re.IGNORECASE
+    rf"\b(?:(\d+(?:[.,]\d+)?|{_ANY_NUMBER})( and a half)?(?:\+| or more|-plus)?\s+years?"
+    r"|(a year and a half)|a decade)\b",
+    re.IGNORECASE,
 )
 # "Forty reports" counts something. "Two things" doesn't.
 _COUNTED = re.compile(
@@ -568,6 +571,15 @@ def _unknown_names(sentence: str, lines: Iterable[Line], company: str = "") -> l
             continue
         names.append(match[0])
     return list(dict.fromkeys(names))
+
+
+def _years_of(match: re.Match[str]) -> float:
+    """What was said: "2.5 years", "two and a half years", "a decade"."""
+    if match[1] is None:
+        return 1.5 if match[3] else 10
+    said = match[1].replace(",", ".")
+    years = float(said) if said[0].isdigit() else _as_number(said)
+    return years + 0.5 if match[2] else years
 
 
 def _as_number(word: str) -> int:

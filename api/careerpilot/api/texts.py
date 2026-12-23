@@ -36,7 +36,7 @@ from careerpilot.db.usage import DAILY_LIMITS, left_today
 from careerpilot.documents.extract import MIME_TYPES
 from careerpilot.letters import store
 from careerpilot.letters.claims import Grounds
-from careerpilot.letters.questions import WHY_ONLY_YOU, only_they_know
+from careerpilot.letters.questions import WHY_ONLY_YOU, only_they_know, to_tell_first
 from careerpilot.letters.review import Sentence, advice_on
 from careerpilot.llm.grounding import Line
 
@@ -63,6 +63,13 @@ def _sentence(sentence: Sentence) -> CheckedSentenceOut:
     )
 
 
+def _to_tell_first(text: ApplicationText) -> str | None:
+    """What a question waits for, before anyone has tried to answer it."""
+    if text.kind != "answer" or text.body or text.own_words or not text.question:
+        return None
+    return None if only_they_know(text.question) else to_tell_first(text.question)
+
+
 def _out(
     text: ApplicationText, grounds: Grounds, earlier: store.EarlierAnswer | None = None
 ) -> TextOut:
@@ -74,7 +81,7 @@ def _out(
         question=text.question,
         max_chars=text.max_chars,
         only_you=WHY_ONLY_YOU[topic] if topic else None,
-        asks=text.asks,
+        asks=text.asks or _to_tell_first(text),
         earlier=EarlierAnswerOut.model_validate(earlier) if earlier else None,
         own_words=text.own_words,
         short=text.short,

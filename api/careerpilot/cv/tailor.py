@@ -11,6 +11,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import Literal
 
 from pydantic import BaseModel
@@ -34,7 +35,7 @@ from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask
 from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.matching.explain import MAX_LINE, shortened, time_of
 from careerpilot.reading.language_names import LANGUAGE_NAMES
-from careerpilot.reading.skills import find_skills
+from careerpilot.reading.skills import Found, find_skills
 
 MAX_CV = 6_000
 MAX_OUTPUT, MIN_OUTPUT = 2_600, 900
@@ -281,11 +282,11 @@ class Tailor:
         return "\n\n".join(parts)
 
     def _pieces(self, answer: Tailored) -> Iterator[_Piece]:
-        if headline := tidy_sentence(answer.headline).rstrip("."):
+        if headline := _headline(answer.headline):
             yield _Piece("headline", headline)
         words = 0
         for new in answer.summary[:MAX_SUMMARY_SENTENCES]:
-            for sentence in sentences_of(tidy_sentence(new.text)):
+            for sentence in sentences_of(tidy_sentence(_LABEL.sub("", new.text))):
                 words += words_in(sentence)
                 if words <= MAX_SUMMARY_WORDS:
                     yield _Piece("summary", sentence, self._named(new.ad))
@@ -382,9 +383,10 @@ class Tailor:
             old = wrong[fix.number - 1]
             if old.row:
                 text = _like(old.row.text, fix.text)
+            elif old.kind == "headline":
+                text = _headline(fix.text)
             else:
-                text = tidy_sentence(fix.text)
-                text = text.rstrip(".") if old.kind == "headline" else text
+                text = tidy_sentence(_LABEL.sub("", fix.text))
             fixed[id(old)] = replace(old, text=text)
         return fixed, answer.model.label
 
@@ -541,6 +543,33 @@ def _like(old: str, new: str) -> str:
     """A new line that ends the way the old one does: with a full stop or without."""
     text = tidy_sentence(new.lstrip("-\u2022 "))
     return text if old.rstrip().endswith(".") else text.rstrip(".")
+
+
+# Models repeat what a text is for: "Summary: I have".
+_LABEL = re.compile(r"^\W*(?:headline|summary)\s*:\s*", re.IGNORECASE)
+_BETWEEN = re.compile(r"[\s,/&|\u00b7-]*(?:and\s+)?")
+# "Developer with" goes on by itself.
+_GOES_ON = re.compile(r"(?:[,;:(]|\b(?:and|or|with|in|for|of|on|to|using|the|an?))$", re.IGNORECASE)
+
+
+def _headline(text: str) -> str:
+    """One line without a full stop. Models forget its commas: "Software developer Python
+    Docker"."""
+    text = tidy_sentence(_LABEL.sub("", text)).rstrip(".")
+    row: list[Found] = []
+    start = len(text)
+    for skill in reversed(find_skills(text)):
+        if not _BETWEEN.fullmatch(text, skill.end, start):
+            break
+        row.insert(0, skill)
+        start = skill.start
+    before = text[:start].rstrip(" |/&\u00b7-")
+    gaps = [text[one.end : other.start].strip() for one, other in pairwise(row)]
+    needs_comma = bool(row and before) and not _GOES_ON.search(before)
+    if not needs_comma and all(gaps):
+        return text
+    names = listing([text[skill.start : skill.end] for skill in row])
+    return f"{before}{',' if needs_comma else ''} {names}".strip()
 
 
 # "It runs every night" needs the sentence before it.

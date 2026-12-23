@@ -368,15 +368,41 @@ async def test_an_answer_is_cut_to_fit(session: AsyncSession, settings: Settings
 async def test_a_question_that_the_profile_does_not_answer(
     session: AsyncSession, settings: Settings
 ) -> None:
-    ask = "When did you last disagree with someone at work, and how did it end?"
+    ask = "What would you change about the app, and why?"
     respx.post(GROQ).mock(side_effect=[model_reply(f"ASK: {ask}")])
 
-    written = await Writer(session, settings, grounds()).answer("Tell us about a conflict.")
+    written = await Writer(session, settings, grounds()).answer("What do you think of our app?")
 
     assert (written.body, written.asks) == ("", ask)
     assert [(step.title, step.found) for step in written.steps[1:]] == [
         ("Has a question for you", ask)
     ]
+
+
+async def test_a_quarrel_is_not_for_a_model_to_make_up(
+    session: AsyncSession, settings: Settings
+) -> None:
+    question = "Tell us about a conflict."
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST]))
+
+    written = await Writer(session, settings, grounds()).answer(question)
+    assert (written.body, written.asks) == (
+        "",
+        "What was it about, what did you do, and how did it end?",
+    )
+    assert groq.call_count == 0
+    said = grounds().with_own_words("We disagreed about the pipelines.")
+    assert (await Writer(session, settings, said).answer(question)).body == FIRST
+
+
+async def test_one_gap_is_enough_for_a_letter(session: AsyncSession, settings: Settings) -> None:
+    gap, more = "I haven't used Kafka yet.", "I haven't used Terraform or Kubernetes either."
+    paragraphs = ([FIRST, SECOND], [gap, more, THIRD])
+    respx.post(GROQ).mock(side_effect=[draft(*paragraphs), fixes(s4="")])
+
+    written = await Writer(session, settings, grounds()).letter("Mira Lind", short=True)
+
+    assert gap in written.body and more not in written.body
 
 
 async def test_which_project_to_tell_about_is_not_a_question_for_the_person(

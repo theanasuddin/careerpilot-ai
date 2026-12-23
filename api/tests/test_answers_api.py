@@ -158,8 +158,22 @@ async def test_the_same_question_twice(form: Letters) -> None:
     assert len(await answers(form)) == 1
 
 
-async def test_a_model_that_needs_to_know_more(form: Letters, models: respx.Route) -> None:
+async def test_a_story_that_is_not_on_the_profile(form: Letters, models: respx.Route) -> None:
     text = await add(form, "Tell us about a time you disagreed with someone.")
+    ask = "What was it about, what did you do, and how did it end?"
+    assert (text["asks"], text["status"], text["steps"]) == (ask, "draft", [])
+    # Nobody has to make one up, even when they press the button all the same.
+    text = await write(form, text)
+    assert (text["asks"], text["body"], models.call_count) == (ask, "", 0)
+
+    models.mock(return_value=answer("We disagreed about dbt."))
+    text = await write(form, text, own_words="We disagreed about dbt.")
+    assert (text["asks"], text["body"]) == (None, "We disagreed about dbt.")
+
+
+async def test_a_model_that_needs_to_know_more(form: Letters, models: respx.Route) -> None:
+    text = await add(form, "What do you think of our app?")
+    assert text["asks"] is None
     models.mock(return_value=answer(ask=ASK))
     text = await write(form, text)
     assert (text["status"], text["body"], text["asks"]) == ("draft", "", ASK)

@@ -223,10 +223,20 @@ _NOT_ONLY = _any(
 )
 _TAIL = re.compile(
     r",\s+(?:and |thereby |thus |while |further |ultimately |directly |effectively )?"
+    # "Automating deployment and ensuring reliability" has two of them.
+    r"(?:\w+ing (?:[\w-]+ ){1,4}?and )?"
     r"(ensuring|enabling|allowing|highlighting|showcasing|demonstrating|reflecting|underscoring|"
+    r"automating|streamlining|simplifying|optimi[sz]ing|boosting|increasing|deepening|"
     r"emphasi[sz]ing|fostering|contributing|making|helping|providing|giving|driving|improving|"
     r"enhancing|reinforcing|strengthening|supporting|resulting|leading|paving|proving|showing|"
     r"keeping|letting|bringing|adding|meaning|gaining|building on|laying)\b",
+    re.IGNORECASE,
+)
+# "So the code stays stable" is a guess as well.
+_SO_IT_IS = re.compile(
+    r",?\s(so (?:that )?(?:[\w']+ ){1,4}?(?:stays?|stayed|keeps?|kept|remains?|remained|is|are|was|"
+    r"were|becomes?|became) (?:more |always )?(?:stable|reliable|robust|clean|safe|secure|smooth|"
+    r"maintainable|consistent|efficient|scalable|high))\b",
     re.IGNORECASE,
 )
 _ABOUT_THE_PROFILE = _any(
@@ -272,7 +282,7 @@ def habits_in(sentence: str, *, ad: Iterable[str] = ()) -> list[Habit]:
     if match := _NOT_ONLY.search(plain):
         first = " ".join(match[0].split()[:2])
         found.append(Habit(_quoted(first), "Say what it is, and skip what it isn't."))
-    if match := _TAIL.search(plain):
+    if match := _TAIL.search(plain) or _SO_IT_IS.search(plain):
         tail = f"{match[1]} \u2026"
         say = "This tail repeats or guesses. Cut it, or give it a sentence with a fact in it."
         found.append(Habit(_quoted(tail), say))
@@ -306,6 +316,8 @@ def same_starts(sentences: Sequence[str]) -> set[int]:
 
 SAME_START_HABIT = Habit(None, "Three sentences in a row begin with \u201cI\u201d. Turn one round.")
 SAID_TWICE = Habit(None, "The letter says this already. Cut it, or tell something new.")
+ANOTHER_GAP = Habit(None, "Once is enough for what you haven't done. Cut this one.")
+MANY_GAPS = Habit(None, "That's a long list of what you haven't done. Name what matters most.")
 
 
 def copied_from(sentence: str, ad: Iterable[str]) -> str | None:

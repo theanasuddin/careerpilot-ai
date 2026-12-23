@@ -1,7 +1,8 @@
 """What a form asks, and what only the person can say about it.
 
 A model would have to make up a salary or a day to start, so those questions never go to one.
-The person types the answer, and gets it back when another form asks the same.
+The person types the answer, and gets it back when another form asks the same. A quarrel or a
+plan for the years to come isn't on a profile either, so a model hears about it first.
 """
 
 import re
@@ -83,6 +84,74 @@ _ONLY_PAY = re.compile(rf"\b(?:{_PAY}|palkka)\b", re.IGNORECASE)
 A_FEW_WORDS = 4
 # Two questions that share this much ask for the same thing.
 ALIKE = 0.6
+
+
+# What to ask someone before a model may answer. Nobody's profile has these.
+_STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "What was it about, what did you do, and how did it end?",
+        (
+            r"\bdisagree\w*|(?<!merge )(?<!version )\bconflicts?\b(?! of interest)",
+            r"\bdifficult (?:colleague|co-?worker|team ?mate|client|customer|person|people|"
+            r"conversation|stakeholder)s?\b",
+        ),
+    ),
+    (
+        "What went wrong, and what did you do then?",
+        (
+            r"\byour (?:\w+ ){0,2}(?:mistakes?|failures?)\b",
+            r"\b(?:mistakes?|failures?) (?:that )?you\b",
+            r"\b(?:time|situation|moment|occasion|project|something)\b[^.?]{0,60}"
+            r"\b(?:fail(?:ed|ure)|mistakes?|wrong|regret\w*)\b",
+            r"\byou (?:have )?(?:ever )?(?:failed|regret\w*)\b",
+        ),
+    ),
+    (
+        "What do you still find hard, and what do you do about it?",
+        (
+            r"\byour\b[^.?]{0,40}\b(?:weakness|shortcoming)",
+            r"\byour\b[^.?]{0,40}\b(?:weak(?:er)? (?:side|point|spot|area)|development area|"
+            r"areas? (?:for|of) (?:improvement|development))s?\b",
+        ),
+    ),
+    (
+        "What would you like to be doing in a few years?",
+        (
+            r"\bsee yourself\b|\bcareer (?:goal|plan|aspiration|ambition|objective)s?\b",
+            r"\blong[- ]term (?:goal|plan|ambition)s?\b",
+        ),
+    ),
+    (
+        "What have people you worked with said about you?",
+        (
+            r"\b(?:colleagues?|co-?workers?|manager|supervisor|boss|team|friends?)\b[^.?]{0,30}"
+            r"\b(?:say about|describe|think of|tell (?:us|me) about) you\b",
+            r"\bfeedback (?:that )?you(?:'ve| have)?\b",
+        ),
+    ),
+    (
+        "Why do you want a new job?",
+        (
+            r"\bwhy (?:are|did|do|would|have) you (?:(?:want|wish|decided?) to )?"
+            r"(?:leav\w+|left|quit\w*|chang\w+ (?:jobs?|roles?|careers?))\b",
+            r"\breasons? (?:for|behind) (?:leaving|changing)\b",
+            r"\blooking for (?:a )?(?:new|another|change|different)\b",
+        ),
+    ),
+    (
+        "What do you like to do when you don't work?",
+        (r"\bhobb(?:y|ies)\b|\b(?:free|spare) time\b|\boutside (?:of )?work\b|\bfun facts?\b",),
+    ),
+)
+_TOLD_FIRST = tuple(
+    (say, re.compile("|".join(patterns), re.IGNORECASE)) for say, patterns in _STORIES
+)
+
+
+def to_tell_first(question: str) -> str | None:
+    """What the person has to say before a model can answer, if this is such a question."""
+    question = question.replace("\u2019", "'")
+    return next((say for say, pattern in _TOLD_FIRST if pattern.search(question)), None)
 
 
 def only_they_know(question: str) -> Topic | None:

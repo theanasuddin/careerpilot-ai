@@ -219,6 +219,24 @@ def test_tests_on_every_pull_request_are_automated_tests() -> None:
     assert "Test automation" in " ".join(check_claims(sentence, known).doubts)
 
 
+@pytest.mark.parametrize(
+    ("years", "says", "doubt"),
+    [
+        (2.4, "2.5 years", None),
+        (2.4, "two and a half years", None),
+        (2.4, "three years", "Your profile has about 2.5 years of related work."),
+        (2.8, "three years", None),
+        (1.4, "a year and a half", None),
+        (0.5, "a year", None),
+        (0.5, "two years", "Your profile has less than a year of related work."),
+    ],
+)
+def test_years_count_up_to_the_next_half(years: float, says: str, doubt: str | None) -> None:
+    known = replace(grounds(), years=years)
+    checked = check_claims(f"I have {says} of related work behind me.", known)
+    assert checked.doubts == ((doubt,) if doubt else ())
+
+
 def test_words_that_say_nothing_are_no_claim() -> None:
     """The style check has something to say about them already."""
     ad = (*AD, Line("A proven track record and a passion for clean data", "Must have"))
@@ -233,7 +251,8 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("I run streaming pipelines with Kafka.", "Your profile doesn't mention Apache Kafka"),
         ("I've worked with payments for years.", "Your profile doesn't mention payments."),
         ("I'd bring ten years of Python.", "Your profile has about 5 years of related work."),
-        ("I spent six years at Loimu.", "Your profile has about 3 years at Loimu."),
+        ("I spent six years at Loimu.", "Your profile has about 2.5 years at Loimu."),
+        ("I have five and a half years behind me.", "Your profile has about 5 years of related"),
         ("I cut the order search by 80%.", "Your profile doesn't mention 80."),
         ("I run sixty nightly pipelines.", "Your profile doesn't mention sixty nightly pipelines."),
         ("At Loimu I ran the pipelines in Airflow.", "under Kuura Retail, not under Loimu."),
@@ -316,6 +335,8 @@ def test_a_letter_to_a_former_employer() -> None:
         ("It works!", "the exclamation mark"),
         ("It isn't just a report.", "\u201cisn't just\u201d"),
         ("I moved the reports, ensuring they arrive.", "\u201censuring \u2026\u201d"),
+        ("I wrote tests, checking the build and ensuring quality.", "\u201censuring \u2026\u201d"),
+        ("I test it all, so the code is stable.", "\u201cso the code is stable \u2026\u201d"),
         ("I build scalable, reliable and fast apps.", "\u201cscalable, reliable and fast\u201d"),
         ("That matches your need for clean data.", "\u201cmatches your need\u201d"),
         ("My pipelines line up with Tulva's focus.", "\u201cline up with\u201d"),

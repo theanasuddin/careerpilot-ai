@@ -2,7 +2,7 @@
 
 import pytest
 
-from careerpilot.letters.questions import ALIKE, Topic, alike, only_they_know
+from careerpilot.letters.questions import ALIKE, Topic, alike, only_they_know, to_tell_first
 from careerpilot.letters.write import words_for
 
 ONLY_THEY: dict[Topic, tuple[str, ...]] = {
@@ -95,6 +95,68 @@ def test_what_only_the_person_can_answer(topic: Topic, question: str) -> None:
 @pytest.mark.parametrize("question", A_MODEL_CAN)
 def test_what_a_profile_can_answer(question: str) -> None:
     assert only_they_know(question) is None
+
+
+TELL_FIRST = {
+    "how did it end?": (
+        "Tell us about a time you disagreed with a colleague.",
+        "Describe a conflict in your team and how you solved it.",
+        "How do you deal with difficult customers?",
+    ),
+    "What went wrong": (
+        "Tell us about a time when you failed.",
+        "What's the biggest mistake you\u2019ve made at work?",
+        "Describe a project that went wrong.",
+        "What is your biggest professional failure?",
+    ),
+    "still find hard": (
+        "What are your strengths and weaknesses?",
+        "What are your main development areas?",
+    ),
+    "in a few years": (
+        "Where do you see yourself in five years?",
+        "What are your long-term career goals?",
+    ),
+    "said about you": (
+        "How would your colleagues describe you?",
+        "What would your last manager say about you?",
+        "Tell us about feedback you've received.",
+    ),
+    "a new job": (
+        "Why are you leaving your current job?",
+        "Why are you looking for a new challenge?",
+        "Reason for leaving",
+    ),
+    "don't work": ("What are your hobbies?", "What do you do in your spare time?"),
+}
+
+
+@pytest.mark.parametrize(
+    ("asks", "question"),
+    [(asks, question) for asks, questions in TELL_FIRST.items() for question in questions],
+)
+def test_what_the_person_has_to_tell_first(asks: str, question: str) -> None:
+    assert asks in (to_tell_first(question) or "")
+    assert only_they_know(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        *(each for each in A_MODEL_CAN if "disagreed" not in each),
+        "Tell us about a project you are proud of.",
+        "How do you design a service that keeps working when a part of it fails?",
+        "How do you handle merge conflicts?",
+        "How do you find weaknesses in a system?",
+        "What are your strengths?",
+        "How do you give feedback in code reviews?",
+        "What are you looking for in your next team?",
+        "How did you get into programming?",
+        "What was the hardest bug you ever fixed?",
+    ],
+)
+def test_what_a_model_may_answer_at_once(question: str) -> None:
+    assert to_tell_first(question) is None
 
 
 def test_questions_that_ask_for_the_same() -> None:

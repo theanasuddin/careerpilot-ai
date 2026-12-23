@@ -7,15 +7,33 @@ fine as soon as the profile says what it says.
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from careerpilot.letters.claims import Grounds, check_claims, in_common, says_again
+from careerpilot.letters.claims import (
+    ASKED,
+    NOT_YET,
+    Grounds,
+    check_claims,
+    in_common,
+    says_again,
+)
 from careerpilot.letters.sides import Side
-from careerpilot.letters.style import SAID_TWICE, SAME_START_HABIT, Habit, habits_in, same_starts
+from careerpilot.letters.style import (
+    ANOTHER_GAP,
+    MANY_GAPS,
+    SAID_TWICE,
+    SAME_START_HABIT,
+    Habit,
+    habits_in,
+    same_starts,
+)
 from careerpilot.letters.text import LineKind, lines_of, words_in
 from careerpilot.llm.grounding import Line
+from careerpilot.reading.skills import find_skills
 
 # How many lines to show under a sentence, from each side.
 MOST_LINES = 2
 LONG_LETTER, SHORT_LETTER = 300, 60
+# How many tools a letter may say someone hasn't used.
+MOST_GAPS = 2
 
 
 @dataclass(frozen=True)
@@ -82,6 +100,9 @@ def review(
     """`named` has the lines that a model said it wrote a sentence from."""
     lines: list[ReviewedLine] = []
     earlier: list[str] = []
+    # A form may ask which tools someone hasn't used. A letter tells one gap, if any.
+    told_a_gap = False
+    in_a_form = any(line.where == ASKED for line in grounds.whole_ad)
     for line in lines_of(text):
         if line.kind != "text":
             plain = tuple(Sentence(text) for text in line.sentences)
@@ -98,6 +119,12 @@ def review(
                 habits.append(SAME_START_HABIT)
             if says_again(sentence, earlier):
                 habits.append(SAID_TWICE)
+            if NOT_YET.search(sentence) and not in_a_form and (names := find_skills(sentence)):
+                if told_a_gap:
+                    habits.append(ANOTHER_GAP)
+                elif len(names) > MOST_GAPS:
+                    habits.append(MANY_GAPS)
+                told_a_gap = True
             earlier.append(sentence)
             basis = (named or {}).get(sentence, RestsOn())
             found.append(
