@@ -23,6 +23,7 @@ from careerpilot.agent.jobs import (
     read_jobs,
 )
 from careerpilot.agent.stages import closing_label, next_step
+from careerpilot.agent.steps import Step
 from careerpilot.cv.rules import listing
 from careerpilot.jobs.search import JobRow
 from careerpilot.llm.grounding import Line, basis_of, skills_in
@@ -59,6 +60,13 @@ _PRAISE = re.compile(
     r"significant|substantial|robust|expert|advanced|rich|vast|hands-on|direct|clear)\s+"
     r"(?=(?:[\w./+#-]+\s+){0,5}(?:skills?|experience|knowledge|background|expertise|foundation|"
     r"track record|grasp|command|understanding))",
+    re.IGNORECASE,
+)
+# "You set up CI, matching the platform focus." The fact is enough, and the rest often isn't so.
+_VERDICT = re.compile(
+    r",? (?:(?:and|which|that) )?(?:perfectly |closely |directly |well )?"
+    r"(?:match(?:ing|es)|fit(?:ting|s)|align(?:ing|s) (?:\w+ )?with|suit(?:ing|s)|"
+    r"(?:making|makes) you|(?:is |are )?relevant (?:to|for)) [^.;]*(?=[.;]|$)",
     re.IGNORECASE,
 )
 _ADVICE = re.compile(
@@ -219,7 +227,10 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
     if any(map(_ALL_GRADED.search, also_out)):
         text = " ".join(filter(None, [text, _in_grades(desk, rows)]))
     if not text and notes:
-        text = "These fit you best of what I found."
+        saved = {job for step in _done(desk, "save_jobs") for job in step.jobs}
+        there = saved.issuperset(note.job_id for note in notes)
+        also = ", and they're on your board now" if there else ""
+        text = f"These fit you best of what I found{also}."
     older = None if _SAYS_OLD.search(text) else _how_old(rows, goal)
     text = " ".join(filter(None, [text, older, undone])) or NOTHING_LEFT
     return Answer(text, tuple(notes), said, tuple([*dropped, *left_out, *also_out]))
@@ -240,6 +251,10 @@ _NOT_DONE = {
     "suggest_cv_changes": "I haven't gone through your CV.",
     "update_application": "I haven't changed anything on your board.",
 }
+
+
+def _done(desk: Desk, kind: str) -> list[Step]:
+    return [step for step in desk.steps.all if step.kind == kind and step.status == "done"]
 
 
 def not_done(desk: Desk) -> list[str]:
@@ -335,7 +350,7 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
         if sentence.lower().startswith(row.job.title.lower()[:12]):
             # The title is on the card already.
             continue
-        sentence = _without_praise(sentence)
+        sentence = _VERDICT.sub("", _without_praise(sentence))
         room = MAX_NOTE - sum(map(len, kept)) - len(sentence)
         good = (
             room >= 0

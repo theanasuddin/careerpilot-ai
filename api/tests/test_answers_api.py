@@ -57,13 +57,7 @@ async def form(
 
 
 def answer(*sentences: str, ask: str = "") -> httpx.Response:
-    return model_reply(
-        {
-            "plan": "The pipelines.",
-            "ask": ask,
-            "sentences": [{"ad": [], "profile": [], "text": text} for text in sentences],
-        }
-    )
+    return model_reply({"plan": "The pipelines.", "ask": ask, "answer": " ".join(sentences)})
 
 
 async def add(form: Letters, question: str, **more: Any) -> Any:

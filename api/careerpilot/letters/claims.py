@@ -218,7 +218,8 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     text = _check_years(text, grounds, found)
     _check_strength(text, grounds, here, found)
     plain = _PLAIN_IN_LETTERS | _told_by(grounds.skills)
-    basis = basis_of(text, [], own, grounds.ad, known_skills=grounds.skills, also_plain=plain)
+    known_skills = _amounting_to(grounds)
+    basis = basis_of(text, [], own, grounds.ad, known_skills=known_skills, also_plain=plain)
     said = " ".join(found.doubts)
     if missing := [word for word in basis.unfounded if f"\u201c{word}\u201d" not in said]:
         found.doubts.append(f"Your profile doesn't mention {_list(missing)}.")
@@ -243,7 +244,7 @@ _TELLS = {
     "containers": "container image",
     "relational-databases": "database query table",
     "nosql": "database query",
-    "ci-cd": "automated automation build",
+    "ci-cd": "automated automation build workflow",
     "test-automation": "automated test",
     "data-pipelines": "pipeline data",
     "machine-learning": "model train trained data",
@@ -253,6 +254,14 @@ _TELLS = {
 @lru_cache(maxsize=256)
 def _told_by(skills: frozenset[str]) -> frozenset[str]:
     return frozenset(stem for slug in _TELLS if slug in skills for stem in stems_of(_TELLS[slug]))
+
+
+def _amounting_to(grounds: Grounds) -> frozenset[str]:
+    """The skills on the profile, and what they come to. Tests that run on every pull request
+    are automated tests, whatever the profile calls them."""
+    if "ci-cd" in grounds.skills and any("test" in stems_of(str(line)) for line in grounds.mine):
+        return grounds.skills | {"test-automation"}
+    return grounds.skills
 
 
 def _check_years(text: str, grounds: Grounds, found: _Found) -> str:
@@ -293,7 +302,11 @@ def _check_place(text: str, grounds: Grounds, here: Sequence[Entry], found: _Fou
 def _check_strength(text: str, grounds: Grounds, here: Sequence[Entry], found: _Found) -> None:
     """ "Led" and "halved" have to be on the profile too, about the same work."""
     lines = [line for entry in here for line in entry.lines] or grounds.whole_profile
-    for family, say in _STRONG:
+    families = list(_STRONG)
+    if find_skills(text):
+        # Anyone may say that they use English every day. With a tool it's a claim.
+        families.append((_OFTEN, "Your profile doesn't say how often you do this"))
+    for family, say in families:
         match = family.search(text)
         if match is None:
             continue
@@ -376,7 +389,9 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(rf"\b(?:{words})\b", re.IGNORECASE), say)
     for words, say in (
         (
-            r"led|lead|leads|leading|headed|heading|manag(?:e|es|ed|ing|er|ement)|supervis\w+|"
+            r"led|lead|leads|leading|headed|heading|manag(?:e|es|ed|ing|er)|supervis\w+|"
+            # Package management is no one's boss.
+            r"(?:team|people|project|product|line|program(?:me)?|senior) management|"
             r"directed|chief|captain\w*|in charge",
             "Your profile doesn't say you led or managed this",
         ),
@@ -410,6 +425,10 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             "Your profile doesn't say what you got out of this",
         ),
     )
+)
+_OFTEN = re.compile(
+    r"\b(?:daily|every day|day[- ]to[- ]day|regularly|constantly|routinely|all the time)\b",
+    re.IGNORECASE,
 )
 # Two lines that share only these aren't about the same work.
 _SMALL = stems_of(

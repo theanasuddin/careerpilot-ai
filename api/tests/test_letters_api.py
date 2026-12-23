@@ -423,7 +423,7 @@ async def test_checking_a_letter(
     assert found["body"].startswith(f"Dear Acme team,\n\n{built} {claim}")
     assert [each["text"] for each in found["left"]] == [claim]
     assert found["steps"][-1]["title"] == "Tried again" and found["tokens"] > 0
-    ask = {"plan": "", "ask": "What makes a day at work a good one?", "sentences": []}
+    ask = {"plan": "", "ask": "What makes a day at work a good one?", "answer": ""}
     models.mock(side_effect=[model_reply(ask)])
     body = {"question": "What do you like about work?", "max_chars": 300}
     response = await client.post("/internal/check-letter", json=body, headers=headers)

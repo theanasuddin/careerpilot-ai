@@ -9,6 +9,10 @@ _LINK = re.compile(r"https?://\S*|www\.\S+|[\w.+-]+@[\w-]+\.\w[\w.]*|\]\([^)]*\)
 # "(ad 3)" or "[lines 3, 4]", which some models add to a sentence.
 _CITED = re.compile(r"\s*[(\[](?:(?:ad|profile|lines?|and|[,;&]|\d{1,2})\s*)+[)\]]", re.IGNORECASE)
 
+# "A MSc", which is said "an em-es-see".
+_SAID_WITH_AN = "MSc|MBA|MA|LLM|ML|NLP|API|AI|ETL|ELT|HTML|HTTP|SDK|SSH|XML|IDE|AWS|IoT"
+_A_BEFORE = re.compile(rf"\b([Aa])(?= (?:{_SAID_WITH_AN})\b)")
+
 
 def has_link(text: str) -> bool:
     return _LINK.search(text) is not None
@@ -24,7 +28,7 @@ def without_marks(text: str) -> str:
     text = re.sub(r"(?<=\d)\s?[\u2013\u2014]\s?(?=\d)", "-", text)
     for dash in (" \u2014 ", "\u2014", " \u2013 ", "\u2013", " - "):
         text = text.replace(dash, ", ")
-    return re.sub(r",\s*,", ",", text)
+    return _A_BEFORE.sub(r"\1n", re.sub(r",\s*,", ",", text))
 
 
 def tidy_line(text: str, room: int) -> str:

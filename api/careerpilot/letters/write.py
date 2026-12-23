@@ -1,8 +1,9 @@
 """Writing a letter or an answer: a draft, both checks, and another go at what fails one.
 
-The model picks its lines first and writes from them. Rules look at every sentence, and only
-those with a problem go back to a model, twice at most. What's left after that is for the
-person to decide. Every step is told as it happens, so they can watch.
+The model writes running text, because one that names its lines between the sentences writes
+sentences and no letter. Rules look up every sentence and find what it rests on. Only those with
+a problem go back to a model, twice at most. What's left after that is for the person to decide.
+Every step is told as it happens, so they can watch.
 """
 
 import re
@@ -45,41 +46,27 @@ MAX_SECONDS = 150.0
 MAX_NAME_WORDS = 3
 
 
-class DraftSentence(BaseModel):
-    # In this order, so the model picks its lines before it writes.
-    ad: list[int]
-    profile: list[int]
-    text: str
-
-
 class Draft(BaseModel):
-    """A letter in its parts. With a field for each, a model in a hurry leaves none out."""
+    """A letter in four paragraphs. With a field for each, a model in a hurry leaves none out."""
 
     # Which of their work answers which need. It makes better letters, and nobody reads it.
     plan: str
-    work: list[DraftSentence]
-    job: list[DraftSentence]
-    more: list[DraftSentence]
-    not_yet: list[DraftSentence]
-    why: list[DraftSentence]
-    offer: list[DraftSentence]
-
-    def paragraphs(self, *, short: bool) -> list[list[DraftSentence]]:
-        first = [*self.work, *self.job]
-        if short:
-            return [first, [*self.more, *self.not_yet, *self.why]]
-        return [first, self.more, [*self.not_yet, *self.why], self.offer]
+    work: str
+    more: str
+    why: str
+    offer: str
 
 
 class DraftAnswer(BaseModel):
     plan: str
     # What the person would have to tell first. Empty when there's an answer.
     ask: str
-    sentences: list[DraftSentence]
+    answer: str
 
 
 class Fix(BaseModel):
     number: int
+    # In this order, so the model picks its lines before it writes.
     ad: list[int]
     profile: list[int]
     text: str
@@ -89,57 +76,57 @@ class Fixes(BaseModel):
     sentences: list[Fix]
 
 
+_WORK = """\
+the piece of their work that matters most for this job, told as facts: what they built, with \
+what, and what it does or what came of it. Then what this employer builds or needs that's close \
+to it, in your own words, with the product, the system or the task from the ad."""
 _WHY = """\
 Use what they said about it themselves, if there is anything marked "Said about this job". \
 Otherwise name one thing in the work itself that's close to what they've done."""
 _SHAPE = f"""\
-The letter has 130 to 200 words. You write it in parts, and one follows the other as one text:
-- work: the piece of their work that matters most for this job, told as facts: what they built, \
-with what, and what it does. One or two sentences.
-- job: one sentence about what this employer builds or needs that's close to that work. Take it \
-from the ad, name the product, the system or the task, and talk to them as "you".
-- more: two to four sentences about other work that answers what the ad asks for, the closest \
-first.
-- not_yet: when a line under NOT DONE YET matters for this job, one plain sentence that says so, \
-such as "I haven't used Kafka yet." Otherwise leave it empty.
-- why: one or two sentences on why this job. {_WHY}
+The letter has 130 to 200 words in four paragraphs, and each follows from the one before:
+- work: {_WORK}
+- more: other work of theirs that answers what the ad asks for, the closest first. Two or three \
+sentences.
+- why: why this job. {_WHY} When a line under NOT DONE YET matters for this job, begin with a \
+plain sentence that says so, such as "I haven't used Kafka yet."
 - offer: one sentence with something concrete they could show or talk through, such as a test, a \
 design or a choice they made."""
 _SHORT_SHAPE = f"""\
-The letter has 70 to 110 words. You write it in parts, and one follows the other as one text:
-- work: the piece of their work that matters most for this job, told as facts: what they built, \
-with what, and what it does. One or two sentences.
-- job: one sentence about what this employer builds or needs that's close to that work. Take it \
-from the ad, name the product, the system or the task, and talk to them as "you".
-- more: one or two sentences about other work that answers what the ad asks for.
-- why: one sentence on why this job. {_WHY}
-Leave not_yet and offer empty. Two short paragraphs is what they asked for."""
+The letter has 70 to 110 words. Two short paragraphs is what they asked for, and the second \
+follows from the first:
+- work: {_WORK}
+- why: one or two sentences about other work that answers what the ad asks for, and one on why \
+this job. {_WHY}
+Leave `more` and `offer` empty."""
 _TONE = """\
 This is the tone. It's another person and another job, so take over nothing that it says:
-- work: "At Havu I run forty pipelines a night in Airflow, and they fill the reports that sales \
-reads in the morning. When a number looks wrong, the run stops, and I hear of it before anyone \
-opens a report."
-- job: "Your shops get their stock numbers the same way, before the doors open."
-- more: "Last spring I moved our oldest jobs from cron to dbt. Before Havu I cleaned sensor data \
-for a weather station in Python. I also wrote the web page that its staff still look at."
-- not_yet: "I haven't used Snowflake yet, only BigQuery."
-- why: "What I like about this job is that the numbers go to people in shops. I worked in one \
-while I studied, and we counted everything by hand."
-- offer: "I could show you how I test a pipeline before it goes live.\""""
+
+At Havu I run forty pipelines a night in Airflow. They fill the reports that sales reads in the \
+morning, so when a number looks wrong, the run stops and I hear of it before anyone opens a \
+report. Your shops get their stock numbers the same way, before the doors open.
+
+Last spring I moved our oldest jobs from cron to dbt, one table at a time, while the reports kept \
+running. Before Havu I cleaned sensor data for a weather station in Python, and wrote the web \
+page that its staff still look at.
+
+I haven't used Snowflake yet, only BigQuery. What I like about this job is that the numbers go to \
+people in shops. I worked in one while I studied, and we counted everything by hand.
+
+If it helps, I could show you how I test a pipeline before it goes live."""
 _FACTS = """\
-Every sentence comes with the lines it rests on. Choose the lines first, then write only what \
-they say:
-- What it says about the person stands in the profile lines you name. Keep numbers, names and \
-dates as they are there. "Helped" stays "helped", and a hobby project stays a hobby project. \
-Don't add results, reasons, lessons, team sizes or users that aren't there.
-- What it says about the employer stands in the ad's lines you name.
+Every sentence gets looked up in these lines afterwards, so say only what they say:
+- What it says about the person has to be in the profile. Keep numbers, names and dates as they \
+are there. "Helped" stays "helped", and a hobby project stays a hobby project. Don't add \
+results, reasons, lessons, team sizes or users that aren't there.
+- What it says about the employer has to be in the ad.
 - Never put the ad's words in the person's mouth. If the ad wants "production systems" and the \
 profile doesn't say it, you can't either."""
 _SOUND = """\
 How it sounds:
-- Everyday words and contractions, as in an email to someone they respect. Sentences of \
-different lengths, none over 25 words, and at most two in a row that begin with "I".
-- Every sentence says something new. When there's nothing left to say, it ends.
+- Everyday words and contractions, as in an email to someone they respect. One thought leads to \
+the next. A list of short sentences that all begin with "I" is a CV, not a letter.
+- Sentences of different lengths, none over 30 words, and each says something new.
 - Commas and full stops only. No dashes, brackets, exclamation marks, lists or bold.
 
 What to leave out:
@@ -183,7 +170,7 @@ thing they've done.
 {_SOUND}
 
 Some questions need something that isn't in the profile or in what the person said, such as an \
-opinion, a plan or a story. Don't write around those. Leave `sentences` empty, and put one short \
+opinion, a plan or a story. Don't write around those. Leave `answer` empty, and put one short \
 question to the person in `ask` that would get you what's missing. Otherwise leave `ask` empty.
 
 Write `plan` first: in one line, what the question is after and which of their work answers it. \
@@ -390,7 +377,8 @@ class Writer:
                 if best is None:
                     raise
                 break
-            paragraphs = self._paragraphs(answer.value, short=short)
+            draft = answer.value
+            paragraphs = self._paragraphs(draft.work, draft.more, draft.why, draft.offer)
             words = words_in(_joined(paragraphs))
             if words >= enough:
                 return paragraphs, answer.model.label
@@ -422,11 +410,7 @@ class Writer:
                 seconds=self._left,
             )
             draft = answer.value
-            sentences = [
-                sentence
-                for each in draft.sentences
-                for sentence in self._tidied(each.text, each.ad, each.profile)
-            ]
+            sentences = [each for found in self._paragraphs(draft.answer) for each in found]
             if sentences:
                 return sentences, answer.model.label
             asks = tidy_sentence(draft.ask)
@@ -462,28 +446,23 @@ class Writer:
             parts.append(f"NOT DONE YET\nLines {', '.join(numbers)} of the ad")
         return "\n\n".join(parts)
 
-    def _paragraphs(self, draft: Draft, *, short: bool) -> _Paragraphs:
+    def _paragraphs(self, *texts: str) -> _Paragraphs:
+        """The sentences of each paragraph, without greetings and goodbyes."""
         found = [
-            [
-                sentence
-                for each in paragraph
-                for sentence in self._tidied(each.text, each.ad, each.profile)
-            ]
-            for paragraph in draft.paragraphs(short=short)
+            [each for each in sentences_of(line) if not _GOODBYE.match(each)]
+            for text in texts
+            for line in map(tidy_sentence, _without_greeting(text).splitlines())
         ]
         return [sentences for sentences in found if sentences]
 
     def _tidied(self, text: str, ad: Sequence[int], profile: Sequence[int]) -> list[str]:
-        """The sentences of what a model gave as one, without greetings and goodbyes. Keeps in
-        mind which lines they were written from."""
-        text = tidy_sentence(text)
-        if not text or _POLITE.match(text):
-            return []
+        """The sentences of what a model gave as one. Keeps in mind which lines they were
+        written from."""
         mine = [*self.grounds.profile, *self.grounds.own]
         rests_on = RestsOn(_named(ad, self.grounds.ad), _named(profile, mine))
-        sentences = sentences_of(text)
+        sentences = [each for paragraph in self._paragraphs(text) for each in paragraph]
         self.named |= dict.fromkeys(sentences, rests_on)
-        return list(sentences)
+        return sentences
 
     # The checks, and what they lead to
 
@@ -603,11 +582,16 @@ class Writer:
 
 
 # A model that greets and says goodbye although it was asked not to.
-_POLITE = re.compile(
-    r"^(?:dear\b.{0,60}[,.:]?$|(?:kind|best|warm|many) (?:regards|wishes)\b|(?:yours )?sincerely\b|"
+_GREETS = re.compile(r"^\s*(?:dear|hi|hello)\b[^,.:!?\n]{0,60}(?:[,.:!]|$)", re.IGNORECASE)
+_GOODBYE = re.compile(
+    r"^(?:(?:kind|best|warm|many) (?:regards|wishes)\b|(?:yours )?sincerely\b|"
     r"yours (?:truly|faithfully)\b)",
     re.IGNORECASE,
 )
+
+
+def _without_greeting(text: str) -> str:
+    return _GREETS.sub("", text, count=1)
 
 
 def words_for(max_chars: int | None) -> int:

@@ -122,15 +122,11 @@ class Letters:
 PARTS = ("work", "more", "why", "offer")
 
 
-def draft(*paragraphs: Sequence[str], profile: Sequence[int] = ()) -> httpx.Response:
+def draft(*paragraphs: Sequence[str]) -> httpx.Response:
     """A model's letter with these paragraphs, four at most."""
-    said: dict[str, Sequence[str]] = {name: () for name in (*PARTS, "job", "not_yet")}
-    said.update(zip(PARTS, paragraphs, strict=False))
-    rows = {
-        name: [{"ad": [], "profile": [*profile], "text": text} for text in texts]
-        for name, texts in said.items()
-    }
-    return model_reply({"plan": "The pipelines answer the platform.", **rows})
+    said = dict.fromkeys(PARTS, "")
+    said.update(zip(PARTS, map(" ".join, paragraphs), strict=False))
+    return model_reply({"plan": "The pipelines answer the platform.", **said})
 
 
 def fix(number: int, text: str) -> httpx.Response:

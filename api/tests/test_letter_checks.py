@@ -9,7 +9,7 @@ from careerpilot.letters.review import RestsOn, advice_on, review
 from careerpilot.letters.sides import parts_of
 from careerpilot.letters.style import habits_in, same_starts
 from careerpilot.letters.text import lines_of, names_of, sentences_of, words_in
-from careerpilot.llm.grounding import Line
+from careerpilot.llm.grounding import Line, skills_in
 from tests.letter_helpers import AD, KUURA, PROFILE, grounds
 
 LETTER = """\
@@ -133,10 +133,22 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "In my free time I made a map that shows where the buses of Tampere are.",
         "I have a master's degree in computer science from Tampere University.",
         "I can start in March and could come to Espoo any day.",
+        "At Kuura I look after package management in Docker images.",
     ],
 )
 def test_true_sentences_pass(sentence: str) -> None:
     assert check_claims(sentence, grounds()).doubts == ()
+
+
+def test_tests_on_every_pull_request_are_automated_tests() -> None:
+    sentence = "I wrote automated tests and the GitHub Actions workflows that run them."
+    line = Line("Set up GitHub Actions, which runs the tests on every pull request.", KUURA)
+    known = grounds()
+    tested = replace(
+        known, whole_profile=(*PROFILE, line), skills=known.skills | skills_in(str(line))
+    )
+    assert check_claims(sentence, tested).doubts == ()
+    assert "Test automation" in " ".join(check_claims(sentence, known).doubts)
 
 
 def test_words_that_say_nothing_are_no_claim() -> None:
@@ -172,6 +184,8 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("I'm ready to move to Espoo.", "Only you can promise this (\u201cready to move\u201d)."),
         ("Tampere is close, and I'm happy to commute.", "promise this (\u201ccommute\u201d)."),
         ("Moving the reports taught me patience.", "doesn't say what you got out of this"),
+        ("I work with Docker every day.", "how often you do this (\u201cevery day\u201d)."),
+        ("At Kuura I look after team management.", "doesn't say you led or managed this"),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:

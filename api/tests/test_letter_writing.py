@@ -18,7 +18,7 @@ from careerpilot.db.models import ModelCall
 from careerpilot.letters.write import Writer
 from careerpilot.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, PROFILE, draft, grounds
+from tests.letter_helpers import BUSY, draft, grounds
 
 pytestmark = pytest.mark.db
 
@@ -72,9 +72,7 @@ def asked(route: respx.Route) -> list[dict[str, Any]]:
 async def test_a_draft_without_problems_is_the_letter(
     session: AsyncSession, settings: Settings
 ) -> None:
-    groq = respx.post(GROQ).mock(
-        side_effect=[draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER], profile=[3])]
-    )
+    groq = respx.post(GROQ).mock(side_effect=[draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER])])
     told: list[list[str]] = []
 
     async def tell(steps: Sequence[Step]) -> None:
@@ -87,7 +85,6 @@ async def test_a_draft_without_problems_is_the_letter(
         "Kind regards,\nMira Lind"
     )
     assert written.made_by == "gpt-oss-120b on Groq"
-    assert written.named[FIRST].profile == (PROFILE[2],)
     read = "Read the ad and your profile"
     assert told[-1] == [read, "Wrote a first draft", "Checked 5 sentences"]
     assert [read, "Writing a first draft"] in told
@@ -261,27 +258,17 @@ async def test_a_short_letter_is_when_it_is_asked_for(
     )
 
 
-async def test_the_parts_of_a_letter_come_in_their_order(
+async def test_the_paragraphs_come_in_their_order(
     session: AsyncSession, settings: Settings
 ) -> None:
-    job = "You move payment events between banks, and someone has to agree what each number means."
-    parts = {
-        "plan": "", "offer": OFFER, "why": "Payment events are what I'd like to work on.",
-        "not_yet": "I haven't used Kafka yet.", "more": THIRD, "job": job, "work": FIRST,
-    }  # fmt: skip
-    rows = {
-        name: [{"ad": [], "profile": [], "text": text}] if text else ""
-        for name, text in parts.items()
-    }
+    why = "I haven't used Kafka yet. Payment events are what I'd like to work on."
+    rows = {"plan": "", "offer": OFFER, "why": why, "more": THIRD, "work": f"{FIRST}\n{SECOND}"}
     respx.post(GROQ).mock(return_value=model_reply(rows))
 
-    long, _ = await write(session, settings)
-    short, _ = await write(session, settings, short=True)
+    body, _ = await write(session, settings)
 
-    why = "I haven't used Kafka yet. Payment events are what I'd like to work on."
-    assert long.split("\n\n")[1:-1] == [f"{FIRST} {job}", THIRD, why, OFFER]
-    # A short one has no offer at the end.
-    assert short.split("\n\n")[1:-1] == [f"{FIRST} {job}", f"{THIRD} {why}"]
+    # A model that starts a new line starts a new paragraph.
+    assert body.split("\n\n")[1:-1] == [FIRST, SECOND, THIRD, why, OFFER]
 
 
 async def test_a_model_may_greet_and_mark_its_lines(
@@ -290,7 +277,7 @@ async def test_a_model_may_greet_and_mark_its_lines(
     respx.post(GROQ).mock(
         side_effect=[
             draft(
-                ["Dear hiring team,", f"{FIRST[:-1]} (profile 3) \u2014 **every** day. {SECOND}"],
+                ["Dear hiring team,", f"{FIRST[:-1]} (profile 3) \u2014 **before** nine. {SECOND}"],
                 [THIRD, KAFKA, OFFER],
                 ["Kind regards, Mira"],
             )
@@ -299,7 +286,7 @@ async def test_a_model_may_greet_and_mark_its_lines(
 
     body, steps = await write(session, settings)
 
-    assert body.startswith(f"Dear Tulva team,\n\n{FIRST[:-1]}, every day. {SECOND}\n\n")
+    assert body.startswith(f"Dear Tulva team,\n\n{FIRST[:-1]}, before nine. {SECOND}\n\n")
     assert body.count("regards") == 1
     assert steps[2].title == "Checked 5 sentences"
 
@@ -323,7 +310,7 @@ def answer(*sentences: str, ask: str = "") -> httpx.Response:
         {
             "plan": "The pipelines.",
             "ask": ask,
-            "sentences": [{"ad": [], "profile": [3], "text": text} for text in sentences],
+            "answer": " ".join(sentences),
         }
     )
 
@@ -335,7 +322,6 @@ async def test_an_answer_has_no_greeting(session: AsyncSession, settings: Settin
 
     assert written.body == f"{FIRST} {SECOND}"
     assert written.asks is None
-    assert written.named[FIRST].profile == (PROFILE[2],)
     assert [step.title for step in written.steps] == [
         "Read the question, the ad and your profile",
         "Wrote an answer",

@@ -116,6 +116,10 @@ async def test_what_may_be_said_about_a_job(
         ("The ad was listed 3 days ago, and you know Python.",
          "The ad was listed 3 days ago, and you know Python."),
         ("The ad was listed 9 days ago, and you know Python.", None),
+        # What it means for them is theirs to say.
+        ("You built pipelines in Python and Spark, matching the platform focus.",
+         "You built pipelines in Python and Spark."),
+        ("You know Docker, which fits their infrastructure work.", "You know Docker."),
         # What comes after "missing" has to be missing.
         ("You know Docker; missing Python.", None),
         ("You know Python. No missing skills.", "You know Python."),
@@ -283,6 +287,7 @@ async def test_an_early_end_shows_the_best_there_is(
         ("3\u20135 years", "3-5 years"),
         ("Ask them \u2013 it\u2019s open", "Ask them, it's open"),
         ("back\u2011end\u00a0work", "back-end work"),
+        ("A API and a MSc, a map", "An API and an MSc, a map"),
     ],
 )
 def test_marks_and_dashes_go(written: str, plain: str) -> None:
