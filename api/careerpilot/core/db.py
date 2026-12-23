@@ -26,6 +26,8 @@ def create_engine(database_url: str) -> AsyncEngine:
     return create_async_engine(
         url,
         poolclass=NullPool,
+        # An error names the query, and what was in it is people's CVs and letters.
+        hide_parameters=True,
         connect_args={
             "statement_cache_size": 0,
             "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",

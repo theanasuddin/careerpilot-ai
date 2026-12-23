@@ -48,6 +48,38 @@
         }
       }
     },
+    "/health/scheduler": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Scheduler Health",
+        "description": "Whether the scheduler still runs. Without it no job is new and no email goes out.",
+        "operationId": "scheduler_health_health_scheduler_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerHealthOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It hasn't run for a while",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -11503,6 +11535,26 @@
           "sentence"
         ],
         "title": "SayAgainIn"
+      },
+      "SchedulerHealthOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "last_run": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "last_run"
+        ],
+        "title": "SchedulerHealthOut"
       },
       "ScorePartOut": {
         "properties": {

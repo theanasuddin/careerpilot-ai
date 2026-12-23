@@ -27,7 +27,7 @@ from careerpilot.db.models import (
     Task,
 )
 from careerpilot.emails.outbox import GOOD_FOR, prune_emails
-from careerpilot.emails.page import JobCard, Link, Page, Reminder, as_html, as_plain
+from careerpilot.emails.page import Item, JobCard, Link, Listing, Page, as_html, as_plain
 from careerpilot.emails.send import NotSent, as_message, send
 from careerpilot.scout.round import make_round
 from careerpilot.tasks.tick import TickSummary, run_tick
@@ -53,8 +53,14 @@ PAGE = Page(
             facts="Listed 3 days ago. Apply by 3 January 2027.",
         ),
     ),
-    reminders=(Reminder("Today", "Call Laura", "Backend Developer, Ferry Oy", f"{WEB}/a/1"),),
     button=Link("Ask about these jobs", f"{WEB}/agent/1"),
+    lists=(
+        Listing(
+            "Coming up",
+            (Item("Call Laura", "Backend Developer, Ferry Oy", f"{WEB}/a/1", when="Today"),),
+        ),
+        Listing("Next steps", ()),
+    ),
     small_print="You get this at 7:00 on days when there's something to say.",
     small_links=(Link("Stop these emails", f"{WEB}/emails/off?token=1"),),
 )
@@ -108,9 +114,10 @@ Stop these emails: {WEB}/emails/off?token=1
 
 
 def test_an_email_with_little_in_it() -> None:
-    little = replace(PAGE, jobs=(), reminders=(), button=None)
-    assert "Coming up" not in as_html(little) and "See the job" not in as_html(little)
-    assert "COMING UP" not in as_plain(little)
+    little = replace(PAGE, jobs=(), button=None, lists=(Listing("", (Item("No link", "Why"),)),))
+    assert "<h2" not in as_html(little) and "See the job" not in as_html(little)
+    assert ">No link</div>" in as_html(little) and "\n\nNo link\nWhy\n\n--" in as_plain(little)
+    assert "Next steps" not in as_html(PAGE) and "NEXT STEPS" not in as_plain(PAGE)
 
 
 # How it goes out

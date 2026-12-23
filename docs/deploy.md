@@ -312,6 +312,9 @@ select kind, status, error, created_at, sent_at from app.emails order by created
 
 An empty `models` means that every model was busy, and that our own rules picked.
 
+Someone with a new job that scores high enough gets an email about it within a few minutes,
+between 8 and 21 on their own clock and at most every four hours. `kind` is `alert` for those.
+
 To see what the real models pick for the made-up person of section 9, post to `/check-picks`. It
 takes `"model"` and `"effort"`, and works like the other checks:
 
@@ -320,3 +323,33 @@ select c->>'text' as text, c->>'seconds' as seconds, c->>'tokens' as tokens,
        jsonb_pretty(c->'jobs') as jobs, jsonb_pretty(c->'steps') as steps
 from (select content::jsonb as c from net._http_response where id = 1) as answered;
 ```
+
+## When something fails
+
+Tasks that fail are tried again after 2, 8 and 32 minutes. When something still fails, you hear
+about it in one of two ways.
+
+The app writes to `OWNER_EMAIL` itself, once a day at most and about the same trouble once a
+week:
+
+| It says | What to do |
+| --- | --- |
+| We can't read the jobs at an employer | Open their careers page. If they've moved to another job board, change their entry in `api/careerpilot/jobs/watchlist.py`. If they've no board we can read, take them off the list. |
+| Emails didn't go out | "Refused the address" is about one person. When the name and password aren't accepted, make a new app password and put it in `SMTP_PASSWORD`. |
+| A model gives no answers | The provider has probably taken it down. Ask `/check-models` (section 7), and change the model in `api/careerpilot/llm/router.py`. |
+| CVs, rounds or looks failed | The error says where. The same moment in the Vercel logs has the rest of it. |
+| The database is almost full | Delete jobs that closed long ago, or move to a bigger plan. |
+
+It can't write when the scheduler stands still. The workflow Watch looks at the live app twice a
+day from outside, and GitHub emails you when it fails. `<api address>/health/scheduler` says when
+the scheduler last got through a run. When that's more than half an hour ago:
+
+1. Open the project in Supabase. A free project is paused after a week without any use, and the
+   page has a button to bring it back.
+2. Run `select * from cron.job_run_details order by start_time desc limit 5;` in the SQL editor.
+   No rows from the last minutes means the cron job is off. Do section 6 again.
+3. Run `select id, status_code, error_msg, created from net._http_response order by id desc limit
+   5;`. A 403 means the secret is wrong, a 500 has its reason in the Vercel logs.
+
+If you put the app at another address, change it in `.github/workflows/watch.yml`. In a public
+repository GitHub switches such workflows off after 60 days without a commit, and tells you.

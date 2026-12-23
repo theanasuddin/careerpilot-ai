@@ -11,15 +11,17 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.core.config import Settings, get_settings
+from careerpilot.db.repositories import write_setting
 from careerpilot.documents.service import READ_CV, read_in_background
 from careerpilot.emails.outbox import SEND_EMAIL, prune_emails, send_stored
+from careerpilot.emails.owner import OWNER_REPORT, put_report, queue_report
 from careerpilot.jobs.reading import ENGLISH_AD, read_ads, write_english
 from careerpilot.jobs.refresh import (
     FETCH_BOARD,
@@ -33,6 +35,7 @@ from careerpilot.scout.round import DAILY_ROUND, make_round, queue_rounds
 from careerpilot.sources.base import make_client
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import expire_abandoned, lease_next, mark_done, mark_failed, prune
+from careerpilot.tasks.trouble import LAST_TICK
 
 log = logging.getLogger(__name__)
 
@@ -82,6 +85,10 @@ async def _alert_look(context: Context, payload: dict[str, Any]) -> object:
     )
 
 
+async def _owner_report(context: Context, payload: dict[str, Any]) -> object:
+    return await put_report(context.session)
+
+
 async def _send_email(context: Context, payload: dict[str, Any]) -> object:
     return await send_stored(context.session, context.settings, uuid.UUID(payload["email_id"]))
 
@@ -92,6 +99,7 @@ HANDLERS: dict[str, Handler] = {
     ENGLISH_AD: _english_ad,
     DAILY_ROUND: _daily_round,
     ALERT_LOOK: _alert_look,
+    OWNER_REPORT: _owner_report,
     SEND_EMAIL: _send_email,
 }
 
@@ -129,6 +137,8 @@ async def run_tick(
         summary.rounds = await queue_rounds(session, emails=settings.can_email)
         if settings.can_email:
             summary.alerts = await queue_alerts(session)
+            if settings.owner_email:
+                await queue_report(session)
         await expire_abandoned(session)
         await session.commit()
 
@@ -180,6 +190,8 @@ async def run_tick(
         summary.people_scored = upkeep.people_scored
 
         summary.pruned = await prune(session) + await prune_emails(session)
+        # Whoever watches from outside can see that it got through to the end.
+        await write_setting(session, LAST_TICK, datetime.now(UTC).isoformat())
         await session.commit()
     summary.seconds = round(time.monotonic() - started, 2)
     return summary

@@ -11,7 +11,8 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Company, InternalSetting, JobPosting
+from careerpilot.db.models import Company, JobPosting
+from careerpilot.db.repositories import read_setting, write_setting
 from careerpilot.jobs.ingest import IngestResult, ingest_board
 from careerpilot.jobs.watchlist import (
     WATCHLIST,
@@ -33,27 +34,13 @@ def board_of(company: Company) -> Board:
     return Board(cast(Ats, company.ats), company.board_token, cast(Region, company.region))
 
 
-async def _setting(session: AsyncSession, key: str) -> str | None:
-    return await session.scalar(select(InternalSetting.value).where(InternalSetting.key == key))
-
-
-async def _set_setting(session: AsyncSession, key: str, value: str) -> None:
-    await session.execute(
-        insert(InternalSetting)
-        .values(key=key, value=value)
-        .on_conflict_do_update(
-            index_elements=["key"], set_={"value": value, "updated_at": text("now()")}
-        )
-    )
-
-
 async def sync_watchlist(
     session: AsyncSession, entries: tuple[WatchedCompany, ...] | None = None
 ) -> bool:
     """Make the companies table match the watchlist in code. Returns whether it changed."""
     entries = WATCHLIST if entries is None else entries
     digest = watchlist_hash(entries)
-    if await _setting(session, "watchlist_hash") == digest:
+    if await read_setting(session, "watchlist_hash") == digest:
         return False
     existing = list(await session.scalars(select(Company)))
     by_board = {(c.ats, c.board_token): c for c in existing}
@@ -86,7 +73,7 @@ async def sync_watchlist(
     for company in existing:
         if company.id not in listed:
             company.on_watchlist = False
-    await _set_setting(session, "watchlist_hash", digest)
+    await write_setting(session, "watchlist_hash", digest)
     return True
 
 

@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/scheduler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scheduler Health
+         * @description Whether the scheduler still runs. Without it no job is new and no email goes out.
+         */
+        get: operations["scheduler_health_health_scheduler_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -3004,6 +3024,19 @@ export interface components {
             /** Wish */
             wish?: string | null;
         };
+        /** SchedulerHealthOut */
+        SchedulerHealthOut: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
+            /**
+             * Last Run
+             * Format: date-time
+             */
+            last_run: string;
+        };
         /** ScorePartOut */
         ScorePartOut: {
             /**
@@ -3316,6 +3349,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatabaseHealthOut"];
+                };
+            };
+        };
+    };
+    scheduler_health_health_scheduler_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulerHealthOut"];
+                };
+            };
+            /** @description It hasn't run for a while */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

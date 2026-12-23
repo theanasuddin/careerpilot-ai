@@ -20,7 +20,7 @@ from careerpilot.applications.nudges import Nudge, find_nudges
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Application, Job, JobRequirements, Preferences, Profile
 from careerpilot.emails.outbox import off_url, put
-from careerpilot.emails.page import JobCard, Link, Page, Reminder
+from careerpilot.emails.page import Item, JobCard, Link, Listing, Page
 from careerpilot.jobs.search import JobRow, Viewer, select_jobs
 from careerpilot.llm.plain import tidy_line
 from careerpilot.matching.words import strength
@@ -145,9 +145,16 @@ async def _write(
         date=f"{today:%A %-d %B}",
         summary="",
         jobs=tuple(job_card(row, viewer, by_job[row.job.id], today, web) for row in rows),
-        reminders=tuple(_reminder(each, today, web) for each in due[:MOST_REMINDERS]),
-        steps=tuple(_step(each, web) for each in await find_nudges(session, viewer.user_id)),
         button=Link("Ask about these jobs", f"{web}/agent/{chat_id}") if rows else None,
+        lists=(
+            Listing(
+                "Coming up", tuple(_reminder(each, today, web) for each in due[:MOST_REMINDERS])
+            ),
+            Listing(
+                "Next steps",
+                tuple(_step(each, web) for each in await find_nudges(session, viewer.user_id)),
+            ),
+        ),
         small_print=(
             f"You get this at {wants.digest_hour}:00 on days when there's something to say."
         ),
@@ -210,24 +217,24 @@ def _subject(picked: Sequence[Job], due: Sequence[Due], today: date) -> str | No
     return f"{when}: {named(first.row.job)}"
 
 
-def _reminder(due: Due, today: date, web: str) -> Reminder:
+def _reminder(due: Due, today: date, web: str) -> Item:
     assert due.row.application is not None
     days = (due.on - today).days
     near = {-1: "Yesterday", 0: "Today", 1: "Tomorrow"}
-    return Reminder(
-        when=near.get(days, f"{due.on:%a %-d %b}"),
-        text=due.step or "Last day to apply",
+    return Item(
+        due.step or "Last day to apply",
         about=f"{tidy_line(due.row.job.title, 90)}, {due.row.job.company_name}",
         url=f"{web}/applications/{due.row.application.id}",
+        when=near.get(days, f"{due.on:%a %-d %b}"),
         late=days < 0,
     )
 
 
-def _step(nudge: Nudge, web: str) -> Reminder:
+def _step(nudge: Nudge, web: str) -> Item:
     page = f"applications/{nudge.application_id}" if nudge.application_id else "today"
     if nudge.kind in ("plan", "follow_up"):
         page += "#next-step"
-    return Reminder(when="", text=nudge.title, about=nudge.text, url=f"{web}/{page}")
+    return Item(nudge.title, about=nudge.text, url=f"{web}/{page}")
 
 
 async def put_daily(

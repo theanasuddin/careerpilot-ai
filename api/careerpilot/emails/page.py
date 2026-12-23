@@ -5,7 +5,6 @@ Those that know about dark mode read the style sheet at the top, and the others 
 colours or turn them dark on their own.
 """
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from html import escape
 
@@ -30,14 +29,21 @@ class JobCard:
 
 
 @dataclass(frozen=True)
-class Reminder:
-    # "Today" or "Thu 14 January". Empty for something without a day.
-    when: str
+class Item:
     text: str
-    # The job it's about.
+    # A line below it, such as the job it's about.
     about: str
-    url: str
+    url: str = ""
+    # "Today" or "Thu 14 January", for something with a day.
+    when: str = ""
     late: bool = False
+
+
+@dataclass(frozen=True)
+class Listing:
+    # Empty when the email is about nothing else.
+    heading: str
+    items: tuple[Item, ...]
 
 
 @dataclass(frozen=True)
@@ -49,10 +55,9 @@ class Page:
     date: str
     summary: str
     jobs: tuple[JobCard, ...] = ()
-    reminders: tuple[Reminder, ...] = ()
-    # What slips on their board.
-    steps: tuple[Reminder, ...] = ()
     button: Link | None = None
+    # Those without any items are left out.
+    lists: tuple[Listing, ...] = ()
     # Why they get this, and how to change it.
     small_print: str = ""
     small_links: tuple[Link, ...] = ()
@@ -90,12 +95,10 @@ _OUTLOOK = (
 
 def as_html(page: Page) -> str:
     parts = [_top(page), *(_job(job, 20 if job is page.jobs[0] else 12) for job in page.jobs)]
-    if page.button:
-        parts.append(_button(page.button))
-    if page.reminders:
-        parts.append(_list("Coming up", page.reminders))
-    if page.steps:
-        parts.append(_list("Next steps", page.steps))
+    button = [_button(page.button)] if page.button else []
+    lists = [_list(each) for each in page.lists if each.items]
+    # It's about the jobs, and without any it's about the list.
+    parts += [*button, *lists] if page.jobs else [*lists, *button]
     parts.append(_foot(page))
     rows = "\n".join(parts)
     return f"""\
@@ -199,39 +202,41 @@ border="0" style="background-color:{_SURFACE};border:1px solid {_LINE};border-ra
     )
 
 
-def _list(heading: str, reminders: Iterable[Reminder]) -> str:
-    def when(reminder: Reminder) -> str:
-        if not reminder.when:
-            return ""
-        color = "late" if reminder.late else "text"
-        return f"""\
+def _list(listing: Listing) -> str:
+    rows = "\n".join(map(_item, listing.items))
+    table = (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        f'border="0">\n{rows}\n</table>'
+    )
+    if not listing.heading:
+        return _row(table, 20)
+    heading = escape(listing.heading)
+    title = f'<h2 {_text(17, bold=True, line=1.3)}margin:0;">{heading}</h2>'
+    return "\n".join([_row(title, 32), _row(table, 10)])
+
+
+def _item(item: Item) -> str:
+    when = ""
+    if item.when:
+        color = "late" if item.late else "text"
+        when = f"""\
 <td class="line" valign="top" width="96" \
 style="border-top:1px solid {_LINE};padding:12px 12px 12px 0;">
-<span {_text(14, color, bold=True)}">{escape(reminder.when)}</span>
+<span {_text(14, color, bold=True)}">{escape(item.when)}</span>
 </td>
 """
-
-    rows = "\n".join(
-        f"""\
+    text = (
+        f'<a href="{escape(item.url)}" {_text(14)}{_NO_LINE}">{escape(item.text)}</a>'
+        if item.url
+        else f'<div {_text(14)}">{escape(item.text)}</div>'
+    )
+    return f"""\
 <tr>
-{when(reminder)}<td class="line" valign="top" style="border-top:1px solid {_LINE};\
-padding:12px 0;">
-<a href="{escape(reminder.url)}" {_text(14)}{_NO_LINE}">{escape(reminder.text)}</a>
-<div {_text(13, "muted")}">{escape(reminder.about)}</div>
+{when}<td class="line" valign="top" style="border-top:1px solid {_LINE};padding:12px 0;">
+{text}
+<div {_text(13, "muted")}">{escape(item.about)}</div>
 </td>
 </tr>"""
-        for reminder in reminders
-    )
-    return "\n".join(
-        [
-            _row(f'<h2 {_text(17, bold=True, line=1.3)}margin:0;">{escape(heading)}</h2>', 32),
-            _row(
-                '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-                f'border="0">\n{rows}\n</table>',
-                10,
-            ),
-        ]
-    )
 
 
 def _button(link: Link) -> str:
@@ -282,16 +287,20 @@ def as_plain(page: Page) -> str:
         )
         for job in page.jobs
     ]
-    if page.button:
-        parts.append(f"{page.button.label}:\n{page.button.url}")
-    for heading, reminders in (("COMING UP", page.reminders), ("NEXT STEPS", page.steps)):
-        parts += [heading] if reminders else []
-        parts += [
-            f"{f'{each.when}: ' if each.when else ''}{each.text}\n{each.about}\n{each.url}"
-            for each in reminders
-        ]
+    button = [f"{page.button.label}:\n{page.button.url}"] if page.button else []
+    lists: list[str] = []
+    for listing in page.lists:
+        if listing.heading and listing.items:
+            lists.append(listing.heading.upper())
+        lists += [_plain_item(each) for each in listing.items]
+    parts += [*button, *lists] if page.jobs else [*lists, *button]
     small = "\n".join(
         [page.small_print, *(f"{link.label}: {link.url}" for link in page.small_links)]
     )
     parts.append(f"--\n{small}")
     return "\n\n".join(parts) + "\n"
+
+
+def _plain_item(item: Item) -> str:
+    said = f"{item.when}: {item.text}" if item.when else item.text
+    return "\n".join(filter(None, [said, item.about, item.url]))

@@ -1,0 +1,30 @@
+name: Watch
+
+# Looks at the live app from outside twice a day. The app can tell about its own trouble by
+# email, but not when the scheduler or the whole API stands still. When this fails, GitHub
+# emails whoever last changed the schedule below.
+on:
+  schedule:
+    - cron: "23 5,15 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  API: https://careerpilot-api-topaz.vercel.app
+  WEB: https://careerpilot-web-chi.vercel.app
+
+jobs:
+  look:
+    name: Is it up?
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The scheduler, and with it the API and the database
+        run: >-
+          curl --fail-with-body --silent --show-error --max-time 30
+          --retry 5 --retry-delay 30 --retry-all-errors "$API/health/scheduler"
+      - name: The web app
+        run: >-
+          curl --fail --silent --show-error --max-time 30 --output /dev/null
+          --retry 5 --retry-delay 30 --retry-all-errors "$WEB/sign-in"

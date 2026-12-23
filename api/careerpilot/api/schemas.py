@@ -1112,6 +1112,11 @@ class DatabaseHealthOut(BaseModel):
     status: Literal["ok"]
 
 
+class SchedulerHealthOut(BaseModel):
+    status: Literal["ok"]
+    last_run: datetime
+
+
 # The agent
 
 

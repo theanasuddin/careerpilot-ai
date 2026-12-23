@@ -1,4 +1,5 @@
-"""Data access. Every function takes the user's ID, so no query can read another user's rows."""
+"""Data access. Whatever belongs to someone needs their ID, so no query can read another
+person's rows."""
 
 import uuid
 from datetime import timedelta
@@ -8,7 +9,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Preferences, Profile
+from careerpilot.db.models import InternalSetting, Preferences, Profile
 
 
 async def get_or_create_profile(
@@ -81,3 +82,18 @@ async def update_preferences(
     await session.commit()
     await session.refresh(preferences)
     return preferences
+
+
+async def read_setting(session: AsyncSession, key: str) -> str | None:
+    """What the app remembers for itself."""
+    return await session.scalar(select(InternalSetting.value).where(InternalSetting.key == key))
+
+
+async def write_setting(session: AsyncSession, key: str, value: str) -> None:
+    await session.execute(
+        insert(InternalSetting)
+        .values(key=key, value=value)
+        .on_conflict_do_update(
+            index_elements=["key"], set_={"value": value, "updated_at": func.now()}
+        )
+    )
