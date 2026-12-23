@@ -28,7 +28,14 @@ from agents import (
 from agents import Model as SdkModel
 from pydantic import BaseModel
 
-from careerpilot.agent.answer import Answer, best_so_far, check_answer, jobs_named, not_done
+from careerpilot.agent.answer import (
+    STILL_TO_DO,
+    Answer,
+    best_so_far,
+    check_answer,
+    jobs_named,
+    not_done,
+)
 from careerpilot.agent.applications import meant_by
 from careerpilot.agent.changes import READ_AT_ONCE
 from careerpilot.agent.deadline import MOST_SECONDS, RUN_SECONDS, Deadline
@@ -215,15 +222,6 @@ async def pursue(
     return Outcome("done", answer, cut_short=cut_short, retry_at=retry_at)
 
 
-# What they can ask for, by the tool that does it, and how to say that it's still to be done.
-_ASKED_FOR = {
-    "save_jobs": "call save_jobs with the jobs you chose",
-    "draft_cover_letter": "call draft_cover_letter, and don't write a letter yourself",
-    "suggest_cv_changes": "call suggest_cv_changes",
-    "update_application": "call update_application",
-}
-
-
 async def left_undone(desk: Desk, said: str, goal: str) -> str | None:
     """What the agent should have done before it answered, for models that take a shortcut."""
     todo: list[str] = []
@@ -234,7 +232,7 @@ async def left_undone(desk: Desk, said: str, goal: str) -> str | None:
         ids = ", ".join(f"#{job_id}" for job_id in unread[:READ_AT_ONCE])
         todo.append(f"read the ads you haven't read yet ({ids})")
     for tool in not_done(desk):
-        how = _ASKED_FOR[tool]
+        how = STILL_TO_DO[tool]
         if tool == "update_application":
             meant = " or ".join(f"#{job_id}" for job_id in await meant_by(desk, goal))
             how += f" for {meant}" if meant else ", after a search if it isn't on their board"

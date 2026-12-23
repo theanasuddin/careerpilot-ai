@@ -9,6 +9,7 @@ fits, or how it stands.
 """
 
 import re
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -87,14 +88,48 @@ _CALLED_NEW: tuple[tuple[re.Pattern[str], int], ...] = tuple(
     )
 )
 _ASKS_FOR_NEW = re.compile(
-    r"\b(?:new|newest|latest|recent|recently|fresh|today|this week|this week's|this month)\b", re.I
+    r"\b(?:today|this week)(?:'s)?\b|"
+    r"\b(?:new|newest|latest|recent|recently|fresh|this month)\b(?!.*\b(?:today|this week)\b)",
+    re.IGNORECASE | re.DOTALL,
 )
-_SAYS_OLD = re.compile(r"\b(?:old|older|oldest|ago|none|nothing new|no new|not new)\b", re.I)
+_SINCE = {"today": (1, "today"), "this week": (7, "this week")}
+_SAYS_OLD = re.compile(
+    r"\b(?:old|older|oldest|ago|none|nothing new|no new|not new)\b|"
+    r"(?:\b(?:no|not|nothing|never|without)|n't)\b(?: [\w'-]+){0,4}? "
+    r"(?:new|newer|recent|recently|fresh|today|this (?:week|month))\b",
+    re.IGNORECASE,
+)
+# "Five recent roles" without the "recent" is still an answer. "A roles" isn't.
+_NEW_WORD = re.compile(
+    rf"(?<!\ba )(?<!\ban )\b(?:new|newest|latest|recent|fresh)(?:ly \w+)? "
+    rf"(?=(?:[\w-]+ ){{0,3}}?{_JOBS}\b)",
+    re.IGNORECASE,
+)
 _NUMBERS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 # "Five strong backend roles", which is only right when five of them are.
 _SO_MANY_STRONG = re.compile(
     rf"\b(?P<many>\d{{1,2}}|{'|'.join(_NUMBERS)}|all|both|these|the)\s+strong\s+"
     rf"(?=(?:[\w-]+\s+){{0,3}}?{_JOBS}\b)",
+    re.IGNORECASE,
+)
+
+
+# "All strong or possible fits", "both are weak matches".
+_GRADE = {
+    "strong": {"strong"},
+    "excellent": {"strong"},
+    "great": {"strong"},
+    "solid": {"strong"},
+    "good": {"strong", "possible"},
+    "decent": {"strong", "possible"},
+    "possible": {"possible"},
+    "weak": {"weak"},
+    "poor": {"weak"},
+}
+_ALL_GRADED = re.compile(
+    rf"\b(?:all|both|each|every one|these|they(?:'re)?)\b[^.;:]*?"
+    rf"\b(?P<grades>(?:{'|'.join(_GRADE)})(?:,? (?:(?:or|and) )?(?:{'|'.join(_GRADE)}))*)\s+"
+    r"(?:\w+\s+)?(?:match(?:es)?|fits?)\b[^.;:,]*",
     re.IGNORECASE,
 )
 
@@ -170,13 +205,19 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
         if found is None:
             lines.append(line.strip().lstrip("#").strip())
         elif int(found[1]) not in desk.seen:
-            dropped.append(line.strip())
+            if int(found[1]) <= MAX_JOBS:
+                # "#1: Go is in 7 ads" numbers a list.
+                lines.append(found[2].strip())
+            else:
+                dropped.append(line.strip())
         elif len(named) < MAX_JOBS:
             named.setdefault(int(found[1]), found[2])
     rows = await _open_jobs(desk, named)
     notes, left_out = _check_notes(desk, rows, named)
     text, also_out = _check_text(desk, lines, goal, rows)
     undone = " ".join(_NOT_DONE[tool] for tool in not_done(desk))
+    if any(map(_ALL_GRADED.search, also_out)):
+        text = " ".join(filter(None, [text, _in_grades(desk, rows)]))
     if not text and notes:
         text = "These fit you best of what I found."
     older = None if _SAYS_OLD.search(text) else _how_old(rows, goal)
@@ -185,7 +226,14 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
 
 
 NOTHING_LEFT = "I couldn't find an answer that I can back up. Try asking in another way."
-# What they asked for and didn't get, by the tool that would have done it.
+# What they can ask for, by the tool that does it: what to tell the agent while it isn't done,
+# and what to tell them when it never was.
+STILL_TO_DO = {
+    "save_jobs": "call save_jobs with the jobs you chose",
+    "draft_cover_letter": "call draft_cover_letter, and don't write a letter yourself",
+    "suggest_cv_changes": "call suggest_cv_changes",
+    "update_application": "call update_application",
+}
 _NOT_DONE = {
     "save_jobs": "I haven't saved anything.",
     "draft_cover_letter": "I haven't written a letter.",
@@ -202,14 +250,36 @@ def not_done(desk: Desk) -> list[str]:
 
 def _how_old(rows: Sequence[JobRow], goal: str) -> str | None:
     """What to add when they asked for new jobs and got older ones."""
-    if not rows or not _ASKS_FOR_NEW.search(goal):
+    asked = _ASKS_FOR_NEW.search(goal)
+    if not rows or not asked:
         return None
     newest = max(row.job.listed_at for row in rows)
-    if _days(newest) <= NEW_DAYS:
+    since = _SINCE.get(asked[0].lower().removesuffix("'s"))
+    if _days(newest) <= (since[0] if since else NEW_DAYS):
         return None
+    ago = f"listed {age_label(newest)} ago"
     if len(rows) == 1:
-        return f"It isn't new: it was listed {age_label(newest)} ago."
-    return f"None of these are new: the latest was listed {age_label(newest)} ago."
+        return f"It didn't come up {since[1]}: it was {ago}." if since else f"It was {ago}."
+    said = f"came up {since[1]}" if since else "are new"
+    return f"None of these {said}: the latest was {ago}."
+
+
+def _in_grades(desk: Desk, rows: Sequence[JobRow]) -> str | None:
+    """ "4 are strong matches and 1 is a weak match." """
+    counts = Counter(strength(fit.total) for row in rows if (fit := desk.viewer.fit(row)))
+    if not counts:
+        return None
+    if len(counts) == 1:
+        [(word, count)] = counts.items()
+        if count == 1:
+            return f"It's a {word} match."
+        return f"{'Both' if count == 2 else f'All {count}'} are {word} matches."
+    said = [
+        f"{count} is a {word} match" if count == 1 else f"{count} are {word} matches"
+        for word in ("strong", "possible", "weak")
+        if (count := counts[word])
+    ]
+    return f"{listing(said)}."
 
 
 def jobs_named(desk: Desk, said: str) -> list[int]:
@@ -316,7 +386,11 @@ def _check_text(
     for line in lines:
         good: list[str] = []
         for sentence in _sentences(line):
-            named = _with_titles(_as_strong_as_they_are(sentence, desk, rows), desk)
+            fair = _graded_right(sentence, desk, rows)
+            if fair != sentence:
+                dropped.append(sentence)
+            fair = _as_new_as_they_are(_as_strong_as_they_are(fair, desk, rows), rows)
+            named = _with_titles(fair, desk) if fair else None
             if (
                 named is None
                 or len(named) > room
@@ -324,7 +398,8 @@ def _check_text(
                 or not _is_as_new(named, rows)
                 or not _may_say(_without_counts(named, desk), told, profile, skills)
             ):
-                dropped.append(sentence)
+                if sentence not in dropped:
+                    dropped.append(sentence)
                 continue
             good.append(named)
             room -= len(named)
@@ -338,9 +413,31 @@ def _stands_of(sentence: str, desk: Desk) -> str | None:
     return desk.stands.get(ids[0], "") if len(ids) == 1 else None
 
 
+def _graded_right(sentence: str, desk: Desk, rows: Sequence[JobRow]) -> str:
+    """Without "all strong matches" when one of them is weak. Empty when nothing is left."""
+    found = _ALL_GRADED.search(sentence)
+    if found is None:
+        return sentence
+    named = set().union(
+        *(_GRADE[word] for word in re.findall(r"\w+", found["grades"].lower()) if word in _GRADE)
+    )
+    if all(strength(fit.total) in named for row in rows if (fit := desk.viewer.fit(row))):
+        return sentence
+    before, after = sentence[: found.start()].rstrip(), sentence[found.end() :]
+    return f"{before[:-1]}." if before.endswith(",") and after == "." else ""
+
+
+def _as_new_as_they_are(sentence: str, rows: Sequence[JobRow]) -> str:
+    """ "Five recent roles" without the "recent", when none of them is."""
+    if _is_as_new(sentence, rows):
+        return sentence
+    said = _NEW_WORD.sub("", sentence)
+    return said[:1].upper() + said[1:]
+
+
 def _is_as_new(sentence: str, rows: Sequence[JobRow]) -> bool:
     """ "The best new roles this week" needs one that is."""
-    if not rows or _MISSING.search(sentence) or _SAYS_OLD.search(sentence):
+    if not rows or _SAYS_OLD.search(sentence):
         return True
     newest = min(_days(row.job.listed_at) for row in rows)
     return all(newest <= days for says, days in _CALLED_NEW if says.search(sentence))

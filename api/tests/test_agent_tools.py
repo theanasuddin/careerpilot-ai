@@ -365,7 +365,7 @@ async def test_a_job_is_read_before_it_is_saved(desk: Desk, ids: dict[Opening, i
     await call(desk, "search_jobs", work="backend", places=["Tampere"])
     assert await save(SAUNAS, FERRIES) == (
         f"First read #{ids[SAUNAS]}, #{ids[FERRIES]} with read_jobs, so your notes say what's in "
-        "the ads."
+        "the ads. Then call save_jobs again."
     )
     await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[FERRIES], ids[FINNISH]])
     assert isinstance(await save(SAUNAS, FERRIES), Proposal)

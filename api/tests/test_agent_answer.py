@@ -145,7 +145,7 @@ async def test_nothing_missing_when_nothing_is(desk: Desk, ids: dict[Opening, in
          "The best new role this week is at Borealis."),
         # That one has been there for months, and they asked for new ones.
         ("The best new role is at Cargo.", (OLD,),
-         "These fit you best of what I found. It isn't new: it was listed 6 months ago."),
+         "The best role is at Cargo. It was listed 6 months ago."),
         ("Only older ads came up.", (OLD,), "Only older ads came up."),
         ("There are no new jobs like that.", (OLD,),
          "There are no new jobs like that."),
@@ -154,6 +154,17 @@ async def test_nothing_missing_when_nothing_is(desk: Desk, ids: dict[Opening, in
         ("These strong matches are both open.", (SAUNAS,), "These strong matches are both open."),
         ("The search has 1 strong and 2 possible matches.", (SAUNAS, FERRIES),
          "The search has 1 strong and 2 possible matches."),
+        # Our own count, for one that's wrong.
+        ("Here are two backend roles, all strong matches for you.", (SAUNAS, FERRIES),
+         "Here are two backend roles. 1 is a strong match and 1 is a possible match."),
+        ("Both are weak matches for you.", (SAUNAS, FERRIES),
+         "1 is a strong match and 1 is a possible match."),
+        ("Both are strong or possible matches.", (SAUNAS, FERRIES),
+         "Both are strong or possible matches."),
+        ("Here is a recent backend role that doesn't need Finnish.", (OLD,),
+         "These fit you best of what I found. It was listed 6 months ago."),
+        ("Here are recent backend roles that don't need Finnish.", (OLD,),
+         "Here are backend roles that don't need Finnish. It was listed 6 months ago."),
     ],
 )  # fmt: skip
 async def test_how_new_and_how_strong_they_are(
@@ -162,6 +173,31 @@ async def test_how_new_and_how_strong_they_are(
     lines = [f"#{ids[job]}: You know Python." for job in jobs]
     answer = await check_answer(desk, "\n".join([said, *lines]), "Find new backend jobs")
     assert answer.text == text
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("goal", "jobs", "text"),
+    [
+        # Listed three and five days ago.
+        ("What's new this week?", (SAUNAS, FERRIES), "These two fit."),
+        ("Which of today's jobs fit me?", (SAUNAS, FERRIES),
+         "These two fit. None of these came up today: the latest was listed 3 days ago."),
+        ("Which of this week's new jobs fit me?", (OLD,),
+         "These two fit. It didn't come up this week: it was listed 6 months ago."),
+    ],
+)  # fmt: skip
+async def test_since_when_they_asked_for_new_ones(
+    desk: Desk, ids: dict[Opening, int], goal: str, jobs: tuple[Opening, ...], text: str
+) -> None:
+    lines = [f"#{ids[job]}: You know Python." for job in jobs]
+    assert (await check_answer(desk, "\n".join(["These two fit.", *lines]), goal)).text == text
+
+
+@pytest.mark.db
+async def test_a_number_in_a_list_is_no_job(desk: Desk) -> None:
+    answer = await check_answer(desk, "Learn this first.\n#1: Docker, or Kubernetes.", GOAL)
+    assert (answer.text, answer.jobs) == ("Learn this first.\nDocker, or Kubernetes.", ())
 
 
 @pytest.mark.db

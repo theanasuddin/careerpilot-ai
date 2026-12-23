@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.agent.changes import Proposal
+from careerpilot.agent.days import applied_when
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.jobs import read_jobs
 from careerpilot.agent.stages import ENDED, STAGES, day_label, next_step, when_label
@@ -116,7 +117,7 @@ class Update(BaseModel):
     id: int
     stage: Stage | None = None
     outcome: Annotated[Outcome | None, Field(description="How it ended, when it's closed")] = None
-    applied_on: date | None = None
+    applied_on: Annotated[date | None, Field(description="The day they applied")] = None
     next_step: Annotated[
         str | None, Field(description="What they do next, such as Call Laura")
     ] = None  # fmt: skip
@@ -152,7 +153,7 @@ async def propose_updates(desk: Desk, updates: Iterable[Update]) -> Proposal | s
         if job_id not in rows
     ]
     for job_id, row in rows.items():
-        update = _completed(desk, row.application, wanted[job_id])
+        update = _completed(desk, row.application, wanted[job_id], alone=len(wanted) == 1)
         if problem := _problem_with(desk, row.application, update):
             wrong.append(f"#{job_id}: {problem}")
         elif said := _in_words(row.application, update, desk.today):
@@ -168,14 +169,19 @@ async def propose_updates(desk: Desk, updates: Iterable[Update]) -> Proposal | s
     return Proposal(_title(desk, "Update", ids), {"jobs": jobs}, ids)
 
 
-def _completed(desk: Desk, application: Application | None, update: Update) -> Update:
-    """With what goes without saying, and in plain words."""
+def _completed(
+    desk: Desk, application: Application | None, update: Update, *, alone: bool
+) -> Update:
+    """With what goes without saying, and in plain words. `alone` when no other application
+    changes with it, so the day they name belongs to this one."""
     new: dict[str, Any] = {}
     saved = application is None or application.stage == "saved"
     if saved and update.applied_on and not update.stage:
         new["stage"] = "applied"
-    if saved and update.stage == "applied" and not update.applied_on:
-        new["applied_on"] = desk.today
+    if update.applied_on or (saved and update.stage == "applied"):
+        theirs = applied_when(desk.they_wrote, desk.today)
+        first, second = (theirs, update.applied_on) if alone else (update.applied_on, theirs)
+        new["applied_on"] = first or second or desk.today
     if step := update.next_step or (update.next_on and application and application.next_step):
         new["next_step"] = tidy_line(step, MAX_STEP).rstrip(".")
     if update.note:

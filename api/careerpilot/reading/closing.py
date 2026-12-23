@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from careerpilot.reading.blocks import Block
+from careerpilot.reading.dates import NamedDay, days_in
 
 # Nobody plans further ahead than this. A date without a year that's later belongs to
 # something else, or the ad is from another year.
@@ -28,44 +29,6 @@ class Closing:
     # The ad's own words.
     text: str
 
-
-_MONTHS: dict[str, int] = {
-    name: number
-    for number, names in enumerate(
-        (
-            "january jan tammikuuta tammikuun januari januar",
-            "february feb helmikuuta helmikuun februari februar",
-            "march mar maaliskuuta maaliskuun mars marts märz",
-            "april apr huhtikuuta huhtikuun",
-            "may toukokuuta toukokuun maj mai",
-            "june jun kesäkuuta kesäkuun juni",
-            "july jul heinäkuuta heinäkuun juli",
-            "august aug elokuuta elokuun augusti",
-            "september sep sept syyskuuta syyskuun",
-            "october oct lokakuuta lokakuun oktober okt",
-            "november nov marraskuuta marraskuun",
-            "december dec joulukuuta joulukuun dezember dez",
-        ),
-        1,
-    )
-    for name in names.split()
-}
-_MONTH = rf"(?P<month>{'|'.join(sorted(_MONTHS, key=len, reverse=True))})\b\.?"
-_DAY = r"(?P<day>\d{1,2})"
-_YEAR = r"(?:\s*,?\s*(?P<year>20\d\d)\b)?"
-_DATES = tuple(
-    re.compile(pattern, re.IGNORECASE)
-    for pattern in (
-        # "7 January", "31st of December, 2026", "31. tammikuuta"
-        rf"(?<![\d.,]){_DAY}(?:st|nd|rd|th|\.)?\s*(?:of\s+)?{_MONTH}{_YEAR}",
-        # "January 6th, 2027"
-        rf"\b{_MONTH}\s+{_DAY}(?:st|nd|rd|th)?\b(?!\s*(?:-|\u2013|:)?\s*\d{{1,2}}\b(?!\s*,?\s*20)){_YEAR}",
-        # "31.1.2027", and "31.1." as Finnish ads write it
-        r"(?<![\d.,])(?P<day>\d{1,2})\.\s?(?P<month>\d{1,2})\.(?:\s?(?P<year>20\d\d)\b|(?!\s?\d))",
-        r"\b(?P<year>20\d\d)-(?P<month>\d{2})-(?P<day>\d{2})\b",
-        r"(?<![\d/])(?P<day>\d{1,2})/(?P<month>\d{1,2})/(?P<year>20\d\d)\b",
-    )
-)
 
 _WEEKDAY = (
     r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:maanantai|tiistai|keskiviikko|torstai|"
@@ -142,46 +105,35 @@ def _closing(text: str, listed: date) -> Closing | None:
     applying = [word.end() for word in _ABOUT_APPLYING.finditer(text)]
     if not applying:
         return None
-    for pattern in _DATES:
-        for found in pattern.finditer(text):
-            before, after = text[: found.start()], text[found.end() :]
-            says_until = _UNTIL.search(before) or _PERIOD.search(before) or _THEN.match(after)
-            if not says_until or _NOT_THEN.match(after):
-                continue
-            # "Send your application by" is for the reader, and "we'll get back to you by" isn't.
-            asked = max((end for end in applying if end <= len(before)), default=0)
-            if _THEIR_PART.search(before, asked):
-                continue
-            if on := _day(found, listed):
-                return Closing(on, _shorten(text.strip()))
+    for named in days_in(text):
+        before, after = text[: named.start], text[named.end :]
+        says_until = _UNTIL.search(before) or _PERIOD.search(before) or _THEN.match(after)
+        if not says_until or _NOT_THEN.match(after):
+            continue
+        # "Send your application by" is for the reader, and "we'll get back to you by" isn't.
+        asked = max((end for end in applying if end <= len(before)), default=0)
+        if _THEIR_PART.search(before, asked):
+            continue
+        if on := _day(named, listed):
+            return Closing(on, _shorten(text.strip()))
     return None
 
 
-def _day(found: re.Match[str], listed: date) -> date | None:
-    month = found["month"].lower()
-    number = int(month) if month.isdigit() else _MONTHS[month]
-    year = int(found["year"]) if found["year"] else None
-    if year:
-        on = _date(year, number, int(found["day"]))
+def _day(named: NamedDay, listed: date) -> date | None:
+    if named.year:
+        on = named.in_year(named.year)
         if on is None or on >= listed - _BEFORE_LISTED:
             return on
         # They forgot to change the year, or the whole line.
-        later = _date(listed.year, number, int(found["day"]))
+        later = named.in_year(listed.year)
         if later and later < listed:
-            later = _date(listed.year + 1, number, int(found["day"]))
+            later = named.in_year(listed.year + 1)
         return later if later and later - listed <= SLIP else None
     for candidate in (listed.year, listed.year + 1):
-        on = _date(candidate, number, int(found["day"]))
+        on = named.in_year(candidate)
         if on and on >= listed - _BEFORE_LISTED:
             return on if on - listed <= FURTHEST else None
     return None
-
-
-def _date(year: int, month: int, day: int) -> date | None:
-    try:
-        return date(year, month, day)
-    except ValueError:
-        return None
 
 
 def _shorten(text: str) -> str:

@@ -56,6 +56,7 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
         return "None of these ids came from your tools. Search first."
     if wait := _look_first(desk, list(known)):
         return wait
+    desk.tried.add("save_jobs")
     notes, _ = await check_notes(desk, list(known.items())[:SAVE_AT_ONCE])
     if not notes:
         return "None of these jobs are open any more."
@@ -74,7 +75,10 @@ def _look_first(desk: Desk, wanted: Sequence[int]) -> str | None:
     unread = [job_id for job_id in wanted if job_id not in desk.knows]
     if unread and len(wanted) - len(unread) < READ_AT_ONCE:
         ids = ", ".join(f"#{job_id}" for job_id in unread[:READ_AT_ONCE])
-        said.append(f"First read {ids} with read_jobs, so your notes say what's in the ads.")
+        said.append(
+            f"First read {ids} with read_jobs, so your notes say what's in the ads. Then call "
+            "save_jobs again."
+        )
     weak = [
         job_id
         for job_id in wanted

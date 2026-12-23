@@ -290,6 +290,31 @@ async def test_it_saves_the_jobs_when_they_asked_for_that(
 
 
 @respx.mock
+async def test_a_save_that_came_too_early_is_still_to_be_done(
+    desk: Desk, settings: Settings, ids: dict[Opening, int]
+) -> None:
+    respx.post(GROQ).mock(return_value=model_reply({"about_work": True, "wants": ["jobs_saved"]}))
+    jobs = [{"id": ids[SAUNAS], "note": "You know Python."}]
+    model = ScriptedModel(
+        [
+            calls("search_jobs", "c1", **SEARCH),
+            calls("save_jobs", "c2", jobs=jobs),
+            calls("read_jobs", "c3", ids=[ids[SAUNAS]]),
+            says("Here it is."),
+            says("Here it is."),
+        ]
+    )
+    outcome = await pursue(desk, "Shortlist one job", model=model)
+
+    _, refused, read = heard(model)[:3]
+    assert refused.startswith("First read #") and refused.endswith("Then call save_jobs again.")
+    assert read.endswith("Next, call save_jobs with the jobs you chose.)")
+    assert "because they asked for that" in str(model.last_call)
+    assert outcome.answer is not None
+    assert outcome.answer.text.endswith("I haven't saved anything.")
+
+
+@respx.mock
 async def test_what_it_was_asked_and_did_not_do_is_in_the_answer(
     desk: Desk, settings: Settings, ids: dict[Opening, int]
 ) -> None:

@@ -342,6 +342,32 @@ async def test_a_job_they_applied_to_without_us(app: FastAPI, there: Board) -> N
     assert job["update"]["stage"] == "applied"
 
 
+@pytest.mark.parametrize(
+    ("goal", "sent", "days"),
+    [
+        # Models leave the day out, or count wrong.
+        ("I applied to the ferry job yesterday", {"stage": "applied"}, 1),
+        ("I applied to the ferry job three days ago", {"applied_on": 0}, 3),
+        ("I applied to the ferry job", {"stage": "applied"}, 0),
+        ("I applied to the ferry job", {"applied_on": 6}, 6),
+    ],
+)
+async def test_the_day_they_applied_is_the_one_they_name(
+    there: Board, goal: str, sent: dict[str, Any], days: int
+) -> None:
+    await there.put(FERRIES)
+    desk = await there.desk()
+    desk.they_wrote = [goal]
+    if "applied_on" in sent:
+        sent = {"applied_on": (desk.today - timedelta(days=sent["applied_on"])).isoformat()}
+    proposal = await propose(
+        desk, "update_application", {"updates": [{"id": there.ids[FERRIES], **sent}]}
+    )
+    assert isinstance(proposal, Proposal)
+    [job] = proposal.data["jobs"]
+    assert job["update"]["applied_on"] == (desk.today - timedelta(days=days)).isoformat()
+
+
 NEXT_WEEK = "2099-01-05"
 
 

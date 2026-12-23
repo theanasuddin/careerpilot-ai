@@ -14,6 +14,7 @@ from agents.exceptions import ModelBehaviorError
 from agents.tool_context import ToolContext
 from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
+from careerpilot.agent.answer import STILL_TO_DO, not_done
 from careerpilot.agent.applications import (
     Update,
     also_there,
@@ -184,7 +185,9 @@ async def read_ads(
                 texts[number] += f"\nOn their board: {stands}"
         if left := len(set(ids)) - len(wanted):
             texts.append(f"{left} more not read: at most {READ_AT_ONCE} at once.")
-        return f"{desk.tells('\n\n'.join(texts))}\n\n{_HOW_TO_ANSWER}"
+        todo = [STILL_TO_DO[tool] for tool in not_done(desk)]
+        now = f"(They asked for more than an answer. Next, {', then '.join(todo)}.)"
+        return f"{desk.tells('\n\n'.join(texts))}\n\n{now if todo else _HOW_TO_ANSWER}"
 
 
 @tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
@@ -399,11 +402,11 @@ async def _strong_matches(desk: Desk) -> int:
 
 async def propose(desk: Desk, name: str, sent: dict[str, Any]) -> Proposal | str:
     """What to ask the person before one of these runs, or what's wrong with the call."""
-    desk.tried.add(name)
     try:
         if name == "save_jobs":
             jobs = [JobToSave.model_validate(job) for job in sent["jobs"]]
             return await propose_jobs(desk, [(job.id, job.note) for job in jobs])
+        desk.tried.add(name)
         if name == "update_application":
             return await propose_updates(desk, map(Update.model_validate, sent["updates"]))
         change = _Change.model_validate(sent)
