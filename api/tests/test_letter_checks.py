@@ -157,6 +157,7 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "You want someone to own the data platform on AWS and agree with finance what it means.",
         "At Loimu I built REST APIs in Kotlin, and an index took a search from 900 ms to 200 ms.",
         "I haven't used Kafka or Terraform, but I'd like to learn them on your payment events.",
+        "I haven't designed streaming pipelines yet.",
         "I have five years of related work behind me, almost three of them at Kuura Retail.",
         "My Finnish is at B1, and I use English every day.",
         "Your pipelines run on dbt and Airflow, which I use too.",

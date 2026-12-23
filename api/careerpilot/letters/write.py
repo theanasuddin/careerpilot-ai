@@ -306,8 +306,10 @@ class Writer:
             wrong.append("Say the same in other words.")
         good_enough = max(_badness(old) - 1, 0)
         without, self.grounds = self.grounds, self.grounds.with_own_words(wish)
+        models = ROUTES["fix_text"]
         for left in reversed(range(ROUNDS)):
-            fixes, _ = await self._ask_to_fix(found, {number: wrong})
+            fixes, made_by = await self._ask_to_fix(found, {number: wrong}, models)
+            models = _another_first(models, made_by)
             if not (new := fixes.get(number)):
                 return None
             there = self._in_place(before, new, after)
@@ -451,22 +453,24 @@ class Writer:
 
     async def _polished(self, paragraphs: _Paragraphs) -> _Paragraphs:
         found = await self._checked(paragraphs, again=False)
+        models = ROUTES["fix_text"]
         for _ in range(ROUNDS):
             count = sum(1 for sentence in found.sentences if _badness(sentence))
             if not count or self._left < SOONEST_ANSWER:
                 break
             await self._steps.begin("fix", f"Writing {_sentences(count)} again")
             try:
-                paragraphs, changes, made_by = await self._fixed(found)
+                paragraphs, changes, made_by = await self._fixed(found, models)
             except NoModelAvailable:
                 await self._steps.failed(
                     f"Couldn't write {_sentences(count)} again",
                     "Every model is busy right now, so it's left for you.",
                 )
                 break
+            models = _another_first(models, made_by)
             if not changes:
                 await self._steps.done("Tried again", "Nothing better came of it.", made_by=made_by)
-                break
+                continue
             await self._steps.done(
                 f"Wrote {_sentences(len(changes))} again", made_by=made_by, changes=changes
             )
@@ -485,14 +489,16 @@ class Writer:
     def _review(self, paragraphs: _Paragraphs) -> Review:
         return review(_joined(paragraphs), self.grounds, named=self.named)
 
-    async def _fixed(self, found: Review) -> tuple[_Paragraphs, list[Rewrite], str]:
+    async def _fixed(
+        self, found: Review, models: tuple[Model, ...]
+    ) -> tuple[_Paragraphs, list[Rewrite], str]:
         """Ask for better sentences, and keep those that are."""
         wrong = {
             number: problems_of(sentence)
             for number, sentence in enumerate(found.sentences, 1)
             if _badness(sentence)
         }
-        fixes, made_by = await self._ask_to_fix(found, wrong)
+        fixes, made_by = await self._ask_to_fix(found, wrong, models)
         old_ones = [[sentence.text for sentence in line.sentences] for line in found.lines]
         paragraphs: _Paragraphs = []
         changes: list[Rewrite] = []
@@ -518,7 +524,7 @@ class Writer:
         return paragraphs, changes, made_by
 
     async def _ask_to_fix(
-        self, found: Review, wrong: Mapping[int, Sequence[str]]
+        self, found: Review, wrong: Mapping[int, Sequence[str]], models: tuple[Model, ...]
     ) -> tuple[dict[int, list[str]], str]:
         """New sentences for those that have something wrong with them, by their numbers. An
         empty list says to leave one out."""
@@ -532,6 +538,7 @@ class Writer:
             max_output=MAX_FIX_OUTPUT,
             min_output=MIN_FIX_OUTPUT,
             user_id=self._user_id,
+            models=models,
             temperature=0.3,
             seconds=self._left,
         )
@@ -562,6 +569,11 @@ class Writer:
         text = [*before[:-1], [*before[-1], *new, *after[0]], *after[1:]]
         start = len(self._review([*before]).sentences)
         return self._review(text).sentences[start : start + len(new)]
+
+
+def _another_first(models: tuple[Model, ...], asked: str) -> tuple[Model, ...]:
+    """Whoever couldn't do it goes to the end of the line."""
+    return tuple(sorted(models, key=lambda model: model.label == asked))
 
 
 # A model that greets and says goodbye although it was asked not to.

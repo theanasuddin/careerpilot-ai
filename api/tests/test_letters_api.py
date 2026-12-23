@@ -414,7 +414,7 @@ async def test_checking_a_letter(
     built = "At Example Oy I built a booking service in Python and FastAPI."
     claim = "I led nine people there."
     long_enough = "Some of it was new to me, and I liked that. " * 12
-    models.mock(side_effect=[draft([built, claim], [long_enough]), fix(2, claim)])
+    models.mock(side_effect=[draft([built, claim], [long_enough]), fix(2, claim), fix(2, claim)])
     assert (await client.post("/internal/check-letter", json={})).status_code == 403
     response = await client.post("/internal/check-letter", json={}, headers=headers)
 

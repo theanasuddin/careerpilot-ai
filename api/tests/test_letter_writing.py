@@ -129,24 +129,29 @@ async def test_only_the_sentences_with_a_problem_are_written_again(
     assert worn_out["why"][0].startswith("\u201cI'm very excited\u201d: Say what interests you")
     assert "Your profile doesn't mention Kubernetes" in " ".join(made_up["why"])
     first, second = asked(groq)
-    assert first["model"] == second["model"] == "qwen/qwen3.8-27b"
+    # The one that writes best isn't the one that fixes best.
+    assert (first["model"], second["model"]) == ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
     to_fix = second["messages"][1]["content"].partition("SENTENCES TO FIX\n")[2]
     assert to_fix.startswith(f"1. {WORN_OUT}\n- ") and f"\n4. {MADE_UP}\n- " in to_fix
     assert FIRST not in to_fix
 
 
 async def test_a_new_sentence_has_to_be_better(session: AsyncSession, settings: Settings) -> None:
-    respx.post(GROQ).mock(
-        side_effect=[
-            draft([FIRST, SECOND, MADE_UP], [THIRD, OFFER]),
-            fixes(s3="I managed the data team there and kept everything on Kubernetes."),
-        ]
+    no_better = fixes(s3="I managed the data team there and kept everything on Kubernetes.")
+    groq = respx.post(GROQ).mock(
+        side_effect=[draft([FIRST, SECOND, MADE_UP], [THIRD, OFFER]), no_better, no_better]
     )
 
     body, steps = await write(session, settings)
 
     assert MADE_UP in body
-    assert (steps[-1].title, steps[-1].found) == ("Tried again", "Nothing better came of it.")
+    assert [(step.title, step.found) for step in steps[-2:]] == [
+        ("Tried again", "Nothing better came of it.")
+    ] * 2
+    # The second try is another model's.
+    assert [question["model"] for question in asked(groq)[1:]] == [
+        "openai/gpt-oss-120b", "qwen/qwen3.8-27b",
+    ]  # fmt: skip
 
 
 async def test_a_new_sentence_says_something_new(session: AsyncSession, settings: Settings) -> None:

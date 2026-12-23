@@ -369,7 +369,8 @@ _PROMISE = re.compile(
 _NOT_YET = re.compile(
     r"\b(?:(?:haven't|hadn't|don't|didn't|have not|had not|do not|did not|have never|never|no|"
     r"not yet)\s+(?:\w+\s+){0,2}?(?:used|worked|built|run|done|tried|had|have|know|touched|written|"
-    r"experience|spent|studied)|new to me|yet to|still learning|am learning|'m learning)\b",
+    r"experience|spent|studied|designed|deployed|managed|maintained|operated|programmed|taught|led)|"
+    r"new to me|yet to|still learning|am learning|'m learning)\b",
     re.IGNORECASE,
 )
 _NUMBER_WORDS = {
