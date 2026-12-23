@@ -55,7 +55,12 @@ describe("AnswersCard", () => {
   it("leaves the ones to them that only they can answer, or have answered before", () => {
     show();
     const earlier = { question: "Salary?", body: "4,800 euros.", company: "Tulva", at: "2026-12-01T10:00:00Z" };
-    for (const text of [question({ only_you: "Only you know." }), question({ earlier }), question({ body: "Yes." })]) {
+    for (const text of [
+      question({ only_you: "Only you know." }),
+      question({ asks: "What was it about?" }),
+      question({ earlier }),
+      question({ body: "Yes." }),
+    ]) {
       type("A question from the form", "Why us?");
       press("Answer it");
       add.mutate.mock.lastCall?.[1]?.onSuccess?.(text);

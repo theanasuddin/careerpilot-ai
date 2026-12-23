@@ -42,7 +42,9 @@ export function QuestionForm({
         onSuccess: (text) => {
           setQuestion("");
           setRoom("");
-          const theirs = text.only_you || text.earlier || text.body || text.status === "writing";
+          // For some it takes something they know before anyone can write.
+          const theirs =
+            text.only_you || text.asks || text.earlier || text.body || text.status === "writing";
           if (!theirs && canWrite && left) write.mutate({ id: text.id, own_words: null });
         },
       },
