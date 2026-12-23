@@ -72,6 +72,8 @@ def basis_of(
             look_up(found.skill.name, lines_with)
         for word in words:
             left.pop(word, None)
+    if (found := _AI.search(sentence)) and not known_skills & _KINDS_OF_AI:
+        look_up(found[0], [line for line in own if _has_ai(line)])
     for number in _numbers(sentence):
         look_up(number, [line for line in own if number in _numbers(str(line))])
     ours, theirs = all_words(own), all_words(other)
@@ -81,6 +83,23 @@ def basis_of(
         if has_stem(theirs, stem) and not has_stem(ours, stem):
             unfounded.append(word)
     return Basis(tuple(lines), tuple(dict.fromkeys(unfounded)))
+
+
+# Too short for a stem and too wide for a skill, and still a claim.
+_AI = re.compile(r"\b(?:AI|ML)\b")
+_KINDS_OF_AI = frozenset(
+    {
+        "ai-agents", "ai-coding-assistants", "azure-machine-learning", "azure-openai",
+        "computer-vision", "crewai", "deep-learning", "generative-ai", "langchain",
+        "large-language-models", "llamaindex", "llm-evaluation", "machine-learning", "mlops",
+        "natural-language-processing", "openai-agents-sdk", "openai-api", "prompt-engineering",
+        "rag", "recommender-systems", "reinforcement-learning", "vertex-ai", "vllm",
+    }
+)  # fmt: skip
+
+
+def _has_ai(line: Line) -> bool:
+    return _AI.search(str(line)) is not None or bool(skills_in(str(line)) & _KINDS_OF_AI)
 
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")

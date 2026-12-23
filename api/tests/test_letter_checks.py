@@ -255,6 +255,7 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("I work with Docker every day.", "how often you do this (\u201cevery day\u201d)."),
         ("At Kuura I look after team management.", "doesn't say you led or managed this"),
         ("Last year I moved the reports to Power BI.", "say this was \u201cLast year\u201d."),
+        ("I check the numbers in Python with AI techniques.", "Your profile doesn't mention AI."),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:

@@ -379,6 +379,19 @@ async def test_a_question_that_the_profile_does_not_answer(
     ]
 
 
+async def test_which_project_to_tell_about_is_not_a_question_for_the_person(
+    session: AsyncSession, settings: Settings
+) -> None:
+    which = model_reply("ASK: Which project are you proudest of?")
+    respx.post(GROQ).mock(side_effect=[which, draft([FIRST]), which, which])
+
+    written = await Writer(session, settings, grounds()).answer(QUESTION)
+    assert (written.body, written.made_by) == (FIRST, "gpt-oss-120b on Groq")
+    # When two of them want to know, it's worth asking.
+    written = await Writer(session, settings, grounds()).answer(QUESTION)
+    assert (written.body, written.asks) == ("", "Which project are you proudest of?")
+
+
 async def test_nothing_true_is_left_of_an_answer(session: AsyncSession, settings: Settings) -> None:
     respx.post(GROQ).mock(side_effect=[draft([MADE_UP]), fixes(s1="")])
 
