@@ -9,20 +9,26 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from careerpilot.account import sign_ins
+from careerpilot.core.errors import ApiError
 from careerpilot.db.models import InternalSetting, Preferences, Profile
 
 
 async def get_or_create_profile(
     session: AsyncSession, user_id: uuid.UUID, email: str | None
 ) -> Profile:
-    """Return the user's profile, creating it (and default preferences) on first visit."""
-    await session.execute(
-        insert(Profile).values(user_id=user_id, email=email).on_conflict_do_nothing()
-    )
-    await session.execute(insert(Preferences).values(user_id=user_id).on_conflict_do_nothing())
-    profile = (
-        await session.execute(select(Profile).where(Profile.user_id == user_id))
-    ).scalar_one()
+    """Return the user's profile, creating it (and default preferences) on first visit. A tab
+    that's still open doesn't bring a deleted account back."""
+    theirs = select(Profile).where(Profile.user_id == user_id)
+    profile = await session.scalar(theirs)
+    if profile is None:
+        if not await sign_ins.is_known(session, user_id):
+            raise ApiError(401, "account_deleted", "This account has been deleted.")
+        await session.execute(
+            insert(Profile).values(user_id=user_id, email=email).on_conflict_do_nothing()
+        )
+        await session.execute(insert(Preferences).values(user_id=user_id).on_conflict_do_nothing())
+        profile = (await session.execute(theirs)).scalar_one()
     if email and profile.email != email:
         profile.email = email
         await session.flush()

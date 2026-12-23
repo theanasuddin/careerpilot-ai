@@ -9,6 +9,7 @@ import { useMe } from "@/lib/api/queries";
 
 import { AccountSection } from "./account-section";
 import { AppearanceSection } from "./appearance-section";
+import { DataSection } from "./data-section";
 import { EmailsSection } from "./emails-section";
 import { PreferencesForm } from "./preferences-form";
 import { ScoringForm } from "./scoring-form";
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: "emails", label: "Emails" },
   { id: "appearance", label: "Appearance" },
   { id: "account", label: "Account" },
+  { id: "data", label: "Your data" },
 ];
 
 export function SettingsView() {
@@ -54,6 +56,7 @@ export function SettingsView() {
           <EmailsSection inDemo={inDemo} />
           <AppearanceSection />
           <AccountSection email={me.email} inDemo={inDemo} />
+          <DataSection inDemo={inDemo} />
         </div>
       )}
     </>

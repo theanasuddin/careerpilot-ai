@@ -13,6 +13,7 @@ from careerpilot.core.config import Settings
 BUCKET = "cvs"
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 DOWNLOAD_SECONDS = 60
+LISTED_AT_ONCE = 100
 
 
 class StorageError(Exception):
@@ -44,11 +45,25 @@ class CvStorage:
             raise _error("sign", response)
         return f"{self._url}{response.json()['signedURL']}&download={quote(file_name)}"
 
-    async def delete(self, path: str) -> None:
-        """Delete a file. One that's already gone is fine."""
-        response = await self._call("DELETE", f"/object/{BUCKET}", json={"prefixes": [path]})
+    async def delete(self, *paths: str) -> None:
+        """Delete files. One that's already gone is fine."""
+        response = await self._call("DELETE", f"/object/{BUCKET}", json={"prefixes": list(paths)})
         if response.status_code != 200:
             raise _error("delete", response)
+
+    async def delete_folder(self, folder: str) -> None:
+        """Delete all of someone's files, also one that a broken upload left behind."""
+        while True:
+            response = await self._call(
+                "POST", f"/object/list/{BUCKET}", json={"prefix": folder, "limit": LISTED_AT_ONCE}
+            )
+            if response.status_code != 200:
+                raise _error("list", response)
+            names = [str(file["name"]) for file in response.json()]
+            if names:
+                await self.delete(*(f"{folder}/{name}" for name in names))
+            if len(names) < LISTED_AT_ONCE:
+                return
 
     async def _call(self, method: str, path: str, **options: object) -> httpx.Response:
         headers = {**self._headers, **options.pop("headers", {})}  # type: ignore[dict-item]

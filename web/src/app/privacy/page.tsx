@@ -1,0 +1,177 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { Logo } from "@/components/brand/logo";
+import { ThemeMenu } from "@/components/theme/theme-menu";
+import { Glow } from "@/components/ui/glow";
+
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "What CareerPilot keeps about you, who gets to see it, and how to have it deleted.",
+};
+
+const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hover:text-accent-text";
+
+const KEPT = [
+  "Your email address, and when you last had the app open, to the hour.",
+  "Your CV files, the text in them, and the profile you made from it.",
+  "The jobs you want, the ones you saved, rated or added, and how well each opening fits you.",
+  "Your applications, with their letters, answers, notes and dates.",
+  "What you asked the agent, what it did and what it answered.",
+  "The emails we sent you.",
+  "How often a language model worked for you and which one it was, without what it was asked.",
+];
+
+const HELPERS = [
+  { name: "Supabase", place: "Ireland", does: "Holds the database, your files and your sign-in." },
+  {
+    name: "Vercel",
+    place: "Ireland",
+    does: "Runs the app. Like every web host it sees your IP address, and its logs are gone after an hour.",
+  },
+  {
+    name: "Groq",
+    place: "United States",
+    does: "Runs most of the language models. It's set to keep nothing of what we send.",
+  },
+  {
+    name: "Cloudflare",
+    place: "Worldwide",
+    does: "Runs the other models, and drops the text once it has answered.",
+  },
+  { name: "Gmail", place: "Worldwide", does: "Sends our emails, and holds a copy of each one." },
+];
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-xl font-semibold tracking-tight text-fg">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Author() {
+  return (
+    <a href="https://anas-uddin.vercel.app" className={linkClasses}>
+      Anas Uddin
+    </a>
+  );
+}
+
+/** Keep it true. It describes the whole app: whoever changes what we store, what a model gets to
+ * see or who runs something for us changes this page too, and its date. */
+export default function PrivacyPage() {
+  return (
+    <div className="relative isolate min-h-dvh overflow-x-clip">
+      <Glow />
+      <header className="mx-auto flex max-w-2xl items-center justify-between px-5 py-6">
+        <Logo />
+        <ThemeMenu align="end" />
+      </header>
+      <main className="mx-auto max-w-2xl space-y-10 px-5 pb-24 pt-8 leading-relaxed text-fg-muted">
+        <div className="space-y-4">
+          <h1 className="text-3xl font-bold tracking-tight text-fg md:text-4xl">Privacy</h1>
+          <p>
+            CareerPilot has to know a lot about you to be of any use. Here is what it keeps, who gets
+            to see it, and how you get rid of it. Last changed on 23 December 2026.
+          </p>
+        </div>
+
+        <Part title="Who runs it">
+          <p>
+            CareerPilot is a personal project, run by <Author /> in Finland. That&apos;s also who to
+            write to with a question about your data.
+          </p>
+        </Part>
+
+        <Part title="What we keep">
+          <ul className="space-y-2.5">
+            {KEPT.map((each) => (
+              <li key={each} className="relative pl-5">
+                <span className="absolute left-0 top-[0.6em] size-1.5 rounded-full bg-hue" aria-hidden="true" />
+                {each}
+              </li>
+            ))}
+          </ul>
+          <p>There are no ads, no tracking and no statistics about visitors.</p>
+        </Part>
+
+        <Part title="What it's for">
+          <p>
+            To find jobs that fit you, say why they do and help you apply. The law calls that
+            performing a contract (GDPR, article 6): you signed up for this, and it can&apos;t work
+            without your data. We don&apos;t sell it, and nobody trains a model with it. Employers
+            never see your scores.
+          </p>
+        </Part>
+
+        <Part title="Who does some of the work for us">
+          <dl className="divide-y divide-line border-y border-line text-sm">
+            {HELPERS.map(({ name, place, does }) => (
+              <div key={name} className="grid gap-x-6 gap-y-1 py-3.5 sm:grid-cols-[11rem_1fr]">
+                <dt>
+                  <span className="font-medium text-fg">{name}</span>
+                  <span className="block text-xs">{place}</span>
+                </dt>
+                <dd>{does}</dd>
+              </div>
+            ))}
+          </dl>
+        </Part>
+
+        <Part title="What a language model gets to see">
+          <p>
+            To sort your CV into jobs, studies and skills, a model reads its text. We take out email
+            addresses, phone numbers, links, birth dates and Finnish identity codes first. Your name
+            stays in.
+          </p>
+          <p>
+            For everything after that, such as a letter, a match in words or a goal for the agent,
+            it gets your experience, studies, skills and languages, the ad, and what you typed in
+            yourself. The agent also sees how your applications stand. Your name and contact details
+            stay with us.
+          </p>
+          <p>The score of a job comes from fixed rules. No model has a say in it.</p>
+        </Part>
+
+        <Part title="How long we keep it">
+          <p>
+            Until you delete it. You can delete a CV, a chat or an application on its own, or your
+            whole account under{" "}
+            <Link href="/settings#data" className={linkClasses}>
+              Settings
+            </Link>
+            . Then everything goes at once. There&apos;s no backup it could come back from.
+          </p>
+          <p>
+            Two things stay: the number of calls to language models, which no longer says whose they
+            were, and our own copy of the emails we sent you. Tell us, and we delete those too.
+          </p>
+          <p>A copy of the demo is deleted when you leave it, or after a day.</p>
+        </Part>
+
+        <Part title="Cookies">
+          <p>
+            One keeps you signed in, and another holds your place in the demo. Your browser also
+            remembers whether you like it dark or light. None of them follow you to other sites, so
+            we don&apos;t ask you about them.
+          </p>
+        </Part>
+
+        <Part title="Your rights">
+          <p>
+            You can see, change, download and delete your data in the app. If you&apos;d like us to
+            do it, or don&apos;t agree with how we use it, write to <Author />. You can also complain
+            to the{" "}
+            <a href="https://tietosuoja.fi/en" className={linkClasses}>
+              Data Protection Ombudsman
+            </a>{" "}
+            in Finland.
+          </p>
+        </Part>
+      </main>
+    </div>
+  );
+}

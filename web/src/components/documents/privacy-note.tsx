@@ -1,4 +1,5 @@
 import { ChevronRight, LockKeyhole } from "lucide-react";
+import Link from "next/link";
 
 /** Who gets to see a CV. Keep it true: it describes storage.py, redact.py, meaning.py,
  * explain.py, the letters, the changes for one job and the model providers. */
@@ -40,7 +41,11 @@ export function PrivacyNote() {
         </p>
         <p>
           Deleting a CV here deletes the file, its text and the draft. What you saved to your profile
-          stays until you change it there.
+          stays until you change it there. The{" "}
+          <Link href="/privacy" className="text-fg underline decoration-field underline-offset-4 hover:text-accent-text">
+            privacy page
+          </Link>{" "}
+          has the rest.
         </p>
       </div>
     </details>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
@@ -98,9 +99,14 @@ export default function LandingPage() {
       </main>
 
       <footer className="mx-auto max-w-5xl px-5 text-sm text-fg-muted md:px-10">
-        <p className="border-t border-line py-8">
-          Built by <Author />. The jobs come from the public feeds that employers publish.
-        </p>
+        <div className="flex flex-wrap justify-between gap-x-8 gap-y-3 border-t border-line py-8">
+          <p>
+            Built by <Author />. The jobs come from the public feeds that employers publish.
+          </p>
+          <Link href="/privacy" className={linkClasses}>
+            Privacy
+          </Link>
+        </div>
       </footer>
     </div>
   );

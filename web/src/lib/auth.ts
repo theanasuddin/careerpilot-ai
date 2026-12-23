@@ -11,6 +11,19 @@ export async function signOut(): Promise<void> {
   window.location.assign("/sign-in");
 }
 
+/** For when the account is gone: the browser still remembers it. */
+export async function sayGoodbye(): Promise<void> {
+  await getSupabase().auth.signOut({ scope: "local" });
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load clears data cached for the account
+  window.location.assign("/goodbye");
+}
+
+/** Delete the account and everything in it, for good. */
+export async function deleteAccount(): Promise<void> {
+  await call(getApi().DELETE("/me"));
+  await sayGoodbye();
+}
+
 /** Throw a visitor's copy away, which makes room for somebody else's. Someone with an account is
  * back in it after this. */
 export async function leaveDemo(): Promise<void> {

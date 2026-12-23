@@ -209,6 +209,17 @@ async def test_the_numbers_on_the_first_page(
     assert response.json() == {"open_jobs": len(ids), "employers": len(employers)}
 
 
+async def test_mira_stays(visit: Visit) -> None:
+    mira = await visit()
+    refused = await mira.ask("DELETE", "/me")
+    assert code(refused) == (403, "demo")
+    assert "Leave the demo" in refused.json()["error"]["message"]
+    # They can see what a file with everything in it looks like.
+    everything = await mira.done("GET", "/me/export")
+    assert everything["profiles"][0]["full_name"] == "Mira Lind"
+    assert len(everything["applications"]) == len(await board_of(mira))
+
+
 async def test_her_cvs_say_how_they_were_made(visit: Visit) -> None:
     mira = await visit()
     board = await board_of(mira)

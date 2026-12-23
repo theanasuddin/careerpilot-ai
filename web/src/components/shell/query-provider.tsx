@@ -4,6 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useState, type ReactNode } from "react";
 
 import { ApiError } from "@/lib/api/errors";
+import { sayGoodbye } from "@/lib/auth";
 import { demoToken, endDemo } from "@/lib/demo";
 
 function sendToSignIn(error: unknown) {
@@ -12,6 +13,12 @@ function sendToSignIn(error: unknown) {
       endDemo();
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load clears the copy's data
       window.location.assign("/demo?over=1");
+      return;
+    }
+    if (error.code === "account_deleted") {
+      // In another window or on another device. The sign-in page would send them back here for
+      // as long as their old token is good.
+      void sayGoodbye();
       return;
     }
     const next = `${window.location.pathname}${window.location.search}`;

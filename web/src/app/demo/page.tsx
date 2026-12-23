@@ -69,6 +69,12 @@ export default function DemoPage() {
           <Link href="/" className="underline decoration-dotted underline-offset-4 hover:text-fg">
             What is CareerPilot?
           </Link>
+          <span className="mx-3" aria-hidden="true">
+            ·
+          </span>
+          <Link href="/privacy" className="underline decoration-dotted underline-offset-4 hover:text-fg">
+            Privacy
+          </Link>
         </p>
       </div>
     </main>
