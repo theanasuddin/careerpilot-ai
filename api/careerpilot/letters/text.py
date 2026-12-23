@@ -112,21 +112,32 @@ _SHORTER: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\b([Ww])ill not\b", r"\1on't"),
         (r"\b((?:[Hh]a(?:ve|s|d)|[Dd](?:o|oes|id)|[Ii]s|[Aa]re|[Ww](?:as|ere|ould)|"
          r"[Cc]ould|[Ss]hould)) not\b", r"\1n't"),
-        (r"\bI am(?= \w)", "I'm"),
         (rf"\b(I|[Yy]ou|[Ww]e|[Tt]hey) have(?= (?:\w+ly |also |already |just |never )?{_DONE}\b)",
          r"\1've"),
         (r"\b(I|[Yy]ou|[Ww]e|[Tt]hey) would(?= \w)", r"\1'd"),
-        (r"\b([Yy]ou|[Ww]e|[Tt]hey) are(?= \w)", r"\1're"),
-        (r"\b([Ii]t|[Tt]hat|[Ww]hat|[Tt]here) is(?= \w)", r"\1's"),
     )
 )  # fmt: skip
+_AM_IS_ARE = re.compile(
+    r"\b(?:(I) am|([Yy]ou|[Ww]e|[Tt]hey) are|([Ii]t|[Tt]hat|[Ww]hat|[Tt]here) is)(?= \w)"
+)
+# Nobody says "how hard it's to use".
+_LONG_AFTER = re.compile(r"\b(?:how|where|who|what|than|as)(?: \w+)? $", re.IGNORECASE)
 
 
 def contracted(sentence: str) -> str:
     """ "I haven't used it yet", where a model wrote "I have not used it yet"."""
+
+    def shorter(found: re.Match[str]) -> str:
+        if _LONG_AFTER.search(sentence[: found.start()]):
+            return found[0]
+        who, ending = next(
+            (who, how) for who, how in zip(found.groups(), "mrs", strict=True) if who
+        )
+        return f"{who}'{'re' if ending == 'r' else ending}"
+
     for words, say in _SHORTER:
         sentence = words.sub(say, sentence)
-    return sentence
+    return _AM_IS_ARE.sub(shorter, sentence)
 
 
 def words_in(text: str) -> int:

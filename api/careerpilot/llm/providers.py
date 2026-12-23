@@ -35,6 +35,8 @@ class Model:
     options: dict[str, Any] = field(default_factory=dict, hash=False)
     # The longest answer it gives within a minute.
     answer_limit: int | None = None
+    # The room it takes to think before it answers. With less, there's no use in asking.
+    needs: int = 0
 
     @property
     def label(self) -> str:

@@ -84,7 +84,7 @@ async def test_a_draft_without_problems_is_the_letter(
         f"Dear Tulva team,\n\n{FIRST} {SECOND}\n\n{THIRD} {KAFKA}\n\n{OFFER}\n\n"
         "Kind regards,\nMira Lind"
     )
-    assert written.made_by == "gpt-oss-120b on Groq"
+    assert written.made_by == "qwen3.8-27b on Groq"
     read = "Read the ad and your profile"
     assert told[-1] == [read, "Wrote a first draft", "Checked 5 sentences"]
     assert [read, "Writing a first draft"] in told
@@ -129,7 +129,7 @@ async def test_only_the_sentences_with_a_problem_are_written_again(
     assert worn_out["why"][0].startswith("\u201cI'm very excited\u201d: Say what interests you")
     assert "Your profile doesn't mention Kubernetes" in " ".join(made_up["why"])
     first, second = asked(groq)
-    assert first["model"] == second["model"] == "openai/gpt-oss-120b"
+    assert first["model"] == second["model"] == "qwen/qwen3.8-27b"
     to_fix = second["messages"][1]["content"].partition("SENTENCES TO FIX\n")[2]
     assert to_fix.startswith(f"1. {WORN_OUT}\n- ") and f"\n4. {MADE_UP}\n- " in to_fix
     assert FIRST not in to_fix
@@ -242,7 +242,7 @@ async def test_half_a_letter_is_not_enough(session: AsyncSession, settings: Sett
     body, steps = await write(session, settings)
 
     assert FIRST in body
-    assert steps[1].made_by == "qwen3.8-27b on Groq"
+    assert steps[1].made_by == "gpt-oss-120b on Groq"
 
 
 async def test_a_short_letter_is_when_it_is_asked_for(
@@ -392,7 +392,7 @@ async def test_a_model_that_says_nothing_is_passed_over(
     written = await Writer(session, settings, grounds()).answer(QUESTION)
 
     assert written.body == FIRST
-    assert written.made_by == "qwen3.8-27b on Groq"
+    assert written.made_by == "gpt-oss-120b on Groq"
 
 
 async def test_no_model_has_an_answer(session: AsyncSession, settings: Settings) -> None:

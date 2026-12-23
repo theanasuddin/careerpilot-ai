@@ -49,9 +49,9 @@ Purpose = Literal[
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
 
-def thinking(model: Model, effort: str) -> Model:
+def thinking(model: Model, effort: str, needs: int = 0) -> Model:
     """The same model with another effort than usual."""
-    return replace(model, options={**model.options, "reasoning_effort": effort})
+    return replace(model, options={**model.options, "reasoning_effort": effort}, needs=needs)
 
 
 ROUTES: dict[Purpose, tuple[Model, ...]] = {
@@ -65,15 +65,14 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "run_agent": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
-    # A letter or an answer to a form. It takes a longer thought to tell a story than to pick
-    # facts for one. Then the sentences that failed a check. Both fit into one minute of the
-    # first model, unless someone's profile is long.
+    # A letter or an answer to a form, and then the sentences that failed a check. Qwen writes
+    # the way people do, in two seconds. The next one lists facts unless it thinks for longer.
     "write_text": (
-        thinking(GROQ_GPT_OSS_120B, "medium"),
         GROQ_QWEN,
-        thinking(CLOUDFLARE_GPT_OSS_120B, "medium"),
+        thinking(GROQ_GPT_OSS_120B, "medium", needs=3_000),
+        CLOUDFLARE_GPT_OSS_120B,
     ),
-    "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    "fix_text": (GROQ_QWEN, GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
 # here. The first one is used for the scores, because it did better on the first 40 ratings.
@@ -187,7 +186,7 @@ async def _ask[T](
         if model.request_limit is not None:
             room = min(room, model.request_limit - prompt_tokens)
         started = time.monotonic()
-        if room < min_output or ends - started < SOONEST_ANSWER:
+        if room < max(min_output, model.needs) or ends - started < SOONEST_ANSWER:
             continue
         reply: Reply | None = None
         failure: ModelError | None = None

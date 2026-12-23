@@ -26,8 +26,9 @@ from careerpilot.llm.plain import has_link, tidy_sentence
 from careerpilot.llm.providers import Model
 from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask, ask_for_text
 
-MAX_OUTPUT, MIN_OUTPUT = 2_600, 900
-MAX_ANSWER_OUTPUT, MIN_ANSWER_OUTPUT = 1_800, 700
+# At most, and at least. A model that thinks first needs most of it for that.
+MAX_OUTPUT, MIN_OUTPUT = 4_500, 600
+MAX_ANSWER_OUTPUT, MIN_ANSWER_OUTPUT = 4_000, 500
 MAX_FIX_OUTPUT, MIN_FIX_OUTPUT = 1_600, 700
 # How often the sentences with a problem go back.
 ROUNDS = 2

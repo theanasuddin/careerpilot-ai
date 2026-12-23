@@ -216,8 +216,9 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
             found.doubts.append(f"Your profile says you know {_list(known)}.")
         return
     text = _check_years(text, grounds, found)
-    _check_strength(text, grounds, here, found)
-    plain = _PLAIN_IN_LETTERS | _told_by(grounds.skills)
+    # "From 2 s to 300 ms" is faster, so that word needs no line of its own.
+    shown = _check_strength(text, grounds, here, found)
+    plain = _PLAIN_IN_LETTERS | _told_by(grounds.skills) | shown
     known_skills = _amounting_to(grounds)
     basis = basis_of(text, [], own, grounds.ad, known_skills=known_skills, also_plain=plain)
     said = " ".join(found.doubts)
@@ -299,8 +300,12 @@ def _check_place(text: str, grounds: Grounds, here: Sequence[Entry], found: _Fou
             )
 
 
-def _check_strength(text: str, grounds: Grounds, here: Sequence[Entry], found: _Found) -> None:
-    """ "Led" and "halved" have to be on the profile too, about the same work."""
+def _check_strength(
+    text: str, grounds: Grounds, here: Sequence[Entry], found: _Found
+) -> frozenset[str]:
+    """ "Led" and "halved" have to be on the profile too, about the same work. Returns the
+    stems of those that are."""
+    shown: set[str] = set()
     lines = [line for entry in here for line in entry.lines] or grounds.whole_profile
     families = list(_STRONG)
     if find_skills(text):
@@ -311,12 +316,15 @@ def _check_strength(text: str, grounds: Grounds, here: Sequence[Entry], found: _
         if match is None:
             continue
         words = stems_of(text).keys() - _SMALL - stems_of(match[0]).keys()
-        if not any(
+        if any(
             family.search(line)
             and (words & stems_of(line).keys() or _numbers_in(text) & _numbers_in(line))
             for line in map(str, [*lines, *grounds.own])
         ):
+            shown.update(stems_of(match[0]))
+        else:
             found.doubts.append(f"{say} (\u201c{match[0]}\u201d).")
+    return frozenset(shown)
 
 
 def _check_promises(text: str, grounds: Grounds, found: _Found) -> None:

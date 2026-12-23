@@ -96,7 +96,7 @@ async def test_watching_a_letter_being_written(
     assert [step["title"] for step in last["steps"]] == [
         "Read the ad and your profile", "Wrote a first draft", "Checked 4 sentences",
     ]  # fmt: skip
-    assert (last["made_by"], last["short"]) == ("gpt-oss-120b on Groq", True)
+    assert (last["made_by"], last["short"]) == ("qwen3.8-27b on Groq", True)
     assert [line["kind"] for line in last["lines"]] == [
         "greeting", "text", "text", "closing", "closing",
     ]  # fmt: skip

@@ -70,7 +70,8 @@ def test_sentences_end_where_they_should(line: str, count: int) -> None:
         ("I am sure you are building one.", "I'm sure you're building one."),
         ("That is as good as I am.", "That's as good as I am."),
         ("It is not done, and it cannot wait.", "It isn't done, and it can't wait."),
-        ("I would like to see how it is made.", "I'd like to see how it's made."),
+        ("I know how hard it is to use it.", "I know how hard it is to use it."),
+        ("You are where I am now.", "You're where I am now."),
     ],
 )
 def test_letters_have_contractions(written: str, said: str) -> None:
@@ -107,7 +108,7 @@ def test_what_a_letter_calls_a_company() -> None:
         (
             "Because you work with banks, I'd expect the checks I wrote to matter.",
             "employer: Because you work with banks / wish: I'd expect the checks / "
-            "person: I wrote to matter.",
+            "person: I wrote / wish: to matter.",
         ),
         ("I'd like to do the same for you.", "wish: I'd like to do the same for you."),
         (
@@ -123,6 +124,19 @@ def test_what_a_letter_calls_a_company() -> None:
             "employer: Tulva runs card payments, so a wrong number there costs money.",
         ),
         ("The checks stop a pipeline.", "nobody: The checks stop a pipeline."),
+        (
+            "I'd like to use my Python to help your analysts.",
+            "wish: I'd like to use / person: my Python / wish: to help / employer: your analysts.",
+        ),
+        (
+            "The part of this job I like most is that I can use my Python to help banks.",
+            "employer: The part of this job / wish: I like most is / wish: that I can use / "
+            "person: my Python / wish: to help banks.",
+        ),
+        (
+            "The part I want is writing about payments, because I wrote for banks.",
+            "wish: The part I want is writing about payments / person: because I wrote for banks.",
+        ),
     ],
 )
 def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
@@ -151,6 +165,8 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "I have a master's degree in computer science from Tampere University.",
         "I can start in March and could come to Espoo any day.",
         "At Kuura I look after package management in Docker images.",
+        "The part of this job I want is the streaming of payment events with Kafka.",
+        "At Loimu I made the order search faster with an index.",
     ],
 )
 def test_true_sentences_pass(sentence: str) -> None:

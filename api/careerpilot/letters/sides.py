@@ -49,9 +49,15 @@ _WISH = re.compile(
     r"want(?:ed)? to|hop(?:e|ing) to|look(?:ing)? (?:forward|for)|interest(?:s|ed)|appl(?:y|ying)|"
     r"draw(?:s|n)|drew|appeal(?:s|ed)?|curious|glad|happy|ready to|available|"
     r"able to (?:start|move|travel)|(?:can|could) (?:start|join|talk|meet|send|move|travel|come|"
-    r"call)|next step|caught my|my eye|chose|picked|stood out)\b",
+    r"call)|next step|caught my|my eye|chose|picked|stood out|"
+    # "The part of this job I like most is ..."
+    r"(?:i|we) (?:want|like|love|enjoy|prefer)(?: most| best)? (?:is|are))\b",
     re.IGNORECASE,
 )
+# "The part I like is" goes on in the next words: "that I can use my Python".
+_GOES_ON = re.compile(r"\b(?:is|are)$", re.IGNORECASE)
+# "... my Python to help nurses plan". What it would be for claims nothing.
+_WHAT_FOR = re.compile(r"\s(?=to (?!(?:the|a|an|my|our|each|every|all|both|\d+)\b)[a-z]+)")
 # What someone can show already exists, so it counts as a claim.
 _SHOWS = re.compile(r"\b(?:show|walk|take|tell) you\b", re.IGNORECASE)
 
@@ -73,19 +79,34 @@ def parts_of(sentence: str, company: str = "") -> list[Part]:
     parts: list[Part] = []
     side: Side | None = None
     start = after_mark = 0
+    wishing = False
+
+    def add(until: int | None) -> None:
+        """The part from `start` on. `wishing` is whether the one before it was a wish that
+        goes on here."""
+        nonlocal wishing
+        part = _part(side, plain[start:until], wishing)
+        if parts and parts[-1].wish and side == "person" and not part.wish:
+            claimed, *what_for = _WHAT_FOR.split(part.text, maxsplit=1)
+            parts.append(Part(side, claimed))
+            parts.extend(Part(side, text, wish=True) for text in what_for)
+        else:
+            parts.append(part)
+        wishing = part.wish and _GOES_ON.search(part.text) is not None
+
     for mark in marks.finditer(plain):
         found: Side = "person" if mark["person"] else "employer"
         if mark[0].lower() == "you" and _FOR_YOU.search(plain[: mark.start()]):
             continue
         subject = re.fullmatch(rf"you|{_SUBJECTS}", mark[0], re.IGNORECASE) is not None
         # "I'd like to use my ten years of Kafka" ends in a claim.
-        after_wish = found == "person" and _WISH.search(plain[start:after_mark])
+        after_wish = found == "person" and (wishing or _WISH.search(plain[start : mark.start()]))
         if side and (found != side or subject or after_wish):
             cut = _cut(plain, after_mark, mark.start(), subject=subject)
-            parts.append(_part(side, plain[start:cut]))
+            add(cut)
             start = cut
         side, after_mark = found, mark.end()
-    parts.append(_part(side, plain[start:]))
+    add(None)
     return [part for part in parts if part.text]
 
 
@@ -102,7 +123,7 @@ def _cut(sentence: str, after: int, mark: int, *, subject: bool) -> int:
     return mark
 
 
-def _part(side: Side | None, text: str) -> Part:
+def _part(side: Side | None, text: str, goes_on: bool) -> Part:
     text = text.strip(" ,;:")
-    wish = side == "person" and bool(_WISH.search(text)) and not _SHOWS.search(text)
-    return Part(side, text, wish)
+    wish = goes_on or _WISH.search(text) is not None
+    return Part(side, text, side == "person" and wish and not _SHOWS.search(text))

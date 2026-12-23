@@ -271,17 +271,25 @@ async def test_a_model_that_gives_short_answers_is_asked_for_short_ones(
 @respx.mock
 async def test_a_letter_comes_as_plain_text(session: AsyncSession, settings: Settings) -> None:
     empty = model_reply("<think>What to say?</think>\n")
-    groq = respx.post(GROQ).mock(side_effect=[empty, model_reply("Two lines.\n\nMore. ")])
+    good = model_reply("Two lines.\n\nMore. ")
+    groq = respx.post(GROQ).mock(side_effect=[empty, good, empty])
+    respx.post(CLOUDFLARE).mock(return_value=good)
 
-    answer = await ask_for_text(
-        session, settings, "write_text", system="Write.", user="?", max_output=900, min_output=500
-    )
+    async def letter(max_output: int) -> Answer[str]:
+        return await ask_for_text(
+            session, settings, "write_text",
+            system="Write.", user="?", max_output=max_output, min_output=500,
+        )  # fmt: skip
 
-    assert (answer.value, answer.model.label) == ("Two lines.\n\nMore.", "qwen3.8-27b on Groq")
+    answer = await letter(4_000)
+    assert (answer.value, answer.model.label) == ("Two lines.\n\nMore.", "gpt-oss-120b on Groq")
     first, second = (json.loads(call.request.content) for call in groq.calls)
     assert "response_format" not in first and first["messages"][0]["content"] == "Write."
-    # Letters get a longer thought.
-    assert (first["reasoning_effort"], second["reasoning_effort"]) == ("medium", "none")
+    assert (first["reasoning_effort"], first["max_completion_tokens"]) == ("none", 1_000)
+    assert (second["reasoning_effort"], second["max_completion_tokens"]) == ("medium", 4_000)
+    # There'd be no room for a thought like that, and for an answer after it.
+    assert (await letter(2_900)).model.provider == "cloudflare"
+    assert groq.call_count == 3
 
 
 @pytest.mark.db
