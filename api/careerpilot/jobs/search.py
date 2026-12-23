@@ -9,7 +9,18 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, NamedTuple
 
-from sqlalchemy import ColumnElement, Select, and_, cast, func, literal, not_, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    cast,
+    false,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
@@ -28,6 +39,7 @@ from careerpilot.matching.service import Matcher, ad_of, refresh_matches
 from careerpilot.matching.words import Strength
 from careerpilot.profile import store
 from careerpilot.reading.roles import KINDS
+from careerpilot.reading.skills import skill_named
 
 WorkMode = Literal["onsite", "hybrid", "remote"]
 EmploymentType = Literal["full_time", "part_time", "contract", "internship", "thesis"]
@@ -138,6 +150,8 @@ class JobFilters:
     kinds: list[KindChoice] = field(default_factory=list)
     fits: list[Strength] = field(default_factory=list)
     feedback: list[Verdict] = field(default_factory=list)
+    # Names, as someone would write them. A job has to ask for all of them as a must.
+    skills: list[str] = field(default_factory=list)
     posted_within: int | None = None
 
     def conditions(self) -> list[ColumnElement[bool]]:
@@ -173,6 +187,8 @@ class JobFilters:
         if self.finnish:
             verdicts = [verdict for choice in self.finnish for verdict in FINNISH_VERDICTS[choice]]
             found.append(JobRequirements.finnish.in_(verdicts))
+        if self.skills:
+            found.append(asks_for(self.skills))
         if self.kinds:
             found.append(of_kinds(role for kind in self.kinds for role in KINDS[kind][1]))
         if self.fits:
@@ -189,6 +205,15 @@ class JobFilters:
 def of_kinds(roles: Iterable[str]) -> ColumnElement[bool]:
     """Jobs of any of these kinds of work, from careerpilot.reading.roles."""
     return JobRequirements.roles.op("&&")(cast(list(roles), ARRAY(Text)))
+
+
+def asks_for(names: Iterable[str]) -> ColumnElement[bool]:
+    """Jobs that name all of these skills as a must. None do for a word that isn't a skill."""
+    known = [skill_named(name) for name in names]
+    slugs = [skill.slug for skill in known if skill]
+    if len(slugs) < len(known):
+        return false()
+    return JobRequirements.must_skills.op("@>")(cast(slugs, ARRAY(Text)))
 
 
 def at_companies(names: Iterable[str]) -> ColumnElement[bool]:

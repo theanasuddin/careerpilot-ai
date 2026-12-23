@@ -38,6 +38,7 @@ from careerpilot.db.models import (
     Preferences,
 )
 from careerpilot.db.usage import DAILY_LIMITS, use_one
+from careerpilot.insights.market import jobs_within_reach
 from careerpilot.jobs.pasted import NotAnAd, add_pasted_ad
 from careerpilot.jobs.reading import read_ads
 from careerpilot.jobs.refresh import LinkImportError, import_job_link
@@ -106,6 +107,8 @@ async def list_jobs(
     kind: Annotated[list[KindChoice], Query()] = [],  # noqa: B006
     fit: Annotated[list[Strength], Query()] = [],  # noqa: B006
     feedback: Annotated[list[Verdict], Query()] = [],  # noqa: B006
+    skill: Annotated[list[str], Query(max_length=10)] = [],  # noqa: B006
+    within_reach: bool = False,
     posted_within: Annotated[int | None, Query(ge=1, le=90)] = None,
     places: Places | None = None,
     sort: JobSort | None = None,
@@ -116,6 +119,7 @@ async def list_jobs(
 
     Unless `places` says otherwise, jobs outside the person's places stay out, except when they
     pick a country themselves. Jobs they turned down only come up when `feedback` asks for them.
+    `within_reach` leaves the jobs that the Insights page counts.
     """
     viewer = await read_viewer(session, user.id)
     scored = viewer.matcher is not None
@@ -135,6 +139,7 @@ async def list_jobs(
         kinds=kind,
         fits=fit,
         feedback=feedback,
+        skills=skill,
         posted_within=posted_within,
     )
     if not scored:
@@ -142,6 +147,8 @@ async def list_jobs(
     elif places is None:
         places = "all" if country else await _usual_places(session, user.id, scored=scored)
     conditions = filters.conditions()
+    if within_reach and scored:
+        conditions.append(Job.id.in_(await jobs_within_reach(session, viewer)))
     # A pasted ad is someone's own choice, wherever the job is.
     in_places = or_(Match.in_my_places, Job.added_by.is_not(None))
     everything, mine = (

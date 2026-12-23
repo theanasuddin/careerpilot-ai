@@ -35,11 +35,12 @@ from careerpilot.agent.changes import (
     save,
 )
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.jobs import Gap, Wanted, describe, find_gaps, find_jobs, read_jobs, table
+from careerpilot.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
 from careerpilot.agent.papers import draft_letter, tailor_cv
 from careerpilot.agent.stages import STAGES, stages_in_words
 from careerpilot.agent.steps import Step
 from careerpilot.applications.board import Stage, count_stages
+from careerpilot.insights.market import Gap
 from careerpilot.matching.explain import profile_lines
 
 TOOL_SECONDS = 20.0

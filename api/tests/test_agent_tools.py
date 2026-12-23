@@ -10,9 +10,9 @@ from sqlalchemy import select, update
 
 from careerpilot.agent.changes import Proposal, changed_title
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.jobs import Gap
 from careerpilot.agent.tools import TOOLS, best_to_learn, propose
 from careerpilot.db.models import Application, Job
+from careerpilot.insights.market import Gap
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,

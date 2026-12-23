@@ -52,6 +52,15 @@ describe("job filters in the address bar", () => {
     expect(activeFilterCount(filters)).toBe(4);
   });
 
+  it("keeps what a link from the Insights page asked for", () => {
+    const filters = { ...NO_FILTERS, skill: ["CI/CD", "C++"], within_reach: true };
+    const search = filtersToSearch(filters);
+
+    expect(search).toBe("?skill=CI%2FCD&skill=C%2B%2B&reach=1");
+    expect(parseFilters(new URLSearchParams(search))).toEqual(filters);
+    expect(activeFilterCount(filters)).toBe(3);
+  });
+
   it("ignores values it doesn't know", () => {
     const filters = parseFilters(
       new URLSearchParams("mode=moon&type=thesis&posted=3&country=fi&fit=great&places=mars&sort=luck"),

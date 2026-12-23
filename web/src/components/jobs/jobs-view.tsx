@@ -33,7 +33,7 @@ import type { Strength, Verdict } from "@/lib/match";
 
 import { AddJobDialog } from "./add-job-dialog";
 import { JOB_BACK_KEY } from "./back-link";
-import { MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
+import { LinkedFilter, MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
 
 /**
@@ -211,6 +211,17 @@ export function JobsView() {
               />
             </>
           ) : null}
+          {filters.within_reach ? (
+            <LinkedFilter onRemove={() => apply({ ...filters, within_reach: false })}>Within your reach</LinkedFilter>
+          ) : null}
+          {filters.skill.map((name) => (
+            <LinkedFilter
+              key={name}
+              onRemove={() => apply({ ...filters, skill: filters.skill.filter((other) => other !== name) })}
+            >
+              {`Asks for ${name}`}
+            </LinkedFilter>
+          ))}
           <MultiFilterMenu
             label="Kind of work"
             options={facets?.kinds ?? []}

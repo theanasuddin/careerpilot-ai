@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowUpDown, Check, ChevronDown, MapPin } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, MapPin, X } from "lucide-react";
 
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
@@ -151,6 +151,17 @@ export function PlacesToggle({ pressed, onChange }: { pressed: boolean; onChange
         <MapPin className="size-3.5" aria-hidden="true" />
       )}
       In my places
+    </button>
+  );
+}
+
+/** A filter that came with a link and has no menu. Pressing it takes it away. */
+export function LinkedFilter({ children, onRemove }: { children: string; onRemove: () => void }) {
+  return (
+    <button type="button" onClick={onRemove} className={cn(triggerClasses, triggerOn)}>
+      <span className="sr-only">Remove the filter: </span>
+      {children}
+      <X className="size-3.5 text-fg-muted" aria-hidden="true" />
     </button>
   );
 }

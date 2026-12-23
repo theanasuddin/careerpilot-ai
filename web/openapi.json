@@ -1133,7 +1133,7 @@
           "jobs"
         ],
         "summary": "List Jobs",
-        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.",
+        "description": "Open jobs. The best match comes first, or the closest to the words when searching.\n\nUnless `places` says otherwise, jobs outside the person's places stay out, except when they\npick a country themselves. Jobs they turned down only come up when `feedback` asks for them.\n`within_reach` leaves the jobs that the Insights page counts.",
         "operationId": "list_jobs_jobs_get",
         "security": [
           {
@@ -1314,6 +1314,30 @@
               },
               "default": [],
               "title": "Feedback"
+            }
+          },
+          {
+            "name": "skill",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "default": [],
+              "title": "Skill"
+            }
+          },
+          {
+            "name": "within_reach",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Within Reach"
             }
           },
           {
@@ -5838,6 +5862,53 @@
           }
         }
       }
+    },
+    "/insights": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Read Insights",
+        "description": "What the jobs within reach ask for, and how far the person's own applications got.",
+        "operationId": "read_insights_insights_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -6330,6 +6401,30 @@
         ],
         "title": "ApplicationRefOut",
         "description": "Where someone is with a job, for wherever the job is shown."
+      },
+      "AskedSkillOut": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "asked_by": {
+            "type": "integer",
+            "title": "Asked By"
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "asked_by",
+          "known"
+        ],
+        "title": "AskedSkillOut",
+        "description": "A skill that jobs within reach ask for as a must."
       },
       "BestMatchesOut": {
         "properties": {
@@ -8136,6 +8231,42 @@
         ],
         "title": "EmailsHealthOut"
       },
+      "EmployerOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "strong": {
+            "type": "integer",
+            "title": "Strong"
+          },
+          "possible": {
+            "type": "integer",
+            "title": "Possible"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "slug",
+          "strong",
+          "possible"
+        ],
+        "title": "EmployerOut",
+        "description": "An employer with jobs that fit."
+      },
       "EnglishVersionOut": {
         "properties": {
           "title": {
@@ -8525,6 +8656,30 @@
         ],
         "title": "FieldErrorOut"
       },
+      "FinnishSplitOut": {
+        "properties": {
+          "needed": {
+            "type": "integer",
+            "title": "Needed"
+          },
+          "plus": {
+            "type": "integer",
+            "title": "Plus"
+          },
+          "not_asked": {
+            "type": "integer",
+            "title": "Not Asked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "needed",
+          "plus",
+          "not_asked"
+        ],
+        "title": "FinnishSplitOut",
+        "description": "How many jobs need Finnish, call it a plus or don't ask for it."
+      },
       "FullProfileOut": {
         "properties": {
           "email": {
@@ -8718,6 +8873,29 @@
           "environment"
         ],
         "title": "HealthOut"
+      },
+      "InsightsOut": {
+        "properties": {
+          "market": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ProgressOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "market",
+          "progress"
+        ],
+        "title": "InsightsOut"
       },
       "ItemsIn": {
         "properties": {
@@ -9778,6 +9956,118 @@
         ],
         "title": "KindedItemIn"
       },
+      "LanguageGapOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "af",
+              "am",
+              "ar",
+              "az",
+              "be",
+              "bg",
+              "bn",
+              "bs",
+              "ca",
+              "cs",
+              "cy",
+              "da",
+              "de",
+              "el",
+              "en",
+              "es",
+              "et",
+              "eu",
+              "fa",
+              "fi",
+              "fil",
+              "fr",
+              "ga",
+              "gl",
+              "gu",
+              "ha",
+              "he",
+              "hi",
+              "hr",
+              "hu",
+              "hy",
+              "id",
+              "ig",
+              "is",
+              "it",
+              "ja",
+              "ka",
+              "kk",
+              "km",
+              "kn",
+              "ko",
+              "ku",
+              "ky",
+              "lb",
+              "lo",
+              "lt",
+              "lv",
+              "mk",
+              "ml",
+              "mn",
+              "mr",
+              "ms",
+              "mt",
+              "my",
+              "ne",
+              "nl",
+              "no",
+              "pa",
+              "pl",
+              "ps",
+              "pt",
+              "ro",
+              "ru",
+              "rw",
+              "se",
+              "si",
+              "sk",
+              "sl",
+              "so",
+              "sq",
+              "sr",
+              "sv",
+              "sw",
+              "ta",
+              "te",
+              "th",
+              "ti",
+              "tr",
+              "uk",
+              "ur",
+              "uz",
+              "vi",
+              "xh",
+              "yo",
+              "zh",
+              "zu"
+            ],
+            "title": "Code"
+          },
+          "jobs": {
+            "type": "integer",
+            "title": "Jobs"
+          },
+          "strong": {
+            "type": "integer",
+            "title": "Strong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "jobs",
+          "strong"
+        ],
+        "title": "LanguageGapOut",
+        "description": "A language they don't speak well enough, and how many more jobs would be within reach\nand strong matches with it."
+      },
       "LanguageNeedOut": {
         "properties": {
           "names": {
@@ -10107,6 +10397,71 @@
         ],
         "title": "LineRange",
         "description": "Lines of the CV's text, counted from 1."
+      },
+      "MarketOut": {
+        "properties": {
+          "open_jobs": {
+            "type": "integer",
+            "title": "Open Jobs"
+          },
+          "jobs": {
+            "type": "integer",
+            "title": "Jobs"
+          },
+          "strong": {
+            "type": "integer",
+            "title": "Strong"
+          },
+          "possible": {
+            "type": "integer",
+            "title": "Possible"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/AskedSkillOut"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "to_learn": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGapOut"
+            },
+            "type": "array",
+            "title": "To Learn"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageGapOut"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "finnish": {
+            "$ref": "#/components/schemas/FinnishSplitOut"
+          },
+          "employers": {
+            "items": {
+              "$ref": "#/components/schemas/EmployerOut"
+            },
+            "type": "array",
+            "title": "Employers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_jobs",
+          "jobs",
+          "strong",
+          "possible",
+          "skills",
+          "to_learn",
+          "languages",
+          "finnish",
+          "employers"
+        ],
+        "title": "MarketOut",
+        "description": "What the open jobs within someone's reach ask for: those in their places and their line\nof work, at their level and in languages they speak."
       },
       "MatchOut": {
         "properties": {
@@ -10995,6 +11350,68 @@
         ],
         "title": "ProfileOut"
       },
+      "ProgressOut": {
+        "properties": {
+          "saved": {
+            "type": "integer",
+            "title": "Saved"
+          },
+          "applied": {
+            "type": "integer",
+            "title": "Applied"
+          },
+          "interviews": {
+            "type": "integer",
+            "title": "Interviews"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "usual_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Days"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "longest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "saved",
+          "applied",
+          "interviews",
+          "offers",
+          "answered",
+          "usual_days",
+          "waiting",
+          "longest"
+        ],
+        "title": "ProgressOut",
+        "description": "How many jobs got this far or further, and how long employers took to answer."
+      },
       "ProposalOut": {
         "properties": {
           "jobs": {
@@ -11721,6 +12138,30 @@
         ],
         "title": "ScoringOut"
       },
+      "SkillGapOut": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "asked_by": {
+            "type": "integer",
+            "title": "Asked By"
+          },
+          "opens": {
+            "type": "integer",
+            "title": "Opens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "asked_by",
+          "opens"
+        ],
+        "title": "SkillGapOut",
+        "description": "A skill they lack, and how many more jobs would be strong matches with it."
+      },
       "SkillOut": {
         "properties": {
           "slug": {
@@ -12385,6 +12826,36 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitOut": {
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "employer": {
+            "type": "string",
+            "title": "Employer"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "title",
+          "employer",
+          "days"
+        ],
+        "title": "WaitOut",
+        "description": "An application that nobody has answered."
       },
       "WayOut": {
         "properties": {

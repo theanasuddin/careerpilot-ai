@@ -338,6 +338,7 @@ export interface paths {
          *
          *     Unless `places` says otherwise, jobs outside the person's places stay out, except when they
          *     pick a country themselves. Jobs they turned down only come up when `feedback` asks for them.
+         *     `within_reach` leaves the jobs that the Insights page counts.
          */
         get: operations["list_jobs_jobs_get"];
         put?: never;
@@ -1283,6 +1284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Insights
+         * @description What the jobs within reach ask for, and how far the person's own applications got.
+         */
+        get: operations["read_insights_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1434,6 +1455,18 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * AskedSkillOut
+         * @description A skill that jobs within reach ask for as a must.
+         */
+        AskedSkillOut: {
+            /** Skill */
+            skill: string;
+            /** Asked By */
+            asked_by: number;
+            /** Known */
+            known: boolean;
         };
         /** BestMatchesOut */
         BestMatchesOut: {
@@ -2048,6 +2081,20 @@ export interface components {
             status: "ok";
         };
         /**
+         * EmployerOut
+         * @description An employer with jobs that fit.
+         */
+        EmployerOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string | null;
+            /** Strong */
+            strong: number;
+            /** Possible */
+            possible: number;
+        };
+        /**
          * EnglishVersionOut
          * @description Written by a model, for ads in other languages.
          */
@@ -2195,6 +2242,18 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * FinnishSplitOut
+         * @description How many jobs need Finnish, call it a plus or don't ask for it.
+         */
+        FinnishSplitOut: {
+            /** Needed */
+            needed: number;
+            /** Plus */
+            plus: number;
+            /** Not Asked */
+            not_asked: number;
+        };
         /** FullProfileOut */
         FullProfileOut: {
             /** Email */
@@ -2248,6 +2307,11 @@ export interface components {
             version: string;
             /** Environment */
             environment: string;
+        };
+        /** InsightsOut */
+        InsightsOut: {
+            market: components["schemas"]["MarketOut"] | null;
+            progress: components["schemas"]["ProgressOut"];
         };
         /** ItemsIn */
         ItemsIn: {
@@ -2507,6 +2571,22 @@ export interface components {
              */
             kind: "experience" | "education" | "project" | "certificate" | "publication" | "volunteering";
         };
+        /**
+         * LanguageGapOut
+         * @description A language they don't speak well enough, and how many more jobs would be within reach
+         *     and strong matches with it.
+         */
+        LanguageGapOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "af" | "am" | "ar" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "eu" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "ig" | "is" | "it" | "ja" | "ka" | "kk" | "km" | "kn" | "ko" | "ku" | "ky" | "lb" | "lo" | "lt" | "lv" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "ne" | "nl" | "no" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "rw" | "se" | "si" | "sk" | "sl" | "so" | "sq" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "ti" | "tr" | "uk" | "ur" | "uz" | "vi" | "xh" | "yo" | "zh" | "zu";
+            /** Jobs */
+            jobs: number;
+            /** Strong */
+            strong: number;
+        };
         /** LanguageNeedOut */
         LanguageNeedOut: {
             /** Names */
@@ -2602,6 +2682,30 @@ export interface components {
             first: number;
             /** Last */
             last: number;
+        };
+        /**
+         * MarketOut
+         * @description What the open jobs within someone's reach ask for: those in their places and their line
+         *     of work, at their level and in languages they speak.
+         */
+        MarketOut: {
+            /** Open Jobs */
+            open_jobs: number;
+            /** Jobs */
+            jobs: number;
+            /** Strong */
+            strong: number;
+            /** Possible */
+            possible: number;
+            /** Skills */
+            skills: components["schemas"]["AskedSkillOut"][];
+            /** To Learn */
+            to_learn: components["schemas"]["SkillGapOut"][];
+            /** Languages */
+            languages: components["schemas"]["LanguageGapOut"][];
+            finnish: components["schemas"]["FinnishSplitOut"];
+            /** Employers */
+            employers: components["schemas"]["EmployerOut"][];
         };
         /**
          * MatchOut
@@ -2871,6 +2975,27 @@ export interface components {
             updated_at: string;
         };
         /**
+         * ProgressOut
+         * @description How many jobs got this far or further, and how long employers took to answer.
+         */
+        ProgressOut: {
+            /** Saved */
+            saved: number;
+            /** Applied */
+            applied: number;
+            /** Interviews */
+            interviews: number;
+            /** Offers */
+            offers: number;
+            /** Answered */
+            answered: number;
+            /** Usual Days */
+            usual_days: number | null;
+            /** Waiting */
+            waiting: number;
+            longest: components["schemas"]["WaitOut"] | null;
+        };
+        /**
          * ProposalOut
          * @description What the agent would change if the person says yes.
          */
@@ -3110,6 +3235,18 @@ export interface components {
             only_my_places: boolean;
             usual_weights: components["schemas"]["Weights"];
         };
+        /**
+         * SkillGapOut
+         * @description A skill they lack, and how many more jobs would be strong matches with it.
+         */
+        SkillGapOut: {
+            /** Skill */
+            skill: string;
+            /** Asked By */
+            asked_by: number;
+            /** Opens */
+            opens: number;
+        };
         /** SkillOut */
         SkillOut: {
             /** Slug */
@@ -3281,6 +3418,23 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WaitOut
+         * @description An application that nobody has answered.
+         */
+        WaitOut: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Title */
+            title: string;
+            /** Employer */
+            employer: string;
+            /** Days */
+            days: number;
         };
         /** WayOut */
         WayOut: {
@@ -4212,6 +4366,8 @@ export interface operations {
                 kind?: ("software" | "data" | "cloud" | "security" | "testing" | "hardware" | "solutions" | "leading" | "design" | "business")[];
                 fit?: ("strong" | "possible" | "weak")[];
                 feedback?: ("good" | "bad")[];
+                skill?: string[];
+                within_reach?: boolean;
                 posted_within?: number | null;
                 places?: ("mine" | "all") | null;
                 sort?: ("fit" | "new" | "search") | null;
@@ -7420,6 +7576,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_insights_insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

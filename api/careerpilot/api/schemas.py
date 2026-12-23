@@ -1102,6 +1102,113 @@ class CvEntryIn(BaseModel):
     left_out: bool
 
 
+# Insights
+
+
+class AskedSkillOut(BaseModel):
+    """A skill that jobs within reach ask for as a must."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: str
+    asked_by: int
+    known: bool
+
+
+class SkillGapOut(BaseModel):
+    """A skill they lack, and how many more jobs would be strong matches with it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: str
+    asked_by: int
+    opens: int
+
+
+class LanguageGapOut(BaseModel):
+    """A language they don't speak well enough, and how many more jobs would be within reach
+    and strong matches with it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: LanguageCode
+    jobs: int
+    strong: int
+
+
+class FinnishSplitOut(BaseModel):
+    """How many jobs need Finnish, call it a plus or don't ask for it."""
+
+    needed: int
+    plus: int
+    not_asked: int
+
+
+class EmployerOut(BaseModel):
+    """An employer with jobs that fit."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    # Null for one whose ad they added themselves.
+    slug: str | None
+    strong: int
+    possible: int
+
+
+class MarketOut(BaseModel):
+    """What the open jobs within someone's reach ask for: those in their places and their line
+    of work, at their level and in languages they speak."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    open_jobs: int
+    jobs: int
+    strong: int
+    possible: int
+    # The most asked for come first.
+    skills: list[AskedSkillOut]
+    # The ones that would help most come first.
+    to_learn: list[SkillGapOut]
+    languages: list[LanguageGapOut]
+    # Also counts the jobs that only a language keeps out of reach.
+    finnish: FinnishSplitOut
+    employers: list[EmployerOut]
+
+
+class WaitOut(BaseModel):
+    """An application that nobody has answered."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    application_id: uuid.UUID
+    title: str
+    employer: str
+    days: int
+
+
+class ProgressOut(BaseModel):
+    """How many jobs got this far or further, and how long employers took to answer."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    saved: int
+    applied: int
+    interviews: int
+    offers: int
+    answered: int
+    # Null until somebody has answered.
+    usual_days: int | None
+    waiting: int
+    longest: WaitOut | None
+
+
+class InsightsOut(BaseModel):
+    # Null while the profile has nothing to compare.
+    market: MarketOut | None
+    progress: ProgressOut
+
+
 class HealthOut(BaseModel):
     status: Literal["ok"]
     version: str

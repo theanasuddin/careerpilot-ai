@@ -78,6 +78,9 @@ export type CvWording = Schemas["CvWordingIn"];
 /** How far the CV for an application is. */
 export type CvStanding = Schemas["CvStandingOut"];
 /** What the Agent page starts with: earlier chats, goals to begin with, and how many are left. */
+export type Market = Schemas["MarketOut"];
+export type Progress = Schemas["ProgressOut"];
+
 export type AgentStart = Schemas["AgentOut"];
 export type ChatRef = Schemas["ChatRefOut"];
 /** A goal and the questions that followed it. Each of them is a run. */

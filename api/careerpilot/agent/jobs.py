@@ -18,6 +18,7 @@ from sqlalchemy.types import Text
 
 from careerpilot.agent.stages import closing_label
 from careerpilot.db.models import Application, Job, JobRequirements, Match, Preferences
+from careerpilot.insights.market import Gap, read_openings, worth_learning
 from careerpilot.jobs.search import (
     NOT_APPLIED_TO,
     NOT_TURNED_DOWN,
@@ -33,13 +34,13 @@ from careerpilot.jobs.search import (
 )
 from careerpilot.matching.evidence import Answer, Evidence
 from careerpilot.matching.person import Person, Places, places_of
-from careerpilot.matching.score import POSSIBLE, STRONG, Ad, Fit, place_reason
+from careerpilot.matching.score import POSSIBLE, STRONG, Fit, place_reason
 from careerpilot.matching.service import AD_COLUMNS, ad_from
 from careerpilot.matching.words import Strength, limit_label, points_of, strength
 from careerpilot.profile.store import ProfileParts
 from careerpilot.reading.blocks import parse_blocks, split_sections
 from careerpilot.reading.roles import KINDS, ROLES, roles_in
-from careerpilot.reading.skills import LINES_OF_WORK, catalog, find_skills, with_implied
+from careerpilot.reading.skills import LINES_OF_WORK, catalog, find_skills
 from careerpilot.sources.locations import country_name
 
 ROWS = 12
@@ -511,15 +512,6 @@ def _facts(answer: Answer) -> str:
 
 
 @dataclass(frozen=True)
-class Gap:
-    skill: str
-    # Jobs that ask for it as a must, among those looked at.
-    asked_by: int
-    # How many more of them would be strong matches with it.
-    opens: int
-
-
-@dataclass(frozen=True)
 class Gaps:
     """The skills someone lacks that would help most, and how many jobs that's based on."""
 
@@ -533,57 +525,14 @@ class Gaps:
 async def find_gaps(
     session: AsyncSession, viewer: Viewer, work: str | None, places: Sequence[str], most: int = 8
 ) -> Gaps:
-    assert viewer.matcher is not None
     notes: list[str] = []
-    conditions = [
-        Job.closed_at.is_(None),
-        visible_to(viewer.user_id),
-        NOT_TURNED_DOWN,
-    ]
+    conditions: list[ColumnElement[bool]] = []
     if work and (text := _FILLER.sub(" ", work).strip()):
         named, anywhere = _work(text)
         conditions.append(or_(named, anywhere))
-    rows = (
-        await session.execute(
-            with_details(
-                select(
-                    *AD_COLUMNS,
-                    JobRequirements.must_skills,
-                    Match.similarity,
-                    or_(Match.in_my_places, Job.added_by.is_not(None)).label("in_my_places"),
-                ),
-                viewer.user_id,
-            ).where(*conditions, JobRequirements.job_id.is_not(None))
-        )
-    ).all()
-    in_place = _place_filter(viewer, places, notes)
-    matcher = viewer.matcher
-    ads: list[tuple[Ad, float | None, frozenset[str], int]] = []
-    for row in rows:
-        if not in_place(row):
-            continue
-        ad = ad_from(row)
-        fit = matcher.fit(ad, row.similarity)
-        # Learning a skill doesn't help with a job in another line of work.
-        if not any(limit.certain and limit.name != "skills" for limit in fit.limits):
-            missing = frozenset(row.must_skills) - viewer.skills
-            ads.append((ad, row.similarity, missing, fit.total))
-    counts = Counter(slug for *_, missing, _ in ads for slug in missing - LINES_OF_WORK)
-    known = catalog().skills
-    gaps: list[Gap] = []
-    for slug, asked_by in counts.most_common(most * 2):
-        if slug not in known:
-            continue
-        learned = replace(
-            matcher,
-            person=replace(matcher.person, skills=viewer.skills | with_implied({slug})),
-        )
-        opens = sum(
-            learned.fit(ad, similarity).total >= STRONG
-            for ad, similarity, missing, total in ads
-            if slug in missing and total < STRONG
-        )
-        gaps.append(Gap(known[slug].name, asked_by, opens))
-    gaps.sort(key=lambda gap: (gap.opens, gap.asked_by), reverse=True)
-    strong = sum(total >= STRONG for *_, total in ads)
-    return Gaps(gaps[:most], len(ads), strong, notes)
+    openings = await read_openings(
+        session, viewer, *conditions, in_place=_place_filter(viewer, places, notes)
+    )
+    reach = [opening for opening in openings if opening.within_reach]
+    strong = sum(opening.fit.total >= STRONG for opening in reach)
+    return Gaps(worth_learning(viewer, reach, most), len(reach), strong, notes)

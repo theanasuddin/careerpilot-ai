@@ -45,6 +45,7 @@ import {
   cvsKey,
   documentKey,
   documentsKey,
+  insightsKey,
   jobFiltersKey,
   jobKey,
   jobListKey,
@@ -97,6 +98,16 @@ export function scoresChanged(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ratingReportKey });
   // One may be about an employer whose jobs they don't want to see any more.
   void queryClient.invalidateQueries({ queryKey: nudgesKey });
+}
+
+/** What the jobs within reach ask for, and how far applications got. */
+export function useInsights() {
+  return useQuery({
+    queryKey: insightsKey,
+    queryFn: () => call(getApi().GET("/insights")),
+    // Nearly everything someone does elsewhere changes a number here.
+    staleTime: 0,
+  });
 }
 
 // The profile
@@ -303,6 +314,8 @@ export function useJobs(filters: JobFilters) {
               kind: filters.kind,
               fit: filters.fit,
               feedback: filters.feedback,
+              skill: filters.skill,
+              within_reach: filters.within_reach || undefined,
               posted_within: filters.posted_within ?? undefined,
               places: filters.places ?? undefined,
               sort: filters.sort ?? undefined,

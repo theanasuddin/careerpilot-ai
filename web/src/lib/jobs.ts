@@ -68,6 +68,10 @@ export type JobFilters = {
   kind: JobKind[];
   fit: Strength[];
   feedback: Verdict[];
+  /** By name. A job has to ask for all of them. Links on the Insights page set these two. */
+  skill: string[];
+  /** Only the jobs that the Insights page counts. */
+  within_reach: boolean;
   posted_within: number | null;
   /** Null for the usual choice, which the person sets in Settings. */
   places: Places | null;
@@ -86,6 +90,8 @@ export const NO_FILTERS: JobFilters = {
   kind: [],
   fit: [],
   feedback: [],
+  skill: [],
+  within_reach: false,
   posted_within: null,
   places: null,
   sort: null,
@@ -108,6 +114,8 @@ export function parseFilters(params: URLSearchParams): JobFilters {
     kind: pick(params.getAll("kind"), KINDS),
     fit: pick(params.getAll("fit"), FITS),
     feedback: pick(params.getAll("said"), VERDICTS),
+    skill: [...new Set(params.getAll("skill").map((name) => name.trim()))].filter(Boolean).slice(0, 10),
+    within_reach: params.get("reach") === "1",
     posted_within: POSTED_OPTIONS.some((option) => option.value === posted) ? posted : null,
     places: pick(params.getAll("places"), ["mine", "all"] as const)[0] ?? null,
     sort: pick(params.getAll("sort"), Object.keys(SORT_LABELS) as JobSort[])[0] ?? null,
@@ -126,6 +134,8 @@ export function filtersToSearch(filters: JobFilters): string {
   for (const kind of filters.kind) params.append("kind", kind);
   for (const fit of filters.fit) params.append("fit", fit);
   for (const verdict of filters.feedback) params.append("said", verdict);
+  for (const name of filters.skill) params.append("skill", name);
+  if (filters.within_reach) params.set("reach", "1");
   if (filters.posted_within) params.set("posted", String(filters.posted_within));
   if (filters.places) params.set("places", filters.places);
   if (filters.sort) params.set("sort", filters.sort);
@@ -145,6 +155,8 @@ export function activeFilterCount(filters: JobFilters): number {
     filters.kind.length +
     filters.fit.length +
     filters.feedback.length +
+    filters.skill.length +
+    (filters.within_reach ? 1 : 0) +
     (filters.posted_within ? 1 : 0)
   );
 }
