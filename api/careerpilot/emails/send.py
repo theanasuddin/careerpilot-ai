@@ -1,13 +1,18 @@
 """Handing an email to the mail server."""
 
 import asyncio
+import logging
 import smtplib
 import ssl
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
 
+import certifi
+
 from careerpilot.core.config import Settings
+
+log = logging.getLogger(__name__)
 
 SENDER = "CareerPilot"
 SECONDS = 20.0
@@ -75,6 +80,7 @@ def _send(settings: Settings, message: EmailMessage) -> None:
             f"The mail server refused the email ({exc.smtp_code}).", for_good=exc.smtp_code >= 500
         ) from exc
     except (smtplib.SMTPException, OSError) as exc:
+        log.warning("No connection to the mail server: %s: %s", type(exc).__name__, exc)
         raise NotSent("We couldn't reach the mail server.", for_good=False) from exc
 
 
@@ -82,7 +88,8 @@ def _connected(settings: Settings) -> smtplib.SMTP:
     host, port = settings.smtp_host, settings.smtp_port
     if host in _THIS_COMPUTER:
         return smtplib.SMTP(host, port, timeout=SECONDS)
-    context = ssl.create_default_context()
+    # Vercel's Python looks for the system's certificates where there are none.
+    context = ssl.create_default_context(cafile=certifi.where())
     if port == 465:
         server: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=SECONDS, context=context)
     else:

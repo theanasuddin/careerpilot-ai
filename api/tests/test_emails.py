@@ -183,7 +183,9 @@ async def test_a_wrong_password(
     class Google:
         def __init__(self, host: str, port: int, **options: Any) -> None:
             self.where = (host, port)
+            # It knows whom to trust, whatever is installed on the computer it runs on.
             assert options["context"].check_hostname
+            assert options["context"].cert_store_stats()["x509_ca"] > 50
 
         def login(self, name: str, password: str) -> None:
             asked.append((*self.where, name, password))
