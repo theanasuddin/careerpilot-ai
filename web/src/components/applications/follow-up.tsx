@@ -5,7 +5,8 @@ import { LoaderCircle, Mail } from "lucide-react";
 import { useId, useState } from "react";
 
 import { CopyButton } from "@/components/letters/exports";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button-classes";
 import { DialogPanel } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";

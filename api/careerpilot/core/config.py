@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # Who hears about it when something keeps failing.
     owner_email: str | None = None
 
+    # Where to report errors. Vercel says which version of the code is running.
+    sentry_dsn: str | None = None
+    vercel_git_commit_sha: str | None = None
+
     # Whether people without an account can look around in a made-up person's search.
     has_demo: bool = True
 
@@ -71,6 +75,7 @@ class Settings(BaseSettings):
         "cloudflare_account_id",
         "smtp_username",
         "owner_email",
+        "sentry_dsn",
         mode="before",
     )
     @classmethod

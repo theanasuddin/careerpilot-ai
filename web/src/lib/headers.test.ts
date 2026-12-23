@@ -26,6 +26,11 @@ it("lets pages talk to our own services and nobody else", async () => {
   expect(headers["X-Frame-Options"]).toBe("DENY");
 });
 
+it("lets pages tell Sentry when something breaks, if it's in use", async () => {
+  const headers = await headersWith({ NEXT_PUBLIC_SENTRY_DSN: "https://key@o1.ingest.de.sentry.io/2" });
+  expect(headers["Content-Security-Policy"]).toContain("connect-src 'self' https://o1.ingest.de.sentry.io;");
+});
+
 it("lets React look around while someone works on it", async () => {
   const headers = await headersWith({ NODE_ENV: "development" });
   expect(headers["Content-Security-Policy"]).toContain("'unsafe-eval'");

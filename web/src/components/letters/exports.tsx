@@ -3,7 +3,8 @@
 import { Check, Copy, Download, LoaderCircle, Printer } from "lucide-react";
 
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button-classes";
 import { Problem } from "@/components/ui/problem";
 import type { WrittenText } from "@/lib/api/client";
 import { useDownloadWord } from "@/lib/api/texts";

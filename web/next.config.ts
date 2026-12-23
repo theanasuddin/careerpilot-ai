@@ -1,8 +1,12 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
-/** Whom the browser talks to besides this site: our API, and Supabase for signing in. */
-const SERVICES = [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_SUPABASE_URL].flatMap((url) =>
-  url ? [new URL(url).origin] : [],
+const SENTRY_DSN = process.env.NEXT_PUBLIC_SENTRY_DSN;
+
+/** Whom the browser talks to besides this site: our API, Supabase for signing in, and Sentry when
+ * something breaks. */
+const SERVICES = [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_SUPABASE_URL, SENTRY_DSN].flatMap(
+  (url) => (url ? [new URL(url).origin] : []),
 );
 
 // Job ads are written by strangers. They're cleaned twice before anyone sees them. If something
@@ -62,4 +66,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// With the token, Sentry gets the maps from our small files back to the code, so that an error names
+// a line that someone wrote. It takes them out of the site again. The rest of what it can do to a
+// build is for measuring speed.
+export default SENTRY_DSN
+  ? withSentryConfig(nextConfig, {
+      project: "careerpilot-web",
+      sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+      buildTimeInstrumentation: false,
+      autoInstrument: false,
+      routeManifestInjection: false,
+      suppressOnRouterTransitionStartWarning: true,
+      bundleSizeOptimizations: { excludeDebugStatements: true, excludeTracing: true },
+      telemetry: false,
+      // Vercel sets it, and there the log says whether the maps arrived.
+      silent: !process.env.CI,
+    })
+  : nextConfig;

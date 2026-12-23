@@ -31,6 +31,7 @@ from careerpilot.core.db import create_engine, create_sessionmaker
 from careerpilot.core.errors import CatchUnexpectedErrors, register_error_handlers
 from careerpilot.core.headers import SafeHeaders
 from careerpilot.core.limits import LimitAddresses, Limiter
+from careerpilot.core.report import Reporter, ReportFirst
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -69,6 +70,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         max_age=600,
     )
     app.add_middleware(SafeHeaders)
+    if settings.sentry_dsn:
+        app.add_middleware(ReportFirst, deliver=Reporter(settings).deliver)
     register_error_handlers(app)
 
     app.include_router(health.router)

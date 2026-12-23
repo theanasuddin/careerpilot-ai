@@ -400,6 +400,16 @@ link that stops the emails carries a token of their own and opens a page with a 
 
 ## When something goes wrong
 
+A page that breaks says so, and the menu around it still works. A request that ends in an error we
+didn't expect gets an answer in the usual form, without any details.
+
+The details go to Sentry, once it has an address (`docs/deploy.md`). By themselves its SDKs would also
+collect headers, variables and what was in each request, and here that's people's CVs. So both apps
+pick what leaves them: the error, the way through the code that led to it, the kind of page and the
+browser (`api/careerpilot/core/report.py`, `web/src/lib/sentry.ts`). Errors like to quote what they
+stumbled over, so what stands in quotes is left out unless it looks like a name in the code. In the
+browser Sentry's code loads after the page, and what goes wrong before that waits for it.
+
 Every task keeps its last error, and every call to a model its status. `tasks/trouble.py` goes through
 them once a day: boards that haven't been read for a day, tasks that failed for good, models without a
 single good answer, a database that's almost full. What it finds goes to `OWNER_EMAIL`, about the same

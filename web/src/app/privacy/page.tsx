@@ -43,6 +43,12 @@ const HELPERS = [
   { name: "Gmail", place: "Worldwide", does: "Sends our emails, and holds a copy of each one." },
 ];
 
+const SENTRY = {
+  name: "Sentry",
+  place: "Germany",
+  does: "Hears about it when something breaks: which error it was, on what kind of page and in which browser. It isn't told who you are or what you wrote, and it doesn't keep your IP address.",
+};
+
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
@@ -109,7 +115,7 @@ export default function PrivacyPage() {
 
         <Part title="Who does some of the work for us">
           <dl className="divide-y divide-line border-y border-line text-sm">
-            {HELPERS.map(({ name, place, does }) => (
+            {(process.env.NEXT_PUBLIC_SENTRY_DSN ? [...HELPERS, SENTRY] : HELPERS).map(({ name, place, does }) => (
               <div key={name} className="grid gap-x-6 gap-y-1 py-3.5 sm:grid-cols-[11rem_1fr]">
                 <dt>
                   <span className="font-medium text-fg">{name}</span>

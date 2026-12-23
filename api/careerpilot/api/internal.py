@@ -46,6 +46,12 @@ async def tick(request: Request) -> dict[str, Any]:
     return asdict(summary)
 
 
+@router.post("/check-errors")
+async def check_errors() -> None:
+    """Fail on purpose, to see whether Sentry hears about it."""
+    raise RuntimeError("Only a test. Nothing is wrong.")
+
+
 @router.post("/check-models")
 async def check(request: Request) -> list[dict[str, Any]]:
     """Ask every model about a made-up person, and say how each did."""

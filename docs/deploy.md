@@ -209,6 +209,34 @@ Both projects build a preview for every branch. To let web previews call the API
 `https://careerpilot-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app`, and add
 `https://*-anas-uddins-projects-424c2cce.vercel.app/auth/confirm` to the Supabase Redirect URLs.
 
+## Optional: errors to Sentry
+
+Without this, errors are only in Vercel's logs, and the free plan keeps those for an hour.
+
+1. Make an account at sentry.io with its data in the European Union, and two projects:
+   `careerpilot-web` for Next.js and `careerpilot-api` for FastAPI. Skip the steps it shows for
+   installing anything.
+2. Each project has a DSN under Settings > Client Keys. Add them in Vercel for Production, as
+   `NEXT_PUBLIC_SENTRY_DSN` in `careerpilot-web` and as `SENTRY_DSN` in `careerpilot-api`.
+3. Create an organization token under Settings > Auth Tokens, and add it to `careerpilot-web` as
+   `SENTRY_AUTH_TOKEN`. With it, errors from browsers name the line in our code.
+4. Change the date on the privacy page, which names Sentry from now on, and deploy both.
+
+To see whether reports arrive, let both apps fail on purpose. The API does when you run this in
+Supabase:
+
+```sql
+select net.http_post(
+  url := (select replace(value, '/tick', '/check-errors') from app.internal_settings where key = 'tick_url'),
+  headers := jsonb_build_object(
+    'X-Tick-Secret', (select value from app.internal_settings where key = 'tick_secret')
+  )
+);
+```
+
+For the web app, open any page and run `setTimeout(() => { throw new Error("Only a test") })` in the
+browser's console. Both should be in Sentry within a minute.
+
 ## Optional: a firewall rule
 
 The API turns an address away after 600 requests in a minute. Each of those still counts as a call
@@ -342,7 +370,7 @@ Tasks that fail are tried again after 2, 8 and 32 minutes. When something still 
 about it in one of two ways.
 
 The app writes to `OWNER_EMAIL` itself, once a day at most and about the same trouble once a
-week:
+week. Mistakes in the code are in Sentry as well, if you've set that up.
 
 | It says | What to do |
 | --- | --- |

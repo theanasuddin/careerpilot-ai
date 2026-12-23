@@ -2,7 +2,8 @@
 
 import { Download, LoaderCircle, Printer } from "lucide-react";
 
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button-classes";
 import { Problem } from "@/components/ui/problem";
 import { useDownloadCv } from "@/lib/api/cvs";
 

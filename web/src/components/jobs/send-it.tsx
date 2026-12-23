@@ -3,7 +3,8 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button-classes";
 import { Problem } from "@/components/ui/problem";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import { useMoveJob } from "@/lib/api/applications";

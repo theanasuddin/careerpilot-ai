@@ -1,7 +1,7 @@
 import { CalendarDays, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { buttonClasses } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button-classes";
 import { Chip } from "@/components/ui/chip";
 import { TimelineItem } from "@/components/ui/timeline-item";
 import { cn } from "@/lib/cn";
