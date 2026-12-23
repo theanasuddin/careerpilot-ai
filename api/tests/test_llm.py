@@ -10,7 +10,7 @@ import pytest
 import respx
 from fastapi import FastAPI
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
@@ -290,6 +290,39 @@ async def test_a_letter_comes_as_plain_text(session: AsyncSession, settings: Set
     # There'd be no room for a thought like that, and for an answer after it.
     assert (await letter(2_900)).model.provider == "cloudflare"
     assert groq.call_count == 3
+
+
+@pytest.mark.db
+@respx.mock
+async def test_the_best_model_is_worth_a_short_wait(
+    session: AsyncSession, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("careerpilot.llm.router.asyncio.sleep", sleep)
+
+    def busy(seconds: str) -> httpx.Response:
+        return httpx.Response(429, headers={"retry-after": seconds}, json={})
+
+    async def asks(*replies: httpx.Response) -> str:
+        await session.execute(delete(ModelCall))
+        waits.clear()
+        respx.post(GROQ).mock(side_effect=replies)
+        answer = await ask(
+            session, settings, "fix_text", answer=Colour,
+            system="Name a colour.", user="?", max_output=900, min_output=500, patience=5,
+        )  # fmt: skip
+        return answer.model.name
+
+    good = model_reply(GOOD)
+    assert await asks(busy("2"), good) == "openai/gpt-oss-120b"
+    assert [round(wait) for wait in waits] == [2]
+    # Not for that long, and not a second time.
+    assert (await asks(busy("20"), good), waits) == ("qwen/qwen3.8-27b", [])
+    assert (await asks(busy("2"), busy("2"), good), len(waits)) == ("qwen/qwen3.8-27b", 1)
 
 
 @pytest.mark.db

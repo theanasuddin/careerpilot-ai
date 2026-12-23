@@ -140,6 +140,30 @@ def contracted(sentence: str) -> str:
     return _AM_IS_ARE.sub(shorter, sentence)
 
 
+_NEW_THOUGHT = re.compile(
+    r"(?:,? (?P<word>and|but|so)|;) (?=(?:I|we|you|it|they|that|this)(?:'\w+)? \w)"
+)
+# Half a sentence needs this many words to stand on its own.
+_ENOUGH = 5
+
+
+def halved(sentence: str, most: int) -> list[str]:
+    """A sentence with more words than `most` as two, where the second thought begins."""
+    if words_in(sentence) <= most:
+        return [sentence]
+    cuts = [
+        (abs(words_in(before) - words_in(after)), before, found["word"] or "", after)
+        for found in _NEW_THOUGHT.finditer(sentence)
+        if words_in(before := sentence[: found.start()]) >= _ENOUGH
+        and words_in(after := sentence[found.end() :]) >= _ENOUGH
+    ]
+    if not cuts:
+        return [sentence]
+    _, before, word, after = min(cuts)
+    after = after if word in ("and", "") else f"{word} {after}"
+    return [f"{before.rstrip(' ,;')}.", f"{after[0].upper()}{after[1:]}"]
+
+
 def words_in(text: str) -> int:
     return len(_WORD.findall(text))
 

@@ -19,8 +19,8 @@ from careerpilot.core.config import Settings
 from careerpilot.core.steps import Rewrite, Step, Steps, TellSteps
 from careerpilot.letters.claims import Grounds
 from careerpilot.letters.review import RestsOn, Review, Sentence, review
-from careerpilot.letters.style import SAID_TWICE
-from careerpilot.letters.text import contracted, names_of, sentences_of, words_in
+from careerpilot.letters.style import LONG, SAID_TWICE
+from careerpilot.letters.text import contracted, halved, names_of, sentences_of, words_in
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.plain import has_link, tidy_sentence
 from careerpilot.llm.providers import Model
@@ -43,6 +43,8 @@ NOTHING_LEFT = "Nothing on your profile answers this yet. What would you say?"
 MAX_LINES_NAMED = 4
 # Models can take a minute or more on a busy day. After this long, what's there has to do.
 MAX_SECONDS = 150.0
+# The one that writes best is worth waiting for, when it's only busy for a moment.
+PATIENCE = 10.0
 # "Dear Enfuce team" is friendlier than "Dear hiring team", as long as the name is short.
 MAX_NAME_WORDS = 3
 
@@ -88,7 +90,7 @@ At Havu I run forty pipelines a night in Airflow. They fill the reports that sal
 morning, so when a number looks wrong, the run stops and I hear of it before anyone opens a \
 report. Your shops get their stock numbers the same way, before the doors open.
 
-Last spring I moved our oldest jobs from cron to dbt, one table at a time, while the reports kept \
+I also moved our oldest jobs from cron to dbt, one table at a time, while the reports kept \
 running. Before Havu I cleaned sensor data for a weather station in Python, and wrote the web \
 page that its staff still look at.
 
@@ -125,7 +127,8 @@ _FACTS = """\
 Every sentence gets looked up in these lines afterwards, so say only what they say:
 - What it says about the person has to be in the profile. Keep numbers, names and dates as they \
 are there. "Helped" stays "helped", and a hobby project stays a hobby project. Don't add \
-results, reasons, habits, lessons, team sizes or users that aren't there.
+results, reasons, habits, lessons, team sizes or users that aren't there. If you say when \
+something was, take the date from the profile, and never write "last year".
 - What it says about the employer has to be in the ad, but in your own words.
 - The ad's words never describe the person. If the ad wants "production systems" and the profile \
 doesn't say it, you can't either."""
@@ -367,6 +370,7 @@ class Writer:
                     models=models,
                     temperature=0.6,
                     seconds=self._left,
+                    patience=PATIENCE,
                 )
             except NoModelAvailable:
                 if best is None:
@@ -401,6 +405,7 @@ class Writer:
                 models=models,
                 temperature=0.6,
                 seconds=self._left,
+                patience=PATIENCE,
             )
             asks = _ASKS.sub("", answer.value, count=1)
             if asks == answer.value:
@@ -541,6 +546,7 @@ class Writer:
             models=models,
             temperature=0.3,
             seconds=self._left,
+            patience=PATIENCE,
         )
         fixes = {
             fix.number: self._tidied(fix.text, fix.ad, fix.profile)
@@ -590,7 +596,12 @@ def _paragraphs(text: str) -> _Paragraphs:
     """The sentences of each paragraph that a model gave, without greetings and goodbyes."""
     lines = _GREETS.sub("", text, count=1).splitlines()
     found = [
-        [contracted(each) for each in sentences_of(tidy_sentence(line)) if not _GOODBYE.match(each)]
+        [
+            half
+            for sentence in sentences_of(tidy_sentence(line))
+            if not _GOODBYE.match(sentence)
+            for half in halved(contracted(sentence), LONG)
+        ]
         for line in (_NUMBERED.sub("", line) for line in lines)
     ]
     return [sentences for sentences in found if sentences]

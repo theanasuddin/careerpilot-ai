@@ -218,6 +218,9 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     text = _check_years(text, grounds, found)
     # "From 2 s to 300 ms" is faster, so that word needs no line of its own.
     shown = _check_strength(text, grounds, here, found)
+    for match in _WHEN.finditer(text):
+        if not any(match[0].lower() in str(line).lower() for line in own):
+            found.doubts.append(f"Your profile doesn't say this was \u201c{match[0]}\u201d.")
     plain = _PLAIN_IN_LETTERS | _told_by(grounds.skills) | shown
     known_skills = _amounting_to(grounds)
     basis = basis_of(text, [], own, grounds.ad, known_skills=known_skills, also_plain=plain)
@@ -371,6 +374,13 @@ _NOT_YET = re.compile(
     r"not yet)\s+(?:\w+\s+){0,2}?(?:used|worked|built|run|done|tried|had|have|know|touched|written|"
     r"experience|spent|studied|designed|deployed|managed|maintained|operated|programmed|taught|led)|"
     r"new to me|yet to|still learning|am learning|'m learning)\b",
+    re.IGNORECASE,
+)
+# A profile has dates, and a model doesn't know what day it is.
+_WHEN = re.compile(
+    r"\b(?:(?:last|this|earlier this|the past|the previous) "
+    r"(?:year|spring|summer|autumn|fall|winter|month|week)|"
+    r"(?:a|one|two|three|four|five|\d+) (?:years?|months?|weeks?) ago)\b",
     re.IGNORECASE,
 )
 _NUMBER_WORDS = {

@@ -5,6 +5,7 @@ order of preference. A model that said "too many requests" is left alone until t
 named, which the `model_calls` table remembers for every running copy of the API.
 """
 
+import asyncio
 import logging
 import math
 import time
@@ -91,6 +92,8 @@ EMBEDDERS: tuple[Embedder, ...] = (BGE_M3, EMBEDDINGGEMMA)
 REST_AFTER_REFUSED_TEXTS = timedelta(minutes=15)
 # With less time than this, there's no point in asking.
 SOONEST_ANSWER = 5.0
+# Their clocks aren't ours.
+_A_MOMENT = 0.3
 
 
 @dataclass(frozen=True)
@@ -112,6 +115,8 @@ class Question(TypedDict):
     temperature: NotRequired[float]
     # How long all of them may take together.
     seconds: NotRequired[float]
+    # How long to wait for a model that says when it's free again, instead of asking the next.
+    patience: NotRequired[float]
 
 
 class NoModelAvailable(Exception):
@@ -177,6 +182,7 @@ async def _ask[T](
     models: tuple[Model, ...] | None = None,
     temperature: float = 0,
     seconds: float = math.inf,
+    patience: float = 0,
 ) -> Answer[T]:
     ends = time.monotonic() + seconds
     candidates = [
@@ -188,10 +194,19 @@ async def _ask[T](
     resting = await models_at_rest(session)
     await session.commit()
     comes_back: list[datetime] = []
-    for model in candidates:
-        if until := resting.get((model.provider, model.name)):
-            comes_back.append(until)
-            continue
+    # A model that's only busy for a moment stands here twice.
+    line = list(candidates)
+    waited: set[Model] = set()
+    while line:
+        model = line.pop(0)
+        if until := resting.pop((model.provider, model.name), None):
+            wait = max((until - datetime.now(UTC)).total_seconds(), 0) + _A_MOMENT
+            left = ends - time.monotonic() - wait
+            if model in waited or wait > patience or left < SOONEST_ANSWER:
+                comes_back.append(until)
+                continue
+            waited.add(model)
+            await asyncio.sleep(wait)
         room = min(max_output, model.answer_limit or max_output)
         if model.request_limit is not None:
             room = min(room, model.request_limit - prompt_tokens)
@@ -225,7 +240,8 @@ async def _ask[T](
         assert failure is not None
         log.warning("%s: %s gave no answer (%s)", purpose, model.label, failure.status)
         if failure.retry_at is not None:
-            comes_back.append(failure.retry_at)
+            resting[model.provider, model.name] = failure.retry_at
+            line.insert(0, model)
     raise NoModelAvailable(configured=True, retry_at=min(comes_back, default=None))
 
 

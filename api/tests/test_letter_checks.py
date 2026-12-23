@@ -9,7 +9,14 @@ from careerpilot.letters.claims import check_claims
 from careerpilot.letters.review import RestsOn, advice_on, review
 from careerpilot.letters.sides import parts_of
 from careerpilot.letters.style import habits_in, same_starts
-from careerpilot.letters.text import contracted, lines_of, names_of, sentences_of, words_in
+from careerpilot.letters.text import (
+    contracted,
+    halved,
+    lines_of,
+    names_of,
+    sentences_of,
+    words_in,
+)
 from careerpilot.letters.write import SYSTEM
 from careerpilot.llm.grounding import Line, skills_in
 from tests.letter_helpers import AD, KUURA, PROFILE, grounds
@@ -76,6 +83,33 @@ def test_sentences_end_where_they_should(line: str, count: int) -> None:
 )
 def test_letters_have_contractions(written: str, said: str) -> None:
     assert contracted(written) == said
+
+
+@pytest.mark.parametrize(
+    ("sentence", "halves"),
+    [
+        (
+            "I want this job because I cut the search with an index, and I'd like to do that here.",
+            [
+                "I want this job because I cut the search with an index.",
+                "I'd like to do that here.",
+            ],
+        ),
+        (
+            "I haven't used Kafka or Terraform at work yet, but I'd like to learn both of them.",
+            [
+                "I haven't used Kafka or Terraform at work yet.",
+                "But I'd like to learn both of them.",
+            ],
+        ),
+        # Nothing begins here that could stand on its own.
+        ("I run the pipelines, the reports and the checks for finance and for sales.", None),
+        ("I run them, and it works.", None),
+    ],
+)
+def test_a_long_sentence_becomes_two(sentence: str, halves: list[str] | None) -> None:
+    assert halved(sentence, 12) == (halves or [sentence])
+    assert halved(sentence, 40) == [sentence]
 
 
 def test_counting_words() -> None:
@@ -220,6 +254,7 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("Moving the reports taught me patience.", "doesn't say what you got out of this"),
         ("I work with Docker every day.", "how often you do this (\u201cevery day\u201d)."),
         ("At Kuura I look after team management.", "doesn't say you led or managed this"),
+        ("Last year I moved the reports to Power BI.", "say this was \u201cLast year\u201d."),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:
