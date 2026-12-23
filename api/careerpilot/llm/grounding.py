@@ -161,6 +161,39 @@ def has_stem(stems: set[str], stem: str) -> bool:
     return any(other.startswith(stem) or stem.startswith(other) for other in long)
 
 
+_NAME = re.compile(
+    r"(?<![\w.])(?!I\b)[A-Z\u00c0-\u00de][\w\u00c0-\u00ff]*(?:[-&'][\w\u00c0-\u00ff]+)*"
+)
+# Names that say nothing about anyone.
+_COMMON_NAMES = frozenset(
+    fold(
+        """
+        i im ive id ill monday tuesday wednesday thursday friday saturday sunday january february
+        march april may june july august september october november december christmas english
+        finnish swedish norwegian danish estonian german french spanish italian dutch polish russian
+        bengali bangla hindi urdu arabic chinese finland sweden norway denmark estonia germany
+        europe european nordic nordics eu uk us usa cv api apis it ai ml llm llms data msc bsc phd
+        master bachelor ba ma mba hr ceo cto ok pdf gdpr readme
+        """
+    ).split()
+)
+
+
+def unknown_names(sentence: str, lines: Iterable[Line], company: str = "") -> list[str]:
+    """Names from the middle of a sentence that none of these lines has."""
+    known = {word for line in lines for word in fold(str(line)).split()}
+    known |= _COMMON_NAMES | set(fold(company).split())
+    skills = [(match.start, match.end) for match in find_skills(sentence)]
+    names: list[str] = []
+    for match in _NAME.finditer(sentence):
+        first = not re.search(r"[\w,;:)\u2019'\"]\s*$", sentence[: match.start()])
+        a_skill = any(start <= match.start() < end for start, end in skills)
+        if first or a_skill or known.issuperset(fold(re.sub(r"['\u2019]s$", "", match[0])).split()):
+            continue
+        names.append(match[0])
+    return list(dict.fromkeys(names))
+
+
 # These say nothing that could be made up. "Production", "scale", "lead" and "customers" aren't
 # here on purpose, and neither are words of praise.
 PLAIN = stems_of(

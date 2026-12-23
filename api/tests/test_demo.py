@@ -27,7 +27,7 @@ from careerpilot.db.models import (
 )
 from careerpilot.demo import DEMO_PERSON, ahead, visitors
 from careerpilot.demo.stage import ZONE, queue_demo_day, set_the_stage
-from careerpilot.demo.story import BOARD, CLINICS, HARBOURS, READING, TILLS, WIND
+from careerpilot.demo.story import BOARD, HARBOURS, READING, TILLS, WIND
 from careerpilot.demo.visitors import AT_LEAST, LASTS, clear_out
 from careerpilot.jobs import refresh
 from careerpilot.jobs.reading import write_english
@@ -109,9 +109,16 @@ async def told(app: FastAPI) -> list[Any]:
         return sorted(story, key=lambda each: each[0])
 
 
-@pytest.mark.parametrize("ahead", range(7))
-async def test_the_story_fits_every_day_of_the_week(app: FastAPI, ahead: int) -> None:
-    today = datetime.now(ZONE).date() + timedelta(days=ahead)
+A_WEEK = [datetime.now(ZONE).date() + timedelta(days=ahead) for ahead in range(7)]
+HOLIDAYS = {(1, 1), (1, 6), (5, 1), (12, 6), (12, 24), (12, 25), (12, 26)}
+
+
+def is_a_workday(day: date) -> bool:
+    return day.weekday() < 5 and (day.month, day.day) not in HOLIDAYS
+
+
+@pytest.mark.parametrize("today", [*A_WEEK, *(date(2027, 12, day) for day in (22, 23, 26, 29))])
+async def test_the_story_fits_every_day(app: FastAPI, today: date) -> None:
     versions = []
     for _ in range(2):
         async with app.state.sessionmaker() as session:
@@ -129,16 +136,14 @@ async def test_the_story_fits_every_day_of_the_week(app: FastAPI, ahead: int) ->
         assert updated.astimezone(ZONE).date() < today, company
         # It's as if everything had happened on days when people are at work.
         calls = [at.astimezone(ZONE) for kind, to, at, _ in events if to and to != "saved"]
-        assert all(at.weekday() < 5 for at in calls if 9 <= at.hour < 18), company
+        assert all(is_a_workday(at.date()) for at in calls if 9 <= at.hour < 18), company
         assert (applied_on is None) == (stage == "saved"), company
         sent = [at for _, to, at, _ in events if to == "applied"]
         papers = [at for kind, _, at, _ in events if kind in ("letter", "answer", "cv")]
         assert not sent or all(at < sent[0] for at in papers), company
         assert (step is None) == (next_on is None)
         if next_on:
-            assert today < next_on <= today + timedelta(days=5) and next_on.weekday() < 5, company
-        if employers[company] is CLINICS:
-            assert next_on - moved.astimezone(ZONE).date() <= timedelta(days=7)
+            assert today < next_on <= today + timedelta(days=5) and is_a_workday(next_on), company
     async with app.state.sessionmaker() as session:
         for job in await session.scalars(select(Job)):
             ad = employers[job.company_name]

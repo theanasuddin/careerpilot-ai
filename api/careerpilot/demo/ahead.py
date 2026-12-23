@@ -5,7 +5,6 @@ It's one thing at a time, a few minutes apart, and it goes on until there's noth
 that day. When no model is free, the rest waits until one is.
 """
 
-import logging
 from collections.abc import Collection
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, time, timedelta
@@ -26,8 +25,6 @@ from careerpilot.profile.store import read_parts
 from careerpilot.scout.candidates import shortlist
 from careerpilot.scout.round import last_round, picked_in
 from careerpilot.tasks.queue import enqueue
-
-log = logging.getLogger(__name__)
 
 DEMO_AHEAD = "demo_ahead"
 # After everything that a person waits for.
@@ -51,6 +48,8 @@ class Turn:
     runs: int = 0
     # Jobs whose match no model could put in words.
     skip: list[int] = field(default_factory=list)
+    # Why runs weren't kept, for whoever looks after the app.
+    not_kept: list[str] = field(default_factory=list)
 
     @classmethod
     def of(cls, payload: dict[str, Any]) -> Self:
@@ -94,7 +93,7 @@ async def take_turn(
         elif not await _put_in_words(sessions, settings, turn.skip):
             return
     except NotKept as exc:
-        log.info("A run for the demo wasn't kept: %s", exc)
+        done = replace(done, not_kept=[*turn.not_kept, str(exc)])
         wait_until = max(wait_until, exc.retry_at or wait_until)
     except NoModelAvailable as exc:
         wait_until = max(wait_until, exc.retry_at or now + LATER)

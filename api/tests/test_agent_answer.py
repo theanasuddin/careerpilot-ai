@@ -86,6 +86,10 @@ async def test_an_answer_as_models_write_it(desk: Desk, ids: dict[Opening, int])
         ("You have 12 years of experience.", None),
         ("You know Python, but you lack Docker.", None),
         ("You can apply at https://example.com/jobs.", None),
+        # The first is on the profile, and the other from the example in our instructions.
+        ("You built pipelines in Python at Some Company.",
+         "You built pipelines in Python at Some Company."),
+        ("You wrote REST APIs in Python at Example Oy for two years.", None),
         # Says nothing about either side.
         ("A great match!", None),
     ],
@@ -244,6 +248,8 @@ async def test_what_may_be_said_about_the_last_day_to_apply(
         ("I found 17 jobs in Tampere.", False),
         ("Learn Terraform next.", False),
         ("Write to jobs@example.com today.", False),
+        ("You built pipelines at Some Company.", True),
+        ("You built pipelines at Example Oy.", False),
         ("The first one, #{saunas}, is remote.", "The first one, Backend Engineer at Borealis, "
          "is remote."),
         ("The best is #{berlin}.", False),

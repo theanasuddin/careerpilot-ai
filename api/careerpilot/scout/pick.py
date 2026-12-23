@@ -43,9 +43,9 @@ the kind of work they look for. The fit is a start. It doesn't know what the wor
 - What they turned down, and why, says what they don't want. Don't bring them more of it.
 - Three good ones beat five so-so ones. When none is worth it, pick none.
 
-Write `why` for each pick in two or three short sentences, like this: "They build a booking \
-system for hospitals in Java. You wrote REST APIs in Java at Example Oy for two years. \
-Kubernetes isn't on your profile."
+Write `why` for each pick in two or three short sentences, like these for somebody else: \
+"They build a booking system for hospitals in Java. You wrote REST APIs in Java at Example Oy \
+for two years. Kubernetes isn't on your profile."
 - The first says what the work is, and keeps to the ad.
 - The second starts with "You" and names the job or project on their profile that comes \
 closest, in the profile's own words. When the ad says "at scale" and the profile doesn't, \

@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Job, JobRequirements, MatchExplanation, ProfileItem
 from careerpilot.documents.redact import redact
-from careerpilot.llm.grounding import Line, basis_of
+from careerpilot.llm.grounding import Line, basis_of, unknown_names
 from careerpilot.llm.plain import tidy_sentence
 from careerpilot.llm.router import ROUTES, NoModelAvailable, ask
 from careerpilot.matching.evidence import Evidence, Met, level_name, years_label
@@ -330,8 +330,8 @@ def _checked(
     if max(len(they), len(you)) > MAX_HALF:
         return "too long"
     ad = basis_of(they, _named(point.ad, sources.ad), sources.ad, sources.profile)
-    if ad.unfounded or not ad.lines:
-        return f"not in the ad: {', '.join(ad.unfounded) or 'names no line'}"
+    if (unfounded := [*ad.unfounded, *unknown_names(they, sources.ad)]) or not ad.lines:
+        return f"not in the ad: {', '.join(unfounded) or 'names no line'}"
     profile = basis_of(
         you,
         _named(point.profile, sources.profile),
@@ -339,10 +339,10 @@ def _checked(
         sources.ad,
         known_skills=skills,
     )
-    if you and (profile.unfounded or not profile.lines):
+    unfounded = [*profile.unfounded, *unknown_names(you, sources.profile)]
+    if you and (unfounded or not profile.lines):
         if kind != "gap":
-            missing = ", ".join(profile.unfounded) or "names no line"
-            return f"not on the profile: {missing}"
+            return f"not on the profile: {', '.join(unfounded) or 'names no line'}"
         you = ""
     met = {found for line, found in zip(sources.ad, sources.met, strict=False) if line in ad.lines}
     if kind == "gap":

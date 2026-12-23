@@ -49,8 +49,9 @@ log = logging.getLogger(__name__)
 
 DEMO_DAY = "demo_day"
 ZONE = ZoneInfo("Europe/Helsinki")
-# Raise this when the code below makes something else of the same story.
-STAGE_VERSION = 2
+# Raise this when the code below makes something else of the same story, or when the agent
+# would answer in another way now.
+STAGE_VERSION = 3
 # Before the boards, because someone who opens the demo after midnight would see yesterday's.
 PRIORITY = 4
 # Her round begins before everyone else's, so nobody waits for hers.
@@ -163,13 +164,26 @@ def _moment(today: date, days: int, at: time) -> datetime:
     """So many days ago. An employer who'd have called on a Saturday did so on Friday."""
     day = today - timedelta(days=days)
     if at.hour in OFFICE_HOURS:
-        day -= timedelta(days=max(day.weekday() - 4, 0))
+        day = _workday(day, -1)
     return datetime.combine(day, at, ZONE)
 
 
-def _workday(day: date) -> date:
-    """The Monday after, when it's a weekend."""
-    return day + timedelta(days=max(7 - day.weekday(), 0)) if day.weekday() > 4 else day
+# Finland's holidays that don't move, and the day before Christmas.
+_HOLIDAYS = {(1, 1), (1, 6), (5, 1), (12, 6), (12, 24), (12, 25), (12, 26)}
+
+
+def _workday(day: date, step: int) -> date:
+    """This day if people work on it, or else the last one before it or the first one after."""
+    while day.weekday() > 4 or (day.month, day.day) in _HOLIDAYS:
+        day += timedelta(days=step)
+    return day
+
+
+def _soon(today: date, days: int) -> date:
+    """A workday in so many days or a little earlier. When there's none left, it's later."""
+    day = today + timedelta(days=days)
+    before = _workday(day, -1)
+    return before if before > today else _workday(day, 1)
 
 
 # The board
@@ -210,7 +224,7 @@ async def _put_on_board(session: AsyncSession, job_id: int, each: Progress, toda
         reason=each.reason,
         applied_on=applied.date() if applied else None,
         next_step=step,
-        next_on=_workday(today + timedelta(days=in_days)) if step else None,
+        next_on=_soon(today, in_days) if step else None,
         started=len(times) > 1 or each.next_step is not None,
         moved_at=moment(last),
         created_at=moment(first),

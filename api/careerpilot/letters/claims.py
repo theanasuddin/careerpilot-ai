@@ -23,6 +23,7 @@ from careerpilot.llm.grounding import (
     basis_of,
     skills_in,
     stems_of,
+    unknown_names,
 )
 from careerpilot.llm.plain import has_link
 from careerpilot.matching.evidence import years_label
@@ -117,7 +118,7 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
             _of_person(part, grounds, here, found)
         else:
             _of_either(part.text, grounds, found)
-    if names := _unknown_names(sentence, [*grounds.theirs, *grounds.mine], grounds.company):
+    if names := unknown_names(sentence, [*grounds.theirs, *grounds.mine], grounds.company):
         found.doubts.append(f"Neither the ad nor your profile mentions {_list(names)}.")
     if has_link(sentence):
         found.doubts.append("It has a link or an address in it.")
@@ -174,7 +175,7 @@ def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
         for match in _COUNTED.finditer(text)
         if _NUMBER_WORDS[match[1].lower()] not in known
     ]
-    if names := _unknown_names(text, here):
+    if names := unknown_names(text, here):
         wrong.append(f"This part of your profile doesn't mention {_list(names)}.")
     if has_link(text):
         wrong.append("It has a link or an address in it.")
@@ -186,7 +187,7 @@ def lost(old: str, new: str) -> list[str]:
     kept = skills_in(new)
     gone = [match[0] for match in _DIGITS.finditer(old) if match[0] not in _DIGITS.findall(new)]
     gone += [name for slug, name in _skills(old) if slug not in kept]
-    gone += _unknown_names(old, [Line(new), *(Line(name) for _, name in _skills(old))])
+    gone += unknown_names(old, [Line(new), *(Line(name) for _, name in _skills(old))])
     return list(dict.fromkeys(gone))
 
 
@@ -516,22 +517,6 @@ _PLAIN_IN_LETTERS = stems_of(
     """
 ).keys()
 
-_NAME = re.compile(
-    r"(?<![\w.])(?!I\b)[A-Z\u00c0-\u00de][\w\u00c0-\u00ff]*(?:[-&'][\w\u00c0-\u00ff]+)*"
-)
-_COMMON_NAMES = frozenset(
-    fold(
-        """
-        i im ive id ill monday tuesday wednesday thursday friday saturday sunday january february
-        march april may june july august september october november december christmas english
-        finnish swedish norwegian danish estonian german french spanish italian dutch polish russian
-        bengali bangla hindi urdu arabic chinese finland sweden norway denmark estonia germany
-        europe european nordic nordics eu uk us usa cv api apis it ai ml llm llms data msc bsc phd
-        master bachelor ba ma mba hr ceo cto ok pdf gdpr readme
-        """
-    ).split()
-)
-
 
 def in_common(sentence: str, line: Line) -> float:
     """How much a sentence and a line are about the same thing. Everyday words count little."""
@@ -557,21 +542,6 @@ def _entries_named(sentence: str, entries: Iterable[Entry]) -> list[Entry]:
 
 def _skills(text: str) -> list[tuple[str, str]]:
     return list({match.skill.slug: match.skill.name for match in find_skills(text)}.items())
-
-
-def _unknown_names(sentence: str, lines: Iterable[Line], company: str = "") -> list[str]:
-    """Names from the middle of a sentence that none of these lines has."""
-    known = {word for line in lines for word in fold(str(line)).split()}
-    known |= _COMMON_NAMES | set(fold(company).split())
-    skills = [(match.start, match.end) for match in find_skills(sentence)]
-    names: list[str] = []
-    for match in _NAME.finditer(sentence):
-        first = not re.search(r"[\w,;:)\u2019'\"]\s*$", sentence[: match.start()])
-        a_skill = any(start <= match.start() < end for start, end in skills)
-        if first or a_skill or known.issuperset(fold(re.sub(r"['\u2019]s$", "", match[0])).split()):
-            continue
-        names.append(match[0])
-    return list(dict.fromkeys(names))
 
 
 def _years_of(match: re.Match[str]) -> float:

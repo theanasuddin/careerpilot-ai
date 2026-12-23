@@ -26,7 +26,7 @@ from careerpilot.agent.stages import closing_label, next_step
 from careerpilot.agent.steps import Step
 from careerpilot.cv.rules import listing
 from careerpilot.jobs.search import JobRow
-from careerpilot.llm.grounding import Line, basis_of, skills_in
+from careerpilot.llm.grounding import Line, basis_of, skills_in, unknown_names
 from careerpilot.llm.plain import has_link, without_marks
 from careerpilot.matching.explain import read_sources
 from careerpilot.matching.service import ad_of
@@ -344,6 +344,7 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
             ad = [*ad, Line(row.found.closing_text), Line(closing)]
     elif not stands:
         return "", [text] if text else []
+    names = [*ad, *profile, *_with_names(desk), Line(row.job.description_text)]
     kept: list[str] = []
     dropped: list[str] = []
     for sentence in _sentences(text):
@@ -357,12 +358,24 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
             and _is_so(sentence, desk, stands)
             and not (_NOTHING_MISSING.search(sentence) and _something_missing(row, desk))
             and _holds(sentence, ad, profile, skills)
+            and not unknown_names(sentence, names)
         )
         (kept if good else dropped).append(sentence)
     if not any(_WHOSE.match(sentence) for sentence in kept):
         # "It's a good match." on its own says nothing.
         return "", [*kept, *dropped]
     return " ".join(kept), dropped
+
+
+def _with_names(desk: Desk) -> list[Line]:
+    """Where an employer, a place or a person in an answer can come from. A name that came up
+    nowhere is made up, or it's from the example that the model got."""
+    said = [*desk.they_wrote, *desk.told, *desk.preferences.locations]
+    said += [f"{job.title} at {job.company}" for job in desk.seen.values()]
+    said += [
+        f"{item.title} {item.organization or ''} {item.location or ''}" for item in desk.parts.items
+    ]
+    return [Line(text) for text in said]
 
 
 def _something_missing(row: JobRow, desk: Desk) -> bool:
@@ -395,6 +408,7 @@ def _check_text(
     done = [text for step in desk.steps.all for text in (step.title, step.found) if text]
     told = [Line(line) for text in (goal, *desk.told, *done) for line in text.splitlines()]
     told += [line for stands in desk.stands.values() for line in _as_lines(stands)]
+    names = [*told, *profile, *_with_names(desk)]
     kept: list[str] = []
     dropped: list[str] = []
     room = MAX_TEXT
@@ -412,6 +426,7 @@ def _check_text(
                 or not _is_so(named, desk, _stands_of(sentence, desk))
                 or not _is_as_new(named, rows)
                 or not _may_say(_without_counts(named, desk), told, profile, skills)
+                or unknown_names(named, names)
             ):
                 if sentence not in dropped:
                     dropped.append(sentence)

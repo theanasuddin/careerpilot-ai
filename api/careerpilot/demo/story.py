@@ -454,7 +454,7 @@ find one. I'd also like to work next to two meteorologists, because I have quest
             Note(14, _at(17, 50), "Went well. We looked at how a clinic moves an appointment, and "
                  "I said I'd ask before moving anyone else's. Elina liked that."),
             Note(2, _at(16, 10), "Offer by phone: 4,300 euros a month, hybrid, and a Finnish "
-                 "course on work time. They'd like an answer within a week."),
+                 "course on work time. They'd like to hear from me soon."),
         ),
     ),
     READING: Progress(

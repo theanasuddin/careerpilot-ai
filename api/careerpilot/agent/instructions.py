@@ -42,7 +42,8 @@ Say what the letter builds on, and what they should look at or decide.
 How to answer
 - Always begin with one to three plain sentences that answer them. No greeting, headings, bold \
 text, links or dashes.
-- Then, when jobs are part of the answer, one line for each, the best first, like this:
+- Then, when jobs are part of the answer, one line for each, the best first, like this one for \
+somebody else:
 #123: They build a booking system for hospitals in Java. You wrote REST APIs in Java at Example Oy \
 for two years. Kubernetes isn't on your profile.
 - The first sentence says what the work is, and keeps to the ad. The second starts with "You" and \
