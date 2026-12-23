@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-/** The headers of every page, with these settings at build time. */
+const SERVICES = ["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SENTRY_DSN"];
+
+/** The headers of every page, with these settings at build time and no others. */
 async function headersWith(settings: Record<string, string>): Promise<Record<string, string>> {
+  for (const name of SERVICES) vi.stubEnv(name, undefined);
   for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
   const { default: config } = await import("../../next.config");
   const [everywhere, ...others] = await config.headers!();
