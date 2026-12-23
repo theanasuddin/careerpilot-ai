@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
 from careerpilot.agent import run, runs
+from careerpilot.agent.desk import Desk
 from careerpilot.agent.run import pursue
 from careerpilot.api import demo as route
 from careerpilot.core.config import Settings
@@ -142,6 +143,42 @@ async def test_a_run_is_kept(app: FastAPI, ids: dict[Opening, int], script: Scri
     # It worked on a copy. Mira's own board has only what the story put there.
     assert await count(app, Application, Application.user_id == DEMO_PERSON) == len(BOARD) + 2
     assert await count(app, Profile) == 1 and await count(app, DemoVisitor) == 0
+
+
+async def test_waits_for_a_model_are_left_out(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    ids: dict[Opening, int],
+    script: Script,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script(*saves(ids))
+    scripted = run.pursue
+
+    async def busy(desk: Desk, goal: str, **values: Any) -> run.Outcome:
+        """Before the first step, and again after the yes."""
+        async with desk.steps.working("wait", "Waiting 40 seconds", "Waited") as wait:
+            pass
+        wait.milliseconds = 40_000
+        return await scripted(desk, goal, **values)
+
+    monkeypatch.setattr(run, "pursue", busy)
+    await record_it(app)
+    async with app.state.sessionmaker() as session:
+        kept = (await session.scalars(select(DemoRun))).one()
+        shown = [(frame["step"]["position"], frame["step"]["kind"]) for frame in kept.frames]
+        assert shown == [
+            (1, "search_jobs"), (1, "search_jobs"), (2, "read_jobs"), (2, "read_jobs"),
+            (3, "save_jobs"), (3, "save_jobs"), (3, "save_jobs"),
+        ]  # fmt: skip
+        assert kept.milliseconds < 0
+
+    mira = await visit(client)
+    waiting = (await mira.states("/agent/runs", goal=SHORTLIST.text))[-1]
+    path = f"/agent/runs/{waiting['id']}/reply"
+    done = (await mira.states(path, step=3, approved=True))[-1]
+    assert (done["status"], len(done["steps"])) == ("done", 3)
+    assert len(await saved_by_agent(mira)) == 2
 
 
 async def test_a_run_that_is_not_fit_to_be_shown(
@@ -375,7 +412,7 @@ async def test_when_every_model_is_busy(
     # The next try is when there's a model again, and it won't be the same goal.
     turn, wait = await after(today)
     assert (turn.number, turn.runs, wait) == (1, 1, timedelta(hours=3))
-    problem = NotKept("It had to wait for a model.")
+    problem = NotKept("It changed something.")
     turn, wait = await after(turn)
     assert turn.runs == 2 and wait < timedelta(minutes=4)
     # After six of them it goes on with the words.

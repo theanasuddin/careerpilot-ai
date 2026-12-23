@@ -115,13 +115,20 @@ async def record(
     from careerpilot.agent.run import Reply, pursue
 
     frames: list[Frame] = []
+    waits: set[int] = set()
     last = time.monotonic()
 
     async def listen(step: Step) -> None:
         nonlocal last
         now = time.monotonic()
-        # A copy, because the step goes on changing.
-        frames.append({"after": round((now - last) * 1000), "step": asdict(step)})
+        # The free models are often busy for a minute. Nobody has to sit through that again.
+        if step.kind == "wait":
+            waits.add(step.position)
+        else:
+            position = step.position - sum(wait < step.position for wait in waits)
+            # A copy, because the step goes on changing.
+            shown = asdict(step) | {"position": position}
+            frames.append({"after": round((now - last) * 1000), "step": shown})
         last = now
 
     started = time.monotonic()
@@ -144,6 +151,7 @@ async def record(
     if wrong := _not_for_show(steps.all):
         raise NotKept(wrong)
     answers = steps.answers
+    waited = sum(step.milliseconds for step in steps.all if step.kind == "wait")
     values = {
         "frames": frames,
         "story": VERSION,
@@ -155,7 +163,7 @@ async def record(
         "input_tokens": sum(answer.input_tokens for answer in answers),
         "cached_tokens": sum(answer.cached_tokens for answer in answers),
         "output_tokens": sum(answer.output_tokens for answer in answers),
-        "milliseconds": round((time.monotonic() - started) * 1000),
+        "milliseconds": round((time.monotonic() - started) * 1000) - waited,
     }
     async with sessions() as session:
         await session.execute(
@@ -169,8 +177,6 @@ async def record(
 def _not_for_show(steps: Iterable[Step]) -> str | None:
     """Nothing went wrong in it, and we can do again what it did."""
     for step in steps:
-        if step.kind == "wait":
-            return "It had to wait for a model."
         if step.status != "done":
             return f"\u201c{step.title}\u201d {step.status}."
         if step.proposal and "jobs" not in step.proposal:
