@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Problem } from "@/components/ui/problem";
-import { getApi } from "@/lib/api/client";
 import { call } from "@/lib/api/errors";
 import { demoToken, startDemo } from "@/lib/demo";
 import { HOME_PATH } from "@/lib/redirect";
@@ -32,7 +31,11 @@ export function OpenDemo({ children }: { children: ReactNode }) {
     setError(null);
     try {
       // They may have a copy already, with things they've changed.
-      if (!demoToken()) startDemo((await call(getApi().POST("/demo"))).token);
+      if (!demoToken()) {
+        // Most who read the first page never get here, so it doesn't carry this along.
+        const { getApi } = await import("@/lib/api/client");
+        startDemo((await call(getApi().POST("/demo"))).token);
+      }
     } catch (reason) {
       setError(reason);
       setOpening(false);

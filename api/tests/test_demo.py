@@ -200,6 +200,15 @@ async def test_lists_and_numbers_are_about_real_jobs(visit: Visit, ids: dict[Ope
     assert not made_up & {job["company"]["name"] for job in best["items"]}
 
 
+async def test_the_numbers_on_the_first_page(
+    client: httpx.AsyncClient, visit: Visit, ids: dict[Opening, int]
+) -> None:
+    await visit()
+    employers = {opening.company for opening in ids}
+    response = await client.get("/numbers")
+    assert response.json() == {"open_jobs": len(ids), "employers": len(employers)}
+
+
 async def test_her_cvs_say_how_they_were_made(visit: Visit) -> None:
     mira = await visit()
     board = await board_of(mira)

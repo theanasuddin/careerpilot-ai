@@ -112,6 +112,28 @@
         }
       }
     },
+    "/numbers": {
+      "get": {
+        "tags": [
+          "numbers"
+        ],
+        "summary": "Numbers",
+        "description": "How many jobs are open right now, and how many employers have one.",
+        "operationId": "numbers_numbers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumbersOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/demo": {
       "post": {
         "tags": [
@@ -11556,6 +11578,24 @@
         ],
         "title": "NudgeOut",
         "description": "Something on the board that slips, and what to do about it."
+      },
+      "NumbersOut": {
+        "properties": {
+          "open_jobs": {
+            "type": "integer",
+            "title": "Open Jobs"
+          },
+          "employers": {
+            "type": "integer",
+            "title": "Employers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_jobs",
+          "employers"
+        ],
+        "title": "NumbersOut"
       },
       "PicksOut": {
         "properties": {

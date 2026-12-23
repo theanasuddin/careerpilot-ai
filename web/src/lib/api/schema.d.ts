@@ -78,6 +78,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers
+         * @description How many jobs are open right now, and how many employers have one.
+         */
+        get: operations["numbers_numbers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/demo": {
         parameters: {
             query?: never;
@@ -2827,6 +2847,13 @@ export interface components {
             /** Employer */
             employer: string | null;
         };
+        /** NumbersOut */
+        NumbersOut: {
+            /** Open Jobs */
+            open_jobs: number;
+            /** Employers */
+            employers: number;
+        };
         /**
          * PicksOut
          * @description What today's round picked, without the jobs they've turned down since.
@@ -3630,6 +3657,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    numbers_numbers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumbersOut"];
                 };
             };
         };

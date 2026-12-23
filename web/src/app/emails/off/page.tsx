@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Your emails" };
  * in, so this page works without it. */
 export default function StopEmailsPage() {
   return (
-    <main className="relative isolate flex min-h-dvh flex-col items-center justify-center px-5 py-16">
+    <main className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-x-clip px-5 py-16">
       <Glow />
       <div className="absolute right-5 top-5">
         <ThemeMenu align="end" />

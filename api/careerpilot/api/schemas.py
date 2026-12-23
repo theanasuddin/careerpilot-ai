@@ -184,6 +184,11 @@ class PreferencesOut(BaseModel):
     updated_at: datetime
 
 
+class NumbersOut(BaseModel):
+    open_jobs: int
+    employers: int
+
+
 class DemoOut(BaseModel):
     """What it takes to look around in the demo."""
 

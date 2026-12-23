@@ -5,10 +5,15 @@ import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
+// Vercel sets the name of the live site. The pictures for shared links need the whole address.
+const site = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(site ? `https://${site}` : "http://localhost:3000"),
   title: { default: "CareerPilot", template: "%s | CareerPilot" },
   description:
     "A job search agent for software, data and AI roles in Finland and Europe. It finds openings, explains how well each one fits and helps you apply.",
+  openGraph: { type: "website", siteName: "CareerPilot", locale: "en" },
   // Invite-only while in testing. Search engines can index it after launch.
   robots: { index: false, follow: false },
 };

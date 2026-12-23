@@ -20,6 +20,7 @@ from careerpilot.api import (
     jobs,
     matches,
     me,
+    numbers,
     profile,
     ratings,
     texts,
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
 
     app.include_router(health.router)
+    app.include_router(numbers.router)
     app.include_router(demo.router)
     app.include_router(me.router)
     app.include_router(profile.router)
