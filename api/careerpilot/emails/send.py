@@ -4,9 +4,11 @@ import asyncio
 import logging
 import smtplib
 import ssl
+from contextlib import closing, suppress
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
+from urllib.parse import urlsplit
 
 import certifi
 
@@ -63,9 +65,24 @@ async def send(settings: Settings, message: EmailMessage) -> None:
 
 
 def _send(settings: Settings, message: EmailMessage) -> None:
+    doing = "connecting"
     try:
-        with _connected(settings) as server:
+        with closing(_connected(settings)) as server:
+            doing = "greeting it"
+            code, said = server.ehlo()
+            if code != 250:
+                raise smtplib.SMTPHeloError(code, said)
+            if settings.smtp_host not in _THIS_COMPUTER:
+                doing = "signing in"
+                password = settings.smtp_password
+                server.login(
+                    settings.smtp_username or "", password.get_secret_value() if password else ""
+                )
+            doing = "handing over the email"
             server.send_message(message)
+            # It has the email now, so a goodbye that goes wrong changes nothing.
+            with suppress(smtplib.SMTPException, OSError):
+                server.quit()
     except smtplib.SMTPAuthenticationError as exc:
         raise NotSent(
             "The mail server didn't accept the name and password.", for_good=exc.smtp_code >= 500
@@ -75,26 +92,25 @@ def _send(settings: Settings, message: EmailMessage) -> None:
         raise NotSent(
             "The mail server refused the address.", for_good=min(codes, default=500) >= 500
         ) from exc
-    except smtplib.SMTPResponseException as exc:
+    except (smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as exc:
         raise NotSent(
             f"The mail server refused the email ({exc.smtp_code}).", for_good=exc.smtp_code >= 500
         ) from exc
     except (smtplib.SMTPException, OSError) as exc:
-        log.warning("No connection to the mail server: %s: %s", type(exc).__name__, exc)
+        log.warning("The mail server failed while %s: %s: %s", doing, type(exc).__name__, exc)
         raise NotSent("We couldn't reach the mail server.", for_good=False) from exc
 
 
 def _connected(settings: Settings) -> smtplib.SMTP:
     host, port = settings.smtp_host, settings.smtp_port
-    if host in _THIS_COMPUTER:
-        return smtplib.SMTP(host, port, timeout=SECONDS)
-    # Vercel's Python looks for the system's certificates where there are none.
+    # Python would introduce itself with the name of the computer it runs on, which is no name
+    # on the internet when that's a function on Vercel.
+    ours = urlsplit(settings.web_url).hostname
+    # The list of certificates that httpx uses too, whatever is installed on that computer.
     context = ssl.create_default_context(cafile=certifi.where())
     if port == 465:
-        server: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=SECONDS, context=context)
-    else:
-        server = smtplib.SMTP(host, port, timeout=SECONDS)
+        return smtplib.SMTP_SSL(host, port, local_hostname=ours, timeout=SECONDS, context=context)
+    server = smtplib.SMTP(host, port, local_hostname=ours, timeout=SECONDS)
+    if host not in _THIS_COMPUTER:
         server.starttls(context=context)
-    password = settings.smtp_password.get_secret_value() if settings.smtp_password else ""
-    server.login(settings.smtp_username or "", password)
     return server

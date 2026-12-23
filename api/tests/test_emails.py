@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -142,6 +143,8 @@ async def test_what_arrives(settings: Settings, mail: MailServer) -> None:
     [got] = mail.got
     assert got["From"] == "CareerPilot <careerpilot@example.com>"
     assert (got["To"], got["Subject"]) == ("mira@example.com", PAGE.subject)
+    # We come under the name of our own site, not of the computer that happens to run this.
+    assert mail.callers == [urlsplit(ours.web_url).hostname]
     # The same each time it's tried, so nobody sees it twice.
     assert got["Message-ID"] == "<1234@example.com>"
     assert got["List-Unsubscribe"] == f"<{WEB}/emails/off?token=1>"
@@ -167,6 +170,24 @@ async def test_when_the_server_refuses_it(
     assert caught.value.for_good is for_good and not mail.got
 
 
+async def test_when_the_server_does_not_like_our_name(
+    settings: Settings, mail: MailServer, caplog: pytest.LogCaptureFixture
+) -> None:
+    mail.refuses["EHLO"] = "501 That is no name, closing connection"
+    ours = mail.settings(settings)
+    with pytest.raises(NotSent) as caught:
+        await send(ours, message(ours))
+    assert not caught.value.for_good and not mail.got
+    assert "while greeting it" in caplog.text and "That is no name" in caplog.text
+
+
+async def test_a_goodbye_that_goes_wrong(settings: Settings, mail: MailServer) -> None:
+    mail.refuses["QUIT"] = "500 What?"
+    ours = mail.settings(settings)
+    await send(ours, message(ours))
+    assert len(mail.got) == 1
+
+
 async def test_when_there_is_no_server(settings: Settings, mail: MailServer) -> None:
     ours = mail.settings(settings).model_copy(update={"smtp_port": 1})
     with pytest.raises(NotSent) as caught:
@@ -186,6 +207,12 @@ async def test_a_wrong_password(
             # It knows whom to trust, whatever is installed on the computer it runs on.
             assert options["context"].check_hostname
             assert options["context"].cert_store_stats()["x509_ca"] > 50
+
+        def ehlo(self) -> tuple[int, bytes]:
+            return 250, b"At your service"
+
+        def close(self) -> None:
+            pass
 
         def login(self, name: str, password: str) -> None:
             asked.append((*self.where, name, password))

@@ -18,6 +18,8 @@ from careerpilot.core.config import Settings
 class MailServer:
     port: int = 0
     got: list[EmailMessage] = field(default_factory=list)
+    # The names that callers introduced themselves with.
+    callers: list[str] = field(default_factory=list)
     # What it answers to a command instead of taking it: {"RCPT": "550 No such person"}.
     refuses: dict[str, str] = field(default_factory=dict)
 
@@ -38,6 +40,8 @@ class MailServer:
         say("220 A stand-in")
         while line := (await reader.readline()).decode():
             command = line.strip().split(" ")[0].upper()
+            if command == "EHLO":
+                self.callers.append(line.split()[1])
             if command in self.refuses:
                 say(self.refuses[command])
             elif command == "DATA":
