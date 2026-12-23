@@ -2,7 +2,7 @@
 
 import smtplib
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -197,7 +197,11 @@ async def test_when_there_is_no_server(settings: Settings, mail: MailServer) -> 
 
 @pytest.mark.parametrize(("code", "for_good"), [(535, True), (454, False)])
 async def test_a_wrong_password(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, code: int, for_good: bool
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    code: int,
+    for_good: bool,
 ) -> None:
     asked: list[tuple[str, int, str, str]] = []
 
@@ -214,9 +218,17 @@ async def test_a_wrong_password(
         def close(self) -> None:
             pass
 
-        def login(self, name: str, password: str) -> None:
-            asked.append((*self.where, name, password))
-            raise smtplib.SMTPAuthenticationError(code, b"Username and Password not accepted")
+        user = password = ""
+
+        def auth_plain(self) -> str:
+            return f"\0{self.user}\0{self.password}"
+
+        def auth(self, way: str, answer: Callable[[], str]) -> None:
+            assert (way, answer()) == ("PLAIN", f"\0{self.user}\0{self.password}")
+            asked.append((*self.where, self.user, self.password))
+            raise smtplib.SMTPAuthenticationError(
+                code, b"5.7.8 Not accepted, see https://support.google.com/mail/?p=BadCredentials 1"
+            )
 
     monkeypatch.setattr(smtplib, "SMTP_SSL", Google)
     ours = settings.model_copy(
@@ -226,6 +238,9 @@ async def test_a_wrong_password(
         await send(ours, message(ours))
     assert caught.value.for_good is for_good and "name and password" in str(caught.value)
     assert asked == [("smtp.gmail.com", 465, "me@gmail.com", "abcdefgh")]
+    # The log says what to look at, and shows neither of the two.
+    assert f"{code} BadCredentials" in caplog.text and "has 16 letters" in caplog.text
+    assert "me@gmail.com" not in caplog.text and "abcdefgh" not in caplog.text
 
 
 def test_the_password_as_google_shows_it(monkeypatch: pytest.MonkeyPatch) -> None:

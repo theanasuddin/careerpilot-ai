@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import smtplib
 import ssl
 from contextlib import closing, suppress
@@ -74,16 +75,21 @@ def _send(settings: Settings, message: EmailMessage) -> None:
                 raise smtplib.SMTPHeloError(code, said)
             if settings.smtp_host not in _THIS_COMPUTER:
                 doing = "signing in"
-                password = settings.smtp_password
-                server.login(
-                    settings.smtp_username or "", password.get_secret_value() if password else ""
-                )
+                _sign_in(server, settings)
             doing = "handing over the email"
             server.send_message(message)
             # It has the email now, so a goodbye that goes wrong changes nothing.
             with suppress(smtplib.SMTPException, OSError):
                 server.quit()
     except smtplib.SMTPAuthenticationError as exc:
+        # Gmail names its reason in a link: https://support.google.com/mail/?p=BadCredentials
+        reason = re.search(r"[?&]p=(\w+)", str(exc.smtp_error))
+        log.warning(
+            "The mail server refused our name and password: %s %s. %s",
+            exc.smtp_code,
+            reason[1] if reason else "without a reason",
+            _looks_wrong(settings),
+        )
         raise NotSent(
             "The mail server didn't accept the name and password.", for_good=exc.smtp_code >= 500
         ) from exc
@@ -98,6 +104,9 @@ def _send(settings: Settings, message: EmailMessage) -> None:
         ) from exc
     except (smtplib.SMTPException, OSError) as exc:
         log.warning("The mail server failed while %s: %s: %s", doing, type(exc).__name__, exc)
+        if doing == "signing in":
+            log.warning("About the name and password: %s", _looks_wrong(settings))
+            raise NotSent("The mail server hung up while we signed in.", for_good=False) from exc
         raise NotSent("We couldn't reach the mail server.", for_good=False) from exc
 
 
@@ -114,3 +123,22 @@ def _connected(settings: Settings) -> smtplib.SMTP:
     if host not in _THIS_COMPUTER:
         server.starttls(context=context)
     return server
+
+
+def _sign_in(server: smtplib.SMTP, settings: Settings) -> None:
+    server.user = settings.smtp_username or ""
+    server.password = settings.smtp_password.get_secret_value() if settings.smtp_password else ""
+    # server.login() tries a second way once the first is refused. When the server hangs up on
+    # that, the reason it gave the first time is lost.
+    server.auth("PLAIN", server.auth_plain)
+
+
+def _looks_wrong(settings: Settings) -> str:
+    """What looks wrong with the name and password we have, without showing them."""
+    password = settings.smtp_password.get_secret_value() if settings.smtp_password else ""
+    wrong: list[str] = []
+    if not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[a-z]+", settings.smtp_username or ""):
+        wrong.append("SMTP_USERNAME isn't an email address.")
+    if settings.smtp_host == "smtp.gmail.com" and not re.fullmatch("[a-z]{16}", password):
+        wrong.append("SMTP_PASSWORD isn't an app password, which has 16 letters.")
+    return " ".join(wrong) or "Both look the way they should."
