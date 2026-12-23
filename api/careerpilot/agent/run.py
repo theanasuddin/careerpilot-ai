@@ -28,12 +28,14 @@ from agents import (
 from agents import Model as SdkModel
 from pydantic import BaseModel
 
-from careerpilot.agent.answer import Answer, best_so_far, check_answer, jobs_named
+from careerpilot.agent.answer import Answer, best_so_far, check_answer, jobs_named, not_done
+from careerpilot.agent.applications import meant_by
+from careerpilot.agent.changes import READ_AT_ONCE
 from careerpilot.agent.deadline import MOST_SECONDS, RUN_SECONDS, Deadline
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.instructions import instructions
 from careerpilot.agent.models import RoutedModel
-from careerpilot.agent.tools import READ_AT_ONCE, TOOLS, propose
+from careerpilot.agent.tools import TOOLS, propose
 from careerpilot.llm.providers import Model
 from careerpilot.llm.router import NoModelAvailable, ask
 
@@ -188,7 +190,7 @@ async def pursue(
                         return Outcome("waiting", paused=kept)
                     continue
                 first, said = said is None, str(result.final_output)
-                undone = _left_undone(desk, said) if first else None
+                undone = await left_undone(desk, said, goal) if first else None
                 if undone is None or await before_question():
                     break
                 start = [*result.to_input_list(), {"role": "user", "content": undone}]
@@ -222,21 +224,21 @@ _ASKED_FOR = {
 }
 
 
-def _left_undone(desk: Desk, said: str) -> str | None:
+async def left_undone(desk: Desk, said: str, goal: str) -> str | None:
     """What the agent should have done before it answered, for models that take a shortcut."""
     todo: list[str] = []
     # Once they've applied, it's about how that goes, and the board says so.
     applied = [job_id for job_id, stands in desk.stands.items() if not stands.startswith("saved")]
-    known = {*desk.read, *desk.earlier, *applied, *_written_for(desk)}
+    known = {*desk.knows, *applied, *_written_for(desk)}
     if unread := [job_id for job_id in jobs_named(desk, said) if job_id not in known]:
         ids = ", ".join(f"#{job_id}" for job_id in unread[:READ_AT_ONCE])
         todo.append(f"read the ads you haven't read yet ({ids})")
-    tried = {*desk.tried, *(step.kind for step in desk.steps.all)}
-    todo += [
-        f"{how}, because they asked for that"
-        for tool, how in _ASKED_FOR.items()
-        if tool in desk.wants - tried and desk.seen
-    ]
+    for tool in not_done(desk):
+        how = _ASKED_FOR[tool]
+        if tool == "update_application":
+            meant = " or ".join(f"#{job_id}" for job_id in await meant_by(desk, goal))
+            how += f" for {meant}" if meant else ", after a search if it isn't on their board"
+        todo.append(f"{how}, because they asked for that")
     if not todo:
         return None
     return f"(Not yet. First {', then '.join(todo)}. Then write the whole answer again.)"

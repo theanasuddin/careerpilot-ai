@@ -9,11 +9,18 @@ fits, or how it stands.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.jobs import read_jobs
+from careerpilot.agent.jobs import (
+    NEW_DAYS,
+    age_label,
+    listed_label,
+    place_label,
+    read_jobs,
+)
 from careerpilot.agent.stages import closing_label, next_step
 from careerpilot.cv.rules import listing
 from careerpilot.jobs.search import JobRow
@@ -21,7 +28,7 @@ from careerpilot.llm.grounding import Line, basis_of, skills_in
 from careerpilot.llm.plain import has_link, without_marks
 from careerpilot.matching.explain import read_sources
 from careerpilot.matching.service import ad_of
-from careerpilot.matching.words import explain_limit, explain_part
+from careerpilot.matching.words import explain_limit, explain_part, strength
 from careerpilot.reading.skills import find_skills
 
 MAX_JOBS = 12
@@ -34,10 +41,15 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u00c4\u00d6\u00c5#\"'(])")
 _THEIRS = r"they|their|the\s+(?:ad|role|job|work|employer|company|position|team)"
 _JOINED = r"(?:and|but|so|while|which|whereas|though|although|yet)\s+"
 _NEXT_CLAUSE = re.compile(
-    rf"[,;]\s+(?=(?:{_JOINED})?(?:you|your|{_THEIRS})\b)|\s+(?={_JOINED}(?:you|your|{_THEIRS})\b)",
+    rf"[,;]\s+(?=(?:{_JOINED})?(?:you|your|{_THEIRS})\b)|\s+(?={_JOINED}(?:you|your|{_THEIRS})\b)|"
+    rf"[,;]\s+(?=(?:{_JOINED})?(?:missing|lacking|no|not|without)\b)",
     re.IGNORECASE,
 )
 _WHOSE = re.compile(rf"^(?:\w+\s+)?(you|your|{_THEIRS})\b", re.IGNORECASE)
+# Where "Backend Engineer at Oura, you have ..." stops being the title.
+_AFTER_TITLE = re.compile(
+    rf"[,:;]\s+(?=(?:you|your|{_THEIRS}|applied|saved|missing|lacking|no|add)\b)", re.IGNORECASE
+)
 _MISSING = re.compile(r"\b(?:not|no|never|without|lacks?|lacking|missing|nor)\b|n't\b", re.I)
 # "You have strong Python skills" praises someone we only know a CV of. Without the praise
 # it's a fact.
@@ -50,6 +62,40 @@ _PRAISE = re.compile(
 )
 _ADVICE = re.compile(
     r"\b(?:could|can|may|might|should|would|if|try|consider|learn|learning)\b", re.IGNORECASE
+)
+
+
+# "No missing skills" is easy to say. The ad and the profile know better.
+_NOTHING_MISSING = re.compile(
+    r"\b(?:no|nothing|without|zero) (?:[\w-]+ ){0,2}?(?:missing|gaps?|lacking)\b|"
+    r"\bno (?:[\w-]+ ){0,2}?(?:skills?|requirements?) (?:is |are )?(?:missing|lacking)\b|"
+    r"\byou (?:\w+ )?(?:meet|have|match|cover|tick) (?:all|every|everything)\b",
+    re.IGNORECASE,
+)
+_JOBS = r"(?:jobs?|roles?|positions?|openings?|postings?|listings?|ads?|matches|vacanc(?:y|ies))"
+# Calling jobs new, and since how many days they'd have to be there for that.
+_CALLED_NEW: tuple[tuple[re.Pattern[str], int], ...] = tuple(
+    (re.compile(words, re.IGNORECASE), days)
+    for words, days in (
+        (rf"\b(?:today's (?:\w+ ){{0,3}}?{_JOBS}|{_JOBS} (?:\w+ ){{0,4}}?today)\b", 1),
+        (rf"\b(?:this week's (?:\w+ ){{0,3}}?{_JOBS}|{_JOBS} (?:\w+ ){{0,4}}?this week)\b", 7),
+        (
+            rf"\b(?:new|newest|latest|recent|fresh)(?:ly \w+)? (?:[\w-]+ ){{0,3}}?{_JOBS}\b|"
+            rf"\b{_JOBS} (?:\w+ ){{0,4}}?(?:this month|recently|just (?:listed|posted|opened))\b",
+            NEW_DAYS,
+        ),
+    )
+)
+_ASKS_FOR_NEW = re.compile(
+    r"\b(?:new|newest|latest|recent|recently|fresh|today|this week|this week's|this month)\b", re.I
+)
+_SAYS_OLD = re.compile(r"\b(?:old|older|oldest|ago|none|nothing new|no new|not new)\b", re.I)
+_NUMBERS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+# "Five strong backend roles", which is only right when five of them are.
+_SO_MANY_STRONG = re.compile(
+    rf"\b(?P<many>\d{{1,2}}|{'|'.join(_NUMBERS)}|all|both|these|the)\s+strong\s+"
+    rf"(?=(?:[\w-]+\s+){{0,3}}?{_JOBS}\b)",
+    re.IGNORECASE,
 )
 
 
@@ -127,14 +173,43 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
             dropped.append(line.strip())
         elif len(named) < MAX_JOBS:
             named.setdefault(int(found[1]), found[2])
-    notes, left_out = await check_notes(desk, named.items())
-    text, also_out = _check_text(desk, lines, goal)
-    if not text:
-        text = "These fit you best of what I found." if notes else NOTHING_LEFT
+    rows = await _open_jobs(desk, named)
+    notes, left_out = _check_notes(desk, rows, named)
+    text, also_out = _check_text(desk, lines, goal, rows)
+    undone = " ".join(_NOT_DONE[tool] for tool in not_done(desk))
+    if not text and notes:
+        text = "These fit you best of what I found."
+    older = None if _SAYS_OLD.search(text) else _how_old(rows, goal)
+    text = " ".join(filter(None, [text, older, undone])) or NOTHING_LEFT
     return Answer(text, tuple(notes), said, tuple([*dropped, *left_out, *also_out]))
 
 
 NOTHING_LEFT = "I couldn't find an answer that I can back up. Try asking in another way."
+# What they asked for and didn't get, by the tool that would have done it.
+_NOT_DONE = {
+    "save_jobs": "I haven't saved anything.",
+    "draft_cover_letter": "I haven't written a letter.",
+    "suggest_cv_changes": "I haven't gone through your CV.",
+    "update_application": "I haven't changed anything on your board.",
+}
+
+
+def not_done(desk: Desk) -> list[str]:
+    """The tools for what they asked for, as far as the agent hasn't called them."""
+    called = {*desk.tried, *(step.kind for step in desk.steps.all)}
+    return [tool for tool in _NOT_DONE if tool in desk.wants - called]
+
+
+def _how_old(rows: Sequence[JobRow], goal: str) -> str | None:
+    """What to add when they asked for new jobs and got older ones."""
+    if not rows or not _ASKS_FOR_NEW.search(goal):
+        return None
+    newest = max(row.job.listed_at for row in rows)
+    if _days(newest) <= NEW_DAYS:
+        return None
+    if len(rows) == 1:
+        return f"It isn't new: it was listed {age_label(newest)} ago."
+    return f"None of these are new: the latest was listed {age_label(newest)} ago."
 
 
 def jobs_named(desk: Desk, said: str) -> list[int]:
@@ -149,8 +224,17 @@ async def check_notes(
 ) -> tuple[list[JobNote], list[str]]:
     """What the model says about each job, or our rules when it says nothing true."""
     texts = dict(named)
+    return _check_notes(desk, await _open_jobs(desk, texts), texts)
+
+
+async def _open_jobs(desk: Desk, ids: Iterable[int]) -> list[JobRow]:
     async with desk.sessions() as session:
-        rows = await read_jobs(session, desk.viewer, texts)
+        return await read_jobs(session, desk.viewer, ids)
+
+
+def _check_notes(
+    desk: Desk, rows: Sequence[JobRow], texts: Mapping[int, str]
+) -> tuple[list[JobNote], list[str]]:
     notes: list[JobNote] = []
     dropped: list[str] = []
     for row in rows:
@@ -169,6 +253,7 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
         person = desk.viewer.matcher.person
         sources = read_sources(row.job, row.found, person, desk.parts)
         ad, profile, skills = sources.ad, [*sources.profile, *profile], person.skills
+        ad = [*ad, Line(f"{place_label(row.job)}. {listed_label(row.job)}")]
         if row.found.closing_text:
             closing = closing_label(row, desk.today)
             ad = [*ad, Line(row.found.closing_text), Line(closing)]
@@ -183,13 +268,23 @@ def _check_note(row: JobRow, text: str, desk: Desk) -> tuple[str, list[str]]:
         sentence = _without_praise(sentence)
         room = MAX_NOTE - sum(map(len, kept)) - len(sentence)
         good = (
-            room >= 0 and _is_so(sentence, desk, stands) and _holds(sentence, ad, profile, skills)
+            room >= 0
+            and _is_so(sentence, desk, stands)
+            and not (_NOTHING_MISSING.search(sentence) and _something_missing(row, desk))
+            and _holds(sentence, ad, profile, skills)
         )
         (kept if good else dropped).append(sentence)
     if not any(_WHOSE.match(sentence) for sentence in kept):
         # "It's a good match." on its own says nothing.
         return "", [*kept, *dropped]
     return " ".join(kept), dropped
+
+
+def _something_missing(row: JobRow, desk: Desk) -> bool:
+    fit = desk.viewer.fit(row)
+    if fit is None:
+        return True
+    return bool(fit.limits) or any(ask.must and ask.credit < 1 for ask in fit.skills.asks)
 
 
 def _without_praise(sentence: str) -> str:
@@ -204,8 +299,11 @@ def _without_praise(sentence: str) -> str:
     return "".join([*clauses, sentence[start:]])
 
 
-def _check_text(desk: Desk, lines: Sequence[str], goal: str) -> tuple[str, list[str]]:
-    """The part that isn't about one job. It may say what any of the tools said."""
+def _check_text(
+    desk: Desk, lines: Sequence[str], goal: str, rows: Sequence[JobRow]
+) -> tuple[str, list[str]]:
+    """The part that isn't about one job. It may say what any of the tools said. `rows` are the
+    jobs that the answer goes on to name."""
     skills = desk.viewer.skills
     profile = [Line(skill.name) for skill in desk.parts.skills]
     profile += [Line(text) for item in desk.parts.items for text in (item.title, *item.highlights)]
@@ -218,13 +316,12 @@ def _check_text(desk: Desk, lines: Sequence[str], goal: str) -> tuple[str, list[
     for line in lines:
         good: list[str] = []
         for sentence in _sentences(line):
-            named = _with_titles(sentence, desk)
-            ids = _JOB_ID.findall(sentence)
-            stands = desk.stands.get(int(ids[0]), "") if len(ids) == 1 else None
+            named = _with_titles(_as_strong_as_they_are(sentence, desk, rows), desk)
             if (
                 named is None
                 or len(named) > room
-                or not _is_so(named, desk, stands)
+                or not _is_so(named, desk, _stands_of(sentence, desk))
+                or not _is_as_new(named, rows)
                 or not _may_say(_without_counts(named, desk), told, profile, skills)
             ):
                 dropped.append(sentence)
@@ -233,6 +330,40 @@ def _check_text(desk: Desk, lines: Sequence[str], goal: str) -> tuple[str, list[
             room -= len(named)
         kept.append(" ".join(good))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip(), dropped
+
+
+def _stands_of(sentence: str, desk: Desk) -> str | None:
+    """How it stands with the one job that a sentence is about. None when it isn't about one."""
+    ids = [int(number) for number in _JOB_ID.findall(sentence)] or desk.meant(sentence, desk.stands)
+    return desk.stands.get(ids[0], "") if len(ids) == 1 else None
+
+
+def _is_as_new(sentence: str, rows: Sequence[JobRow]) -> bool:
+    """ "The best new roles this week" needs one that is."""
+    if not rows or _MISSING.search(sentence) or _SAYS_OLD.search(sentence):
+        return True
+    newest = min(_days(row.job.listed_at) for row in rows)
+    return all(newest <= days for says, days in _CALLED_NEW if says.search(sentence))
+
+
+def _days(since: datetime) -> int:
+    return (datetime.now(UTC) - since).days
+
+
+def _as_strong_as_they_are(sentence: str, desk: Desk, rows: Sequence[JobRow]) -> str:
+    """ "Five strong roles" without the "strong", when some of them aren't."""
+    fits = [fit for row in rows if (fit := desk.viewer.fit(row))]
+    strong = sum(strength(fit.total) == "strong" for fit in fits)
+
+    def so_many(found: re.Match[str]) -> str:
+        many = found["many"].lower()
+        count = int(many) if many.isdigit() else len(rows)
+        if many in _NUMBERS:
+            count = _NUMBERS.index(many) + 2
+        told = any(f"{count} strong" in text for text in desk.told)
+        return found[0] if count <= strong or told else f"{found['many']} "
+
+    return _SO_MANY_STRONG.sub(so_many, sentence) if rows else sentence
 
 
 def _with_titles(sentence: str, desk: Desk) -> str | None:
@@ -338,11 +469,19 @@ def _really_missing(clause: str, lines: Sequence[Line], skills: frozenset[str]) 
 
 def _without_title(text: str, row: JobRow) -> str:
     """Models like to repeat the title: "#123 Data Engineer at Oura: They want ..."."""
-    head, colon, rest = text.partition(":")
     names = (row.job.title.lower()[:12], row.job.company_name.lower())
+    head, colon, rest = text.partition(":")
     if colon and len(head) < 150 and any(name in head.lower() for name in names):
         text = rest
-    return " ".join(re.sub(r"^\s*\([^)]*\)", "", text).split())
+    after = _AFTER_TITLE.search(text)
+    if after and after.start() < 150 and not _WHOSE.match(text):
+        head = text[: after.start()].lower()
+        if any(name in head for name in names) and not re.search(r"[.!?]\s", head):
+            text = text[after.end() :]
+    text = " ".join(re.sub(r"^\s*\([^)]*\)", "", text).split())
+    # "Applied 19 days ago" is about them, and "you know Go" begins a sentence now.
+    text = re.sub(r"^(applied|saved)\b", lambda did: f"You {did[0].lower()}", text, flags=re.I)
+    return text[:1].upper() + text[1:]
 
 
 def _sentences(text: str) -> list[str]:
@@ -353,8 +492,18 @@ def _sentences(text: str) -> list[str]:
     ]
 
 
+# What waits for them after these steps, for a job that nothing else is said about.
+_WAITS_FOR_YOU = {
+    "draft_cover_letter": "Your letter is on its page, for you to read and approve.",
+    "suggest_cv_changes": "The suggestions for your CV are on its page, for a yes or no to each.",
+}
+
+
 def rules_say(row: JobRow, desk: Desk) -> str:
     """How well a job fits, or how the application for it stands, without a model."""
+    for step in reversed(desk.steps.all):
+        if step.kind in _WAITS_FOR_YOU and step.status == "done" and step.jobs == [row.job.id]:
+            return _WAITS_FOR_YOU[step.kind]
     if row.application and row.application.stage != "saved":
         stands = desk.standing(row)
         step = next_step(row.application, desk.today)

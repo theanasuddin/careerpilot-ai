@@ -16,6 +16,7 @@ from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
 from careerpilot.agent.applications import (
     Update,
+    also_there,
     apply_updates,
     board_table,
     propose_updates,
@@ -23,6 +24,7 @@ from careerpilot.agent.applications import (
     updated_title,
 )
 from careerpilot.agent.changes import (
+    READ_AT_ONCE,
     Proposal,
     What,
     change,
@@ -32,15 +34,13 @@ from careerpilot.agent.changes import (
     save,
 )
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
+from careerpilot.agent.jobs import Gap, Wanted, describe, find_gaps, find_jobs, read_jobs, table
 from careerpilot.agent.papers import draft_letter, tailor_cv
 from careerpilot.agent.stages import STAGES, stages_in_words
 from careerpilot.agent.steps import Step
 from careerpilot.applications.board import Stage, count_stages
 from careerpilot.matching.explain import profile_lines
 
-# The most ads to read in one go, so the answer stays short enough to send along.
-READ_AT_ONCE = 5
 TOOL_SECONDS = 20.0
 
 # Not `type` statements: the SDK has to see that these are the context.
@@ -120,14 +120,17 @@ async def search_jobs(
         step.jobs = desk.saw(found.rows)
         desk.last_found = step.jobs or desk.last_found
         strong, possible = found.counts["strong"], found.counts["possible"]
-        wider = "; ".join(f"with {how}: {count}" for how, count in found.more_with.items())
+        wider = " ".join(
+            f"{how[0].upper()}{how[1:]} there {'is 1' if count == 1 else f'are {count}'}."
+            for how, count in found.more_with.items()
+        )
         if not found.rows:
             desk.searches.append((wanted, []))
             if found.total:
                 step.found = "No more of them"
                 return f"There are no more rows. {_GO_ON}"
             step.found = "No jobs"
-            hint = f"More {wider}." if wider else _NOTHING_THERE[bool(employers)]
+            hint = wider or _NOTHING_THERE[bool(employers)]
             return " ".join([*found.notes, "No open jobs match.", hint])
         step.found = _count(found.total, strong, possible)
         if found.where:
@@ -139,11 +142,16 @@ async def search_jobs(
         first = wanted.skip + 1
         return desk.tells(
             f"{step.found}. Rows {first} to {wanted.skip + len(found.rows)}:\n"
-            f"{table(found, desk.viewer)}" + (f"\nMore {wider}." if wider else "")
+            f"{table(found, desk.viewer)}" + (f"\n{wider}" if wider else "")
         )
 
 
 _GO_ON = "Read the ads you may recommend, look for something else, or answer."
+# Models remember best what they read last.
+_HOW_TO_ANSWER = (
+    "(In your answer, first one to three sentences that answer them. Then a line for each job you "
+    "recommend, without its title: #123: They ... You ... And what's missing, if it matters.)"
+)
 # By whether they asked for employers.
 _NOTHING_THERE = {
     False: "Try another word for the work, or fewer skills.",
@@ -176,7 +184,7 @@ async def read_ads(
                 texts[number] += f"\nOn their board: {stands}"
         if left := len(set(ids)) - len(wanted):
             texts.append(f"{left} more not read: at most {READ_AT_ONCE} at once.")
-        return desk.tells("\n\n".join(texts))
+        return f"{desk.tells('\n\n'.join(texts))}\n\n{_HOW_TO_ANSWER}"
 
 
 @tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
@@ -207,9 +215,31 @@ async def skill_gaps(
         said = " ".join([*gaps.notes, f"{step.found}."])
         if not gaps.skills:
             return f"{said} No skill stands out."
-        lines = ["skill | jobs that ask for it | more strong matches if they knew it"]
-        lines += [f"{gap.skill} | {gap.asked_by} | {gap.opens}" for gap in gaps.skills]
+        lines = [
+            best_to_learn(gaps.skills),
+            "skill | jobs that ask for it | more strong matches if they knew it",
+            *(f"{gap.skill} | {gap.asked_by} | {gap.opens}" for gap in gaps.skills),
+        ]
         return desk.tells(f"{said}\n" + "\n".join(lines))
+
+
+def best_to_learn(gaps: Sequence[Gap]) -> str:
+    """The table in words. Models mix up its columns."""
+    first = gaps[0]
+    most_asked = max(gaps, key=lambda gap: gap.asked_by)
+    if not first.opens:
+        said = "None of these skills alone would make more jobs a strong match."
+    else:
+        more = "1 more strong match" if first.opens == 1 else f"{first.opens} more strong matches"
+        said = f"{first.skill} would bring the most: {more}."
+    asked = f"by {_jobs(most_asked.asked_by)}"
+    if most_asked is first:
+        return (
+            f"{said} It's also asked for most, {asked}."
+            if first.opens
+            else (f"{said} {first.skill} is asked for most, {asked}.")
+        )
+    return f"{said} {most_asked.skill} is asked for most, {asked}."
 
 
 @tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
@@ -233,17 +263,20 @@ async def list_applications(ctx: Context, why: Why, stage: Stage | None = None) 
         "list_applications", f"Looking at {where}", f"Looked at {where}", why
     ) as step:
         async with desk.sessions() as session:
-            there = await read_board(session, desk, stage)
+            whole = await read_board(session, desk)
             stages = await count_stages(session, desk.user_id)
+        there = [each for each in whole if stage in (None, each.application.stage)]
+        # Someone who has just applied means a job that's still under Saved.
+        others = also_there(desk, [each for each in whole if each not in there])
         if not there:
             step.found = "Nothing there yet"
-            elsewhere = f" They have {stages_in_words(stages)}." if stages else ""
-            return f"Nothing there.{elsewhere}"
+            return desk.tells("\n".join(filter(None, ["Nothing there.", others])))
         step.jobs = desk.saw(each.row for each in there)
         step.found = (
             _jobs(len(there)) if stage else f"{_jobs(len(there))}: {stages_in_words(stages)}"
         )
-        return desk.tells(f"{step.found}.\n{board_table(desk, there)}")
+        said = [f"{step.found}.", board_table(desk, there), others]
+        return desk.tells("\n".join(filter(None, said)))
 
 
 # These take a minute or more, and see to it themselves that they're done in time.

@@ -123,7 +123,8 @@ async def ask_to_save(desk: Desk, ids: dict[Opening, int]) -> dict[str, Any]:
     ]
     outcome, _ = await follow(
         desk,
-        calls("search_jobs", "c1", **SEARCH),
+        calls("search_jobs", "c0", **SEARCH),
+        calls("read_jobs", "c1", ids=[ids[SAUNAS], ids[FERRIES]]),
         calls("save_jobs", "c2", why="For your list", jobs=jobs),
     )
     assert (outcome.status, outcome.answer) == ("waiting", None)
@@ -156,8 +157,8 @@ async def test_saving_waits_for_a_yes(
     assert (step.kind, step.status, step.title) == ("save_jobs", "waiting", "Save 2 jobs")
     assert (step.why, step.jobs) == ("For your list", [ids[SAUNAS], ids[FERRIES]])
     assert not await saved(app, user_id)
-    # Nothing of the profile or the desk goes along in the state of the run.
-    assert "Some Company" not in json.dumps(paused["state"])
+    # The desk doesn't go along in the state of the run.
+    assert paused["state"]["context"]["context"] == {}
 
     # They tick one of the two.
     reply = Reply("c2", yes=True, jobs=[ids[FERRIES]])
@@ -277,14 +278,30 @@ async def test_it_saves_the_jobs_when_they_asked_for_that(
     model = ScriptedModel(
         [
             calls("search_jobs", "c1", **SEARCH),
+            calls("read_jobs", "c2", ids=[ids[SAUNAS]]),
             says("Here they are."),
-            calls("save_jobs", "c2", jobs=jobs),
+            calls("save_jobs", "c3", jobs=jobs),
         ]
     )
     outcome = await pursue(desk, "Shortlist one job", model=model)
 
     assert outcome.status == "waiting"
     assert "call save_jobs with the jobs you chose" in str(model.last_call)
+
+
+@respx.mock
+async def test_what_it_was_asked_and_did_not_do_is_in_the_answer(
+    desk: Desk, settings: Settings, ids: dict[Opening, int]
+) -> None:
+    respx.post(GROQ).mock(return_value=model_reply({"about_work": True, "wants": ["letter"]}))
+    model = ScriptedModel(
+        [calls("search_jobs", "c1", **SEARCH), says("Here it is."), says("I like this one.")]
+    )
+    outcome = await pursue(desk, "Write a letter for the best one", model=model)
+
+    assert "call draft_cover_letter, and don't write a letter yourself" in str(model.last_call)
+    assert outcome.answer is not None
+    assert outcome.answer.text == "I like this one. I haven't written a letter."
 
 
 @respx.mock
@@ -443,9 +460,12 @@ async def test_the_questions_before_a_pause_count_too(
     def look(work: str) -> httpx2.Response:
         return chat(tool="search_jobs", sent=json.dumps({"why": "Look", "work": work}))
 
-    looks = map(look, ("backend", "data", "cloud", "python", "java", "sales", "go"))
+    looks = map(look, ("backend", "data", "cloud", "python", "java", "sales"))
+    read = {"why": "Before I save it", "ids": [ids[SAUNAS]]}
     save = {"why": "For your list", "jobs": [{"id": ids[SAUNAS], "note": "You know Python."}]}
-    providers(gpt=[*looks, chat(tool="save_jobs", sent=json.dumps(save))])
+    reads = [chat(tool=name, sent=json.dumps(sent)) for name, sent in
+             (("read_jobs", read), ("save_jobs", save))]  # fmt: skip
+    providers(gpt=[*looks, *reads])
     waiting = await pursue(desk, GOAL)
     assert (waiting.status, desk.steps.questions) == ("waiting", 8)
 

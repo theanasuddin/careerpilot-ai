@@ -1,6 +1,7 @@
 """What the tools of one run share: whose run it is, and what it has seen so far."""
 
 import uuid
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
@@ -21,6 +22,12 @@ from careerpilot.letters.text import sentences_of
 from careerpilot.llm.plain import tidy_line
 from careerpilot.profile.store import ProfileParts, read_parts
 from careerpilot.sources.text import fold
+
+# What people call any job.
+_IN_ANY_TITLE = {
+    "a", "an", "and", "at", "developer", "engineer", "for", "in", "job", "junior", "lead", "of",
+    "position", "role", "senior", "software", "the", "to", "work", "with",
+}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -67,6 +74,8 @@ class Desk:
     # What they asked for, by the tool that does it, and which of those tools were called.
     wants: frozenset[str] = frozenset()
     tried: set[str] = field(default_factory=set)
+    # Weak matches that the agent wanted to save, and was told so.
+    warned: set[int] = field(default_factory=set)
     # Calls that a tool couldn't do anything with, for whoever looks after the app.
     wrong_calls: list[str] = field(default_factory=list)
 
@@ -74,6 +83,26 @@ class Desk:
     def today(self) -> date:
         """The day it is where the person lives."""
         return datetime.now(ZoneInfo(self.preferences.timezone)).date()
+
+    @property
+    def knows(self) -> set[int]:
+        """The jobs it has read about, in this run or for the answer before it."""
+        return {*self.read, *self.earlier}
+
+    def meant(self, text: str, among: Iterable[int]) -> list[int]:
+        """Which of these jobs a text names, by employer and title: "the Canonical container
+        images job". More than one when it could be any of them, and none when it's unclear."""
+        words = {
+            job_id: {*fold(str(self.seen[job_id])).split()} - _IN_ANY_TITLE for job_id in among
+        }
+        said = {*fold(text).split()}
+        # A word that only one of them has says more than one they share.
+        shared = Counter(word for each in words.values() for word in each)
+        points = {
+            job_id: sum(1 / shared[word] for word in each & said) for job_id, each in words.items()
+        }
+        most = max(points.values(), default=0.0)
+        return [job_id for job_id, got in points.items() if got == most] if most >= 0.5 else []
 
     def saw(self, rows: Iterable[JobRow]) -> list[int]:
         """Remember these jobs, and how it stands with them. Returns their IDs."""

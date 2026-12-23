@@ -13,8 +13,11 @@ from careerpilot.db.models import Preferences
 from careerpilot.db.repositories import get_preferences
 from careerpilot.jobs.search import EmploymentType, WorkMode, read_viewer
 from careerpilot.llm.plain import tidy_line
+from careerpilot.matching.words import strength
 
 SAVE_AT_ONCE = 10
+# The most ads to read in one go, so the answer stays short enough to send along.
+READ_AT_ONCE = 5
 # As many entries as the form in Settings takes.
 MOST = 20
 
@@ -51,6 +54,8 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
     known = {job_id: note for job_id, note in wanted if job_id in desk.seen}
     if not known:
         return "None of these ids came from your tools. Search first."
+    if wait := _look_first(desk, list(known)):
+        return wait
     notes, _ = await check_notes(desk, list(known.items())[:SAVE_AT_ONCE])
     if not notes:
         return "None of these jobs are open any more."
@@ -60,6 +65,29 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
         {"jobs": [{"id": note.job_id, "note": note.text} for note in notes]},
         tuple(note.job_id for note in notes),
     )
+
+
+def _look_first(desk: Desk, wanted: Sequence[int]) -> str | None:
+    """What to do before these can be saved. A row in a table says too little about a job, and
+    a weak match only gets on the list when they asked for it."""
+    said: list[str] = []
+    unread = [job_id for job_id in wanted if job_id not in desk.knows]
+    if unread and len(wanted) - len(unread) < READ_AT_ONCE:
+        ids = ", ".join(f"#{job_id}" for job_id in unread[:READ_AT_ONCE])
+        said.append(f"First read {ids} with read_jobs, so your notes say what's in the ads.")
+    weak = [
+        job_id
+        for job_id in wanted
+        if (score := desk.seen[job_id].score) is not None
+        and strength(score) == "weak"
+        and job_id not in desk.warned
+    ]
+    if weak:
+        desk.warned.update(weak)
+        ids = ", ".join(f"#{job_id}" for job_id in weak)
+        are = f"{ids} is a weak match" if len(weak) == 1 else f"{ids} are weak matches"
+        said.append(f"{are}. Leave out what they didn't ask for, and look for something better.")
+    return " ".join(said) or None
 
 
 async def save(desk: Desk, jobs: Sequence[dict[str, Any]], run_id: Any = None) -> None:

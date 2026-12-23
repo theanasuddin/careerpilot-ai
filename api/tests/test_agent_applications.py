@@ -14,7 +14,7 @@ from careerpilot.agent.applications import Update
 from careerpilot.agent.changes import Proposal
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.instructions import about, instructions
-from careerpilot.agent.run import Reply
+from careerpilot.agent.run import Reply, left_undone
 from careerpilot.agent.tools import propose
 from careerpilot.applications import board
 from careerpilot.applications.board import Stage, today_for
@@ -195,10 +195,36 @@ async def test_one_stage_of_the_board(there: Board) -> None:
     said = await call(desk, "list_applications", stage="applied")
     assert [(row[1], row[3]) for row in rows_of(said)] == [(FERRIES.title, "applied yesterday")]
     assert desk.steps.all[-1].title == "Looked at your board, under Applied"
+    # Someone who says that they've applied may mean one that's still under Saved.
+    saunas = f"#{there.ids[SAUNAS]} Backend Engineer at Borealis (saved)"
+    assert said.endswith(f"\nAlso on their board: {saunas}.")
+    assert desk.steps.all[-1].jobs == [there.ids[FERRIES]] and there.ids[SAUNAS] in desk.seen
 
     said = await call(desk, "list_applications", stage="offer")
-    assert said == "Nothing there. They have 1 saved, 1 applied."
+    ferries = f"#{there.ids[FERRIES]} Backend Developer at Acme (applied)"
+    assert said == f"Nothing there.\nAlso on their board: {ferries}, {saunas}."
     assert desk.steps.all[-1].found == "Nothing there yet"
+
+
+async def test_the_application_they_mean(there: Board) -> None:
+    await there.put(SAUNAS)
+    await there.put(FERRIES, "applied", days_ago=4)
+    desk = await there.desk()
+    desk.wants = frozenset({"update_application"})
+    goal = "I applied to the Borealis job yesterday"
+    # It only looked at what they've applied to, and took the wrong one.
+    await call(desk, "list_applications", stage="applied")
+    said = "You applied to the Borealis role 4 days ago."
+
+    assert await left_undone(desk, said, goal) == (
+        f"(Not yet. First call update_application for #{there.ids[SAUNAS]}, because they asked "
+        "for that. Then write the whole answer again.)"
+    )
+    # When it still doesn't, nobody reads that it did, or something that isn't so.
+    answer = await check_answer(desk, said, goal)
+    assert answer.text == "I haven't changed anything on your board."
+    told = str(await left_undone(desk, said, "I applied to Nokia yesterday"))
+    assert "call update_application, after a search if it isn't on their board, because" in told
 
 
 async def test_an_empty_board(there: Board) -> None:

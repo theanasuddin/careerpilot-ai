@@ -24,6 +24,8 @@ from careerpilot.letters import store as letters
 from careerpilot.llm.plain import links_in, tidy_line
 
 ROWS, CHANGE_AT_ONCE = 20, 10
+# How many to name that aren't in the stage that the agent asked for.
+ALSO = 12
 # As much as the form for a next step takes. A note can be longer there.
 MAX_STEP, MAX_NOTE = 160, 600
 
@@ -39,11 +41,10 @@ class OnBoard:
     cv: cvs.CvStanding | None
 
 
-async def read_board(session: AsyncSession, desk: Desk, stage: Stage | None) -> list[OnBoard]:
+async def read_board(session: AsyncSession, desk: Desk) -> list[OnBoard]:
     """What needs the person first comes first: a step with a date, then an offer or an
     interview, then the applications that have waited longest, then the best of the rest."""
-    query = select_jobs(desk.user_id).where(Application.id.is_not(None))
-    rows = await session.execute(query.where(Application.stage == stage) if stage else query)
+    rows = await session.execute(select_jobs(desk.user_id).where(Application.id.is_not(None)))
     by_letter = await letters.standings(session, desk.user_id)
     by_cv = await cvs.standings(session, desk.user_id)
 
@@ -88,6 +89,24 @@ def board_table(desk: Desk, there: Sequence[OnBoard]) -> str:
     if len(there) > ROWS:
         lines.append(f"{len(there) - ROWS} more. Ask for one stage to see those.")
     return "\n".join(lines)
+
+
+def also_there(desk: Desk, others: Sequence[OnBoard]) -> str:
+    """The rest of the board in a line, when the agent asked for one stage."""
+    if not others:
+        return ""
+    said = [
+        f"#{job_id} {desk.seen[job_id]} ({each.application.stage})"
+        for each, job_id in zip(others, desk.saw(each.row for each in others), strict=True)
+    ]
+    more = f" and {len(said) - ALSO} more" if len(said) > ALSO else ""
+    return f"Also on their board: {', '.join(said[:ALSO])}{more}."
+
+
+async def meant_by(desk: Desk, goal: str) -> list[int]:
+    """The jobs on their board that a goal names."""
+    async with desk.sessions() as session:
+        return desk.meant(goal, desk.saw(each.row for each in await read_board(session, desk)))
 
 
 # Changing them

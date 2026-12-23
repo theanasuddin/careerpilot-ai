@@ -10,7 +10,8 @@ from sqlalchemy import select, update
 
 from careerpilot.agent.changes import Proposal, changed_title
 from careerpilot.agent.desk import Desk
-from careerpilot.agent.tools import TOOLS, propose
+from careerpilot.agent.jobs import Gap
+from careerpilot.agent.tools import TOOLS, best_to_learn, propose
 from careerpilot.db.models import Application, Job
 from tests.agent_helpers import (
     BERLIN,
@@ -66,8 +67,7 @@ async def test_a_search_shows_the_model_a_table_and_the_person_a_step(
     found = "3 jobs, 1 strong and 2 possible. 2 in Tampere, 1 remote"
     assert said.startswith(f"{found}. Rows 1 to 3:\nid | title | employer | place | listed | fit")
     assert rows(said)[0] == (
-        f"{ids[SAUNAS]} | Backend Engineer | Borealis | Finland (remote) | 3 days | 75 | "
-        "Back-end development, Kubernetes"
+        f"{ids[SAUNAS]} | Backend Engineer | Borealis | Finland (remote) | 3 days | 75 | Kubernetes"
     )
     [step] = desk.steps.all
     assert (step.kind, step.status, step.found) == ("search_jobs", "done", found)
@@ -105,11 +105,11 @@ async def test_what_a_search_finds(
     ("wanted", "hint"),
     [
         ({"work": "backend", "places": ["Tampere"], "listed_within_days": 30},
-         "More with no listed_within_days: 4."),
-        ({"work": "data engineer", "places": ["Tampere"]}, "More with places Finland: 1."),
-        ({"work": "data", "at_least": "strong"}, "More with places anywhere: 2."),
-        ({"work": "sales", "at_least": "strong"}, "More with at_least weak: 1."),
-        ({"employers": ["Cargo"]}, "More with places anywhere: 2."),
+         "Without listed_within_days there are 4."),
+        ({"work": "data engineer", "places": ["Tampere"]}, "With places Finland there is 1."),
+        ({"work": "data", "at_least": "strong"}, "With places anywhere there are 2."),
+        ({"work": "sales", "at_least": "strong"}, "With at_least weak there is 1."),
+        ({"employers": ["Cargo"]}, "With places anywhere there are 2."),
         ({"employers": ["Nokia"]}, "We may not follow this employer."),
         ({"work": "chef", "places": ["Oulu"]}, "Try another word for the work, or fewer skills."),
         ({"work": "backend", "places": ["Atlantis"]}, "I don't know the place Atlantis"),
@@ -174,9 +174,16 @@ async def test_one_employer_does_not_fill_the_table(app: FastAPI, user_id: uuid.
     said = await call(desk, "search_jobs")
     assert said.startswith("6 jobs")
     assert len(rows(said)) == 4 and ids[SAUNAS] in desk.last_found
-    assert "Acme has 2 more." in said
+    assert "Acme has 2 more. To see those, search with employers Acme." in said
     # Someone who asks for that employer wants to see them all.
     assert len(rows(await call(desk, "search_jobs", employers=["acme"]))) == 5
+
+
+async def test_a_search_says_when_nothing_in_it_is_new(desk: Desk) -> None:
+    said = await call(desk, "search_jobs", work="backend", places=["Tampere"])
+    assert "None of these is new" not in said
+    said = await call(desk, "search_jobs", skills=["Go"], places=["Tampere"])
+    assert "None of these is new: the last 30 days brought nothing like this." in said
 
 
 async def test_hidden_employers_and_jobs_that_were_turned_down(
@@ -213,7 +220,7 @@ async def test_the_last_day_to_apply(
 async def test_reading_ads(desk: Desk, ids: dict[Opening, int]) -> None:
     said = await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[PIPELINES], 999_999, ids[SAUNAS]])
 
-    first, second = said.split("\n\n")
+    first, second, reminder = said.split("\n\n")
     assert first.splitlines()[0] == (
         f"#{ids[SAUNAS]} Backend Engineer at Borealis. Finland (remote). Listed 3 days ago."
     )
@@ -222,8 +229,9 @@ async def test_reading_ads(desk: Desk, ids: dict[Opening, int]) -> None:
     assert "~ Kubernetes [you: Kubernetes: not on your profile, but you know Docker]" in first
     assert "The work: Keep the booking service of a ferry line running" in first
     assert second.startswith(f"#{ids[PIPELINES]} Data Engineer at Acme.")
+    assert reminder.startswith("(In your answer, first one to three sentences")
     assert desk.read == [ids[SAUNAS], ids[PIPELINES]] and set(desk.seen) == set(desk.read)
-    assert desk.told == [said]
+    assert desk.told == [f"{first}\n\n{second}"]
     [step] = desk.steps.all
     assert (step.title, step.jobs) == ("Read 3 ads", desk.read)
 
@@ -239,7 +247,7 @@ async def test_too_many_ads_at_once_and_ads_that_are_gone(
 ) -> None:
     assert len(OPENINGS) == 7
     said = await call(desk, "read_jobs", ids=list(ids.values()))
-    assert said.endswith("2 more not read: at most 5 at once.")
+    assert "\n\n2 more not read: at most 5 at once.\n\n" in said
     assert len(desk.read) == 5
 
     async with app.state.sessionmaker() as session:
@@ -270,8 +278,12 @@ async def test_skills_worth_learning(app: FastAPI, user_id: uuid.UUID) -> None:
 
     said = await call(desk, "skill_gaps", work="data")
     lines = said.splitlines()
-    assert lines[1] == "skill | jobs that ask for it | more strong matches if they knew it"
-    assert lines[2].startswith("Apache Kafka | 2 | ")
+    assert lines[1] == (
+        "Apache Kafka would bring the most: 1 more strong match. "
+        "It's also asked for most, by 2 jobs."
+    )
+    assert lines[2] == "skill | jobs that ask for it | more strong matches if they knew it"
+    assert lines[3] == "Apache Kafka | 2 | 1"
     assert "Scala | 1 | " in said
     assert lines[0] == "2 jobs, 1 of them a strong match now."
     assert desk.steps.all[0].found == lines[0].rstrip(".")
@@ -307,8 +319,23 @@ async def test_someone_without_a_profile(app: FastAPI, user_id: uuid.UUID) -> No
 # What needs a yes
 
 
+@pytest.mark.parametrize(
+    ("gaps", "said"),
+    [
+        ((("Rust", 3, 2), ("Go", 9, 1)),
+         "Rust would bring the most: 2 more strong matches. Go is asked for most, by 9 jobs."),
+        ((("Go", 9, 0), ("Rust", 1, 0)),
+         "None of these skills alone would make more jobs a strong match. "
+         "Go is asked for most, by 9 jobs."),
+    ],
+)  # fmt: skip
+def test_the_best_skill_to_learn_in_words(gaps: Any, said: str) -> None:
+    assert best_to_learn([Gap(*gap) for gap in gaps]) == said
+
+
 async def test_a_list_of_jobs_to_save(desk: Desk, ids: dict[Opening, int]) -> None:
     await call(desk, "search_jobs", work="backend", places=["Tampere"])
+    await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[FERRIES]])
     asked = await propose(
         desk,
         "save_jobs",
@@ -328,6 +355,28 @@ async def test_a_list_of_jobs_to_save(desk: Desk, ids: dict[Opening, int]) -> No
     first, second = asked.data["jobs"]
     assert first["note"] == "You built pipelines in Python and know Docker."
     assert second["note"] == "You meet all 3 of its skill requirements."
+
+
+async def test_a_job_is_read_before_it_is_saved(desk: Desk, ids: dict[Opening, int]) -> None:
+    async def save(*openings: Opening) -> Proposal | str:
+        jobs = [{"id": ids[opening], "note": "You know Python."} for opening in openings]
+        return await propose(desk, "save_jobs", {"jobs": jobs})
+
+    await call(desk, "search_jobs", work="backend", places=["Tampere"])
+    assert await save(SAUNAS, FERRIES) == (
+        f"First read #{ids[SAUNAS]}, #{ids[FERRIES]} with read_jobs, so your notes say what's in "
+        "the ads."
+    )
+    await call(desk, "read_jobs", ids=[ids[SAUNAS], ids[FERRIES], ids[FINNISH]])
+    assert isinstance(await save(SAUNAS, FERRIES), Proposal)
+    # One that needs fluent Finnish, for someone who doesn't have it.
+    assert await save(SAUNAS, FINNISH) == (
+        f"#{ids[FINNISH]} is a weak match. Leave out what they didn't ask for, and look for "
+        "something better."
+    )
+    # They may have asked for exactly that one, so it only says so once.
+    asked = await save(SAUNAS, FINNISH)
+    assert isinstance(asked, Proposal) and asked.title == "Save 2 jobs"
 
 
 async def test_saving_what_makes_no_sense(

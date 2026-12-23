@@ -202,7 +202,8 @@ async def test_yes_to_some_of_the_jobs(
         {"id": ids[FERRIES], "note": "You know Docker."},
     ]
     script(
-        calls("search_jobs", "c1", **SEARCH),
+        calls("search_jobs", "c0", **SEARCH),
+        calls("read_jobs", "c1", ids=[job["id"] for job in wanted]),
         calls("save_jobs", "c2", jobs=wanted),
         says("I saved one of them."),
     )
@@ -220,7 +221,7 @@ async def test_yes_to_some_of_the_jobs(
     assert code(refused) == (409, "waits_for_answer")
     assert code(await agent.ask("POST", path, step=1, approved=True)) == (409, "nothing_to_answer")
 
-    states = await agent.states(path, step=2, approved=True, jobs=[ids[SAUNAS]])
+    states = await agent.states(path, step=3, approved=True, jobs=[ids[SAUNAS]])
 
     assert [state["status"] for state in states][-1] == "done"
     done = states[-1]["steps"][-1]
@@ -236,7 +237,7 @@ async def test_yes_to_some_of_the_jobs(
         # What it takes to go on is gone as soon as it isn't needed.
         assert (await session.scalar(select(AgentRun.paused))) is None
     # Answering twice changes nothing.
-    again = await agent.ask("POST", path, step=2, approved=False)
+    again = await agent.ask("POST", path, step=3, approved=False)
     assert code(again) == (409, "nothing_to_answer")
     # A run with a question in the middle is still one run.
     assert (await agent.get("/agent"))["runs_left"] == 9
@@ -405,10 +406,13 @@ async def test_deleting_a_chat_keeps_the_saved_jobs(
 ) -> None:
     jobs = [{"id": ids[SAUNAS], "note": "You know Python."}]
     script(
-        calls("search_jobs", "c1", **SEARCH), calls("save_jobs", "c2", jobs=jobs), says("Saved.")
+        calls("search_jobs", "c0", **SEARCH),
+        calls("read_jobs", "c1", ids=[ids[SAUNAS]]),
+        calls("save_jobs", "c2", jobs=jobs),
+        says("Saved."),
     )
     waiting = await agent.give()
-    await agent.states(f"/agent/runs/{waiting['id']}/reply", step=2, approved=True)
+    await agent.states(f"/agent/runs/{waiting['id']}/reply", step=3, approved=True)
 
     assert (await agent.ask("DELETE", f"/agent/chats/{waiting['chat_id']}")).status_code == 204
     assert (await agent.ask("GET", f"/agent/chats/{waiting['chat_id']}")).status_code == 404
@@ -473,10 +477,9 @@ async def test_checking_the_agent(
 ) -> None:
     jobs = [{"id": ids[SAUNAS], "note": "You built a booking service in Python and FastAPI."}]
     script(
-        calls("search_jobs", "c1", **SEARCH),
+        calls("search_jobs", "c0", **SEARCH),
+        calls("read_jobs", "c1", ids=[ids[SAUNAS]]),
         calls("save_jobs", "c2", jobs=jobs),
-        says(f"One fits.\n#{ids[SAUNAS]}: They run a booking service. You know Rust."),
-        # It hasn't read that ad.
         says(f"One fits.\n#{ids[SAUNAS]}: They run a booking service. You know Rust."),
     )
     async with app.state.sessionmaker() as session:
@@ -495,6 +498,7 @@ async def test_checking_the_agent(
     assert found["dropped"] == [f"#{ids[SAUNAS]} You know Rust."]
     assert [step["title"] for step in found["steps"]] == [
         "Looked for backend jobs in Tampere that don't need Finnish",
+        "Read an ad",
         "Saved 1 job",
     ]
     # The made-up person is gone, and so is what they saved.

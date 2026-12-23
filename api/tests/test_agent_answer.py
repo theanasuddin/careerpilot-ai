@@ -12,6 +12,7 @@ from careerpilot.llm.plain import has_link, tidy_line, without_marks
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,
+    OLD,
     PIPELINES,
     SAUNAS,
     Opening,
@@ -101,6 +102,78 @@ async def test_what_may_be_said_about_a_job(
         assert note.text.startswith("You meet 2 of its 3 skill requirements")
     else:
         assert (note.text, note.by_model) == (kept, True)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("line", "kept"),
+    [
+        # With the title in front of it, although nobody asked for that.
+        ("Backend Engineer at Borealis \u2013 you know Python and Docker; missing Kubernetes.",
+         "You know Python and Docker; missing Kubernetes."),
+        ("Backend Engineer, Borealis, remote. You know Python and Docker.",
+         "You know Python and Docker."),
+        ("The ad was listed 3 days ago, and you know Python.",
+         "The ad was listed 3 days ago, and you know Python."),
+        ("The ad was listed 9 days ago, and you know Python.", None),
+        # What comes after "missing" has to be missing.
+        ("You know Docker; missing Python.", None),
+        ("You know Python. No missing skills.", "You know Python."),
+        ("You know Python. No major gaps noted.", "You know Python."),
+        ("You know Python. You meet all requirements.", "You know Python."),
+    ],
+)  # fmt: skip
+async def test_a_line_about_a_job_the_way_models_write_it(
+    desk: Desk, ids: dict[Opening, int], line: str, kept: str | None
+) -> None:
+    [note] = (await check_answer(desk, f"One fits.\n#{ids[SAUNAS]}: {line}", GOAL)).jobs
+    assert (note.text if note.by_model else None) == kept
+
+
+@pytest.mark.db
+async def test_nothing_missing_when_nothing_is(desk: Desk, ids: dict[Opening, int]) -> None:
+    said = "You know Python and Docker. No missing skills."
+    [note] = (await check_answer(desk, f"One fits.\n#{ids[FERRIES]}: {said}", GOAL)).jobs
+    assert (note.text, note.by_model) == (said, True)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("said", "jobs", "text"),
+    [
+        ("The best new role this week is at Borealis.", (SAUNAS, OLD),
+         "The best new role this week is at Borealis."),
+        # That one has been there for months, and they asked for new ones.
+        ("The best new role is at Cargo.", (OLD,),
+         "These fit you best of what I found. It isn't new: it was listed 6 months ago."),
+        ("Only older ads came up.", (OLD,), "Only older ads came up."),
+        ("There are no new jobs like that.", (OLD,),
+         "There are no new jobs like that."),
+        # One of these is a strong match, and the other only a possible one.
+        ("Two strong backend roles are open.", (SAUNAS, FERRIES), "Two backend roles are open."),
+        ("These strong matches are both open.", (SAUNAS,), "These strong matches are both open."),
+        ("The search has 1 strong and 2 possible matches.", (SAUNAS, FERRIES),
+         "The search has 1 strong and 2 possible matches."),
+    ],
+)  # fmt: skip
+async def test_how_new_and_how_strong_they_are(
+    desk: Desk, ids: dict[Opening, int], said: str, jobs: tuple[Opening, ...], text: str
+) -> None:
+    lines = [f"#{ids[job]}: You know Python." for job in jobs]
+    answer = await check_answer(desk, "\n".join([said, *lines]), "Find new backend jobs")
+    assert answer.text == text
+
+
+@pytest.mark.db
+async def test_the_job_someone_means(desk: Desk, ids: dict[Opening, int]) -> None:
+    among = [ids[SAUNAS], ids[FERRIES], ids[OLD]]
+    assert desk.meant("I applied to the Borealis job yesterday", among) == [ids[SAUNAS]]
+    assert desk.meant("The senior job at Cargo", among) == [ids[OLD]]
+    # Two that it could be, and three that all are.
+    assert desk.meant("The backend job", among[1:]) == among[1:]
+    assert desk.meant("The backend job", among) == []
+    assert desk.meant("I had an interview today", among) == []
+    assert desk.meant("Anything", []) == []
 
 
 @pytest.mark.db

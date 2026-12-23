@@ -86,7 +86,7 @@ class Found:
     more_at: Mapping[str, int]
     # "2 in Tampere, 8 remote", when the search named places.
     where: str = ""
-    # What would bring up more: {"places Finland": 14}, when there are only a few.
+    # What would bring up more: {"with places Finland": 14}, when there are only a few.
     more_with: Mapping[str, int] = field(default_factory=dict)
     # What we couldn't make sense of in the search.
     notes: Sequence[str] = ()
@@ -149,14 +149,15 @@ def _more_with(
         return {}
     looser: dict[str, dict[str, Any]] = {}
     if wanted.within_days:
-        looser["no listed_within_days"] = {"within_days": None}
+        looser["without listed_within_days"] = {"within_days": None}
     if wanted.at_least != "weak" and viewer.matcher:
-        looser["at_least weak"] = {"at_least": "weak"}
+        looser["with at_least weak"] = {"at_least": "weak"}
     if places := _wider(wanted.places):
-        wider = f"places {', '.join(places)}"
+        wider = f"with places {', '.join(places)}"
         looser[wider] = {"places": places}
         if wanted.within_days:
-            looser[f"{wider} and no listed_within_days"] = {"places": places, "within_days": None}
+            both = f"{wider} and without listed_within_days"
+            looser[both] = {"places": places, "within_days": None}
     counts: dict[str, int] = {}
     for how, change in looser.items():
         count = len(_those(candidates, viewer, replace(wanted, **change), []))
@@ -342,7 +343,9 @@ def table(found: Found, viewer: Viewer) -> str:
         ]
         lines.append(" | ".join(cell.replace("|", "/") for cell in cells).rstrip(" |"))
     for name, more in found.more_at.items():
-        lines.append(f"{name} has {more} more.")
+        lines.append(f"{name} has {more} more. To see those, search with employers {name}.")
+    if found.rows and all(is_old(row.job.listed_at) for row in found.rows):
+        lines.append(f"None of these is new: the last {NEW_DAYS} days brought nothing like this.")
     return "\n".join([*found.notes, *lines])
 
 
@@ -351,7 +354,7 @@ def lacking(row: JobRow, viewer: Viewer, most: int = 3) -> list[str]:
     missing = [
         known[slug].name
         for slug in (row.found.must_skills if row.found else [])
-        if slug in known and slug not in viewer.skills
+        if slug in known and slug not in viewer.skills and slug not in LINES_OF_WORK
     ]
     return missing[:most]
 
@@ -382,6 +385,14 @@ def _today() -> date:
     return datetime.now(UTC).date()
 
 
+# "New" means this, for the agent and for what it may call new.
+NEW_DAYS = 30
+
+
+def is_old(when: datetime) -> bool:
+    return (datetime.now(UTC) - when).days > NEW_DAYS
+
+
 def age_label(when: datetime) -> str:
     days = (datetime.now(UTC) - when).days
     if days < 1:
@@ -391,6 +402,12 @@ def age_label(when: datetime) -> str:
             count = days // size
             return f"{count} {name}{'s' if count > 1 else ''}"
     return f"{days} days"
+
+
+def listed_label(job: Job) -> str:
+    """ "Listed 5 months ago." """
+    age = age_label(job.listed_at)
+    return f"Listed {age if age == 'today' else f'{age} ago'}."
 
 
 def _short(text: str, room: int) -> str:
@@ -426,10 +443,8 @@ async def read_jobs(session: AsyncSession, viewer: Viewer, ids: Iterable[int]) -
 def describe(row: JobRow, viewer: Viewer, parts: ProfileParts) -> str:
     """What an ad asks for, and what the profile has for it."""
     job, found = row.job, row.found
-    age = age_label(job.listed_at)
     lines = [
-        f"#{job.id} {job.title} at {job.company_name}. {place_label(job)}. "
-        f"Listed {age if age == 'today' else f'{age} ago'}."
+        f"#{job.id} {job.title} at {job.company_name}. {place_label(job)}. {listed_label(job)}"
         + (" It has closed since." if job.closed_at else "")
     ]
     if found is None:
