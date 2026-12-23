@@ -1117,6 +1117,10 @@ class SchedulerHealthOut(BaseModel):
     last_run: datetime
 
 
+class EmailsHealthOut(BaseModel):
+    status: Literal["ok"]
+
+
 # The agent
 
 

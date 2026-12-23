@@ -335,14 +335,17 @@ week:
 | It says | What to do |
 | --- | --- |
 | We can't read the jobs at an employer | Open their careers page. If they've moved to another job board, change their entry in `api/careerpilot/jobs/watchlist.py`. If they've no board we can read, take them off the list. |
-| Emails didn't go out | "Refused the address" is about one person. When the name and password aren't accepted, make a new app password and put it in `SMTP_PASSWORD`. |
+| An email didn't go out | "Refused the address" is about one person, whose address has probably gone. |
 | A model gives no answers | The provider has probably taken it down. Ask `/check-models` (section 7), and change the model in `api/careerpilot/llm/router.py`. |
 | CVs, rounds or looks failed | The error says where. The same moment in the Vercel logs has the rest of it. |
 | The database is almost full | Delete jobs that closed long ago, or move to a bigger plan. |
 
-It can't write when the scheduler stands still. The workflow Watch looks at the live app twice a
-day from outside, and GitHub emails you when it fails. `<api address>/health/scheduler` says when
-the scheduler last got through a run. When that's more than half an hour ago:
+It can't write when the scheduler stands still, or when the mail server turns it away. The
+workflow Watch looks at the live app twice a day from outside, and GitHub emails you when it
+fails. The failed run shows which of these it was.
+
+`<api address>/health/scheduler` says when the scheduler last got through a run. When that's more
+than half an hour ago:
 
 1. Open the project in Supabase. A free project is paused after a week without any use, and the
    page has a button to bring it back.
@@ -350,6 +353,12 @@ the scheduler last got through a run. When that's more than half an hour ago:
    No rows from the last minutes means the cron job is off. Do section 6 again.
 3. Run `select id, status_code, error_msg, created from net._http_response order by id desc limit
    5;`. A 403 means the secret is wrong, a 500 has its reason in the Vercel logs.
+
+`<api address>/health/emails` says why the last email didn't go out. When the name and password
+aren't accepted, look for "refused our name and password" in the Vercel logs of the API. The line
+has Google's reason, and says so when `SMTP_PASSWORD` isn't an app password. Google may also have
+taken an app password back, for example after the account got a new password. Make another one at
+https://myaccount.google.com/apppasswords, put it in Vercel, and deploy again.
 
 If you put the app at another address, change it in `.github/workflows/watch.yml`. In a public
 repository GitHub switches such workflows off after 60 days without a commit, and tells you.

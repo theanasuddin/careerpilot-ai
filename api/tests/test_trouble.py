@@ -14,6 +14,7 @@ from sqlalchemy import delete, update
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Company, Email, InternalSetting, ModelCall, Task
 from careerpilot.emails.owner import put_report, queue_report
+from careerpilot.emails.send import REFUSED_ADDRESS
 from careerpilot.tasks.tick import run_tick
 from careerpilot.tasks.trouble import SILENT, Trouble, find_trouble
 from tests.mail_server import MailServer, mail_server, part
@@ -252,3 +253,37 @@ async def test_whether_the_scheduler_still_runs(app: FastAPI, client: httpx.Asyn
     await change(app, last.values(value=long_ago.isoformat()), delete(Task))
     silent = await client.get("/health/scheduler")
     assert silent.status_code == 503 and "hasn't run since" in silent.json()["error"]["message"]
+
+
+async def test_whether_emails_go_out(app: FastAPI, client: httpx.AsyncClient) -> None:
+    now = datetime.now(UTC)
+    numbers = iter(range(99))
+
+    def email(hours: float, status: str, error: str | None = None) -> Email:
+        return Email(
+            kind="owner",
+            key=f"owner:{next(numbers)}",
+            status=status,
+            error=error,
+            subject="One",
+            plain="One",
+            html="One",
+            created_at=now - timedelta(hours=hours),
+        )
+
+    async def said() -> str:
+        answer = await client.get("/health/emails")
+        assert answer.status_code == (200 if answer.json().get("status") == "ok" else 503)
+        return "ok" if answer.is_success else answer.json()["error"]["message"]
+
+    # Nothing yet, then only old trouble, and one that's still waiting for its turn.
+    assert await said() == "ok"
+    await add(app, email(30, "failed", "We couldn't reach the mail server."), email(0, "ready"))
+    assert await said() == "ok"
+
+    # One that's being tried again counts as well.
+    await add(app, email(5, "sent"), email(4, "ready", "We couldn't reach the mail server."))
+    assert await said() == "The last email didn't go out. We couldn't reach the mail server."
+    # Once one got through, all is well. An address that doesn't exist only concerns one person.
+    await add(app, email(3, "sent"), email(2, "failed", REFUSED_ADDRESS))
+    assert await said() == "ok"

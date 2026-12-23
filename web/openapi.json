@@ -80,6 +80,38 @@
         }
       }
     },
+    "/health/emails": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Emails Health",
+        "description": "Whether emails go out. When they don't, the app can't write to anyone about it.",
+        "operationId": "emails_health_health_emails_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailsHealthOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The last one didn't go out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -8089,6 +8121,20 @@
         ],
         "title": "EmailSwitches",
         "description": "All that the link in an email can see and change."
+      },
+      "EmailsHealthOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "EmailsHealthOut"
       },
       "EnglishVersionOut": {
         "properties": {

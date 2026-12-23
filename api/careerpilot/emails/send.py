@@ -18,6 +18,8 @@ from careerpilot.core.config import Settings
 log = logging.getLogger(__name__)
 
 SENDER = "CareerPilot"
+# The only thing that can go wrong for one person alone.
+REFUSED_ADDRESS = "The mail server refused the address."
 SECONDS = 20.0
 # A stand-in on the same computer needs no password and no encryption.
 _THIS_COMPUTER = ("localhost", "127.0.0.1")
@@ -95,9 +97,7 @@ def _send(settings: Settings, message: EmailMessage) -> None:
         ) from exc
     except smtplib.SMTPRecipientsRefused as exc:
         codes = [code for code, _ in exc.recipients.values()]
-        raise NotSent(
-            "The mail server refused the address.", for_good=min(codes, default=500) >= 500
-        ) from exc
+        raise NotSent(REFUSED_ADDRESS, for_good=min(codes, default=500) >= 500) from exc
     except (smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as exc:
         raise NotSent(
             f"The mail server refused the email ({exc.smtp_code}).", for_good=exc.smtp_code >= 500

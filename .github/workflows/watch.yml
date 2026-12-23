@@ -1,8 +1,8 @@
 name: Watch
 
 # Looks at the live app from outside twice a day. The app can tell about its own trouble by
-# email, but not when the scheduler or the whole API stands still. When this fails, GitHub
-# emails whoever last changed the schedule below.
+# email, but not when the scheduler or the whole API stands still, or when the mail server
+# turns it away. When this fails, GitHub emails whoever last changed the schedule below.
 on:
   schedule:
     - cron: "23 5,15 * * *"
@@ -24,7 +24,13 @@ jobs:
         run: >-
           curl --fail-with-body --silent --show-error --max-time 30
           --retry 5 --retry-delay 30 --retry-all-errors "$API/health/scheduler"
+      - name: Emails
+        if: ${{ !cancelled() }}
+        run: >-
+          curl --fail-with-body --silent --show-error --max-time 30
+          --retry 2 --retry-delay 30 --retry-all-errors "$API/health/emails"
       - name: The web app
+        if: ${{ !cancelled() }}
         run: >-
           curl --fail --silent --show-error --max-time 30 --output /dev/null
           --retry 5 --retry-delay 30 --retry-all-errors "$WEB/sign-in"

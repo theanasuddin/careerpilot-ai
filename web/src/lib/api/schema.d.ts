@@ -58,6 +58,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Emails Health
+         * @description Whether emails go out. When they don't, the app can't write to anyone about it.
+         */
+        get: operations["emails_health_health_emails_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -2019,6 +2039,14 @@ export interface components {
             /** Alerts */
             alerts: boolean;
         };
+        /** EmailsHealthOut */
+        EmailsHealthOut: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
+        };
         /**
          * EnglishVersionOut
          * @description Written by a model, for ads in other languages.
@@ -3372,6 +3400,35 @@ export interface operations {
                 };
             };
             /** @description It hasn't run for a while */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    emails_health_health_emails_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailsHealthOut"];
+                };
+            };
+            /** @description The last one didn't go out */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -5,14 +5,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Email, Preferences, Profile
 from careerpilot.emails.page import Page, as_html, as_plain
-from careerpilot.emails.send import NotSent, as_message, send
+from careerpilot.emails.send import REFUSED_ADDRESS, NotSent, as_message, send
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import enqueue
 
@@ -126,6 +126,21 @@ async def _deliver(
         raise
     await session.execute(this.values(status="sent", sent_at=datetime.now(UTC), error=None))
     await session.commit()
+
+
+async def why_stuck(session: AsyncSession, now: datetime) -> str | None:
+    """Why the last email that we tried in a day didn't go out. None when it did."""
+    last = await session.scalar(
+        select(Email)
+        .where(
+            Email.created_at > now - timedelta(days=1),
+            or_(Email.status == "sent", Email.error.is_not(None)),
+            Email.error.is_distinct_from(REFUSED_ADDRESS),
+        )
+        .order_by(Email.created_at.desc())
+        .limit(1)
+    )
+    return last.error if last else None
 
 
 async def prune_emails(session: AsyncSession, now: datetime | None = None) -> int:
