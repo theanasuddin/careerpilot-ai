@@ -118,7 +118,7 @@ async def test_a_headline_a_summary_and_a_clearer_line(
     assert "\n\nCV\n1. Lives in: Tampere, Finland\n2. Headline: Data engineer\n3. Skills: " in (
         question
     )
-    assert f"\n6. Data engineer, Kuura Retail (since 2024-03)\n{RUNS}. {PIPELINES}\n" in question
+    assert f"\n6. Data engineer, Kuura Retail (since March 2024)\n{RUNS}. {PIPELINES}\n" in question
     assert f"\n{RUN_TESTS}. {TESTS}\n14. Bus times on a map (2023)\n" in question
     assert question.endswith("\n\nNOT ON THE CV\nLines 8 of the ad")
     assert "mira@example.com" not in question

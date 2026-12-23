@@ -106,6 +106,8 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     side = before
     for part in parts:
         side = part.side or side
+        if side != "employer":
+            _check_promises(part.text, grounds, found)
         if side == "employer":
             _of_employer(part.text, grounds, found)
         elif side == "person" and not part.wish:
@@ -282,6 +284,13 @@ def _check_strength(text: str, grounds: Grounds, here: Sequence[Entry], found: _
             found.doubts.append(f"{say} (\u201c{match[0]}\u201d).")
 
 
+def _check_promises(text: str, grounds: Grounds, found: _Found) -> None:
+    """ "I'm ready to relocate" isn't for a model to say, unless the person has."""
+    promised = _PROMISE.search(text)
+    if promised and not any(_PROMISE.search(line.text) for line in grounds.own):
+        found.doubts.append(f"Only you can promise this (\u201c{promised[0]}\u201d).")
+
+
 # The employer, and neither
 
 
@@ -306,6 +315,13 @@ def _of_either(text: str, grounds: Grounds, found: _Found) -> None:
 # Words
 
 
+# What nobody else can say yes to.
+_PROMISE = re.compile(
+    r"\b(?:relocat\w+|commut\w+|(?:ready|willing|prepared|free) to (?:move|travel|start|work)|"
+    r"available (?:from|immediately|now|right away|full[- ]time)|"
+    r"start (?:right away|immediately|at once)|notice period|work permit|residence permit|visa)\b",
+    re.IGNORECASE,
+)
 # "New to", "still learning" and "haven't used".
 _NOT_YET = re.compile(
     r"\b(?:(?:haven't|hadn't|don't|didn't|have not|had not|do not|did not|have never|never|no|"
@@ -366,6 +382,10 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (
             r"certif\w+|licen[cs]ed?|award\w*|prizes?|winner|winning|won|patent\w*|publish\w*",
             "Your profile doesn't mention this",
+        ),
+        (
+            r"taught me|showed me|gave me|learn(?:ed|t) (?:to|how|that|what|why)",
+            "Your profile doesn't say what you got out of this",
         ),
     )
 )
@@ -456,6 +476,14 @@ def in_common(sentence: str, line: Line) -> float:
     everyday = len(shared & (PLAIN | _PLAIN_IN_LETTERS))
     skills = skills_in(sentence) & skills_in(str(line))
     return len(shared) - everyday + everyday / 4 + bool(skills)
+
+
+def says_again(sentence: str, earlier: Iterable[str]) -> bool:
+    """Whether one of the sentences before this one has said nearly all of it."""
+    words = stems_of(sentence).keys() - _SMALL
+    return len(words) >= 3 and any(
+        len(words & stems_of(each).keys()) >= 0.75 * len(words) for each in earlier
+    )
 
 
 def _entries_named(sentence: str, entries: Iterable[Entry]) -> list[Entry]:

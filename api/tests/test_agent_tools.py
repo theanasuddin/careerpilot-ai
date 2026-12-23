@@ -261,7 +261,7 @@ async def test_too_many_ads_at_once_and_ads_that_are_gone(
 async def test_reading_the_profile(desk: Desk) -> None:
     said = await call(desk, "read_profile")
     assert said.splitlines()[:2] == [
-        "Data Engineer, Some Company (since 2023-01)",
+        "Data Engineer, Some Company (since January 2023)",
         "Data Engineer, Some Company: Built pipelines in Python and Spark",
     ]
     assert "Languages: English C1, Finnish A2" in said

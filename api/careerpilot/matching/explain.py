@@ -9,6 +9,7 @@ lines do is left out. The lines are shown with the point.
 import hashlib
 import json
 import uuid
+from calendar import month_name
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -19,7 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
-from careerpilot.db.models import Job, JobRequirements, MatchExplanation
+from careerpilot.db.models import Job, JobRequirements, MatchExplanation, ProfileItem
 from careerpilot.documents.redact import redact
 from careerpilot.llm.grounding import Line, basis_of
 from careerpilot.llm.plain import tidy_sentence
@@ -183,9 +184,7 @@ def profile_lines(person: Person, parts: ProfileParts) -> Iterable[Line]:
                 continue
             place = (item.organization or "").split(",")[0].strip()
             name = ", ".join(filter(None, [item.title, place]))
-            when = " to ".join(filter(None, [item.start_date, item.end_date]))
-            if item.is_current:
-                when = f"since {item.start_date}" if item.start_date else "now"
+            when = time_of(item)
             yield Line(f"{name} ({when})" if when else name)
             for text in redact(list(item.highlights)):
                 yield Line(text, name)
@@ -200,6 +199,19 @@ def profile_lines(person: Person, parts: ProfileParts) -> Iterable[Line]:
         yield Line(", ".join(spoken), "Languages")
     if person.years:
         yield Line(f"{years_label(person.years)} of related work in all", "Experience")
+
+
+def time_of(item: ProfileItem) -> str:
+    """ "since August 2024". Models copy dates as they stand, and nobody writes 2024-08."""
+    start, end = _in_words(item.start_date), _in_words(item.end_date)
+    if item.is_current:
+        return f"since {start}" if start else "now"
+    return " to ".join(filter(None, dict.fromkeys([start, end])))
+
+
+def _in_words(day: str | None) -> str | None:
+    year, _, month = (day or "").partition("-")
+    return f"{month_name[int(month[:2])]} {year}" if month else year or None
 
 
 def that_fit(lines: Iterable[Line], room: int) -> tuple[Line, ...]:

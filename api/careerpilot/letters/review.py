@@ -7,9 +7,9 @@ fine as soon as the profile says what it says.
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from careerpilot.letters.claims import Grounds, check_claims, in_common
+from careerpilot.letters.claims import Grounds, check_claims, in_common, says_again
 from careerpilot.letters.sides import Side
-from careerpilot.letters.style import SAME_START_HABIT, Habit, habits_in, same_starts
+from careerpilot.letters.style import SAID_TWICE, SAME_START_HABIT, Habit, habits_in, same_starts
 from careerpilot.letters.text import LineKind, lines_of, words_in
 from careerpilot.llm.grounding import Line
 
@@ -81,6 +81,7 @@ def review(
 ) -> Review:
     """`named` has the lines that a model said it wrote a sentence from."""
     lines: list[ReviewedLine] = []
+    earlier: list[str] = []
     for line in lines_of(text):
         if line.kind != "text":
             plain = tuple(Sentence(text) for text in line.sentences)
@@ -95,6 +96,9 @@ def review(
             habits = habits_in(sentence, ad=[ad.text for ad in grounds.whole_ad])
             if index in in_a_row:
                 habits.append(SAME_START_HABIT)
+            if says_again(sentence, earlier):
+                habits.append(SAID_TWICE)
+            earlier.append(sentence)
             basis = (named or {}).get(sentence, RestsOn())
             found.append(
                 Sentence(
@@ -140,4 +144,9 @@ def advice_on(found: Review, *, letter: bool) -> list[str]:
     """What to say about the whole of it."""
     if letter and found.words > LONG_LETTER:
         return [f"It has {found.words} words. Letters under 250 get read to the end more often."]
+    if letter and 0 < found.words < SHORT_LETTER:
+        return [
+            f"It has {found.words} words, so there's room for more. Why you want this job is "
+            "something only you can tell."
+        ]
     return []

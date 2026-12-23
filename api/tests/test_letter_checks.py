@@ -169,10 +169,21 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("Tulva serves 200 banks.", "The ad doesn't mention 200."),
         ("My work is at https://example.com/mira.", "It has a link or an address in it."),
         ("Rust would be a good start.", "Neither the ad nor your profile mentions Rust."),
+        ("I'm ready to move to Espoo.", "Only you can promise this (\u201cready to move\u201d)."),
+        ("Tampere is close, and I'm happy to commute.", "promise this (\u201ccommute\u201d)."),
+        ("Moving the reports taught me patience.", "doesn't say what you got out of this"),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:
     assert doubt in " ".join(check_claims(sentence, grounds()).doubts)
+
+
+def test_what_the_person_promises_is_theirs_to_promise() -> None:
+    sentence = "I'm ready to relocate to Espoo."
+    assert check_claims(sentence, grounds()).doubts
+    assert not check_claims(sentence, grounds("I'd relocate to Espoo for this one.")).doubts
+    # The employer's own terms aren't a promise.
+    assert not check_claims("You want someone willing to travel to Espoo.", grounds()).doubts
 
 
 def test_a_result_has_to_be_about_the_same_work() -> None:
@@ -222,6 +233,12 @@ def test_a_letter_to_a_former_employer() -> None:
         ("It isn't just a report.", "\u201cisn't just\u201d"),
         ("I moved the reports, ensuring they arrive.", "\u201censuring \u2026\u201d"),
         ("I build scalable, reliable and fast apps.", "\u201cscalable, reliable and fast\u201d"),
+        ("That matches your need for clean data.", "\u201cmatches your need\u201d"),
+        ("My pipelines line up with Tulva's focus.", "\u201cline up with\u201d"),
+        ("That work translates directly to payments.", "\u201ctranslates directly to\u201d"),
+        ("I wrote the tests, keeping the code clean.", "\u201ckeeping \u2026\u201d"),
+        ("Kafka isn't on my profile.", "\u201con my profile\u201d"),
+        ("I run the pipelines (2024-03 onward).", "\u201c(2024-03 onward)\u201d"),
     ],
 )  # fmt: skip
 def test_habits_that_give_a_machine_away(sentence: str, what: str) -> None:
@@ -289,6 +306,18 @@ def test_the_lines_a_model_names_are_checked_too() -> None:
     assert old not in found.rests_on.profile
 
 
+def test_a_letter_says_a_thing_once() -> None:
+    text = (
+        "At Kuura I run forty Airflow pipelines a night. A check I wrote in Python stops them.\n\n"
+        "I run forty pipelines at Kuura. The map of the buses is a hobby."
+    )
+    first, second, third, fourth = review(text, grounds()).sentences
+    assert [habit.say for habit in third.habits] == [
+        "The letter says this already. Cut it, or tell something new."
+    ]
+    assert not (first.habits or second.habits or fourth.habits)
+
+
 def test_the_person_has_the_last_word() -> None:
     text = "I led a team of analysts, ensuring quality."
     found = review(text, grounds())
@@ -302,3 +331,9 @@ def test_the_person_has_the_last_word() -> None:
 def test_a_letter_can_be_too_long() -> None:
     [advice] = advice_on(review("I run pipelines. " * 101, grounds()), letter=True)
     assert advice.startswith("It has 303 words.")
+
+
+def test_a_letter_can_be_too_short() -> None:
+    [advice] = advice_on(review("I run pipelines. I like yours.", grounds()), letter=True)
+    assert advice.startswith("It has 6 words, so there's room for more.")
+    assert advice_on(review("I run pipelines.", grounds()), letter=False) == []

@@ -144,7 +144,7 @@ async def test_only_the_sentences_with_a_problem_are_written_again(
     assert worn_out["why"][0].startswith("\u201cI'm very excited\u201d: Say what interests you")
     assert "Your profile doesn't mention Kubernetes" in " ".join(made_up["why"])
     first, second = asked(groq)
-    assert (first["model"], second["model"]) == ("openai/gpt-oss-120b", "qwen/qwen3.8-27b")
+    assert first["model"] == second["model"] == "openai/gpt-oss-120b"
     to_fix = second["messages"][1]["content"].partition("SENTENCES TO FIX\n")[2]
     assert to_fix.startswith(f"1. {WORN_OUT}\n- ") and f"\n4. {MADE_UP}\n- " in to_fix
     assert FIRST not in to_fix
@@ -162,6 +162,40 @@ async def test_a_new_sentence_has_to_be_better(session: AsyncSession, settings: 
 
     assert MADE_UP in body
     assert (steps[-1].title, steps[-1].found) == ("Tried again", "Nothing better came of it.")
+
+
+async def test_a_new_sentence_says_something_new(session: AsyncSession, settings: Settings) -> None:
+    """Models that run out of things to say write the last good sentence once more."""
+    respx.post(GROQ).mock(
+        side_effect=[
+            draft([FIRST, SECOND, MADE_UP], [THIRD, WORN_OUT, OFFER]),
+            fixes(
+                s3="A check I wrote in Python stops the pipeline when a number looks wrong.",
+                s5=f"{THIRD} Your payment events are what I'd like to work on.",
+            ),
+        ]
+    )
+
+    body, steps = await write(session, settings)
+
+    # What nothing backs up goes, and the half that's new stays.
+    assert f"{SECOND}\n\n{THIRD} Your payment events are what I'd like to work on. {OFFER}" in body
+    assert [change["now"] for change in steps[3].changes] == [
+        "", "Your payment events are what I'd like to work on.",
+    ]  # fmt: skip
+
+
+async def test_what_the_letter_says_twice_goes(session: AsyncSession, settings: Settings) -> None:
+    again = "At Kuura I run forty Airflow pipelines, and sales reads the reports they fill."
+    respx.post(GROQ).mock(
+        side_effect=[draft([FIRST, SECOND], [THIRD, KAFKA], [again, OFFER]), fixes(s5="")]
+    )
+
+    body, steps = await write(session, settings)
+
+    assert again not in body and body.count("forty") == 1
+    [gone] = steps[3].changes
+    assert gone["why"] == ["The letter says this already. Cut it, or tell something new."]
 
 
 async def test_a_sentence_goes_when_nothing_true_is_left(

@@ -58,10 +58,10 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "run_agent": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
-    # A letter or an answer to a form, then the sentences that failed a check. The second
-    # question comes seconds after the first, so it begins with another model.
+    # A letter or an answer to a form, then the sentences that failed a check. Both fit into
+    # one minute of the first model, unless someone's profile is long.
     "write_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
-    "fix_text": (GROQ_QWEN, GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
+    "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
 # here. The first one is used for the scores, because it did better on the first 40 ratings.

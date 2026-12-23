@@ -87,13 +87,14 @@ async def check_a_letter(
     max_chars: Annotated[int | None, Body()] = None,
     model: Annotated[str | None, Body()] = None,
     effort: Annotated[str | None, Body()] = None,
+    system: Annotated[str | None, Body()] = None,
 ) -> dict[str, Any]:
     """Have a letter written for a made-up person, or an answer to a question in a form, and
-    show what the checks make of it."""
+    show what the checks make of it. `system` tries other instructions."""
     state = request.app.state
     found = await check_letter(
         state.sessionmaker, state.settings, job_id=job_id, short=short, own_words=own_words,
-        question=question, max_chars=max_chars, model=model, effort=effort,
+        question=question, max_chars=max_chars, model=model, effort=effort, system=system,
     )  # fmt: skip
     if found is None:
         raise ApiError(404, "not_found", "There's no ad like that.")

@@ -68,6 +68,15 @@ _PHRASES: tuple[tuple[re.Pattern[str], str], ...] = (
             rf"{_GOOD} (?:fit|match|candidate|addition|asset)",
             r"well[- ](?:suited|positioned|equipped|placed)",
             r"align(?:s|ed|ing|ment)?(?: \w+)? with",
+            r"lin(?:e|es|ed|ing) up (?:\w+ )?with",
+            r"(?:match(?:es|ed|ing)?|fit(?:s|ted|ting)?|mirror(?:s|ed|ing)?|serv(?:e|es|ing)|"
+            r"address(?:es|ed|ing)?|support(?:s|ed|ing)?|answer(?:s|ed|ing)?) "
+            r"(?:[\w'-]+ ){0,4}?(?:needs?|requirements?|focus|goals|expectations|call for)",
+            r"(?:maps?|mapped|translat(?:es?|ed|ing)|carr(?:y|ies|ied)) (?:\w+ly |well |right )?"
+            r"(?:over )?(?:to|onto|into)",
+            r"(?:exactly|precisely|just) what (?:you|the \w+|[\w'-]+) "
+            r"(?:need|want|ask|describe|are|is|look)s?",
+            r"(?:relevant|transferable) (?:to|for|experience|skills|background)",
             r"resonate[sd]?",
             r"(?:confident|certain|convinced)(?: that)? (?:i|my)",
             r"i believe (?:that )?(?:i|my)",
@@ -208,12 +217,20 @@ _NOT_ONLY = _any(
     r"rather than (?:just|simply|merely)",
 )
 _TAIL = re.compile(
-    r",\s+(?:thereby |thus |while |further |ultimately |directly |effectively )?"
+    r",\s+(?:and |thereby |thus |while |further |ultimately |directly |effectively )?"
     r"(ensuring|enabling|allowing|highlighting|showcasing|demonstrating|reflecting|underscoring|"
     r"emphasi[sz]ing|fostering|contributing|making|helping|providing|giving|driving|improving|"
-    r"enhancing|reinforcing|strengthening|supporting|resulting|leading|paving|proving)\b",
+    r"enhancing|reinforcing|strengthening|supporting|resulting|leading|paving|proving|showing|"
+    r"keeping|letting|bringing|adding|meaning|gaining|building on|laying)\b",
     re.IGNORECASE,
 )
+_ABOUT_THE_PROFILE = _any(
+    r"(?:on|in|from|per|to) my profile",
+    r"my profile (?:shows?|lists?|says?|has|doesn't|does not)",
+    r"(?:listed|shown|mentioned|described) (?:on|in) my (?:profile|cv|r[e\u00e9]sum[e\u00e9])",
+)
+# "(2024-08 onward)" and "(2022-2024)".
+_DATES = re.compile(r"\((?:[^()]*\b)?(?:19|20)\d\d\b[^()]*\)|\b(?:19|20)\d\d-(?:0[1-9]|1[0-2])\b")
 _DASH = re.compile(r"\u2014|\s\u2013\s|\s--?\s|--")
 _PRAISED = (
     r"(?:scalable|reliable|efficient|robust|secure|fast|clean|maintainable|innovative|stable|"
@@ -256,6 +273,12 @@ def habits_in(sentence: str, *, ad: Iterable[str] = ()) -> list[Habit]:
         found.append(Habit(_quoted(tail), say))
     if match := _THREE.search(plain):
         found.append(Habit(_quoted(match[0]), "Three words of praise in a row. Keep one."))
+    if match := _ABOUT_THE_PROFILE.search(plain):
+        say = "Nobody talks like this. Say the thing itself, as in \u201cI haven't used X\u201d."
+        found.append(Habit(_quoted(match[0]), say))
+    if match := _DATES.search(plain):
+        say = "Dates like this belong in a CV. Say when in words, or leave it out."
+        found.append(Habit(_quoted(match[0]), say))
     if (count := words_in(plain)) > LONG:
         found.append(Habit(None, f"{count} words is long for one sentence. Make it two."))
     if copied := copied_from(plain, ad):
@@ -277,6 +300,7 @@ def same_starts(sentences: Sequence[str]) -> set[int]:
 
 
 SAME_START_HABIT = Habit(None, "Three sentences in a row begin with \u201cI\u201d. Turn one round.")
+SAID_TWICE = Habit(None, "The letter says this already. Cut it, or tell something new.")
 
 
 def copied_from(sentence: str, ad: Iterable[str]) -> str | None:

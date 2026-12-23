@@ -32,7 +32,7 @@ from careerpilot.llm.plain import tidy_sentence
 from careerpilot.llm.providers import Model
 from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask
 from careerpilot.matching.evidence import level_name, years_label
-from careerpilot.matching.explain import MAX_LINE, shortened
+from careerpilot.matching.explain import MAX_LINE, shortened, time_of
 from careerpilot.reading.language_names import LANGUAGE_NAMES
 from careerpilot.reading.skills import find_skills
 
@@ -513,9 +513,7 @@ def _rows(sides: BothSides, settled: Collection[Place]) -> list[_Row]:
         for index, item in enumerate(parts.items):
             if item.kind != kind:
                 continue
-            when = " to ".join(filter(None, dict.fromkeys([item.start_date, item.end_date])))
-            if item.is_current:
-                when = f"since {item.start_date}" if item.start_date else "now"
+            when = time_of(item)
             name = ", ".join(filter(None, [item.title, item.organization]))
             rows.append(_Row(f"{name} ({when})" if when else name))
             texts = list(item.highlights)

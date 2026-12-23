@@ -1,6 +1,8 @@
 """What a model may say about a match, and what gets thrown away."""
 
-from careerpilot.db.models import Job, JobRequirements
+import pytest
+
+from careerpilot.db.models import Job, JobRequirements, ProfileItem
 from careerpilot.matching.explain import (
     MAX_LINE,
     Explained,
@@ -10,6 +12,7 @@ from careerpilot.matching.explain import (
     Sources,
     read_sources,
     review,
+    time_of,
 )
 from careerpilot.reading.skills import catalog
 from tests.matching_helpers import item, parts, person
@@ -185,7 +188,7 @@ def test_the_model_gets_no_contact_details_and_no_endless_lines() -> None:
     # What the rules say about each line: the profile has Finnish at A2 and nothing on Kafka.
     assert sources.met == (None, "no", None, "yes", "no", None)
     theirs = "\n".join(str(line) for line in sources.profile)
-    assert "Data Engineer, Some Company (since 2023-01)" in theirs
+    assert "Data Engineer, Some Company (since January 2023)" in theirs
     assert "example.com" not in theirs
     assert "1234567" not in theirs
     assert "Languages: English C1, Finnish A2" in theirs
@@ -208,3 +211,20 @@ def test_the_hash_follows_the_lines() -> None:
 
     assert SOURCES.hash == Sources(ad=SOURCES.ad, profile=SOURCES.profile).hash
     assert SOURCES.hash != changed.hash
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "now", "said"),
+    [
+        ("2024-08", None, True, "since August 2024"),
+        ("2022-09", "2024-05", False, "September 2022 to May 2024"),
+        ("2019", "2021", False, "2019 to 2021"),
+        ("2023", "2023", False, "2023"),
+        (None, None, True, "now"),
+        (None, "2020-01", False, "January 2020"),
+        (None, None, False, ""),
+    ],
+)
+def test_dates_are_in_words(start: str | None, end: str | None, now: bool, said: str) -> None:
+    """Models copy a date as it stands, and nobody writes 2024-08 in a letter."""
+    assert time_of(ProfileItem(start_date=start, end_date=end, is_current=now)) == said
