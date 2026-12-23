@@ -11,7 +11,9 @@ import pytest
 import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from careerpilot.api import applications
 from careerpilot.api import demo as route
 from careerpilot.core.config import Settings
 from careerpilot.core.limits import Limiter
@@ -324,6 +326,28 @@ async def test_its_gone_after_a_day(app: FastAPI, visit: Visit) -> None:
     async with app.state.sessionmaker() as session:
         assert await session.scalar(select(func.count()).select_from(Profile)) == 1
         assert await session.scalar(select(func.count()).select_from(Application)) == 9
+
+
+async def test_leaving_while_a_page_still_loads(
+    visit: Visit, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def broken(session: AsyncSession, visitor: uuid.UUID) -> None:
+        raise LookupError("No row was found when one was required")
+
+    async def leave_first(session: AsyncSession, visitor: uuid.UUID) -> None:
+        await visitors.leave(session, visitor)
+        await broken(session, visitor)
+
+    mira = await visit()
+    monkeypatch.setattr(applications, "read_viewer", leave_first)
+    assert code(await mira.ask("GET", "/applications")) == (401, "demo_over")
+    assert "Unhandled" not in caplog.text
+
+    # For someone who's still here, it's our mistake.
+    mira = await visit()
+    monkeypatch.setattr(applications, "read_viewer", broken)
+    assert code(await mira.ask("GET", "/applications")) == (500, "server_error")
+    assert "Unhandled error on GET /applications" in caplog.text
 
 
 async def test_when_the_house_is_full(

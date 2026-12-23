@@ -1,20 +1,14 @@
 import { ApiError } from "@/lib/api/errors";
 import { sayGoodbye } from "@/lib/auth";
 import { demoToken, endDemo } from "@/lib/demo";
-
-let leaving = false;
+import { startLeaving } from "@/lib/leaving";
 
 /**
  * Leads people away from a page that has nothing for them any more. When a session ends, all
  * requests of the page fail together, and only the first of them decides where to go.
  */
 export function leaveWhenOver(error: unknown): void {
-  if (leaving || !(error instanceof ApiError) || error.status !== 401) return;
-  leaving = true;
-  // Someone who comes back with the back button may need it again.
-  window.addEventListener("pageshow", ({ persisted }) => {
-    if (persisted) leaving = false;
-  });
+  if (!(error instanceof ApiError) || error.status !== 401 || !startLeaving()) return;
 
   if (demoToken()) {
     endDemo();

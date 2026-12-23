@@ -8,9 +8,10 @@ vi.mock("@/lib/auth", () => ({ sayGoodbye }));
 async function freshPage() {
   vi.resetModules();
   const { ApiError } = await import("@/lib/api/errors");
+  const { startLeaving } = await import("./leaving");
   const { leaveWhenOver } = await import("./session-end");
   const fail = (code: string, status = 401) => leaveWhenOver(new ApiError(status, code, ""));
-  return { fail, leaveWhenOver };
+  return { fail, leaveWhenOver, startLeaving };
 }
 
 beforeEach(() => {
@@ -52,6 +53,13 @@ describe("leaveWhenOver", () => {
     window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
     fail("session_expired");
     expect(assign).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays out of it when they're leaving already", async () => {
+    const { fail, startLeaving } = await freshPage();
+    startLeaving();
+    fail("demo_over");
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("leaves other problems alone", async () => {

@@ -9,6 +9,8 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from careerpilot.core.errors import ApiError
+
 _THERE = text("select to_regclass('auth.users') is not null")
 
 
@@ -18,6 +20,10 @@ async def is_known(session: AsyncSession, user_id: uuid.UUID) -> bool:
         return True
     known = text("select exists (select 1 from auth.users where id = :user_id)")
     return bool(await session.scalar(known, {"user_id": user_id}))
+
+
+def deleted() -> ApiError:
+    return ApiError(401, "account_deleted", "This account has been deleted.")
 
 
 async def delete(session: AsyncSession, user_id: uuid.UUID) -> None:

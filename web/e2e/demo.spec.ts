@@ -1,0 +1,123 @@
+import { readFile } from "node:fs/promises";
+
+import { API, expect, leaveDemo, openDemo, test } from "./visitor";
+
+test("a visitor tries what the demo has to offer", async ({ page }) => {
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const goTo = (name: string) => menu.getByRole("link", { name }).click();
+
+  await test.step("the first page says how many jobs there are", async () => {
+    await page.goto("/");
+    await expect(page.getByRole("list", { name: "Right now" })).toContainText(/\d ?open jobs/);
+  });
+  await openDemo(page);
+
+  await test.step("why a job got its score", async () => {
+    await page.getByRole("link", { name: "See why a job got its score" }).click();
+    await expect(page.getByRole("heading", { name: "What they ask for" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "How well it fits you" })).toContainText(/\d+/);
+  });
+
+  await test.step("a search", async () => {
+    await goTo("Jobs");
+    const results = page.getByRole("region", { name: /^\d.* jobs?/ });
+    const count = results.getByRole("heading", { level: 2 });
+    const all = await count.innerText();
+    await page.getByRole("searchbox", { name: "Search jobs" }).fill("python");
+    await expect(count).not.toHaveText(all);
+    await expect(results.getByRole("listitem").first()).toBeVisible();
+  });
+
+  await test.step("the agent at work", async () => {
+    await goTo("Agent");
+    await page.getByRole("region", { name: "Pick a goal" }).getByRole("button").first().click();
+    await expect(page).toHaveURL(/\/agent\/[0-9a-f-]{36}$/);
+    // Some goals end with a question. The run is over when it says what it took.
+    const yes = page.getByRole("button", { name: /^(Save|Change|Make) / });
+    const facts = page.getByText(/\d tokens?, /).filter({ visible: true });
+    await expect(yes.or(facts).first()).toBeVisible({ timeout: 60_000 });
+    if (await yes.isVisible()) await yes.click();
+    await expect(facts.first()).toBeVisible({ timeout: 60_000 });
+  });
+
+  await test.step("a letter with a sentence in doubt", async () => {
+    await goTo("Today");
+    await page.getByRole("link", { name: "Settle a sentence in a cover letter" }).click();
+    const letter = page.getByRole("region", { name: "Cover letter" });
+    await letter.getByRole("button", { name: "Look at it" }).click();
+    await expect(letter.getByRole("button", { name: "Approve" })).toBeDisabled();
+    await page.getByRole("button", { name: "Take it out" }).click();
+    await letter.getByRole("button", { name: "Approve" }).click();
+    await expect(letter.getByText(/^Approved/).first()).toBeVisible();
+    const word = page.waitForEvent("download");
+    await letter.getByRole("button", { name: /Word/ }).click();
+    expect((await word).suggestedFilename()).toMatch(/\.docx$/);
+  });
+
+  await test.step("a card on the board", async () => {
+    await goTo("Applications");
+    await page.getByRole("button", { name: /^Move or remove Backend Developer \(Python\)/ }).click();
+    await page.getByRole("menuitem", { name: /Applied/ }).click();
+    const applied = page.getByRole("region", { name: /^Applied/ });
+    await expect(applied.getByRole("link", { name: "Backend Developer (Python)" })).toBeVisible();
+  });
+
+  await test.step("everything the app keeps, in one file", async () => {
+    await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).click();
+    await expect(page.getByRole("region", { name: "Daily limits" }).getByRole("listitem").first()).toContainText("left");
+    const file = page.waitForEvent("download");
+    await page.getByRole("region", { name: "Your data" }).getByRole("button", { name: "Download" }).click();
+    const everything = JSON.parse(await readFile(await (await file).path(), "utf8"));
+    expect(everything.profiles[0].full_name).toBe("Mira Lind");
+  });
+
+  await leaveDemo(page);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("every page fits", async ({ page }) => {
+    await openDemo(page);
+    const { items } = await page.evaluate(async (api) => {
+      const token = document.cookie.match(/cp-demo=([^;]+)/)![1];
+      const answer = await fetch(`${api}/applications`, { headers: { Authorization: `Bearer ${token}` } });
+      return answer.json();
+    }, API);
+    const [application] = items;
+    const pages = ["/today", "/jobs", `/jobs/${application.job.id}`, "/applications", `/applications/${application.id}`]
+      .concat(["/documents", "/profile", "/insights", "/agent", "/settings", "/privacy"]);
+    for (const path of pages) {
+      await test.step(path, async () => {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        const tooWide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(await tooWide(), "pixels it's too wide").toBeLessThanOrEqual(0);
+      });
+    }
+    await page.goto("/today");
+    await leaveDemo(page);
+  });
+});
+
+test("nobody gets in without a key", async ({ page, request, baseURL }) => {
+  await page.goto("/today");
+  await expect(page).toHaveURL(/\/sign-in\?/);
+
+  const status = async (path: string) => (await request.get(API + path)).status();
+  expect(await status("/me")).toBe(401);
+  expect(await status("/internal/tick")).toBe(405);
+  expect((await request.post(`${API}/internal/tick`)).status()).toBe(403);
+  // A guess at somebody's copy of the demo.
+  const guess = await request.get(`${API}/me`, { headers: { Authorization: "Bearer demo_guess" } });
+  expect(guess.status()).toBe(401);
+
+  for (const url of [`${baseURL}/`, `${API}/health`]) {
+    const headers = (await request.get(url)).headers();
+    expect(headers["content-security-policy"], url).toContain("frame-ancestors 'none'");
+    expect(headers["x-content-type-options"], url).toBe("nosniff");
+  }
+  // On your own computer the API shows its docs.
+  if (API.startsWith("https:")) expect(await status("/docs")).toBe(404);
+});

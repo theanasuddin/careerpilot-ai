@@ -19,11 +19,12 @@ import jwt
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from careerpilot.account import sign_ins
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.core.limits import Limiter, too_much
-from careerpilot.demo.visitors import PREFIX, find_visitor, may_change
+from careerpilot.demo.visitors import PREFIX, find_visitor, is_here, may_change
 
 ASYMMETRIC_ALGORITHMS = {"ES256", "RS256", "EdDSA"}
 
@@ -178,7 +179,7 @@ async def get_current_user(
     if token.startswith(PREFIX):
         visitor = await find_visitor(session, token)
         if visitor is None:
-            raise ApiError(401, "demo_over", "Your copy of the demo is gone. Open the demo again.")
+            raise demo_over()
         user = CurrentUser(visitor, email=None, in_demo=True)
     else:
         try:
@@ -187,6 +188,7 @@ async def get_current_user(
             raise ApiError(
                 401, "session_expired", "Your session has ended. Sign in again."
             ) from exc
+    request.state.user = user
     per_person: Limiter = request.app.state.per_person
     if wait := per_person.wait_for(str(user.id)):
         raise too_much(wait)
@@ -202,6 +204,22 @@ async def get_current_user(
 def _changes_something(request: Request) -> bool:
     # Leaving the demo always works.
     return request.method not in ("GET", "HEAD") and request.url.path != "/demo"
+
+
+def demo_over() -> ApiError:
+    return ApiError(401, "demo_over", "Your copy of the demo is gone. Open the demo again.")
+
+
+async def left_meanwhile(request: Request) -> ApiError | None:
+    """Whoever leaves the demo or deletes their account takes every row of theirs along, and
+    another request of the same page may have been in the middle of reading them."""
+    user: CurrentUser | None = getattr(request.state, "user", None)
+    if user is None:
+        return None
+    async with request.app.state.sessionmaker() as session:
+        if user.in_demo:
+            return None if await is_here(session, user.id) else demo_over()
+        return None if await sign_ins.is_known(session, user.id) else sign_ins.deleted()
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]

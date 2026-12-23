@@ -25,6 +25,7 @@ from careerpilot.api import (
     ratings,
     texts,
 )
+from careerpilot.core.auth import left_meanwhile
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.core.db import create_engine, create_sessionmaker
 from careerpilot.core.errors import CatchUnexpectedErrors, register_error_handlers
@@ -57,7 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Starlette runs the last middleware added first. CORS wraps whatever can answer with an
     # error, or the browser wouldn't let the web app read it.
-    app.add_middleware(CatchUnexpectedErrors)
+    app.add_middleware(CatchUnexpectedErrors, explain=left_meanwhile)
     app.add_middleware(LimitAddresses, limiter=Limiter(settings.requests_per_address, 60))
     app.add_middleware(
         CORSMiddleware,

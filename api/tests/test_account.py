@@ -196,6 +196,9 @@ async def test_deleting_leaves_nothing(
     late = await client.get("/me", headers=auth(token))
     assert (late.status_code, late.json()["error"]["code"]) == (401, "account_deleted")
     assert await _count(app, Profile.user_id == user) == 0
+    said = {"key": "tidy"}
+    late = await client.put("/applications/nudges/not-now", headers=auth(token), json=said)
+    assert (late.status_code, late.json()["error"]["code"]) == (401, "account_deleted")
 
 
 @pytest.mark.usefixtures("sign_ins", "ids")

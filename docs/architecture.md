@@ -409,6 +409,11 @@ It can't write when the scheduler stands still or the mail server turns it away.
 (`.github/workflows/watch.yml`) asks `/health/scheduler`, `/health/emails` and the web app twice a day,
 and GitHub tells the owner when one of them says no.
 
+A second workflow (`robot.yml`) opens the demo in a real browser after each deployment and once a day.
+It searches, sends the agent off, settles a sentence in a letter, moves a card and downloads the file
+with everything in it, and then looks at each page the size of a phone. Anything the browser complains
+about counts as a failure too. The script is in `web/e2e`.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.

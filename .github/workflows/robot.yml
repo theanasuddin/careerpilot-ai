@@ -1,0 +1,72 @@
+name: Robot
+
+# Opens the live demo in a real browser and clicks through it like a visitor: a search, the
+# agent, a letter, the board. Runs after each push to main, once the new version is up, and once
+# a day, because jobs and recordings change without a push.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: robot
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  statuses: read
+
+env:
+  WEB_URL: https://careerpilot-web-chi.vercel.app
+  API_URL: https://careerpilot-api-topaz.vercel.app
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  visit:
+    name: Visit the demo
+    # A push deploys even when a check failed. CI that was cancelled made way for a newer push.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Wait until Vercel has put this version online
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 40); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq .state)
+            [ "$state" = pending ] || break
+            sleep 15
+          done
+          echo "Vercel says: $state"
+          [ "$state" = success ]
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: what-the-robot-saw
+          path: web/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore

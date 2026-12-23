@@ -107,6 +107,11 @@ async def find_visitor(session: AsyncSession, token: str) -> uuid.UUID | None:
     )
 
 
+async def is_here(session: AsyncSession, visitor: uuid.UUID) -> bool:
+    """Whether they still have a copy."""
+    return await session.get(DemoVisitor, visitor) is not None
+
+
 async def may_change(session: AsyncSession, visitor: uuid.UUID) -> bool:
     """Whether their copy takes one more change. Commits."""
     fine = await use_one(session, visitor, "change_in_demo")

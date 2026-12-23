@@ -10,7 +10,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.account import sign_ins
-from careerpilot.core.errors import ApiError
 from careerpilot.db.models import InternalSetting, Preferences, Profile
 
 
@@ -23,7 +22,7 @@ async def get_or_create_profile(
     profile = await session.scalar(theirs)
     if profile is None:
         if not await sign_ins.is_known(session, user_id):
-            raise ApiError(401, "account_deleted", "This account has been deleted.")
+            raise sign_ins.deleted()
         await session.execute(
             insert(Profile).values(user_id=user_id, email=email).on_conflict_do_nothing()
         )

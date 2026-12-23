@@ -6,6 +6,7 @@ do next.
 
 import logging
 import math
+from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -94,10 +95,15 @@ class CatchUnexpectedErrors:
     Starlette's own catch-all sits outside every other middleware, so its responses miss
     the CORS headers and the browser reports a network error instead of our message.
     This middleware goes inside CORSMiddleware to avoid that.
+
+    `explain` may know a harmless reason for it. Then the person hears that one, and the log
+    stays quiet.
     """
 
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
+    def __init__(
+        self, app: ASGIApp, explain: Callable[[Request], Awaitable[ApiError | None]]
+    ) -> None:
+        self.app, self.explain = app, explain
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -114,12 +120,23 @@ class CatchUnexpectedErrors:
 
         try:
             await self.app(scope, receive, tracking_send)
-        except Exception:
-            logger.exception("Unhandled error on %s %s", scope.get("method"), scope.get("path"))
+        except Exception as exc:
+            reason = None if started else await self._harmless_reason(Request(scope))
+            if reason is None:
+                logger.error(
+                    "Unhandled error on %s %s", scope.get("method"), scope.get("path"), exc_info=exc
+                )
             if started:
                 raise
-            response = JSONResponse(status_code=500, content=SERVER_ERROR)
-            await response(scope, receive, send)
+            answer = as_response(reason) if reason else JSONResponse(SERVER_ERROR, status_code=500)
+            await answer(scope, receive, send)
+
+    async def _harmless_reason(self, request: Request) -> ApiError | None:
+        try:
+            return await self.explain(request)
+        except Exception:
+            # The database may be what's broken.
+            return None
 
 
 def register_error_handlers(app: FastAPI) -> None:

@@ -1,6 +1,7 @@
 import { getApi } from "@/lib/api/client";
 import { call } from "@/lib/api/errors";
 import { endDemo } from "@/lib/demo";
+import { startLeaving } from "@/lib/leaving";
 import { getSupabase } from "@/lib/supabase/client";
 
 /** Sign out on this device and start fresh on the sign-in page. */
@@ -27,6 +28,8 @@ export async function deleteAccount(): Promise<void> {
 /** Throw a visitor's copy away, which makes room for somebody else's. Someone with an account is
  * back in it after this. */
 export async function leaveDemo(): Promise<void> {
+  // The page may still be loading, and won't get any further without the copy.
+  startLeaving();
   // It's gone after a day in any case.
   await call(getApi().DELETE("/demo")).catch(() => {});
   endDemo();

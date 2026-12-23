@@ -114,3 +114,6 @@ cd web && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 The API tests that need a database run when `TEST_DATABASE_URL` points at a local
 Postgres. Never point it at a Supabase project: the tests empty the tables.
+
+`pnpm e2e` in `web` clicks through the live demo in your own Chrome, the way a visitor would.
+GitHub does the same after each deployment and once a day.
