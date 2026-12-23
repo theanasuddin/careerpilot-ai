@@ -262,8 +262,8 @@ async def test_the_paragraphs_come_in_their_order(
     session: AsyncSession, settings: Settings
 ) -> None:
     why = "I haven't used Kafka yet. Payment events are what I'd like to work on."
-    rows = {"plan": "", "offer": OFFER, "why": why, "more": THIRD, "work": f"{FIRST}\n{SECOND}"}
-    respx.post(GROQ).mock(return_value=model_reply(rows))
+    text = f"1. {FIRST}\n{SECOND}\n\n2. {THIRD}\n\n3. {why}\n\n\n{OFFER}"
+    respx.post(GROQ).mock(return_value=model_reply(text))
 
     body, _ = await write(session, settings)
 
@@ -305,18 +305,8 @@ async def test_calls_are_logged_for_the_person(session: AsyncSession, settings: 
 QUESTION = "Which of your projects says most about you?"
 
 
-def answer(*sentences: str, ask: str = "") -> httpx.Response:
-    return model_reply(
-        {
-            "plan": "The pipelines.",
-            "ask": ask,
-            "answer": " ".join(sentences),
-        }
-    )
-
-
 async def test_an_answer_has_no_greeting(session: AsyncSession, settings: Settings) -> None:
-    groq = respx.post(GROQ).mock(side_effect=[answer(FIRST, SECOND)])
+    groq = respx.post(GROQ).mock(side_effect=[draft([FIRST, SECOND])])
 
     written = await Writer(session, settings, grounds()).answer(QUESTION, max_chars=1000)
 
@@ -338,7 +328,7 @@ async def test_an_answer_that_says_too_much_goes_back(
 ) -> None:
     groq = respx.post(GROQ).mock(
         side_effect=[
-            answer(FIRST, MADE_UP),
+            draft([FIRST, MADE_UP]),
             fixes(s2="I helped two new developers there."),
         ]
     )
@@ -351,7 +341,7 @@ async def test_an_answer_that_says_too_much_goes_back(
 
 
 async def test_an_answer_is_cut_to_fit(session: AsyncSession, settings: Settings) -> None:
-    respx.post(GROQ).mock(side_effect=[answer(FIRST, SECOND, THIRD)])
+    respx.post(GROQ).mock(side_effect=[draft([FIRST, SECOND, THIRD])])
     room = len(f"{FIRST} {SECOND}") + 10
 
     told: list[Step] = []
@@ -374,7 +364,7 @@ async def test_a_question_that_the_profile_does_not_answer(
     session: AsyncSession, settings: Settings
 ) -> None:
     ask = "When did you last disagree with someone at work, and how did it end?"
-    respx.post(GROQ).mock(side_effect=[answer(ask=ask)])
+    respx.post(GROQ).mock(side_effect=[model_reply(f"ASK: {ask}")])
 
     written = await Writer(session, settings, grounds()).answer("Tell us about a conflict.")
 
@@ -385,7 +375,7 @@ async def test_a_question_that_the_profile_does_not_answer(
 
 
 async def test_nothing_true_is_left_of_an_answer(session: AsyncSession, settings: Settings) -> None:
-    respx.post(GROQ).mock(side_effect=[answer(MADE_UP), fixes(s1="")])
+    respx.post(GROQ).mock(side_effect=[draft([MADE_UP]), fixes(s1="")])
 
     written = await Writer(session, settings, grounds()).answer(QUESTION)
 
@@ -396,7 +386,8 @@ async def test_nothing_true_is_left_of_an_answer(session: AsyncSession, settings
 async def test_a_model_that_says_nothing_is_passed_over(
     session: AsyncSession, settings: Settings
 ) -> None:
-    respx.post(GROQ).mock(side_effect=[answer(ask="See https://example.com?"), answer(FIRST)])
+    link = model_reply("ASK: See https://example.com?")
+    respx.post(GROQ).mock(side_effect=[link, draft([FIRST])])
 
     written = await Writer(session, settings, grounds()).answer(QUESTION)
 
@@ -420,7 +411,7 @@ async def test_the_question_counts_as_the_employers_words(
 ) -> None:
     """ "What do you like about fintech?" may be answered with that word."""
     fintech = "Your fintech customers need numbers they can trust."
-    respx.post(GROQ).mock(side_effect=[answer(FIRST, fintech)])
+    respx.post(GROQ).mock(side_effect=[draft([FIRST, fintech])])
 
     written = await Writer(session, settings, grounds()).answer(
         "What do you like about our fintech customers and their numbers they trust?"

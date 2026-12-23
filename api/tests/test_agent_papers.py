@@ -254,7 +254,7 @@ async def test_a_whole_run_with_a_letter(
 
     def answer(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        if "wants" in json.dumps(body["response_format"]):
+        if "wants" in json.dumps(body.get("response_format")):
             return model_reply({"about_work": True, "wants": ["letter"]})
         return GOOD_DRAFT
 

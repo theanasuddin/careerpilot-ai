@@ -17,7 +17,7 @@ from careerpilot.core.config import Settings
 from careerpilot.db.models import ModelCall
 from careerpilot.documents.reader import CvAnswer
 from careerpilot.llm.providers import CLOUDFLARE_GEMMA, ModelError, complete
-from careerpilot.llm.router import Answer, NoModelAvailable, ask
+from careerpilot.llm.router import Answer, NoModelAvailable, ask, ask_for_text
 from careerpilot.llm.schema import read_answer, strict_schema
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 
@@ -265,6 +265,23 @@ async def test_a_model_that_gives_short_answers_is_asked_for_short_ones(
     # That isn't enough for this one, so there's no use in asking.
     assert (await question(session, settings, min_output=1_500)).model.provider == "cloudflare"
     assert route.call_count == 2
+
+
+@pytest.mark.db
+@respx.mock
+async def test_a_letter_comes_as_plain_text(session: AsyncSession, settings: Settings) -> None:
+    empty = model_reply("<think>What to say?</think>\n")
+    groq = respx.post(GROQ).mock(side_effect=[empty, model_reply("Two lines.\n\nMore. ")])
+
+    answer = await ask_for_text(
+        session, settings, "write_text", system="Write.", user="?", max_output=900, min_output=500
+    )
+
+    assert (answer.value, answer.model.label) == ("Two lines.\n\nMore.", "qwen3.8-27b on Groq")
+    first, second = (json.loads(call.request.content) for call in groq.calls)
+    assert "response_format" not in first and first["messages"][0]["content"] == "Write."
+    # Letters get a longer thought.
+    assert (first["reasoning_effort"], second["reasoning_effort"]) == ("medium", "none")
 
 
 @pytest.mark.db

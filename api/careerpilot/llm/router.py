@@ -9,9 +9,10 @@ import logging
 import math
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal, NotRequired, TypedDict, Unpack
 
 import httpx
 from pydantic import BaseModel
@@ -38,7 +39,7 @@ from careerpilot.llm.providers import (
     embed,
     is_configured,
 )
-from careerpilot.llm.schema import read_answer, strict_schema
+from careerpilot.llm.schema import read_answer, read_text, strict_schema
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +47,12 @@ Purpose = Literal[
     "read_cv", "english_ad", "explain_match", "run_agent", "check_goal", "write_text", "fix_text"
 ]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
+
+
+def thinking(model: Model, effort: str) -> Model:
+    """The same model with another effort than usual."""
+    return replace(model, options={**model.options, "reasoning_effort": effort})
+
 
 ROUTES: dict[Purpose, tuple[Model, ...]] = {
     # Cloudflare takes the long CVs that don't fit Groq's minute.
@@ -58,9 +65,14 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "run_agent": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
-    # A letter or an answer to a form, then the sentences that failed a check. Both fit into
-    # one minute of the first model, unless someone's profile is long.
-    "write_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # A letter or an answer to a form. It takes a longer thought to tell a story than to pick
+    # facts for one. Then the sentences that failed a check. Both fit into one minute of the
+    # first model, unless someone's profile is long.
+    "write_text": (
+        thinking(GROQ_GPT_OSS_120B, "medium"),
+        GROQ_QWEN,
+        thinking(CLOUDFLARE_GPT_OSS_120B, "medium"),
+    ),
     "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
@@ -78,6 +90,21 @@ class Answer[T]:
     model: Model
 
 
+class Question(TypedDict):
+    """What to ask, and how."""
+
+    system: str
+    user: str
+    max_output: int
+    min_output: int
+    user_id: NotRequired[uuid.UUID | None]
+    # Others than the usual ones for the purpose.
+    models: NotRequired[tuple[Model, ...] | None]
+    temperature: NotRequired[float]
+    # How long all of them may take together.
+    seconds: NotRequired[float]
+
+
 class NoModelAvailable(Exception):
     """Every model on the list is missing, busy or failing right now."""
 
@@ -92,11 +119,7 @@ def only(purpose: Purpose, name: str | None, effort: str | None) -> tuple[Model,
     """The models for a purpose, to try them out: only those with `name` in their name, and
     with another effort than usual. None leaves things as they are."""
     models = [model for model in ROUTES[purpose] if name is None or name in model.label]
-    if effort is None:
-        return tuple(models)
-    return tuple(
-        replace(model, options={**model.options, "reasoning_effort": effort}) for model in models
-    )
+    return tuple(thinking(model, effort) if effort else model for model in models)
 
 
 def estimate_tokens(text: str) -> int:
@@ -109,9 +132,36 @@ async def ask[T: BaseModel](
     settings: Settings,
     purpose: Purpose,
     *,
+    answer: type[T],
+    **question: Unpack[Question],
+) -> Answer[T]:
+    """Ask the models for this purpose in turn until one gives a valid answer.
+
+    Commits the session: a model can take half a minute, and we don't hold a database
+    connection that long.
+    """
+    schema = strict_schema(answer)
+    return await _ask(
+        session, settings, purpose, schema, lambda text: read_answer(text, answer), **question
+    )
+
+
+async def ask_for_text(
+    session: AsyncSession, settings: Settings, purpose: Purpose, **question: Unpack[Question]
+) -> Answer[str]:
+    """The same for plain text. Models write better there than inside JSON. Commits."""
+    return await _ask(session, settings, purpose, None, read_text, **question)
+
+
+async def _ask[T](
+    session: AsyncSession,
+    settings: Settings,
+    purpose: Purpose,
+    schema: dict[str, Any] | None,
+    read: Callable[[str], T],
+    *,
     system: str,
     user: str,
-    answer: type[T],
     max_output: int,
     min_output: int,
     user_id: uuid.UUID | None = None,
@@ -119,20 +169,13 @@ async def ask[T: BaseModel](
     temperature: float = 0,
     seconds: float = math.inf,
 ) -> Answer[T]:
-    """Ask the models for this purpose in turn until one gives a valid answer, for `seconds`
-    at most.
-
-    Commits the session: a model can take half a minute, and we don't hold a database
-    connection that long.
-    """
     ends = time.monotonic() + seconds
     candidates = [
         model for model in models or ROUTES[purpose] if is_configured(settings, model.provider)
     ]
     if not candidates:
         raise NoModelAvailable(configured=False)
-    schema = strict_schema(answer)
-    prompt_tokens = estimate_tokens(f"{system}{user}{schema}")
+    prompt_tokens = estimate_tokens(f"{system}{user}{schema or ''}")
     resting = await models_at_rest(session)
     await session.commit()
     comes_back: list[datetime] = []
@@ -155,7 +198,7 @@ async def ask[T: BaseModel](
                     client, settings, model, system=system, user=user, schema=schema,
                     max_output=room, temperature=temperature,
                 )  # fmt: skip
-            value = read_answer(reply.text, answer)
+            value = read(reply.text)
         except ModelError as exc:
             failure = exc
         except ValueError as exc:

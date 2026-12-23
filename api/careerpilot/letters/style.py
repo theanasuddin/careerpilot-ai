@@ -75,8 +75,13 @@ _PHRASES: tuple[tuple[re.Pattern[str], str], ...] = (
             r"(?:maps?|mapped|translat(?:es?|ed|ing)|carr(?:y|ies|ied)) (?:\w+ly |well |right )?"
             r"(?:over )?(?:to|onto|into)",
             r"(?:exactly|precisely|just) what (?:you|the \w+|[\w'-]+) "
-            r"(?:need|want|ask|describe|are|is|look)s?",
-            r"(?:relevant|transferable) (?:to|for|experience|skills|background)",
+            r"(?:need|want|ask|describe|do|are|is|look)s?",
+            r"(?:match(?:es|ed)?|fits?|suits?|mirrors?|echoes) "
+            r"(?:that|this|your|my|well|nicely|perfectly|closely|directly)",
+            r"(?:the |a )?(?:very )?same (?:kind|sort|type) of (?:\w+ )?"
+            r"(?:work|problems?|things?|challenges?|tasks?)",
+            r"relevant(?: (?:to|for))?|transferable",
+            r"feels? (?:familiar|natural|right at home)",
             r"resonate[sd]?",
             r"(?:confident|certain|convinced)(?: that)? (?:i|my)",
             r"i believe (?:that )?(?:i|my)",

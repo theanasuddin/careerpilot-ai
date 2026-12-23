@@ -1,4 +1,4 @@
-"""The two providers we use, how to ask each for JSON, and how to turn text into vectors.
+"""The two providers we use, how to ask each for JSON or text, and how to get vectors.
 
 Both speak OpenAI's chat format. They differ in how they limit free use: Groq counts
 requests and tokens per minute and per day for each model, Cloudflare gives the account
@@ -104,11 +104,12 @@ async def complete(
     *,
     system: str,
     user: str,
-    schema: dict[str, Any],
+    schema: dict[str, Any] | None,
     max_output: int,
     temperature: float = 0,
 ) -> Reply:
-    """One question to one model. Raises ModelError when there's no answer."""
+    """One question to one model, to answer in JSON or, without a schema, in plain text.
+    Raises ModelError when there's no answer."""
     max_output = min(max_output, model.answer_limit or max_output)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     body: dict[str, Any] = {
@@ -117,10 +118,12 @@ async def complete(
         "temperature": temperature,
         **model.options,
     }
+    body["max_completion_tokens" if model.provider == "groq" else "max_tokens"] = max_output
+    if schema is None:
+        return await _send(client, settings, model, body)
     shape = {"name": "answer", "strict": True, "schema": schema}
     as_json = {"response_format": {"type": "json_schema", "json_schema": shape}}
     if model.provider == "groq":
-        body["max_completion_tokens"] = max_output
         return await _send(client, settings, model, body | as_json)
 
     # Cloudflare doesn't enforce schemas on every model, so the schema goes in the prompt
@@ -129,7 +132,6 @@ async def complete(
         "\n\nAnswer with one JSON object and nothing else. It must match this JSON schema:\n"
         + json.dumps(schema, separators=(",", ":"))
     )
-    body["max_tokens"] = max_output
     try:
         return await _send(client, settings, model, body | as_json)
     except ModelError as exc:

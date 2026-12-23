@@ -101,6 +101,34 @@ def sentences_of(line: str) -> tuple[str, ...]:
     return tuple(found)
 
 
+_DONE = (
+    r"(?:been|built|cut|done|got|had|held|kept|led|made|moved|run|seen|set|spent|taken|taught|"
+    r"used|worked|written|\w{3,}ed)"
+)
+_SHORTER: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(words), say)
+    for words, say in (
+        (r"\b([Cc])an ?not\b", r"\1an't"),
+        (r"\b([Ww])ill not\b", r"\1on't"),
+        (r"\b((?:[Hh]a(?:ve|s|d)|[Dd](?:o|oes|id)|[Ii]s|[Aa]re|[Ww](?:as|ere|ould)|"
+         r"[Cc]ould|[Ss]hould)) not\b", r"\1n't"),
+        (r"\bI am(?= \w)", "I'm"),
+        (rf"\b(I|[Yy]ou|[Ww]e|[Tt]hey) have(?= (?:\w+ly |also |already |just |never )?{_DONE}\b)",
+         r"\1've"),
+        (r"\b(I|[Yy]ou|[Ww]e|[Tt]hey) would(?= \w)", r"\1'd"),
+        (r"\b([Yy]ou|[Ww]e|[Tt]hey) are(?= \w)", r"\1're"),
+        (r"\b([Ii]t|[Tt]hat|[Ww]hat|[Tt]here) is(?= \w)", r"\1's"),
+    )
+)  # fmt: skip
+
+
+def contracted(sentence: str) -> str:
+    """ "I haven't used it yet", where a model wrote "I have not used it yet"."""
+    for words, say in _SHORTER:
+        sentence = words.sub(say, sentence)
+    return sentence
+
+
 def words_in(text: str) -> int:
     return len(_WORD.findall(text))
 

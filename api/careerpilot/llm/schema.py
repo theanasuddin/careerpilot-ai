@@ -43,6 +43,13 @@ def _strict(node: dict[str, Any]) -> dict[str, Any]:
     return kept
 
 
+def read_text(text: str) -> str:
+    """A reply in plain text. Raises ValueError when there's nothing in it."""
+    if not (said := _THINKING.sub("", text).strip()):
+        raise ValueError("The reply is empty")
+    return said
+
+
 def read_answer[T: BaseModel](text: str, answer: type[T]) -> T:
     """Parse a model's reply. Raises ValueError when it isn't the JSON we asked for."""
     text = _THINKING.sub("", text)

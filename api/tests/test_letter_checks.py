@@ -1,5 +1,6 @@
 """What the two checks find in a letter, and what they leave alone."""
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -8,7 +9,8 @@ from careerpilot.letters.claims import check_claims
 from careerpilot.letters.review import RestsOn, advice_on, review
 from careerpilot.letters.sides import parts_of
 from careerpilot.letters.style import habits_in, same_starts
-from careerpilot.letters.text import lines_of, names_of, sentences_of, words_in
+from careerpilot.letters.text import contracted, lines_of, names_of, sentences_of, words_in
+from careerpilot.letters.write import SYSTEM
 from careerpilot.llm.grounding import Line, skills_in
 from tests.letter_helpers import AD, KUURA, PROFILE, grounds
 
@@ -58,6 +60,21 @@ def test_a_text_without_greeting_or_closing_is_all_text() -> None:
 def test_sentences_end_where_they_should(line: str, count: int) -> None:
     found = sentences_of(line)
     assert len(found) == count and " ".join(found) == line
+
+
+@pytest.mark.parametrize(
+    ("written", "said"),
+    [
+        ("I have not used Kafka yet.", "I haven't used Kafka yet."),
+        ("I have built it, and I have an MSc.", "I've built it, and I have an MSc."),
+        ("I am sure you are building one.", "I'm sure you're building one."),
+        ("That is as good as I am.", "That's as good as I am."),
+        ("It is not done, and it cannot wait.", "It isn't done, and it can't wait."),
+        ("I would like to see how it is made.", "I'd like to see how it's made."),
+    ],
+)
+def test_letters_have_contractions(written: str, said: str) -> None:
+    assert contracted(written) == said
 
 
 def test_counting_words() -> None:
@@ -252,6 +269,10 @@ def test_a_letter_to_a_former_employer() -> None:
         ("That work translates directly to payments.", "\u201ctranslates directly to\u201d"),
         ("I wrote the tests, keeping the code clean.", "\u201ckeeping \u2026\u201d"),
         ("Kafka isn't on my profile.", "\u201con my profile\u201d"),
+        ("My pipelines match that goal.", "\u201cmatch that\u201d"),
+        ("My work on Airflow is directly relevant.", "\u201crelevant\u201d"),
+        ("You run reports, which is the same kind of work.", "\u201cthe same kind of work\u201d"),
+        ("Clean data is exactly what you do.", "\u201cexactly what you do\u201d"),
         ("I run the pipelines (2024-03 onward).", "\u201c(2024-03 onward)\u201d"),
     ],
 )  # fmt: skip
@@ -266,6 +287,15 @@ def test_plain_sentences_are_left_alone() -> None:
     assert habits_in("The numbers came from Excel at first.") == []
     # A product may be called what a machine likes to say.
     assert habits_in("At my last job I installed Robust on every server.") == []
+
+
+def test_the_letters_a_model_learns_from_have_no_habits() -> None:
+    letters = re.findall(r"^LETTER \d\n(.+?)(?=\n\nLETTER|\n\nHow it sounds)", SYSTEM, re.M | re.S)
+    assert [100 < words_in(letter) < 200 for letter in letters] == [True, True]
+    for letter in letters:
+        for line in lines_of(letter):
+            for sentence in line.sentences:
+                assert habits_in(sentence) == [] and contracted(sentence) == sentence
 
 
 def test_one_finding_for_one_phrase() -> None:

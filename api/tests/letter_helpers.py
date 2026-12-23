@@ -119,14 +119,9 @@ class Letters:
         return await self.done("POST", path, sentence=sentence, decision=decision)
 
 
-PARTS = ("work", "more", "why", "offer")
-
-
 def draft(*paragraphs: Sequence[str]) -> httpx.Response:
-    """A model's letter with these paragraphs, four at most."""
-    said = dict.fromkeys(PARTS, "")
-    said.update(zip(PARTS, map(" ".join, paragraphs), strict=False))
-    return model_reply({"plan": "The pipelines answer the platform.", **said})
+    """A model's letter with these paragraphs, or its answer to a question in a form."""
+    return model_reply("\n\n".join(map(" ".join, paragraphs)))
 
 
 def fix(number: int, text: str) -> httpx.Response:
