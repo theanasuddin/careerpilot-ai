@@ -181,7 +181,7 @@ class Tailor:
         settled: Iterable[Change] = (),
         user_id: uuid.UUID | None = None,
         tell: Tell | None = None,
-        models: tuple[Model, ...] = ROUTES["write_text"],
+        models: tuple[Model, ...] = ROUTES["suggest_cv"],
         seconds: float = MAX_SECONDS,
     ) -> None:
         # The new ones. What's settled isn't among them.
@@ -254,7 +254,7 @@ class Tailor:
         answer = await ask(
             self._session,
             self._settings,
-            "write_text",
+            "suggest_cv",
             system=SYSTEM,
             user=self._sources(),
             answer=Tailored,

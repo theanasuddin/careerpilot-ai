@@ -44,7 +44,14 @@ from careerpilot.llm.schema import read_answer, read_text, strict_schema
 log = logging.getLogger(__name__)
 
 Purpose = Literal[
-    "read_cv", "english_ad", "explain_match", "run_agent", "check_goal", "write_text", "fix_text"
+    "read_cv",
+    "english_ad",
+    "explain_match",
+    "run_agent",
+    "check_goal",
+    "write_text",
+    "suggest_cv",
+    "fix_text",
 ]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
@@ -72,7 +79,9 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
         thinking(GROQ_GPT_OSS_120B, "medium", needs=3_000),
         CLOUDFLARE_GPT_OSS_120B,
     ),
-    # Then the sentences that failed a check. The first one is better at doing what it's told.
+    # What to change in a CV, and the sentences that failed a check. The first one is better at
+    # doing what it's told.
+    "suggest_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice

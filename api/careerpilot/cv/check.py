@@ -48,7 +48,7 @@ async def check_cv(
     check = CvCheck(f"{job.title}, {job.company_name}")
     async with made_up_person(sessions) as user_id, sessions() as session:
         sides = await read_both_sides(session, Application(user_id=user_id, job_id=job.id))
-        models = only("write_text", model, effort)
+        models = only("suggest_cv", model, effort)
         tailor = Tailor(session, settings, sides, user_id=user_id, models=models)
         started = time.monotonic()
         with suppress(NoModelAvailable):
