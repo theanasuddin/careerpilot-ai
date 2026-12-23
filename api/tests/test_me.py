@@ -21,8 +21,7 @@ async def test_first_visit_creates_profile_and_default_preferences(
     body = first.json()
     assert body["user_id"] == str(user_id)
     assert body["profile"]["email"] == "anas@example.com"
-    assert body["preferences"]["alert_threshold"] == 85
-    assert body["preferences"]["timezone"] == "Europe/Helsinki"
+    assert body["preferences"]["job_titles"] == []
     assert second.json()["profile"] == body["profile"]
 
 
@@ -62,7 +61,6 @@ async def test_preferences_update_removes_duplicates(
             "locations": ["Tampere", "Helsinki"],
             "work_modes": ["hybrid", "remote", "hybrid"],
             "seniority": "mid",
-            "alert_threshold": 80,
         },
     )
 
@@ -70,7 +68,6 @@ async def test_preferences_update_removes_duplicates(
     preferences = response.json()
     assert preferences["job_titles"] == ["Backend Developer", "Data Engineer"]
     assert preferences["work_modes"] == ["hybrid", "remote"]
-    assert preferences["alert_threshold"] == 80
 
 
 async def test_invalid_preferences_explain_what_to_fix(
@@ -79,15 +76,13 @@ async def test_invalid_preferences_explain_what_to_fix(
     response = await client.put(
         "/me/preferences",
         headers=auth(make_token()),
-        json={"timezone": "Mars/Olympus", "alert_threshold": 20},
+        json={"seniority": "wizard", "locations": ["Tampere"] * 21},
     )
 
     assert response.status_code == 422
     error = response.json()["error"]
     assert error["code"] == "invalid_input"
-    messages = {field["path"]: field["message"] for field in error["fields"]}
-    assert set(messages) == {"timezone", "alert_threshold"}
-    assert messages["timezone"] == "Pick a time zone from the list"
+    assert {field["path"] for field in error["fields"]} == {"seniority", "locations"}
 
 
 async def test_a_new_email_address_is_picked_up(

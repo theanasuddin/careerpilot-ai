@@ -97,16 +97,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   async function onSubmit(values: PreferencesValues) {
     setFormError(null);
     try {
-      const saved = await save.mutateAsync({
-        ...values,
-        // Alert and digest settings get their own controls when email alerts arrive.
-        // Until then, send back what's stored so saving here doesn't change them.
-        alert_threshold: preferences.alert_threshold,
-        digest_enabled: preferences.digest_enabled,
-        digest_hour: preferences.digest_hour,
-        timezone: preferences.timezone,
-      });
-      reset(toValues(saved));
+      reset(toValues(await save.mutateAsync(values)));
       flashSaved();
     } catch (error) {
       setFormError(applyServerErrors(error, FIELDS, setError));

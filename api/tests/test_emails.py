@@ -1,0 +1,436 @@
+"""Emails: how they look, how they go out, and who gets the daily one when."""
+
+import smtplib
+import uuid
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx
+import pytest
+import respx
+from fastapi import FastAPI
+from pydantic import SecretStr
+from sqlalchemy import delete, func, select, update
+
+from careerpilot.core.config import Settings
+from careerpilot.db.models import (
+    AgentRun,
+    Application,
+    Email,
+    JobRequirements,
+    Preferences,
+    Profile,
+    ScoutedJob,
+    Task,
+)
+from careerpilot.emails.outbox import GOOD_FOR, prune_emails
+from careerpilot.emails.page import JobCard, Link, Page, Reminder, as_html, as_plain
+from careerpilot.emails.send import NotSent, as_message, send
+from careerpilot.scout.round import make_round
+from careerpilot.tasks.tick import TickSummary, run_tick
+from tests.agent_helpers import FERRIES, PIPELINES, SAUNAS, Opening, set_up
+from tests.cv_helpers import GROQ, model_reply
+from tests.mail_server import MailServer, mail_server, part
+
+WEB = "http://localhost:3000"
+WHY = "They keep a ferry line's bookings running. You built pipelines in Python and Spark."
+PAGE = Page(
+    subject="Data Engineer at Öljy & Söhne, and 1 more for you",
+    preview="2 new jobs fit you.",
+    heading="Hi, Mira",
+    date="Wednesday 23 December",
+    summary="2 new jobs fit you.",
+    jobs=(
+        JobCard(
+            title="Data Engineer <b>",
+            url=f"{WEB}/jobs/1",
+            where="Öljy & Söhne, Helsinki (hybrid)",
+            fit=("82", "Strong"),
+            note="They keep a ferry line's bookings running.",
+            facts="Listed 3 days ago. Apply by 3 January 2027.",
+        ),
+    ),
+    reminders=(Reminder("Today", "Call Laura", "Backend Developer, Ferry Oy", f"{WEB}/a/1"),),
+    button=Link("Ask about these jobs", f"{WEB}/agent/1"),
+    small_print="You get this at 7:00 on days when there's something to say.",
+    small_links=(Link("Stop these emails", f"{WEB}/emails/off?token=1"),),
+)
+
+
+@pytest.fixture
+async def mail() -> AsyncIterator[MailServer]:
+    async with mail_server() as server:
+        yield server
+
+
+# How it looks
+
+
+def test_what_ads_say_is_text_and_not_html() -> None:
+    html = as_html(PAGE)
+    assert "Data Engineer &lt;b&gt;" in html and "Öljy &amp; Söhne, Helsinki (hybrid)" in html
+    assert "<b>" not in html
+    assert html.count(f'href="{WEB}/jobs/1"') == 2 and ">Ask about these jobs</a>" in html
+
+
+def test_the_same_as_plain_text() -> None:
+    assert (
+        as_plain(PAGE)
+        == f"""\
+Hi, Mira
+Wednesday 23 December
+
+2 new jobs fit you.
+
+Data Engineer <b>
+Öljy & Söhne, Helsinki (hybrid). Fit 82, strong.
+They keep a ferry line's bookings running.
+Listed 3 days ago. Apply by 3 January 2027.
+{WEB}/jobs/1
+
+Ask about these jobs:
+{WEB}/agent/1
+
+COMING UP
+
+Today: Call Laura
+Backend Developer, Ferry Oy
+{WEB}/a/1
+
+--
+You get this at 7:00 on days when there's something to say.
+Stop these emails: {WEB}/emails/off?token=1
+"""
+    )
+
+
+def test_an_email_with_little_in_it() -> None:
+    little = replace(PAGE, jobs=(), reminders=(), button=None)
+    assert "Coming up" not in as_html(little) and "See the job" not in as_html(little)
+    assert "COMING UP" not in as_plain(little)
+
+
+# How it goes out
+
+
+def message(settings: Settings) -> Any:
+    return as_message(
+        settings,
+        to="mira@example.com",
+        subject=PAGE.subject,
+        plain=as_plain(PAGE),
+        html=as_html(PAGE),
+        key="1234",
+        off_url=f"{WEB}/emails/off?token=1",
+    )
+
+
+async def test_what_arrives(settings: Settings, mail: MailServer) -> None:
+    ours = mail.settings(settings)
+    await send(ours, message(ours))
+
+    [got] = mail.got
+    assert got["From"] == "CareerPilot <careerpilot@example.com>"
+    assert (got["To"], got["Subject"]) == ("mira@example.com", PAGE.subject)
+    # The same each time it's tried, so nobody sees it twice.
+    assert got["Message-ID"] == "<1234@example.com>"
+    assert got["List-Unsubscribe"] == f"<{WEB}/emails/off?token=1>"
+    assert part(got, "plain") == as_plain(PAGE) and part(got, "html") == as_html(PAGE)
+
+
+@pytest.mark.parametrize(
+    ("command", "answer", "for_good"),
+    [
+        ("RCPT", "550 No such person", True),
+        ("RCPT", "450 Try later", False),
+        ("MAIL", "421 Too many connections", False),
+        ("DATA", "554 That looks like spam", True),
+    ],
+)
+async def test_when_the_server_refuses_it(
+    settings: Settings, mail: MailServer, command: str, answer: str, for_good: bool
+) -> None:
+    mail.refuses[command] = answer
+    ours = mail.settings(settings)
+    with pytest.raises(NotSent) as caught:
+        await send(ours, message(ours))
+    assert caught.value.for_good is for_good and not mail.got
+
+
+async def test_when_there_is_no_server(settings: Settings, mail: MailServer) -> None:
+    ours = mail.settings(settings).model_copy(update={"smtp_port": 1})
+    with pytest.raises(NotSent) as caught:
+        await send(ours, message(ours))
+    assert not caught.value.for_good
+
+
+@pytest.mark.parametrize(("code", "for_good"), [(535, True), (454, False)])
+async def test_a_wrong_password(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, code: int, for_good: bool
+) -> None:
+    asked: list[tuple[str, int, str, str]] = []
+
+    class Google:
+        def __init__(self, host: str, port: int, **options: Any) -> None:
+            self.where = (host, port)
+            assert options["context"].check_hostname
+
+        def login(self, name: str, password: str) -> None:
+            asked.append((*self.where, name, password))
+            raise smtplib.SMTPAuthenticationError(code, b"Username and Password not accepted")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", Google)
+    ours = settings.model_copy(
+        update={"smtp_username": "me@gmail.com", "smtp_password": SecretStr("abcdefgh")}
+    )
+    with pytest.raises(NotSent) as caught:
+        await send(ours, message(ours))
+    assert caught.value.for_good is for_good and "name and password" in str(caught.value)
+    assert asked == [("smtp.gmail.com", 465, "me@gmail.com", "abcdefgh")]
+
+
+def test_the_password_as_google_shows_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SMTP_USERNAME", " me@gmail.com\n")
+    monkeypatch.setenv("SMTP_PASSWORD", "abcd efgh ijkl mnop ")
+    ours = Settings()
+    assert ours.can_email and ours.smtp_username == "me@gmail.com"
+    assert ours.smtp_password and ours.smtp_password.get_secret_value() == "abcdefghijklmnop"
+    monkeypatch.setenv("SMTP_PASSWORD", " ")
+    assert not Settings().can_email
+
+
+# The daily one
+
+
+@pytest.fixture
+def user_id() -> uuid.UUID:
+    return uuid.uuid4()
+
+
+@pytest.fixture
+async def ids(app: FastAPI, db: None, user_id: uuid.UUID) -> dict[Opening, int]:
+    found = await set_up(app, user_id, PIPELINES, SAUNAS, FERRIES)
+    await change(app, update(Profile).values(email="mira@example.com", full_name="Mira Lind"))
+    return found
+
+
+async def change(app: FastAPI, *statements: Any) -> None:
+    async with app.state.sessionmaker() as session:
+        for statement in statements:
+            await session.execute(statement)
+        await session.commit()
+
+
+async def the_email(app: FastAPI) -> Email | None:
+    async with app.state.sessionmaker() as session:
+        return await session.scalar(select(Email).order_by(Email.created_at.desc()).limit(1))
+
+
+def here() -> date:
+    return datetime.now(ZoneInfo("Europe/Helsinki")).date()
+
+
+async def go(app: FastAPI, settings: Settings, user_id: uuid.UUID, *chosen: int) -> None:
+    """A round in which the model picks these."""
+    picks = [{"job": job_id, "why": WHY} for job_id in chosen]
+    with respx.mock:
+        respx.post(GROQ).mock(return_value=model_reply({"plan": "Python", "picks": picks}))
+        assert await make_round(app.state.sessionmaker, settings, user_id, here())
+
+
+async def tick(app: FastAPI, settings: Settings) -> TickSummary:
+    """Only the emails, and no boards."""
+    await change(app, delete(Task).where(Task.kind != "send_email"))
+    with respx.mock:
+        respx.route().mock(return_value=httpx.Response(404))
+        return await run_tick(app.state.sessionmaker, settings=settings, budget_seconds=5)
+
+
+@pytest.mark.db
+async def test_the_daily_email(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    ours = mail.settings(settings)
+    await go(app, ours, user_id, ids[PIPELINES], ids[SAUNAS])
+    email = await the_email(app)
+    assert email and (email.kind, email.status) == ("daily", "ready")
+
+    await tick(app, ours)
+
+    [got] = mail.got
+    assert got["To"] == "mira@example.com"
+    assert got["Subject"] == "Data Engineer at Acme, and 1 more for you"
+    async with app.state.sessionmaker() as session:
+        run = (await session.scalars(select(AgentRun))).one()
+        token = await session.scalar(select(Preferences.email_token))
+    plain = part(got, "plain")
+    assert plain.startswith("Hi, Mira\n") and "2 new jobs fit you." in plain
+    assert "Data Engineer\nAcme, Helsinki. Fit " in plain and WHY in plain
+    assert f"{WEB}/jobs/{ids[SAUNAS]}\n" in plain and f"{WEB}/agent/{run.id}\n" in plain
+    assert "You get this at 7:00 on days" in plain
+    assert f"{WEB}/emails/off?token={token}" in plain
+    assert got["List-Unsubscribe"] == f"<{WEB}/emails/off?token={token}>"
+
+    email = await the_email(app)
+    assert email and (email.status, email.error) == ("sent", None) and email.sent_at
+    # It's gone, and stays gone.
+    await tick(app, ours)
+    assert len(mail.got) == 1
+
+
+@pytest.mark.db
+async def test_only_when_there_is_something_to_say(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    ours = mail.settings(settings)
+
+    async def subject() -> str | None:
+        await change(app, delete(AgentRun), delete(ScoutedJob), delete(Email))
+        await go(app, ours, user_id)
+        email = await the_email(app)
+        return email.subject if email else None
+
+    async def plan(on: date | None, step: str | None = "Call Laura") -> None:
+        await change(app, update(Application).values(next_step=step, next_on=on))
+
+    async def closes(on: date) -> None:
+        one = JobRequirements.job_id == ids[FERRIES]
+        await change(app, update(JobRequirements).where(one).values(closes_on=on))
+
+    assert await subject() is None
+
+    async with app.state.sessionmaker() as session:
+        session.add(Application(user_id=user_id, job_id=ids[FERRIES]))
+        await session.commit()
+    today, day = here(), timedelta(days=1)
+    await plan(today)
+    assert await subject() == "Today: Call Laura"
+    # What they've missed, and what's for tomorrow, is in an email that goes out anyway.
+    for other in (today - day, today + day):
+        await plan(other)
+        assert await subject() is None
+    await plan(None, None)
+
+    said = {0: "Last day to apply", 1: "Apply by tomorrow", 3: "3 days left to apply"}
+    for days in (0, 1, 2, 3, 4):
+        await closes(today + days * day)
+        expected = f"{said[days]}: Backend Developer at Acme" if days in said else None
+        assert await subject() == expected, days
+
+    # Once it's sent, the last day to apply doesn't matter any more.
+    await closes(today)
+    await change(app, update(Application).values(stage="applied"))
+    assert await subject() is None
+
+
+@pytest.mark.db
+async def test_reminders_under_the_jobs(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    today, day = here(), timedelta(days=1)
+    async with app.state.sessionmaker() as session:
+        session.add_all(
+            [
+                Application(
+                    user_id=user_id, job_id=ids[FERRIES], stage="applied",
+                    next_step="Ask how it's going", next_on=today - day,
+                ),
+                Application(
+                    user_id=user_id, job_id=ids[SAUNAS], stage="interview",
+                    next_step="Call Laura", next_on=today,
+                ),
+            ]
+        )  # fmt: skip
+        await session.commit()
+    ours = mail.settings(settings)
+    await go(app, ours, user_id, ids[PIPELINES])
+    await tick(app, ours)
+    [got] = mail.got
+    assert got["Subject"] == "Data Engineer at Acme"
+    plain = part(got, "plain")
+    [_, below] = plain.split("COMING UP\n\n")
+    assert below.startswith("Yesterday: Ask how it's going\nBackend Developer, Acme\n")
+    assert "\n\nToday: Call Laura\nBackend Engineer, Borealis\n" in below
+    assert "Today: Call Laura. 1 new job fits you." in part(got, "html")
+
+
+@pytest.mark.db
+async def test_who_gets_none(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    ours = mail.settings(settings)
+    # Without a mail account there's nothing to send it with.
+    await go(app, settings, user_id, ids[PIPELINES])
+    assert await the_email(app) is None
+    for unwanted in (
+        update(Preferences).values(digest_enabled=False),
+        update(Profile).values(email=None),
+    ):
+        await change(app, delete(AgentRun), delete(ScoutedJob), unwanted)
+        await go(app, ours, user_id, ids[PIPELINES])
+        assert await the_email(app) is None
+        await change(
+            app,
+            update(Preferences).values(digest_enabled=True),
+            update(Profile).values(email="mira@example.com"),
+        )
+
+
+@pytest.mark.db
+async def test_when_it_does_not_go_out(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    ours = mail.settings(settings)
+
+    async def write() -> None:
+        await change(app, delete(AgentRun), delete(ScoutedJob), delete(Email), delete(Task))
+        await go(app, ours, user_id, ids[PIPELINES])
+
+    async def standing() -> tuple[str, str | None]:
+        email = await the_email(app)
+        assert email
+        return email.status, email.error
+
+    # It tries again in a few minutes, and by then all is well.
+    await write()
+    mail.refuses["MAIL"] = "451 Come back later"
+    summary = await tick(app, ours)
+    assert summary.retrying == 1
+    assert await standing() == ("ready", "The mail server refused the email (451).")
+    mail.refuses.clear()
+    await change(app, update(Task).values(run_after=func.now()))
+    await tick(app, ours)
+    assert await standing() == ("sent", None)
+
+    await write()
+    mail.refuses["RCPT"] = "550 No such person"
+    summary = await tick(app, ours)
+    assert (summary.failed, summary.retrying) == (1, 0)
+    assert await standing() == ("failed", "The mail server refused the address.")
+    mail.refuses.clear()
+
+    # This morning's jobs are no news in the evening.
+    await write()
+    await change(app, update(Email).values(created_at=func.now() - GOOD_FOR - timedelta(minutes=1)))
+    await tick(app, ours)
+    assert await standing() == ("failed", "By the time we could send it, it was old news.")
+
+    # They switched it off a minute ago.
+    await write()
+    await change(app, update(Preferences).values(digest_enabled=False))
+    await tick(app, ours)
+    assert await the_email(app) is None
+    assert len(mail.got) == 1
+
+
+@pytest.mark.db
+async def test_old_emails_are_deleted(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    await go(app, mail.settings(settings), user_id, ids[PIPELINES])
+    async with app.state.sessionmaker() as session:
+        assert await prune_emails(session) == 0
+        assert await prune_emails(session, datetime.now(UTC) + timedelta(days=31)) == 1

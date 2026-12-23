@@ -124,10 +124,6 @@ class PreferencesIn(BaseModel):
     employment_types: list[EmploymentType] = []
     seniority: Seniority | None = None
     excluded_companies: Annotated[list[ShortItem], Field(max_length=50)] = []
-    alert_threshold: Annotated[int, Field(ge=50, le=100)] = 75
-    digest_enabled: bool = True
-    digest_hour: Annotated[int, Field(ge=0, le=23)] = 7
-    timezone: str = "Europe/Helsinki"
 
     @field_validator("job_titles", "locations", "excluded_companies")
     @classmethod
@@ -138,13 +134,6 @@ class PreferencesIn(BaseModel):
     @classmethod
     def _dedupe_choices(cls, items: list[str]) -> list[str]:
         return list(dict.fromkeys(items))
-
-    @field_validator("timezone")
-    @classmethod
-    def _known_timezone(cls, value: str) -> str:
-        if value not in available_timezones():
-            raise ValueError("Pick a time zone from the list")
-        return value
 
 
 Weight = Annotated[int, Field(ge=0, le=100)]
@@ -191,10 +180,6 @@ class PreferencesOut(BaseModel):
     employment_types: list[EmploymentType]
     seniority: Seniority | None
     excluded_companies: list[str]
-    alert_threshold: int
-    digest_enabled: bool
-    digest_hour: int
-    timezone: str
     updated_at: datetime
 
 
@@ -204,6 +189,50 @@ class MeOut(BaseModel):
     profile: ProfileOut
     preferences: PreferencesOut
     scoring: ScoringOut
+
+
+class EmailSettingsIn(BaseModel):
+    """What someone wants to hear from us, and when."""
+
+    daily: bool
+    hour: Annotated[int, Field(ge=0, le=23)]
+    timezone: str
+    # An email during the day about a new job with this score or a better one.
+    alerts: bool
+    alerts_from: Annotated[int, Field(ge=60, le=100)]
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        if value not in available_timezones():
+            raise ValueError("We don't know that time zone.")
+        return value
+
+
+class LastEmailOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    subject: str
+    created_at: datetime
+    # Null when it didn't go out, or not yet.
+    sent_at: datetime | None
+    error: str | None
+
+
+class EmailSettingsOut(EmailSettingsIn):
+    # Whether there's a mail account to send them with.
+    available: bool
+    address: str | None
+    last: LastEmailOut | None
+    # How often they can still ask for one today.
+    tries_left: int
+
+
+class EmailSwitches(BaseModel):
+    """All that the link in an email can see and change."""
+
+    daily: bool
+    alerts: bool
 
 
 class ProfileItemOut(BaseModel):

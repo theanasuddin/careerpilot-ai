@@ -5383,6 +5383,297 @@
           }
         }
       }
+    },
+    "/emails/settings": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Read Settings",
+        "operationId": "read_settings_emails_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Save Settings",
+        "operationId": "save_settings_emails_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/emails/try": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Send Me One",
+        "description": "Today's email, right away, to see that it arrives and what it looks like.",
+        "operationId": "send_me_one_emails_try_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The mail server didn't take it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/emails/off/{token}": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Read Switches",
+        "operationId": "read_switches_emails_off__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSwitches"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Save Switches",
+        "operationId": "save_switches_emails_off__token__put",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSwitches"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSwitches"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7540,6 +7831,133 @@
         "title": "EarlierAnswerOut",
         "description": "What the person told another employer who asked the same."
       },
+      "EmailSettingsIn": {
+        "properties": {
+          "daily": {
+            "type": "boolean",
+            "title": "Daily"
+          },
+          "hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "alerts": {
+            "type": "boolean",
+            "title": "Alerts"
+          },
+          "alerts_from": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 60.0,
+            "title": "Alerts From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "hour",
+          "timezone",
+          "alerts",
+          "alerts_from"
+        ],
+        "title": "EmailSettingsIn",
+        "description": "What someone wants to hear from us, and when."
+      },
+      "EmailSettingsOut": {
+        "properties": {
+          "daily": {
+            "type": "boolean",
+            "title": "Daily"
+          },
+          "hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "alerts": {
+            "type": "boolean",
+            "title": "Alerts"
+          },
+          "alerts_from": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 60.0,
+            "title": "Alerts From"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastEmailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tries_left": {
+            "type": "integer",
+            "title": "Tries Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "hour",
+          "timezone",
+          "alerts",
+          "alerts_from",
+          "available",
+          "address",
+          "last",
+          "tries_left"
+        ],
+        "title": "EmailSettingsOut"
+      },
+      "EmailSwitches": {
+        "properties": {
+          "daily": {
+            "type": "boolean",
+            "title": "Daily"
+          },
+          "alerts": {
+            "type": "boolean",
+            "title": "Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "alerts"
+        ],
+        "title": "EmailSwitches",
+        "description": "All that the link in an email can see and change."
+      },
       "EnglishVersionOut": {
         "properties": {
           "title": {
@@ -8085,6 +8503,19 @@
           "goal"
         ],
         "title": "GoalIn"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
       },
       "HealthOut": {
         "properties": {
@@ -9354,6 +9785,50 @@
         ],
         "title": "LanguagesIn"
       },
+      "LastEmailOut": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "created_at",
+          "sent_at",
+          "error"
+        ],
+        "title": "LastEmailOut"
+      },
       "LetterIn": {
         "properties": {
           "own_words": {
@@ -9779,30 +10254,6 @@
             "maxItems": 50,
             "title": "Excluded Companies",
             "default": []
-          },
-          "alert_threshold": {
-            "type": "integer",
-            "maximum": 100.0,
-            "minimum": 50.0,
-            "title": "Alert Threshold",
-            "default": 75
-          },
-          "digest_enabled": {
-            "type": "boolean",
-            "title": "Digest Enabled",
-            "default": true
-          },
-          "digest_hour": {
-            "type": "integer",
-            "maximum": 23.0,
-            "minimum": 0.0,
-            "title": "Digest Hour",
-            "default": 7
-          },
-          "timezone": {
-            "type": "string",
-            "title": "Timezone",
-            "default": "Europe/Helsinki"
           }
         },
         "type": "object",
@@ -9874,22 +10325,6 @@
             "type": "array",
             "title": "Excluded Companies"
           },
-          "alert_threshold": {
-            "type": "integer",
-            "title": "Alert Threshold"
-          },
-          "digest_enabled": {
-            "type": "boolean",
-            "title": "Digest Enabled"
-          },
-          "digest_hour": {
-            "type": "integer",
-            "title": "Digest Hour"
-          },
-          "timezone": {
-            "type": "string",
-            "title": "Timezone"
-          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -9904,10 +10339,6 @@
           "employment_types",
           "seniority",
           "excluded_companies",
-          "alert_threshold",
-          "digest_enabled",
-          "digest_hour",
-          "timezone",
           "updated_at"
         ],
         "title": "PreferencesOut"
@@ -11639,6 +12070,46 @@
           "answers_a_day"
         ],
         "title": "TextsOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       },
       "WayOut": {
         "properties": {

@@ -32,6 +32,7 @@ from careerpilot.db.models import (
     ScoutedJob,
     Task,
 )
+from careerpilot.emails.daily import put_daily
 from careerpilot.llm.router import Model, NoModelAvailable
 from careerpilot.scout.candidates import Shortlist, shortlist
 from careerpilot.scout.pick import Picked, pick, pick_by_rules
@@ -61,9 +62,15 @@ class Round:
     steps: tuple[Step, ...]
 
 
-async def queue_rounds(session: AsyncSession, now: datetime | None = None) -> int:
-    """A round for everyone whose hour it is and who hasn't had one today."""
+async def queue_rounds(
+    session: AsyncSession, now: datetime | None = None, *, emails: bool = True
+) -> int:
+    """A round for everyone whose hour it is and who hasn't had one today. `emails` is whether
+    we can send any."""
     now = now or datetime.now(UTC)
+    has_use_for_it = Profile.last_seen_at >= now - SEEN_LATELY
+    if emails:
+        has_use_for_it = or_(Preferences.digest_enabled, has_use_for_it)
     local = func.timezone(Preferences.timezone, now)
     hour, day = func.extract("hour", local), cast(local, Date)
     key = func.concat(DAILY_ROUND, ":", Preferences.user_id, ":", day)
@@ -74,7 +81,7 @@ async def queue_rounds(session: AsyncSession, now: datetime | None = None) -> in
             Profile.email.is_not(None),
             hour >= Preferences.digest_hour,
             hour < Preferences.digest_hour + HOURS_OPEN,
-            or_(Preferences.digest_enabled, Profile.last_seen_at >= now - SEEN_LATELY),
+            has_use_for_it,
             or_(_has_any(ProfileSkill), _has_any(ProfileItem)),
             ~select(Task.id).where(Task.idempotency_key == key).exists(),
         )
@@ -151,6 +158,15 @@ async def make_round(
     async with sessions() as session:
         await _store(session, desk, made, round((time.monotonic() - started) * 1000))
         await _remember(session, user_id, found.ids, {note.job_id for note in picked.notes})
+        await put_daily(
+            session,
+            settings,
+            desk.viewer,
+            day,
+            text=made.text,
+            notes=made.notes,
+            chat_id=made.run_id,
+        )
         await session.commit()
     return made
 

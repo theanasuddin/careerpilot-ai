@@ -1150,6 +1150,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/emails/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["read_settings_emails_settings_get"];
+        /** Save Settings */
+        put: operations["save_settings_emails_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emails/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Me One
+         * @description Today's email, right away, to see that it arrives and what it looks like.
+         */
+        post: operations["send_me_one_emails_try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emails/off/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Switches */
+        get: operations["read_switches_emails_off__token__get"];
+        /** Save Switches */
+        put: operations["save_switches_emails_off__token__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1861,6 +1917,52 @@ export interface components {
             at: string;
         };
         /**
+         * EmailSettingsIn
+         * @description What someone wants to hear from us, and when.
+         */
+        EmailSettingsIn: {
+            /** Daily */
+            daily: boolean;
+            /** Hour */
+            hour: number;
+            /** Timezone */
+            timezone: string;
+            /** Alerts */
+            alerts: boolean;
+            /** Alerts From */
+            alerts_from: number;
+        };
+        /** EmailSettingsOut */
+        EmailSettingsOut: {
+            /** Daily */
+            daily: boolean;
+            /** Hour */
+            hour: number;
+            /** Timezone */
+            timezone: string;
+            /** Alerts */
+            alerts: boolean;
+            /** Alerts From */
+            alerts_from: number;
+            /** Available */
+            available: boolean;
+            /** Address */
+            address: string | null;
+            last: components["schemas"]["LastEmailOut"] | null;
+            /** Tries Left */
+            tries_left: number;
+        };
+        /**
+         * EmailSwitches
+         * @description All that the link in an email can see and change.
+         */
+        EmailSwitches: {
+            /** Daily */
+            daily: boolean;
+            /** Alerts */
+            alerts: boolean;
+        };
+        /**
          * EnglishVersionOut
          * @description Written by a model, for ads in other languages.
          */
@@ -2044,6 +2146,11 @@ export interface components {
             goal: string;
             /** Chat Id */
             chat_id?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** HealthOut */
         HealthOut: {
@@ -2347,6 +2454,20 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
         };
+        /** LastEmailOut */
+        LastEmailOut: {
+            /** Subject */
+            subject: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Error */
+            error: string | null;
+        };
         /** LetterIn */
         LetterIn: {
             /** Own Words */
@@ -2519,26 +2640,6 @@ export interface components {
              * @default []
              */
             excluded_companies: string[];
-            /**
-             * Alert Threshold
-             * @default 75
-             */
-            alert_threshold: number;
-            /**
-             * Digest Enabled
-             * @default true
-             */
-            digest_enabled: boolean;
-            /**
-             * Digest Hour
-             * @default 7
-             */
-            digest_hour: number;
-            /**
-             * Timezone
-             * @default Europe/Helsinki
-             */
-            timezone: string;
         };
         /** PreferencesOut */
         PreferencesOut: {
@@ -2554,14 +2655,6 @@ export interface components {
             seniority: ("junior" | "mid" | "senior" | "lead") | null;
             /** Excluded Companies */
             excluded_companies: string[];
-            /** Alert Threshold */
-            alert_threshold: number;
-            /** Digest Enabled */
-            digest_enabled: boolean;
-            /** Digest Hour */
-            digest_hour: number;
-            /** Timezone */
-            timezone: string;
             /**
              * Updated At
              * Format: date-time
@@ -3051,6 +3144,19 @@ export interface components {
             answers_left: number;
             /** Answers A Day */
             answers_a_day: number;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /** WayOut */
         WayOut: {
@@ -6825,6 +6931,235 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_settings_emails_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_settings_emails_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    send_me_one_emails_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The mail server didn't take it */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_switches_emails_off__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSwitches"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_switches_emails_off__token__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSwitches"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSwitches"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

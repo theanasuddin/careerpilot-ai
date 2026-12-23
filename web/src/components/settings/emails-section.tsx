@@ -1,0 +1,225 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Send } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
+
+import { applyServerErrors } from "@/components/forms/apply-server-errors";
+import { FormFooter } from "@/components/forms/form-footer";
+import { useSavedFlash } from "@/components/forms/use-saved-flash";
+import { useStoredValues } from "@/components/forms/use-stored-values";
+import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { CheckNote } from "@/components/ui/check-note";
+import { SingleChoiceChips } from "@/components/ui/choice-chips";
+import { Field, FieldError, Select } from "@/components/ui/field";
+import { LoadError } from "@/components/ui/load-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { useClientValue } from "@/components/ui/use-client-value";
+import { momentPhrase } from "@/lib/applications";
+import type { EmailSettings } from "@/lib/api/client";
+import { useEmailSettings, useSaveEmailSettings, useTryEmail } from "@/lib/api/emails";
+import { messageOf } from "@/lib/api/errors";
+import { countOf } from "@/lib/agent";
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const SCORES = ["75", "80", "85", "90"];
+
+const emailsSchema = z.object({
+  daily: z.boolean(),
+  hour: z.number().int().min(0).max(23),
+  timezone: z.string(),
+  alerts: z.boolean(),
+  alerts_from: z.number().int().min(60).max(100),
+});
+
+type EmailsValues = z.infer<typeof emailsSchema>;
+
+const FIELDS = ["daily", "hour", "timezone", "alerts", "alerts_from"] as const;
+
+function toValues(settings: EmailSettings): EmailsValues {
+  const { daily, hour, timezone, alerts, alerts_from } = settings;
+  return { daily, hour, timezone, alerts, alerts_from };
+}
+
+export function EmailsSection() {
+  const { data: settings, error, refetch } = useEmailSettings();
+
+  if (error && !settings) return <LoadError error={error} onRetry={() => void refetch()} />;
+  return (
+    <Card id="emails" aria-labelledby="emails-title" className="scroll-mt-24">
+      <CardHeader
+        id="emails-title"
+        title="Emails"
+        description="CareerPilot looks for jobs every day, also when you don't open it. This is how you hear about them."
+      />
+      {settings ? <EmailsForm settings={settings} /> : <Skeleton className="h-56 rounded-lg" />}
+    </Card>
+  );
+}
+
+function EmailsForm({ settings }: { settings: EmailSettings }) {
+  const save = useSaveEmailSettings();
+  const [saved, flashSaved] = useSavedFlash();
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const stored = useMemo(() => toValues(settings), [settings]);
+  const {
+    control,
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    setValue,
+    formState: { errors, isDirty },
+  } = useForm<EmailsValues>({ resolver: zodResolver(emailsSchema), defaultValues: stored });
+  useStoredValues(reset, stored);
+  useUnsavedWarning(isDirty);
+  const [daily, timezone, alerts] = useWatch({ control, name: ["daily", "timezone", "alerts"] });
+  const here = useClientValue(() => Intl.DateTimeFormat().resolvedOptions().timeZone, timezone);
+
+  async function onSubmit(values: EmailsValues) {
+    setFormError(null);
+    try {
+      reset(toValues(await save.mutateAsync(values)));
+      flashSaved();
+    } catch (error) {
+      setFormError(applyServerErrors(error, FIELDS, setError));
+    }
+  }
+
+  return (
+    <>
+      {settings.available ? null : (
+        <p className="mb-5">
+          <CheckNote>
+            CareerPilot can&apos;t send emails yet. What you choose here counts from the day it can.
+          </CheckNote>
+        </p>
+      )}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <div className="space-y-4">
+          <Switch
+            label="Daily email"
+            hint="Up to five jobs with a reason for each, and what's coming up on your board. You only get one on days when there's something to say."
+            {...register("daily")}
+          />
+          {daily ? (
+            <Field
+              id="email-hour"
+              label="When"
+              error={errors.hour?.message ?? errors.timezone?.message}
+              hint={
+                <>
+                  By the clock in {placeOf(timezone)}.{" "}
+                  {here === timezone ? null : (
+                    <button
+                      type="button"
+                      onClick={() => setValue("timezone", here, { shouldDirty: true })}
+                      className="font-medium text-accent-text underline-offset-4 hover:underline"
+                    >
+                      Use the one in {placeOf(here)}
+                    </button>
+                  )}
+                </>
+              }
+            >
+              <Select
+                id="email-hour"
+                aria-describedby="email-hour-hint"
+                className="max-w-40"
+                {...register("hour", { valueAsNumber: true })}
+              >
+                {HOURS.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {hour}:00
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+        </div>
+
+        <div className="space-y-4 border-t border-line pt-6">
+          <Switch
+            label="An email right away for a very good match"
+            hint="For a new job that scores high, so you can be among the first to apply. At most one every four hours, between 8:00 and 21:00."
+            {...register("alerts")}
+          />
+          {alerts ? (
+            <Controller
+              control={control}
+              name="alerts_from"
+              render={({ field }) => (
+                <SingleChoiceChips
+                  name="alerts_from"
+                  legend="From a score of"
+                  options={SCORES.map((score) => ({ value: score, label: score }))}
+                  value={String(field.value)}
+                  onChange={(score) => field.onChange(Number(score))}
+                />
+              )}
+            />
+          ) : null}
+        </div>
+
+        <FormFooter
+          dirty={isDirty}
+          saving={save.isPending}
+          saved={saved}
+          error={formError}
+          onDiscard={() => {
+            reset();
+            setFormError(null);
+          }}
+        />
+      </form>
+      {settings.available ? <TryIt settings={settings} /> : null}
+    </>
+  );
+}
+
+/** "Helsinki" for Europe/Helsinki, and UTC as it is. */
+function placeOf(timezone: string): string {
+  return (timezone.split("/").at(-1) ?? timezone).replaceAll("_", " ");
+}
+
+function TryIt({ settings }: { settings: EmailSettings }) {
+  const send = useTryEmail();
+  const { last, tries_left: left } = settings;
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-5">
+      <div className="min-w-0 space-y-1 text-xs leading-relaxed text-fg-muted">
+        {last?.sent_at ? <p>The last one went out {momentPhrase(last.sent_at)}.</p> : null}
+        {last?.error && !send.isError ? (
+          <p>
+            <CheckNote>
+              The last one, {momentPhrase(last.created_at)}, didn&apos;t go out. {last.error}
+            </CheckNote>
+          </p>
+        ) : null}
+        {send.isSuccess ? (
+          <p role="status">
+            <span className="text-success">Sent to {settings.address}.</span> If it isn&apos;t there in a
+            minute, look in your spam folder and mark it as not spam.
+          </p>
+        ) : null}
+        <FieldError>{messageOf(send.error)}</FieldError>
+        <p>
+          {left
+            ? `You can have one sent right away, ${countOf(left, "more time")} today.`
+            : "You've had today's test emails. There are more tomorrow."}
+        </p>
+      </div>
+      <Button variant="secondary" size="sm" disabled={send.isPending || !left} onClick={() => send.mutate()}>
+        <Send aria-hidden="true" />
+        {send.isPending ? "Sending..." : "Send me one now"}
+      </Button>
+    </div>
+  );
+}

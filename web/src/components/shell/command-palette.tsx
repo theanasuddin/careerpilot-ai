@@ -10,6 +10,7 @@ import {
   ListChecks,
   LoaderCircle,
   LogOut,
+  Mail,
   Scale,
   Search,
   SlidersHorizontal,
@@ -226,6 +227,14 @@ function Palette({ close }: { close: () => void }) {
           >
             <Scale aria-hidden="true" />
             Change how scores are made
+          </Item>
+          <Item
+            value="Choose your emails"
+            keywords={["daily", "alerts", "notifications", "digest", "unsubscribe"]}
+            onSelect={() => run(() => router.push("/settings#emails"))}
+          >
+            <Mail aria-hidden="true" />
+            Choose your emails
           </Item>
           <Item
             value="Rate 40 jobs"

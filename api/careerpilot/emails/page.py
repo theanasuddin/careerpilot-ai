@@ -1,0 +1,282 @@
+"""How an email looks: one column in the app's colours, and the same as plain text.
+
+Mail programs differ far more than browsers do. Tables and inline styles work in all of them.
+Those that know about dark mode read the style sheet at the top, and the others keep the light
+colours or turn them dark on their own.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from html import escape
+
+
+@dataclass(frozen=True)
+class Link:
+    label: str
+    url: str
+
+
+@dataclass(frozen=True)
+class JobCard:
+    title: str
+    url: str
+    # "Example Oy, Helsinki (hybrid)"
+    where: str
+    # The score with a word for it: ("82", "Strong").
+    fit: tuple[str, str] | None
+    note: str
+    # "Listed 3 days ago. Apply by 28 December."
+    facts: str
+
+
+@dataclass(frozen=True)
+class Reminder:
+    # "Today" or "Thu 14 January"
+    when: str
+    text: str
+    # The job it's about.
+    about: str
+    url: str
+    late: bool = False
+
+
+@dataclass(frozen=True)
+class Page:
+    subject: str
+    # What a mail program shows after the subject.
+    preview: str
+    heading: str
+    date: str
+    summary: str
+    jobs: tuple[JobCard, ...] = ()
+    reminders: tuple[Reminder, ...] = ()
+    button: Link | None = None
+    # Why they get this, and how to change it.
+    small_print: str = ""
+    small_links: tuple[Link, ...] = ()
+
+
+# As HTML
+
+_FONT = "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
+# The light colours of the app, and what the style sheet puts in their place in the dark.
+_FILL, _SURFACE, _LINE = "#f5f5f5", "#ffffff", "#dcdcdc"
+_TEXT, _MUTED, _RED = "#000000", "#5f5f5f", "#d41f1f"
+
+_STYLES = """\
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+@media (max-width: 480px) {
+  .edge { padding-left: 16px !important; padding-right: 16px !important; }
+  .inside { padding: 16px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .fill { background-color: #0f0f0f !important; }
+  .surface { background-color: #161616 !important; }
+  .line { border-color: #262626 !important; }
+  .text { color: #ffffff !important; }
+  .muted { color: #a0a0a0 !important; }
+  .red { color: #ff4d4d !important; }
+  .late { color: #fbbf24 !important; }
+}"""
+# Outlook on Windows takes the first font it doesn't know for Times New Roman.
+_OUTLOOK = (
+    "<!--[if mso]><style>* { font-family: Arial, sans-serif !important; }</style><![endif]-->"
+)
+
+
+def as_html(page: Page) -> str:
+    parts = [_top(page), *(_job(job, 20 if job is page.jobs[0] else 12) for job in page.jobs)]
+    if page.button:
+        parts.append(_button(page.button))
+    if page.reminders:
+        parts.append(_reminders(page.reminders))
+    parts.append(_foot(page))
+    rows = "\n".join(parts)
+    return f"""\
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{escape(page.subject)}</title>
+<style>
+{_STYLES}
+</style>
+{_OUTLOOK}
+</head>
+<body class="fill" style="margin:0;padding:0;background-color:{_FILL};">
+<div style="display:none;max-height:0;overflow:hidden;">{escape(page.preview)}{_HIDE_THE_REST}</div>
+<table role="presentation" class="fill" width="100%" cellpadding="0" cellspacing="0" border="0" \
+style="background-color:{_FILL};">
+<tr><td align="center" class="edge" style="padding:32px 24px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" \
+style="max-width:600px;font-family:{_FONT};text-align:left;">
+{rows}
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+# Mail programs fill the preview up with whatever comes next, unless there's nothing to see.
+_HIDE_THE_REST = "&#847;&zwnj;&nbsp;" * 60
+
+
+# For links, where a mail program doesn't read the style sheet.
+_NO_LINE = "text-decoration:none;"
+
+
+def _text(size: int, color: str = "text", *, bold: bool = False, line: float = 1.5) -> str:
+    """The class and the style of some text."""
+    value = {"text": _TEXT, "muted": _MUTED, "red": _RED, "late": "#b45309"}[color]
+    weight = "font-weight:600;" if bold else ""
+    return f'class="{color}" style="color:{value};font-size:{size}px;line-height:{line};{weight}'
+
+
+def _row(content: str, space_above: int) -> str:
+    return f'<tr><td style="padding-top:{space_above}px;">{content}</td></tr>'
+
+
+def _top(page: Page) -> str:
+    return "\n".join(
+        [
+            f"""\
+<tr><td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td {_text(15, bold=True)}">CareerPilot</td>
+<td align="right" {_text(13, "muted")}">{escape(page.date)}</td>
+</tr></table>
+</td></tr>""",
+            _row(
+                f'<h1 {_text(26, line=1.25)}margin:0;font-weight:700;letter-spacing:-0.02em;">'
+                f"{escape(page.heading)}</h1>",
+                28,
+            ),
+            _row(f'<p {_text(15, "muted")}margin:0;">{escape(page.summary)}</p>', 6),
+        ]
+    )
+
+
+def _job(job: JobCard, space_above: int) -> str:
+    score = ""
+    if job.fit:
+        number, word = job.fit
+        score = f"""\
+<td align="right" valign="top" style="padding-left:16px;white-space:nowrap;">
+<div {_text(20, bold=True, line=1.2)}">{escape(number)}</div>
+<div {_text(12, "muted")}">{escape(word)}</div>
+</td>"""
+    note = f'<p {_text(14)}margin:12px 0 0;">{escape(job.note)}</p>' if job.note else ""
+    return _row(
+        f"""\
+<table role="presentation" class="surface line" width="100%" cellpadding="0" cellspacing="0" \
+border="0" style="background-color:{_SURFACE};border:1px solid {_LINE};border-radius:12px;">
+<tr><td class="inside" style="padding:18px 20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="top">
+<a href="{escape(job.url)}" {_text(16, bold=True, line=1.35)}{_NO_LINE}">{escape(job.title)}</a>
+<div {_text(14, "muted")}margin-top:2px;">{escape(job.where)}</div>
+</td>
+{score}
+</tr></table>
+{note}
+<p {_text(13, "muted")}margin:12px 0 0;">{escape(job.facts)} \
+<a href="{escape(job.url)}" \
+{_text(13, "red", bold=True)}{_NO_LINE}white-space:nowrap;">See the job</a></p>
+</td></tr>
+</table>""",
+        space_above,
+    )
+
+
+def _reminders(reminders: Iterable[Reminder]) -> str:
+    rows = "\n".join(
+        f"""\
+<tr>
+<td class="line" valign="top" width="96" \
+style="border-top:1px solid {_LINE};padding:12px 12px 12px 0;">
+<span {_text(14, "late" if reminder.late else "text", bold=True)}">{escape(reminder.when)}</span>
+</td>
+<td class="line" valign="top" style="border-top:1px solid {_LINE};padding:12px 0;">
+<a href="{escape(reminder.url)}" {_text(14)}{_NO_LINE}">{escape(reminder.text)}</a>
+<div {_text(13, "muted")}">{escape(reminder.about)}</div>
+</td>
+</tr>"""
+        for reminder in reminders
+    )
+    return "\n".join(
+        [
+            _row(f'<h2 {_text(17, bold=True, line=1.3)}margin:0;">Coming up</h2>', 32),
+            _row(
+                '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+                f'border="0">\n{rows}\n</table>',
+                10,
+            ),
+        ]
+    )
+
+
+def _button(link: Link) -> str:
+    return _row(
+        f"""\
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="background-color:{_RED};border-radius:8px;">
+<a href="{escape(link.url)}" style="display:inline-block;padding:11px 18px;color:#ffffff;\
+font-size:14px;line-height:1.4;font-weight:600;{_NO_LINE}">{escape(link.label)}</a>
+</td></tr></table>""",
+        24,
+    )
+
+
+def _foot(page: Page) -> str:
+    links = " &nbsp; ".join(
+        f'<a href="{escape(link.url)}" {_text(12, "muted")}text-decoration:underline;">'
+        f"{escape(link.label)}</a>"
+        for link in page.small_links
+    )
+    return f"""\
+<tr><td style="padding-top:36px;">
+<div class="line" style="border-top:1px solid {_LINE};padding-top:16px;">
+<p {_text(12, "muted")}margin:0;">{escape(page.small_print)}</p>
+<p style="margin:6px 0 0;">{links}</p>
+</div>
+</td></tr>"""
+
+
+# As plain text
+
+
+def as_plain(page: Page) -> str:
+    parts = [f"{page.heading}\n{page.date}", page.summary]
+    parts += [
+        "\n".join(
+            filter(
+                None,
+                [
+                    job.title,
+                    f"{job.where}."
+                    + (f" Fit {job.fit[0]}, {job.fit[1].lower()}." if job.fit else ""),
+                    job.note,
+                    job.facts,
+                    job.url,
+                ],
+            )
+        )
+        for job in page.jobs
+    ]
+    if page.button:
+        parts.append(f"{page.button.label}:\n{page.button.url}")
+    if page.reminders:
+        parts.append("COMING UP")
+        parts += [f"{each.when}: {each.text}\n{each.about}\n{each.url}" for each in page.reminders]
+    small = "\n".join(
+        [page.small_print, *(f"{link.label}: {link.url}" for link in page.small_links)]
+    )
+    parts.append(f"--\n{small}")
+    return "\n\n".join(parts) + "\n"

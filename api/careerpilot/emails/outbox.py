@@ -1,0 +1,153 @@
+"""Emails on their way out. Each is stored first and sent by a task of its own, so a mail server
+that's down for a while costs nothing but time, and nobody gets the same email twice."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from careerpilot.core.config import Settings
+from careerpilot.db.models import Email, Preferences, Profile
+from careerpilot.emails.page import Page, as_html, as_plain
+from careerpilot.emails.send import NotSent, as_message, send
+from careerpilot.tasks.errors import TaskError
+from careerpilot.tasks.queue import enqueue
+
+SEND_EMAIL = "send_email"
+Kind = Literal["daily", "alert", "owner"]
+# Before anything else that nobody waits for.
+PRIORITY = 8
+# This morning's jobs are no news in the evening.
+GOOD_FOR = timedelta(hours=12)
+KEEP = timedelta(days=30)
+
+
+async def put(
+    session: AsyncSession, page: Page, *, kind: Kind, key: str, user_id: uuid.UUID | None
+) -> uuid.UUID | None:
+    """Store an email for the scheduler to send. None when there's one with this key already."""
+    email_id = await session.scalar(
+        insert(Email)
+        .values(
+            user_id=user_id,
+            kind=kind,
+            key=key,
+            subject=page.subject,
+            plain=as_plain(page),
+            html=as_html(page),
+        )
+        .on_conflict_do_nothing(index_elements=["key"])
+        .returning(Email.id)
+    )
+    if email_id:
+        await enqueue(
+            session,
+            SEND_EMAIL,
+            {"email_id": str(email_id)},
+            idempotency_key=f"{SEND_EMAIL}:{email_id}",
+            priority=PRIORITY,
+        )
+    return email_id
+
+
+async def send_stored(session: AsyncSession, settings: Settings, email_id: uuid.UUID) -> None:
+    """Commits. Raises TaskError when it didn't go out."""
+    email = await session.get(Email, email_id)
+    if email is None or email.status != "ready":
+        return
+    wants = await session.get(Preferences, email.user_id) if email.user_id else None
+    to = await _address(session, settings, email)
+    if to is None or not _still_wanted(email, wants):
+        await session.delete(email)
+        await session.commit()
+        return
+    if email.created_at < datetime.now(UTC) - GOOD_FOR:
+        email.status, email.error = "failed", "By the time we could send it, it was old news."
+        await session.commit()
+        return
+    try:
+        await _deliver(session, settings, email, to, wants)
+    except NotSent as exc:
+        raise TaskError(str(exc), retryable=not exc.for_good) from exc
+
+
+async def send_now(
+    session: AsyncSession, settings: Settings, page: Page, user_id: uuid.UUID
+) -> None:
+    """For someone who waits for it. Commits. Raises NotSent, and then nobody tries again."""
+    email = Email(
+        user_id=user_id,
+        kind="daily",
+        key=f"try:{uuid.uuid4()}",
+        subject=page.subject,
+        plain=as_plain(page),
+        html=as_html(page),
+    )
+    session.add(email)
+    await session.flush()
+    wants = await session.get(Preferences, user_id)
+    to = await _address(session, settings, email)
+    if to is None:
+        raise NotSent("There's no address to send it to.", for_good=True)
+    await _deliver(session, settings, email, to, wants, once=True)
+
+
+async def _deliver(
+    session: AsyncSession,
+    settings: Settings,
+    email: Email,
+    to: str,
+    wants: Preferences | None,
+    *,
+    once: bool = False,
+) -> None:
+    """Commits. When it doesn't go out, people can see in their settings why nothing came."""
+    message = as_message(
+        settings,
+        to=to,
+        subject=email.subject,
+        plain=email.plain,
+        html=email.html,
+        key=str(email.id),
+        off_url=off_url(settings, wants) if wants else None,
+    )
+    this = update(Email).where(Email.id == email.id)
+    # A mail server can take a few seconds, and we don't hold a connection that long.
+    await session.commit()
+    try:
+        await send(settings, message)
+    except NotSent as exc:
+        status = "failed" if once or exc.for_good else "ready"
+        await session.execute(this.values(status=status, error=str(exc)))
+        await session.commit()
+        raise
+    await session.execute(this.values(status="sent", sent_at=datetime.now(UTC), error=None))
+    await session.commit()
+
+
+async def prune_emails(session: AsyncSession, now: datetime | None = None) -> int:
+    now = now or datetime.now(UTC)
+    gone = await session.execute(
+        delete(Email).where(Email.created_at < now - KEEP).returning(Email.id)
+    )
+    return len(gone.all())
+
+
+def off_url(settings: Settings, wants: Preferences) -> str:
+    """Works without signing in, and does nothing until they press a button there."""
+    return f"{settings.web_url}/emails/off?token={wants.email_token}"
+
+
+async def _address(session: AsyncSession, settings: Settings, email: Email) -> str | None:
+    if email.user_id is None:
+        return settings.owner_email
+    return await session.scalar(select(Profile.email).where(Profile.user_id == email.user_id))
+
+
+def _still_wanted(email: Email, wants: Preferences | None) -> bool:
+    if wants is None:
+        return email.kind == "owner"
+    return wants.digest_enabled if email.kind == "daily" else wants.alerts_enabled

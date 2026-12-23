@@ -96,6 +96,13 @@ export function momentLabel(iso: string, now: Date = new Date()): string {
   return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year })}, ${time}`;
 }
 
+/** For the middle of a sentence: "today at 14:05" or "on 22 Dec at 14:05". */
+export function momentPhrase(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${pastPhrase(isoDay(date), now)} at ${time}`;
+}
+
 /** When most offices in Europe are closed. Easter moves, so it isn't here. */
 const CLOSED = ["12-24", "12-25", "12-26", "01-01", "01-06", "05-01"];
 

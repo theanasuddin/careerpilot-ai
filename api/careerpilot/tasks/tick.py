@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.documents.service import READ_CV, read_in_background
+from careerpilot.emails.outbox import SEND_EMAIL, prune_emails, send_stored
 from careerpilot.jobs.reading import ENGLISH_AD, read_ads, write_english
 from careerpilot.jobs.refresh import (
     FETCH_BOARD,
@@ -73,11 +74,16 @@ async def _daily_round(context: Context, payload: dict[str, Any]) -> object:
     )
 
 
+async def _send_email(context: Context, payload: dict[str, Any]) -> object:
+    return await send_stored(context.session, context.settings, uuid.UUID(payload["email_id"]))
+
+
 HANDLERS: dict[str, Handler] = {
     FETCH_BOARD: _fetch_board,
     READ_CV: _read_cv,
     ENGLISH_AD: _english_ad,
     DAILY_ROUND: _daily_round,
+    SEND_EMAIL: _send_email,
 }
 
 
@@ -110,7 +116,7 @@ async def run_tick(
     async with sessionmaker() as session:
         summary.watchlist_changed = await sync_watchlist(session)
         summary.queued = await enqueue_due_fetches(session)
-        summary.rounds = await queue_rounds(session)
+        summary.rounds = await queue_rounds(session, emails=settings.can_email)
         await expire_abandoned(session)
         await session.commit()
 
@@ -161,7 +167,7 @@ async def run_tick(
         summary.ads_embedded = upkeep.ads_embedded
         summary.people_scored = upkeep.people_scored
 
-        summary.pruned = await prune(session)
+        summary.pruned = await prune(session) + await prune_emails(session)
         await session.commit()
     summary.seconds = round(time.monotonic() - started, 2)
     return summary

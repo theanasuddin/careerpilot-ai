@@ -55,6 +55,11 @@ async def get_preferences(session: AsyncSession, user_id: uuid.UUID) -> Preferen
     ).scalar_one()
 
 
+async def preferences_by_email_token(session: AsyncSession, token: uuid.UUID) -> Preferences | None:
+    """For the link in an email, which works without signing in."""
+    return await session.scalar(select(Preferences).where(Preferences.email_token == token))
+
+
 async def update_profile(
     session: AsyncSession, user_id: uuid.UUID, email: str | None, values: dict[str, Any]
 ) -> Profile:

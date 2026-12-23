@@ -31,7 +31,17 @@ class Settings(BaseSettings):
     cloudflare_account_id: str | None = None
     cloudflare_url: str = "https://api.cloudflare.com/client/v4"
 
-    # Browser origins allowed to call the API, comma separated.
+    # The account our emails go out from. A free Gmail account with an app password will do.
+    # Without a name and a password nobody gets an email, and the rest works as before.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    # Who hears about it when something keeps failing.
+    owner_email: str | None = None
+
+    # Browser origins allowed to call the API, comma separated. Links in emails lead to the
+    # first one.
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:3000"]
     )
@@ -47,11 +57,24 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("groq_api_key", "cloudflare_api_token", "cloudflare_account_id", mode="before")
+    @field_validator(
+        "groq_api_key",
+        "cloudflare_api_token",
+        "cloudflare_account_id",
+        "smtp_username",
+        "owner_email",
+        mode="before",
+    )
     @classmethod
     def _blank_is_missing(cls, value: object) -> object:
         # Pasting a key often brings a space or a line break along.
         return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("smtp_password", mode="before")
+    @classmethod
+    def _without_spaces(cls, value: object) -> object:
+        # Google shows an app password as four groups of four letters.
+        return ("".join(value.split()) or None) if isinstance(value, str) else value
 
     @field_validator("database_url")
     @classmethod
@@ -61,6 +84,14 @@ class Settings(BaseSettings):
             if value.startswith(prefix):
                 return "postgresql+asyncpg://" + value.removeprefix(prefix)
         return value
+
+    @property
+    def can_email(self) -> bool:
+        return bool(self.smtp_username and self.smtp_password)
+
+    @property
+    def web_url(self) -> str:
+        return self.cors_allowed_origins[0].rstrip("/")
 
     @property
     def supabase_issuer(self) -> str:

@@ -304,7 +304,8 @@ async def test_the_scheduler_does_it(
     app: FastAPI, settings: Settings, user_id: uuid.UUID, ids: dict[Opening, int]
 ) -> None:
     hour = datetime.now(ZoneInfo("Europe/Helsinki")).hour
-    await change(app, update(Preferences).values(digest_hour=hour), delete(Task))
+    here = update(Profile).values(last_seen_at=func.now())
+    await change(app, update(Preferences).values(digest_hour=hour), here, delete(Task))
     respx.post(GROQ).mock(return_value=picks((ids[SAUNAS], WHY)))
     # The boards of the watchlist, and the model behind the scores.
     respx.route().mock(return_value=httpx.Response(404))

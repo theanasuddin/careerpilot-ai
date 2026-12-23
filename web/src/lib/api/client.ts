@@ -40,6 +40,11 @@ export type BestMatches = Schemas["BestMatchesOut"];
 export type Picks = Schemas["PicksOut"];
 export type Scoring = Schemas["ScoringOut"];
 export type ScoringInput = Schemas["ScoringIn"];
+/** Which emails someone gets, and when. */
+export type EmailSettings = Schemas["EmailSettingsOut"];
+export type EmailSettingsInput = Schemas["EmailSettingsIn"];
+/** All that the link in an email can change. */
+export type EmailSwitches = Schemas["EmailSwitches"];
 export type Ratings = Schemas["RatingsOut"];
 export type RatingReport = Schemas["RatingReportOut"];
 /** Where someone is with a job, for wherever the job is shown. */

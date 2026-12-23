@@ -68,9 +68,15 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `GROQ_API_KEY` | console.groq.com > API Keys. First turn on Zero Data Retention under Settings > Data Controls |
    | `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com > Workers AI > Use REST API > Create a Workers AI API Token |
    | `CLOUDFLARE_ACCOUNT_ID` | the account ID on that same page |
+   | `SMTP_USERNAME` | the address of CareerPilot's Gmail account, the one from section 1 |
+   | `SMTP_PASSWORD` | its app password. Use the one Supabase has, or make another at myaccount.google.com/apppasswords. Spaces in it don't matter |
+   | `OWNER_EMAIL` | where to write when something in the background keeps failing |
 
-   The last three belong to the models. Without them CVs are read by rules only, ads in
-   other languages stay as they are, and scores don't compare the meaning of texts.
+   The first three of the last six belong to the models. Without them CVs are read by rules
+   only, ads in other languages stay as they are, and scores don't compare the meaning of
+   texts. The other three are for emails. Without them nobody gets any, and today's picks are
+   only in the app. For another mail provider add `SMTP_HOST` and `SMTP_PORT` (465 or 587;
+   Vercel blocks 25). A new variable counts from the next deployment.
 
 4. Deploy, then open `<api address>/health` and `<api address>/health/db`. Both should say
    `ok`.
@@ -289,3 +295,28 @@ from (select content::jsonb as c from net._http_response where id = 1) as answer
 
 Read every change next to its `before`. A new line should say what the old one said, with the ad's
 name for it. The last step has the texts that were left out, and why.
+
+## 11. Check the daily picks and the emails
+
+In the app, open Settings > Emails and press "Send me one now". It says at once when the mail
+server refuses the name, the password or the address.
+
+The scheduler makes everyone's round at the hour they chose. How the last ones went:
+
+```sql
+select r.created_at, r.status, r.models, jsonb_array_length(r.answer->'jobs') as picked,
+       r.answer->>'text' as said
+from app.agent_runs r where r.scheduled order by r.created_at desc limit 10;
+select kind, status, error, created_at, sent_at from app.emails order by created_at desc limit 10;
+```
+
+An empty `models` means that every model was busy, and that our own rules picked.
+
+To see what the real models pick for the made-up person of section 9, post to `/check-picks`. It
+takes `"model"` and `"effort"`, and works like the other checks:
+
+```sql
+select c->>'text' as text, c->>'seconds' as seconds, c->>'tokens' as tokens,
+       jsonb_pretty(c->'jobs') as jobs, jsonb_pretty(c->'steps') as steps
+from (select content::jsonb as c from net._http_response where id = 1) as answered;
+```
