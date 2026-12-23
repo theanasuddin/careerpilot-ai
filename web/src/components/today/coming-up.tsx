@@ -8,8 +8,7 @@ import { cn } from "@/lib/cn";
 
 import { Section } from "./section";
 
-const DAYS
- = 7;
+const DAYS = 7;
 const MOST = 5;
 
 /** What someone planned to do about their applications this week, what they missed, and which of
@@ -24,8 +23,7 @@ export function ComingUp() {
       title="Coming up"
       link={{ href: "/applications", label: planned.length > MOST ? `See all ${planned.length}` : "Go to your board" }}
     >
-      <ul
- className="divide-y divide-line rounded-xl bg-surface/50 px-4 ring-1 ring-line md:px-5">
+      <ul className="divide-y divide-line rounded-xl bg-surface/50 px-4 ring-1 ring-line md:px-5">
         {planned.slice(0, MOST).map(({ application: { id, job }, kind, on, text }) => (
           <li key={`${id}-${kind}`} className="group relative flex gap-x-6 gap-y-0.5 py-3 text-sm max-sm:flex-col">
             <span className={cn("shrink-0 font-medium sm:w-24", daysUntil(on) < 0 ? "text-warning" : "text-fg")}>

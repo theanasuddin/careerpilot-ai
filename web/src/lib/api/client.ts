@@ -55,6 +55,8 @@ export type ApplicationDetail = Schemas["ApplicationDetailOut"];
 export type ApplicationEvent = Schemas["EventOut"];
 export type ApplicationInput = Schemas["ApplicationIn"];
 export type NextStep = Schemas["NextStep"];
+/** Something on the board that slips, and what it's about. */
+export type Nudge = Schemas["NudgeOut"];
 /** How far the letter for an application is. */
 export type LetterStanding = Schemas["LetterStandingOut"];
 /** A letter, or an answer to a question in a form, with what the checks found in it. */

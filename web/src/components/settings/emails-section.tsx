@@ -16,7 +16,6 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
 import { SingleChoiceChips } from "@/components/ui/choice-chips";
 import { Field, FieldError, Select } from "@/components/ui/field";
-import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useClientValue } from "@/components/ui/use-client-value";
@@ -49,7 +48,6 @@ function toValues(settings: EmailSettings): EmailsValues {
 export function EmailsSection() {
   const { data: settings, error, refetch } = useEmailSettings();
 
-  if (error && !settings) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
     <Card id="emails" aria-labelledby="emails-title" className="scroll-mt-24">
       <CardHeader
@@ -57,7 +55,18 @@ export function EmailsSection() {
         title="Emails"
         description="CareerPilot looks for jobs every day, also when you don't open it. This is how you hear about them."
       />
-      {settings ? <EmailsForm settings={settings} /> : <Skeleton className="h-56 rounded-lg" />}
+      {settings ? (
+        <EmailsForm settings={settings} />
+      ) : error ? (
+        <div className="space-y-3">
+          <FieldError>{messageOf(error)}</FieldError>
+          <Button variant="secondary" size="sm" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <Skeleton className="h-56 rounded-lg" />
+      )}
     </Card>
   );
 }

@@ -8,7 +8,10 @@ import { useEffect } from "react";
  */
 export function useScrollToHash(ready: boolean): void {
   useEffect(() => {
-    if (!ready || !window.location.hash) return;
-    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!ready || !id) return;
+    // Pages someone left stay in the document, hidden, and may have a section of that name too.
+    const named = [...document.querySelectorAll(`#${CSS.escape(id)}`)];
+    named.find((element) => element.getClientRects().length > 0)?.scrollIntoView();
   }, [ready]);
 }

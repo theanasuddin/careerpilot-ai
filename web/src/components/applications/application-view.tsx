@@ -14,6 +14,7 @@ import { LetterCard } from "@/components/letters/letter-card";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import { useApplication } from "@/lib/api/applications";
 import type { ApplicationDetail } from "@/lib/api/client";
 import { dateLabel, dayLabel, daysUntil } from "@/lib/applications";
@@ -84,6 +85,7 @@ function Header({ application }: { application: ApplicationDetail }) {
 
 export function ApplicationView({ id }: { id: string }) {
   const { data: application, isPending, error, refetch } = useApplication(id);
+  useScrollToHash(application !== undefined);
 
   // The ad's page leads back here.
   useEffect(() => {

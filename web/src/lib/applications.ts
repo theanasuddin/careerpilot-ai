@@ -1,4 +1,4 @@
-import type { Application, ApplicationEvent } from "@/lib/api/client";
+import type { Application, ApplicationEvent, FullProfile } from "@/lib/api/client";
 
 export type Stage = Application["stage"];
 export type Outcome = NonNullable<Application["outcome"]>;
@@ -107,10 +107,26 @@ export function momentPhrase(iso: string, now: Date = new Date()): string {
 const CLOSED = ["12-24", "12-25", "12-26", "01-01", "01-06", "05-01"];
 
 /** Ten days on, or the next day after that when someone is there to answer. */
-export function followUpDay(now: Date): string {
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 10);
+export function followUpDay(now: Date, days = 10): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
   while ([0, 6].includes(day.getDay()) || CLOSED.includes(isoDay(day).slice(5))) day.setDate(day.getDate() + 1);
   return isoDay(day);
+}
+
+/** What to send an employer who hasn't answered, for the person to change as they like. */
+export function followUpMessage(
+  { job, applied_on }: Pick<Application, "job" | "applied_on">,
+  person: Pick<FullProfile, "full_name" | "phone"> | undefined,
+): { subject: string; body: string } {
+  const on = applied_on
+    ? ` on ${dayOf(applied_on).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`
+    : "";
+  const body = [
+    "Hello,",
+    `I applied for the ${job.title} job at ${job.company.name}${on} and would like to ask how the hiring is going. I'm still interested, and happy to send anything else that would help.`,
+    ["Kind regards,", person?.full_name, person?.phone].filter(Boolean).join("\n"),
+  ];
+  return { subject: `My application for ${job.title}`, body: body.join("\n\n") };
 }
 
 // The board

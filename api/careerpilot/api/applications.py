@@ -23,12 +23,15 @@ from careerpilot.api.schemas import (
     LetterStandingOut,
     NextStep,
     NoteIn,
+    NotNowIn,
+    NudgeOut,
 )
-from careerpilot.applications import board
+from careerpilot.applications import board, nudges
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.cv import store as cvs
+from careerpilot.db import repositories
 from careerpilot.db.models import Application
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from careerpilot.letters import store as letters
@@ -112,6 +115,20 @@ async def list_applications(user: CurrentUserDep, session: SessionDep) -> Applic
     )
     papers = await _papers(session, user.id)
     return ApplicationListOut(items=[_out(JobRow(*row), viewer, papers) for row in rows])
+
+
+@router.get("/nudges")
+async def list_nudges(user: CurrentUserDep, session: SessionDep) -> list[NudgeOut]:
+    """What slips on the board: letters that never went out, applications nobody answered."""
+    found = await nudges.find_nudges(session, user.id)
+    return [NudgeOut.model_validate(nudge) for nudge in found]
+
+
+@router.put("/nudges/not-now", status_code=204)
+async def put_off_nudge(body: NotNowIn, user: CurrentUserDep, session: SessionDep) -> None:
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    await nudges.put_off(session, user.id, body.key)
+    await session.commit()
 
 
 @router.get("/{application_id}", responses=_NONE)

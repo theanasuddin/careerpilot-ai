@@ -9,9 +9,11 @@ import {
   type ApplicationInput,
   type ApplicationList,
   type JobSummary,
+  type NextStep,
+  type Nudge,
 } from "./client";
 import { call } from "./errors";
-import { applicationKey, applicationsKey } from "./keys";
+import { applicationKey, applicationsKey, nudgesKey } from "./keys";
 import { boardChanged, markJob, saveJob } from "./queries";
 
 /** Every job on the board. */
@@ -30,6 +32,32 @@ export function useApplication(id: string) {
   });
 }
 
+/** What slips on the board: a letter that never went out, an application nobody answered. */
+export function useNudges() {
+  return useQuery({
+    queryKey: nudgesKey,
+    queryFn: () => call(getApi().GET("/applications/nudges")),
+  });
+}
+
+function dropNudge(queryClient: QueryClient, isIt: (nudge: Nudge) => boolean) {
+  queryClient.setQueryData<Nudge[]>(nudgesKey, (nudges) => nudges?.filter((nudge) => !isIt(nudge)));
+}
+
+/** Doesn't bring it up again for a while. Another one may take its place. */
+export function useNotNow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => call(getApi().PUT("/applications/nudges/not-now", { body: { key } })),
+    onMutate: async (key) => {
+      // A list that's on its way would bring it back for a moment.
+      await queryClient.cancelQueries({ queryKey: nudgesKey });
+      dropNudge(queryClient, (nudge) => nudge.key === key);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nudgesKey }),
+  });
+}
+
 function inList(queryClient: QueryClient, id: string, change: (application: Application) => Application) {
   queryClient.setQueryData<ApplicationList>(applicationsKey, (list) =>
     list ? { ...list, items: list.items.map((item) => (item.id === id ? change(item) : item)) } : list,
@@ -40,6 +68,8 @@ function inList(queryClient: QueryClient, id: string, change: (application: Appl
 function applicationChanged(queryClient: QueryClient, application: ApplicationDetail) {
   queryClient.setQueryData(applicationKey(application.id), application);
   inList(queryClient, application.id, () => application);
+  dropNudge(queryClient, (nudge) => nudge.application_id === application.id);
+  void queryClient.invalidateQueries({ queryKey: nudgesKey });
   markJob(queryClient, application.job.id, () => ({ application: application.job.application }));
 }
 
@@ -108,6 +138,20 @@ export function useMoveJob({ id, application }: Pick<JobSummary, "id" | "applica
       boardChanged(queryClient, id, moved.job.application);
       applicationChanged(queryClient, moved);
     },
+  });
+}
+
+/** They've asked an employer how it's going. Plans a day to see whether there's an answer, and
+ * notes it down. The note comes last, so trying again after an error can't leave two. */
+export function useFollowedUp() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, note, next }: { id: string; note: string; next: NextStep }) => {
+      const params = { path: { application_id: id } };
+      await call(getApi().PATCH("/applications/{application_id}", { params, body: { next } }));
+      return call(getApi().POST("/applications/{application_id}/notes", { params, body: { text: note } }));
+    },
+    onSuccess: (application) => applicationChanged(queryClient, application),
   });
 }
 

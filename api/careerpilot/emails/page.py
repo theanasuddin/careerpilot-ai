@@ -31,7 +31,7 @@ class JobCard:
 
 @dataclass(frozen=True)
 class Reminder:
-    # "Today" or "Thu 14 January"
+    # "Today" or "Thu 14 January". Empty for something without a day.
     when: str
     text: str
     # The job it's about.
@@ -50,6 +50,8 @@ class Page:
     summary: str
     jobs: tuple[JobCard, ...] = ()
     reminders: tuple[Reminder, ...] = ()
+    # What slips on their board.
+    steps: tuple[Reminder, ...] = ()
     button: Link | None = None
     # Why they get this, and how to change it.
     small_print: str = ""
@@ -91,7 +93,9 @@ def as_html(page: Page) -> str:
     if page.button:
         parts.append(_button(page.button))
     if page.reminders:
-        parts.append(_reminders(page.reminders))
+        parts.append(_list("Coming up", page.reminders))
+    if page.steps:
+        parts.append(_list("Next steps", page.steps))
     parts.append(_foot(page))
     rows = "\n".join(parts)
     return f"""\
@@ -195,15 +199,23 @@ border="0" style="background-color:{_SURFACE};border:1px solid {_LINE};border-ra
     )
 
 
-def _reminders(reminders: Iterable[Reminder]) -> str:
+def _list(heading: str, reminders: Iterable[Reminder]) -> str:
+    def when(reminder: Reminder) -> str:
+        if not reminder.when:
+            return ""
+        color = "late" if reminder.late else "text"
+        return f"""\
+<td class="line" valign="top" width="96" \
+style="border-top:1px solid {_LINE};padding:12px 12px 12px 0;">
+<span {_text(14, color, bold=True)}">{escape(reminder.when)}</span>
+</td>
+"""
+
     rows = "\n".join(
         f"""\
 <tr>
-<td class="line" valign="top" width="96" \
-style="border-top:1px solid {_LINE};padding:12px 12px 12px 0;">
-<span {_text(14, "late" if reminder.late else "text", bold=True)}">{escape(reminder.when)}</span>
-</td>
-<td class="line" valign="top" style="border-top:1px solid {_LINE};padding:12px 0;">
+{when(reminder)}<td class="line" valign="top" style="border-top:1px solid {_LINE};\
+padding:12px 0;">
 <a href="{escape(reminder.url)}" {_text(14)}{_NO_LINE}">{escape(reminder.text)}</a>
 <div {_text(13, "muted")}">{escape(reminder.about)}</div>
 </td>
@@ -212,7 +224,7 @@ style="border-top:1px solid {_LINE};padding:12px 12px 12px 0;">
     )
     return "\n".join(
         [
-            _row(f'<h2 {_text(17, bold=True, line=1.3)}margin:0;">Coming up</h2>', 32),
+            _row(f'<h2 {_text(17, bold=True, line=1.3)}margin:0;">{escape(heading)}</h2>', 32),
             _row(
                 '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
                 f'border="0">\n{rows}\n</table>',
@@ -272,9 +284,12 @@ def as_plain(page: Page) -> str:
     ]
     if page.button:
         parts.append(f"{page.button.label}:\n{page.button.url}")
-    if page.reminders:
-        parts.append("COMING UP")
-        parts += [f"{each.when}: {each.text}\n{each.about}\n{each.url}" for each in page.reminders]
+    for heading, reminders in (("COMING UP", page.reminders), ("NEXT STEPS", page.steps)):
+        parts += [heading] if reminders else []
+        parts += [
+            f"{f'{each.when}: ' if each.when else ''}{each.text}\n{each.about}\n{each.url}"
+            for each in reminders
+        ]
     small = "\n".join(
         [page.small_print, *(f"{link.label}: {link.url}" for link in page.small_links)]
     )

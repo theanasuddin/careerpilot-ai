@@ -18,6 +18,8 @@ export const jobPagesKey = ["job"] as const;
 export const jobKey = (id: number) => [...jobPagesKey, id] as const;
 /** The board, and the pages of single applications. */
 export const applicationsKey = ["applications"] as const;
+/** Under the board's, because whatever changes there can settle one. */
+export const nudgesKey = [...applicationsKey, "nudges"] as const;
 export const applicationPagesKey = ["application"] as const;
 export const applicationKey = (id: string) => [...applicationPagesKey, id] as const;
 /** The letter and the answers of an application. */

@@ -51,6 +51,7 @@ import {
   jobPagesKey,
   jobsKey,
   meKey,
+  nudgesKey,
   picksKey,
   profileKey,
   ratingReportKey,
@@ -94,6 +95,8 @@ export function scoresChanged(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: jobsKey });
   void queryClient.invalidateQueries({ queryKey: jobPagesKey });
   void queryClient.invalidateQueries({ queryKey: ratingReportKey });
+  // One may be about an employer whose jobs they don't want to see any more.
+  void queryClient.invalidateQueries({ queryKey: nudgesKey });
 }
 
 // The profile
@@ -438,13 +441,15 @@ export function useFeedback(id: number) {
       await call(getApi().DELETE("/jobs/{job_id}/feedback", { params }));
       return null;
     },
-    onSuccess: (feedback) =>
+    onSuccess: (feedback) => {
       markJob(queryClient, id, ({ application }) => ({
         feedback: feedback?.verdict ?? null,
         feedback_reasons: feedback?.reasons ?? [],
         // The API takes a job that isn't for them off the board too, if it was only saved.
         application: feedback?.verdict === "bad" && !application?.started ? null : application,
-      })),
+      }));
+      void queryClient.invalidateQueries({ queryKey: nudgesKey });
+    },
   });
 }
 

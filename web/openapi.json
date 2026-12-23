@@ -2499,6 +2499,106 @@
         ]
       }
     },
+    "/applications/nudges": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "List Nudges",
+        "description": "What slips on the board: letters that never went out, applications nobody answered.",
+        "operationId": "list_nudges_applications_nudges_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NudgeOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Nudges Applications Nudges Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/applications/nudges/not-now": {
+      "put": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Put Off Nudge",
+        "operationId": "put_off_nudge_applications_nudges_not_now_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotNowIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/applications/{application_id}": {
       "get": {
         "tags": [
@@ -10055,6 +10155,21 @@
         "title": "NextStep",
         "description": "What someone has to do next: \"Interview with Laura\", and when."
       },
+      "NotNowIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "NotNowIn"
+      },
       "NoteIn": {
         "properties": {
           "text": {
@@ -10086,6 +10201,68 @@
           "note"
         ],
         "title": "NotedJobOut"
+      },
+      "NudgeOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "send_it",
+              "finish",
+              "follow_up",
+              "skip_employer",
+              "decide"
+            ],
+            "title": "Kind"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Id"
+          },
+          "employer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "key",
+          "title",
+          "text",
+          "application_id",
+          "employer"
+        ],
+        "title": "NudgeOut",
+        "description": "Something on the board that slips, and what to do about it."
       },
       "PicksOut": {
         "properties": {

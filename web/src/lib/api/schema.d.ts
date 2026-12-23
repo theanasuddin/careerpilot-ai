@@ -579,6 +579,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Nudges
+         * @description What slips on the board: letters that never went out, applications nobody answered.
+         */
+        get: operations["list_nudges_applications_nudges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/nudges/not-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Off Nudge */
+        put: operations["put_off_nudge_applications_nudges_not_now_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}": {
         parameters: {
             query?: never;
@@ -2560,6 +2597,11 @@ export interface components {
             /** On */
             on?: string | null;
         };
+        /** NotNowIn */
+        NotNowIn: {
+            /** Key */
+            key: string;
+        };
         /** NoteIn */
         NoteIn: {
             /** Text */
@@ -2570,6 +2612,27 @@ export interface components {
             job: components["schemas"]["JobSummaryOut"];
             /** Note */
             note: string;
+        };
+        /**
+         * NudgeOut
+         * @description Something on the board that slips, and what to do about it.
+         */
+        NudgeOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plan" | "send_it" | "finish" | "follow_up" | "skip_employer" | "decide";
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Application Id */
+            application_id: string | null;
+            /** Employer */
+            employer: string | null;
         };
         /**
          * PicksOut
@@ -4911,6 +4974,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApplicationListOut"];
                 };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_nudges_applications_nudges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NudgeOut"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    put_off_nudge_applications_nudges_not_now_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotNowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the session has ended */
             401: {

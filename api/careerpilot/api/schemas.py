@@ -18,6 +18,7 @@ from pydantic import (
 
 from careerpilot.agent.steps import StepStatus
 from careerpilot.applications.board import Outcome, Stage
+from careerpilot.applications.nudges import Kind as NudgeKind
 from careerpilot.core.steps import StepKind
 from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
 from careerpilot.documents.draft import Draft
@@ -741,6 +742,27 @@ class LetterStandingOut(BaseModel):
     state: Literal["writing", "draft", "approved"]
     # When it was approved, or else when it last changed.
     at: datetime
+
+
+class NudgeOut(BaseModel):
+    """Something on the board that slips, and what to do about it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: NudgeKind
+    # To put it off with.
+    key: str
+    # "No answer yet from Example Oy"
+    title: str
+    # "You applied for Data Engineer 16 days ago."
+    text: str
+    # What it's about: an application, or an employer whose jobs they keep turning down.
+    application_id: uuid.UUID | None
+    employer: str | None
+
+
+class NotNowIn(BaseModel):
+    key: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class CvStandingOut(BaseModel):

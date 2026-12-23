@@ -12,6 +12,11 @@ import { messageOf } from "@/lib/api/errors";
 import { dayLabel, daysUntil, followUpDay, type OpenStage } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 
+import { FollowUp } from "./follow-up";
+
+/** After this many days without a word, people may well ask. */
+const TIME_TO_ASK = 10;
+
 const LIKE: Record<OpenStage, string> = {
   saved: "Send the application",
   applied: "Ask how it's going",
@@ -84,9 +89,11 @@ export function NextStepCard({ application }: { application: Application }) {
     change.mutate({ id, next: step }, { onSuccess: () => setEditing(false) });
   const days = next?.on ? daysUntil(next.on) : null;
   const followUp = followUpDay(new Date());
+  const silent = application.applied_on ? -daysUntil(application.applied_on) : 0;
+  const mayAsk = stage === "applied" && (next ? days !== null && days <= 0 : silent >= TIME_TO_ASK);
 
   return (
-    <Card aria-labelledby={titleId}>
+    <Card id="next-step" aria-labelledby={titleId} className="scroll-mt-24">
       <CardHeader title="Next step" id={titleId} />
       {next && !editing ? (
         <div className="space-y-4">
@@ -121,7 +128,7 @@ export function NextStepCard({ application }: { application: Application }) {
             onSave={save}
             onCancel={editing ? () => setEditing(false) : undefined}
           />
-          {stage === "applied" && !next ? (
+          {stage === "applied" && !next && !mayAsk ? (
             <button
               type="button"
               disabled={change.isPending}
@@ -134,6 +141,14 @@ export function NextStepCard({ application }: { application: Application }) {
         </div>
       )}
       <FieldError>{messageOf(change.error)}</FieldError>
+      {mayAsk && !editing ? (
+        <div className="mt-4 space-y-2 border-t border-line pt-4">
+          <p className="text-sm text-fg-muted">
+            {silent > 1 ? `You applied ${silent} days ago.` : "You've applied."} No answer yet?
+          </p>
+          <FollowUp application={application} />
+        </div>
+      ) : null}
     </Card>
   );
 }

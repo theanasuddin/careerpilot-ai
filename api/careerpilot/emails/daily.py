@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.agent.answer import JobNote
 from careerpilot.agent.jobs import listed_label, place_label, read_jobs
 from careerpilot.agent.stages import day_label
+from careerpilot.applications.nudges import Nudge, find_nudges
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Application, Job, JobRequirements, Preferences, Profile
 from careerpilot.emails.outbox import off_url, put
@@ -145,6 +146,7 @@ async def _write(
         summary="",
         jobs=tuple(job_card(row, viewer, by_job[row.job.id], today, web) for row in rows),
         reminders=tuple(_reminder(each, today, web) for each in due[:MOST_REMINDERS]),
+        steps=tuple(_step(each, web) for each in await find_nudges(session, viewer.user_id)),
         button=Link("Ask about these jobs", f"{web}/agent/{chat_id}") if rows else None,
         small_print=(
             f"You get this at {wants.digest_hour}:00 on days when there's something to say."
@@ -219,6 +221,13 @@ def _reminder(due: Due, today: date, web: str) -> Reminder:
         url=f"{web}/applications/{due.row.application.id}",
         late=days < 0,
     )
+
+
+def _step(nudge: Nudge, web: str) -> Reminder:
+    page = f"applications/{nudge.application_id}" if nudge.application_id else "today"
+    if nudge.kind in ("plan", "follow_up"):
+        page += "#next-step"
+    return Reminder(when="", text=nudge.title, about=nudge.text, url=f"{web}/{page}")
 
 
 async def put_daily(
