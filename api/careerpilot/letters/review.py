@@ -142,11 +142,18 @@ def lines_behind(sentence: str, named: Iterable[Line], every: Sequence[Line]) ->
 
 def advice_on(found: Review, *, letter: bool) -> list[str]:
     """What to say about the whole of it."""
-    if letter and found.words > LONG_LETTER:
-        return [f"It has {found.words} words. Letters under 250 get read to the end more often."]
-    if letter and 0 < found.words < SHORT_LETTER:
-        return [
+    if not letter or not found.words:
+        return []
+    said: list[str] = []
+    if found.words > LONG_LETTER:
+        said.append(
+            f"It has {found.words} words. Letters under 250 get read to the end more often."
+        )
+    elif found.words < SHORT_LETTER:
+        said.append(
             f"It has {found.words} words, so there's room for more. Why you want this job is "
             "something only you can tell."
-        ]
-    return []
+        )
+    if not any(sentence.rests_on.ad for sentence in found.sentences):
+        said.append("Nothing in it is about this job yet. Name something from the ad.")
+    return said

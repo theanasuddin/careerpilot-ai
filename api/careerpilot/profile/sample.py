@@ -22,14 +22,20 @@ SAMPLE_ITEMS = (
     ("experience", "Software Developer", "Example Oy", "2024-08", None, (
         "Built a booking service in Python and FastAPI with a PostgreSQL database.",
         "Moved four services to Docker and set up tests that run on every pull request.",
+        "Cut the search for free times from 2 s to 300 ms with a better index.",
+        "Wrote the page where customers change their own bookings, in React and TypeScript.",
     )),
     ("experience", "Teaching Assistant", "Example University", "2023-09", "2024-05", (
         "Helped 80 students with their first Java course.",
+        "Wrote the exercises for its weeks on recursion and testing.",
     )),
     ("project", "Bus times on a map", None, "2024", None, (
         "Shows where the buses of a city are, with React, TypeScript and Leaflet.",
+        "Reads their positions from an open API every ten seconds.",
     )),
-    ("education", "MSc Computer Science", "Example University", "2022", "2024", ()),
+    ("education", "MSc Computer Science", "Example University", "2022", "2024", (
+        "Thesis on finding errors in sensor data with Python.",
+    )),
 )  # fmt: skip
 SAMPLE_SKILLS = [
     "Python", "FastAPI", "PostgreSQL", "SQL", "Docker", "Git", "Java", "TypeScript", "React",

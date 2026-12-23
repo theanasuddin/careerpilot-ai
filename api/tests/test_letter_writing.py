@@ -18,7 +18,7 @@ from careerpilot.db.models import ModelCall
 from careerpilot.letters.write import Writer
 from careerpilot.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, PROFILE, grounds
+from tests.letter_helpers import BUSY, PROFILE, draft, grounds
 
 pytestmark = pytest.mark.db
 
@@ -47,18 +47,6 @@ def providers() -> Iterator[None]:
 async def session(db: None, app: FastAPI) -> AsyncIterator[AsyncSession]:
     async with app.state.sessionmaker() as session:
         yield session
-
-
-def draft(*paragraphs: Sequence[str], profile: Sequence[int] = ()) -> httpx.Response:
-    return model_reply(
-        {
-            "plan": "The pipelines answer the platform.",
-            "paragraphs": [
-                {"sentences": [{"ad": [], "profile": [*profile], "text": text} for text in each]}
-                for each in paragraphs
-            ],
-        }
-    )
 
 
 def fixes(**texts: str) -> httpx.Response:
@@ -268,7 +256,32 @@ async def test_a_short_letter_is_when_it_is_asked_for(
     body, _ = await write(session, settings, short=True)
 
     assert body.count("\n\n") == 3
-    assert "two short paragraphs" in asked(groq)[0]["messages"][0]["content"]
+    assert (
+        "Two short paragraphs is what they asked for" in (asked(groq)[0]["messages"][0]["content"])
+    )
+
+
+async def test_the_parts_of_a_letter_come_in_their_order(
+    session: AsyncSession, settings: Settings
+) -> None:
+    job = "You move payment events between banks, and someone has to agree what each number means."
+    parts = {
+        "plan": "", "offer": OFFER, "why": "Payment events are what I'd like to work on.",
+        "not_yet": "I haven't used Kafka yet.", "more": THIRD, "job": job, "work": FIRST,
+    }  # fmt: skip
+    rows = {
+        name: [{"ad": [], "profile": [], "text": text}] if text else ""
+        for name, text in parts.items()
+    }
+    respx.post(GROQ).mock(return_value=model_reply(rows))
+
+    long, _ = await write(session, settings)
+    short, _ = await write(session, settings, short=True)
+
+    why = "I haven't used Kafka yet. Payment events are what I'd like to work on."
+    assert long.split("\n\n")[1:-1] == [f"{FIRST} {job}", THIRD, why, OFFER]
+    # A short one has no offer at the end.
+    assert short.split("\n\n")[1:-1] == [f"{FIRST} {job}", f"{THIRD} {why}"]
 
 
 async def test_a_model_may_greet_and_mark_its_lines(

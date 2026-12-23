@@ -52,14 +52,23 @@ class DraftSentence(BaseModel):
     text: str
 
 
-class DraftParagraph(BaseModel):
-    sentences: list[DraftSentence]
-
-
 class Draft(BaseModel):
+    """A letter in its parts. With a field for each, a model in a hurry leaves none out."""
+
     # Which of their work answers which need. It makes better letters, and nobody reads it.
     plan: str
-    paragraphs: list[DraftParagraph]
+    work: list[DraftSentence]
+    job: list[DraftSentence]
+    more: list[DraftSentence]
+    not_yet: list[DraftSentence]
+    why: list[DraftSentence]
+    offer: list[DraftSentence]
+
+    def paragraphs(self, *, short: bool) -> list[list[DraftSentence]]:
+        first = [*self.work, *self.job]
+        if short:
+            return [first, [*self.more, *self.not_yet, *self.why]]
+        return [first, self.more, [*self.not_yet, *self.why], self.offer]
 
 
 class DraftAnswer(BaseModel):
@@ -80,37 +89,43 @@ class Fixes(BaseModel):
     sentences: list[Fix]
 
 
-_SHAPE = """\
-The letter has four short paragraphs, 150 to 220 words in all:
-1. Begin with the piece of their work that matters most for this job, told as a fact: what they \
-built, with what, and what it's for. Then one sentence about the job that shows why that piece \
-matters there. Name the product, the system or the task from the ad.
-2. One or two more pieces of work that answer what the ad asks for, each in a sentence or two of \
-its own.
-3. Why this job. Use what they said about it themselves, if there is anything marked "Said \
-about this job". Otherwise name one thing in the work itself that is close to what they've done. \
-If the ad insists on something under NOT DONE YET, say so in one plain sentence, such as "I \
-haven't used Kafka yet."
-4. One sentence that offers something concrete to show or talk through."""
-_SHORT_SHAPE = """\
-The letter has two short paragraphs, 80 to 110 words in all:
-1. Begin with the piece of their work that matters most for this job, told as a fact: what they \
-built, with what, and what it's for. Then one sentence about the job that shows why that piece \
-matters there. Name the product, the system or the task from the ad.
-2. One more piece of work that answers what the ad asks for, and why this job. Use what they \
-said about it themselves, if there is anything marked "Said about this job"."""
+_WHY = """\
+Use what they said about it themselves, if there is anything marked "Said about this job". \
+Otherwise name one thing in the work itself that's close to what they've done."""
+_SHAPE = f"""\
+The letter has 130 to 200 words. You write it in parts, and one follows the other as one text:
+- work: the piece of their work that matters most for this job, told as facts: what they built, \
+with what, and what it does. One or two sentences.
+- job: one sentence about what this employer builds or needs that's close to that work. Take it \
+from the ad, name the product, the system or the task, and talk to them as "you".
+- more: two to four sentences about other work that answers what the ad asks for, the closest \
+first.
+- not_yet: when a line under NOT DONE YET matters for this job, one plain sentence that says so, \
+such as "I haven't used Kafka yet." Otherwise leave it empty.
+- why: one or two sentences on why this job. {_WHY}
+- offer: one sentence with something concrete they could show or talk through, such as a test, a \
+design or a choice they made."""
+_SHORT_SHAPE = f"""\
+The letter has 70 to 110 words. You write it in parts, and one follows the other as one text:
+- work: the piece of their work that matters most for this job, told as facts: what they built, \
+with what, and what it does. One or two sentences.
+- job: one sentence about what this employer builds or needs that's close to that work. Take it \
+from the ad, name the product, the system or the task, and talk to them as "you".
+- more: one or two sentences about other work that answers what the ad asks for.
+- why: one sentence on why this job. {_WHY}
+Leave not_yet and offer empty. Two short paragraphs is what they asked for."""
 _TONE = """\
 This is the tone. It's another person and another job, so take over nothing that it says:
-"At Havu I run forty pipelines a night in Airflow, and they fill the reports that sales reads in \
-the morning. Your shops get their stock numbers the same way, before the doors open.
-
-Last spring I moved our oldest jobs from cron to dbt. Before Havu I cleaned sensor data for a \
-weather station in Python, and wrote the web page that its staff still look at.
-
-I haven't used Snowflake yet, only BigQuery. What I like about this job is that the numbers go to \
-people in shops. I worked in one while I studied.
-
-I could show you how I test a pipeline before it goes live.\""""
+- work: "At Havu I run forty pipelines a night in Airflow, and they fill the reports that sales \
+reads in the morning. When a number looks wrong, the run stops, and I hear of it before anyone \
+opens a report."
+- job: "Your shops get their stock numbers the same way, before the doors open."
+- more: "Last spring I moved our oldest jobs from cron to dbt. Before Havu I cleaned sensor data \
+for a weather station in Python. I also wrote the web page that its staff still look at."
+- not_yet: "I haven't used Snowflake yet, only BigQuery."
+- why: "What I like about this job is that the numbers go to people in shops. I worked in one \
+while I studied, and we counted everything by hand."
+- offer: "I could show you how I test a pipeline before it goes live.\""""
 _FACTS = """\
 Every sentence comes with the lines it rests on. Choose the lines first, then write only what \
 they say:
@@ -375,7 +390,7 @@ class Writer:
                 if best is None:
                     raise
                 break
-            paragraphs = self._paragraphs(answer.value)
+            paragraphs = self._paragraphs(answer.value, short=short)
             words = words_in(_joined(paragraphs))
             if words >= enough:
                 return paragraphs, answer.model.label
@@ -447,14 +462,14 @@ class Writer:
             parts.append(f"NOT DONE YET\nLines {', '.join(numbers)} of the ad")
         return "\n\n".join(parts)
 
-    def _paragraphs(self, draft: Draft) -> _Paragraphs:
+    def _paragraphs(self, draft: Draft, *, short: bool) -> _Paragraphs:
         found = [
             [
                 sentence
-                for each in paragraph.sentences
+                for each in paragraph
                 for sentence in self._tidied(each.text, each.ad, each.profile)
             ]
-            for paragraph in draft.paragraphs
+            for paragraph in draft.paragraphs(short=short)
         ]
         return [sentences for sentences in found if sentences]
 

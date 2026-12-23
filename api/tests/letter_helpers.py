@@ -1,6 +1,7 @@
 """A made-up person and ad for the tests about letters, and a browser that asks for them."""
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
@@ -116,6 +117,20 @@ class Letters:
     async def decide(self, letter: Any, sentence: str, decision: str) -> Any:
         path = f"/texts/{letter['id']}/sentences"
         return await self.done("POST", path, sentence=sentence, decision=decision)
+
+
+PARTS = ("work", "more", "why", "offer")
+
+
+def draft(*paragraphs: Sequence[str], profile: Sequence[int] = ()) -> httpx.Response:
+    """A model's letter with these paragraphs, four at most."""
+    said: dict[str, Sequence[str]] = {name: () for name in (*PARTS, "job", "not_yet")}
+    said.update(zip(PARTS, paragraphs, strict=False))
+    rows = {
+        name: [{"ad": [], "profile": [*profile], "text": text} for text in texts]
+        for name, texts in said.items()
+    }
+    return model_reply({"plan": "The pipelines answer the platform.", **rows})
 
 
 def fix(number: int, text: str) -> httpx.Response:

@@ -10,6 +10,7 @@ only that nothing backs it, so the person has the last word.
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Self
 
 from careerpilot.documents.redact import redact
@@ -216,9 +217,8 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
         return
     text = _check_years(text, grounds, found)
     _check_strength(text, grounds, here, found)
-    basis = basis_of(
-        text, [], own, grounds.ad, known_skills=grounds.skills, also_plain=_PLAIN_IN_LETTERS
-    )
+    plain = _PLAIN_IN_LETTERS | _told_by(grounds.skills)
+    basis = basis_of(text, [], own, grounds.ad, known_skills=grounds.skills, also_plain=plain)
     said = " ".join(found.doubts)
     if missing := [word for word in basis.unfounded if f"\u201c{word}\u201d" not in said]:
         found.doubts.append(f"Your profile doesn't mention {_list(missing)}.")
@@ -231,6 +231,28 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
         ]
     found.profile += basis.lines
     _check_place(text, grounds, here, found)
+
+
+# What a skill says about someone's work, in everyday words. Whoever knows Docker may say
+# "container", and whoever knows FastAPI "backend".
+_TELLS = {
+    "back-end-development": "backend back end server",
+    "front-end-development": "frontend front end browser interface",
+    "web-development": "web website page",
+    "full-stack-development": "fullstack full stack",
+    "containers": "container image",
+    "relational-databases": "database query table",
+    "nosql": "database query",
+    "ci-cd": "automated automation build",
+    "test-automation": "automated test",
+    "data-pipelines": "pipeline data",
+    "machine-learning": "model train trained data",
+}
+
+
+@lru_cache(maxsize=256)
+def _told_by(skills: frozenset[str]) -> frozenset[str]:
+    return frozenset(stem for slug in _TELLS if slug in skills for stem in stems_of(_TELLS[slug]))
 
 
 def _check_years(text: str, grounds: Grounds, found: _Found) -> str:

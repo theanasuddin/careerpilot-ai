@@ -5,7 +5,7 @@ import io
 import json
 import uuid
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -27,7 +27,7 @@ from careerpilot.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, Letters, code, fix, sentence
+from tests.letter_helpers import BUSY, Letters, code, draft, fix, sentence
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -67,18 +67,6 @@ async def letters(
     saved = await letters.done("PUT", f"/jobs/{ids[PIPELINES]}/saved")
     letters.application = saved["id"]
     return letters
-
-
-def draft(*paragraphs: Sequence[str]) -> httpx.Response:
-    return model_reply(
-        {
-            "plan": "The pipelines answer the pipelines.",
-            "paragraphs": [
-                {"sentences": [{"ad": [], "profile": [], "text": text} for text in each]}
-                for each in paragraphs
-            ],
-        }
-    )
 
 
 GOOD_DRAFT = draft([FIRST, SECOND], [THIRD, LAST])
