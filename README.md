@@ -30,6 +30,11 @@ headline, a summary and a few clearer lines. Every suggestion stands in its plac
 what was there before and the reason for it. You say yes or no, or write the line yourself, and
 download the result for Word or save it as a PDF. Your profile stays as it is.
 
+Once a day CareerPilot looks through the new jobs for you, picks five at most and says why. You get
+them by email and on the Today page, with what's coming up on your board and what you've left lying,
+such as a letter that's ready or an employer who never answered. A new job that fits very well gets an
+email of its own. You choose the hour, or switch the emails off.
+
 It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
 https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
 

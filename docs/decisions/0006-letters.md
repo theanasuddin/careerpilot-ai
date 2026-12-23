@@ -1,6 +1,6 @@
 # 6. Models write letters, rules check them, and the person decides
 
-Date: 2026-12-22. Status: accepted.
+Date: 2026-12-22, last changed 2026-12-23. Status: accepted.
 
 ## Context
 
@@ -14,8 +14,8 @@ falls for the same things.
 
 ## Decision
 
-The model gets the ad and the profile as numbered lines and names the lines of a sentence before it
-writes it. Then rules look at every sentence.
+The model gets the ad and the profile as numbered lines and two letters by other people as examples,
+and writes plain text. Then rules look up every sentence and find the lines it rests on.
 
 The claim check first works out whose thought each part of a sentence is. "Because you work with
 banks, I'd expect the checks I wrote to matter" has a part about the employer, a wish and a part about
@@ -33,15 +33,21 @@ The style check has the phrases from our writing guide and from the letters recr
 in groups with one piece of advice each. It also finds sentences over 32 words, three in a row that
 begin the same way, and eight words in a row from the ad.
 
-Sentences with a problem go back to a model with the reason, twice at most. Rewriting only those keeps
-the good ones as they are and fits into the tokens of a minute. After that the person decides, and
+Qwen writes first. Its letters sound most like a person, and it takes two seconds. gpt-oss-120b on Groq
+corrects first, because it's better at doing what it's told.
+
+Sentences with a problem go back to a model with the reason, twice at most, and the second time to
+another one. Rewriting only those keeps the good ones as they are and fits into the tokens of a minute.
+After that the person decides, and
 every mark says what's behind it. The rules can't know what's true, only what the profile says, so
 "Yes, it's true" is always there. A letter with an open claim can't be approved, and only an approved
 one can be downloaded or printed. A worn-out phrase doesn't stop anyone.
 
 Answers to questions in application forms go through the same checks. When the profile has nothing
 to answer with, the model asks the person, because the alternative is a story that never happened.
-Salary, start date and work permit never reach a model at all.
+Questions about a quarrel, a failure, a weakness, plans or hobbies ask the person straight away. Told
+to ask when it has nothing, a model made up a quarrel all the same. Salary, start date and work permit
+never reach a model at all.
 
 The rules raise few false alarms. I tried 25 true sentences against 300 real ads, and 460 of the 7,500
 pairs got a mark. One sentence makes up 300 of them: "That check has saved us from sending out a wrong
@@ -50,6 +56,8 @@ report more than once", on a profile that doesn't say so.
 ## Options we turned down
 
 - A second model as the judge: see above.
+- A model that names its lines before each sentence, or that fills in fields. That was the first version.
+  It wrote sentences that were all true, and no letter.
 - A letter from a template with gaps: it can't lie, and everybody can tell.
 - Writing in the language of the ad. The rules know English, and a letter in Finnish that they can't
   check would be worse than one in English. The page says so when an ad isn't in English.
@@ -60,5 +68,7 @@ report more than once", on a profile that doesn't say so.
 - The rules need upkeep. A new kind of made-up claim needs a new rule and a test.
 - True sentences get a mark when the profile says it in other words, or not at all. It takes a click,
   and it shows people what their profile is missing.
+- Rules don't tell whether a letter is any good. I read seven letters and three answers by the real
+  models before anyone else used this, and most of the changes above came from that.
 - `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
   every change to the prompts or the models (section 10 of `docs/deploy.md`).

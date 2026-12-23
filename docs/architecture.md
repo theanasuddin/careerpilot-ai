@@ -13,6 +13,7 @@ flowchart LR
   api -->|CV files, with the person's token| storage[Supabase Storage]
   api -->|CVs, ads and goals, without contact details| models[Groq, then Cloudflare]
   api -->|ads and profiles, for vectors| embeddings[Cloudflare Workers AI]
+  api -->|daily emails and alerts| mail[A Gmail account]
 ```
 
 ## Web app (`web/`)
@@ -75,9 +76,10 @@ flowchart LR
 ```
 
 Each run of the tick queues a fetch for every board whose next read is due, then works
-through queued fetches for up to 40 seconds. Supabase Cron stops waiting after 55. A
-failed fetch is retried after 2, 8 and 32 minutes. A board is read again every four hours,
-give or take ten percent, so the reads spread out.
+through queued tasks for up to 40 seconds. Supabase Cron stops waiting after 55. A
+failed task is tried again after 2, 8 and 32 minutes. A board is read again every four hours,
+give or take ten percent, so the reads spread out. The same queue holds CVs that wait for a
+model, daily rounds and emails, and those go before the boards.
 
 Reading a board:
 
@@ -255,6 +257,13 @@ history says who did what.
 The best matches leave out every job on the board. The agent's search leaves out the ones they've
 applied to.
 
+`applications/nudges.py` finds what slips: a letter or CV that's been ready for two days, one that's
+been half done for five, an application without an answer after two weeks, an interview or an offer
+with nothing planned, a saved job nobody touched for ten days, and an employer whose jobs they've
+turned down three times. Today and the daily email show the three most pressing. "Not now" puts one
+off for 3 to 90 days (`put_off`). For an application without an answer the web app has a short message
+to the employer ready, which people change, copy or open in their own email.
+
 ## Cover letters
 
 A letter belongs to an application. `application_texts` has it with the person's own words about the
@@ -267,12 +276,14 @@ Writing goes like this (`letters/write.py`):
 1. `sources.py` picks up to 5,000 characters of the ad and 6,000 of the profile as numbered lines,
    and marks the must-haves that the profile doesn't show. Name, email, phone number and links stay
    out, also from what the person wrote about the job.
-2. A model names the lines for each sentence before it writes the sentence.
-3. Two checks look at every sentence. `claims.py` holds what it says about the person to the profile,
-   and what it says about the employer to the ad. `style.py` looks for the phrases that make a letter
-   sound like a machine or like nobody in particular.
-4. Only the sentences with a problem go to a model again, with the reason, twice at most. A new one is
-   kept when it has fewer problems than the old one. One that nothing backs up can also go.
+2. A model writes four paragraphs of plain text. The instructions show it two letters by other people.
+3. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
+   `claims.py` holds what it says about the person to the profile, and what it says about the employer
+   to the ad. `style.py` looks for the phrases that make a letter sound like a machine or like nobody
+   in particular.
+4. Only the sentences with a problem go to a model again, with the reason. The second time it's another
+   model, and there's no third. A new sentence is kept when it has fewer problems than the old one. One
+   that nothing backs up can also go.
 5. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
    the way they want it.
 
@@ -295,8 +306,9 @@ An answer is written, checked and approved like a letter, in the same table. It 
 - The question counts as the employer's words, so an answer may take them up.
 - When a form has room for 500 characters, the model is asked for 70 words, and sentences at the end
   go until it fits.
-- When the profile doesn't have what a question needs, such as a story about a disagreement, the
-  model asks the person instead of writing around it (`asks`).
+- A question about a quarrel, a failure, a weakness, plans or hobbies asks the person first, because no
+  profile has the answer (`to_tell_first`). When something else is missing, the model asks for it
+  instead of writing around it (`asks`).
 - An approved answer is offered again when another employer asks the same. One that names the
   employer it was for isn't.
 
@@ -333,13 +345,75 @@ and no tables, text boxes or headers, because many employers have a program read
 A person can look for changes 8 times a day. Without a job, `/profile/cv` gives the whole profile as
 a CV.
 
+## The daily round
+
+Once a day the scheduler looks for the few jobs that are worth someone's time (`scout/`). Decision 8
+has the reasons.
+
+```mermaid
+flowchart LR
+  tick[/internal/tick/] -->|whose hour it is| round[Round]
+  scores[(matches)] -->|eight at most| round
+  round -->|one question| models[Free models in turn]
+  models --> check[Check each reason]
+  check --> runs[(agent_runs)]
+  runs --> today[Today]
+  check --> emails[(emails)]
+  board[(The board)] -->|dates and next steps| emails
+  emails -->|SMTP| inbox[Inbox]
+```
+
+1. `candidates.py` takes the open jobs that score 55 or more and that the person hasn't saved, judged or
+   been given by a round. A job is new when we found it in the last seven days and the employer listed
+   it in the last thirty. New ones get ten points on top for the order, and older ones need a score of
+   65.
+2. `pick.py` asks a model once. It describes each job the way the agent sees it, with what the person
+   has for it, and adds what they took up and turned down lately.
+3. `check_notes` in `agent/answer.py` goes over the reasons and takes out what the ad and the profile
+   don't say. `pick_by_rules` steps in when every model is busy.
+4. `round.py` stores the round as a finished run of the agent, with `scheduled` set, and writes the
+   email. `scouted_jobs` remembers who was shown what. A job that others were better than twice doesn't
+   come up again.
+
+`alert.py` looks for those who want to hear at once, every hour at most. A job counts when we found it
+in the last day, it was listed this week and it scores what they asked for, 85 unless they change it.
+The same question to a model decides.
+
+## Emails
+
+There are three kinds: the daily one, an alert, and one to whoever looks after the app. `page.py` turns
+the same description into HTML and plain text, with tables and inline styles, because mail programs
+don't agree on much else. It looks like the app, in both themes.
+
+An email is stored in `emails` before it's sent, under a key such as `daily:<person>:<day>`, so nobody
+gets one twice. A task of its own hands it to the mail server and tries again when that's down. After
+twelve hours it's old news and stays here. `send.py` tells a refused address, a refused password and a
+server out of reach apart, and Settings shows people why nothing came.
+
+The daily email is written with the round. It has the picks, what's planned for today and tomorrow,
+saved jobs that close within three days, and the next steps. Without a pick, a step for today or a
+last day to apply that's close, there's none. People choose the hour and the score in Settings. The
+link that stops the emails carries a token of their own and opens a page with a button.
+
+## When something goes wrong
+
+Every task keeps its last error, and every call to a model its status. `tasks/trouble.py` goes through
+them once a day: boards that haven't been read for a day, tasks that failed for good, models without a
+single good answer, a database that's almost full. What it finds goes to `OWNER_EMAIL`, about the same
+trouble once a week.
+
+It can't write when the scheduler stands still or the mail server turns it away. So a GitHub workflow
+(`.github/workflows/watch.yml`) asks `/health/scheduler`, `/health/emails` and the web app twice a day,
+and GitHub tells the owner when one of them says no.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
 Both providers are asked for JSON that follows a schema, and the answer is checked against
 it again. Every call is logged in `model_calls` with its status, tokens and time, never its
 text. When a provider says how long to wait, the router leaves that model alone until then.
-Decision 3 explains the choice of models, and decision 4 what they do for the scores.
+Decision 3 explains the choice of models, decision 4 what they do for the scores, and decision 6
+who writes letters and who corrects them.
 
 ## What comes later
 
@@ -349,5 +423,6 @@ Decision 3 explains the choice of models, and decision 4 what they do for the sc
 | M3 (done) | CV upload to Supabase Storage, a profile read from it, what each job asks for, English versions of ads |
 | M4 (done) | Matching: a weighted score with limits, pgvector similarity, the evidence behind each score, feedback, and ratings to measure the scores with |
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
-| M6 (live, being tried out) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
-| M7 to M9 | Email digests, insights, the public demo and launch |
+| M6 (live) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
+| M7 (live) | The daily round, emails and alerts, last days to apply, next steps on Today, and word to the owner when something keeps failing |
+| M8 and M9 | Insights, error tracking, the public demo and launch |

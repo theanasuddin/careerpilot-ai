@@ -1,8 +1,8 @@
 """An email to whoever looks after the app, when something in the background keeps failing.
 
 It goes to OWNER_EMAIL, once a day at most, and the same trouble comes up once a week. When
-the scheduler itself stands still there's nobody to send it. The workflow watch.yml looks at
-that from outside.
+the scheduler stands still or the mail server turns us away, it can't go out. The workflow
+watch.yml looks at that from outside.
 """
 
 import json
