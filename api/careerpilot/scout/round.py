@@ -146,7 +146,7 @@ async def make_round(
             found = await shortlist(session, user_id)
         step.title, step.status = f"Looked through {found.looked_through:,} open jobs", "done"
         step.found, step.jobs = _in_words(found), list(found.ids)
-    picked = await _picked(desk, found, attempt, models) if found.ids else Picked(())
+    picked = await read_and_pick(desk, found, attempt, models) if found.ids else Picked(())
     new = found.new & {note.job_id for note in picked.notes}
     made = Round(
         uuid.uuid4(),
@@ -157,7 +157,7 @@ async def make_round(
     )
     async with sessions() as session:
         await _store(session, desk, made, round((time.monotonic() - started) * 1000))
-        await _remember(session, user_id, found.ids, {note.job_id for note in picked.notes})
+        await remember(session, user_id, found.ids, {note.job_id for note in picked.notes})
         await put_daily(
             session,
             settings,
@@ -171,9 +171,10 @@ async def make_round(
     return made
 
 
-async def _picked(
+async def read_and_pick(
     desk: Desk, found: Shortlist, attempt: int, models: tuple[Model, ...] | None
 ) -> Picked:
+    """Raises TaskError while it's worth waiting for a model. After that our own rules pick."""
     steps = desk.steps
     count = "1 ad" if len(found.ids) == 1 else f"{len(found.ids)} ads"
     async with (
@@ -261,7 +262,7 @@ async def _store(session: AsyncSession, desk: Desk, made: Round, milliseconds: i
     session.add_all(AgentStep(run_id=made.run_id, **asdict(step)) for step in made.steps)
 
 
-async def _remember(
+async def remember(
     session: AsyncSession, user_id: uuid.UUID, looked_at: Sequence[int], picked: Collection[int]
 ) -> None:
     """So that a job comes up once, and one that others are better than doesn't come up every

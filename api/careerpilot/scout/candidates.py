@@ -27,6 +27,8 @@ from careerpilot.matching.score import POSSIBLE
 
 # New to us, and to the employer's page. An ad from last year that we found yesterday isn't new.
 FOUND_LATELY, LISTED_LATELY = timedelta(days=7), timedelta(days=30)
+# Someone who hears at once about a job from three weeks ago would wonder why.
+JUST_LISTED = timedelta(days=7)
 # Some employers keep an ad open for years.
 LONG_OPEN = timedelta(days=365)
 # An older job has been there for the taking, so it has to fit better to come up now.
@@ -55,7 +57,8 @@ async def shortlist(
     at_least: int = POSSIBLE,
     most: int = MOST,
 ) -> Shortlist:
-    """`since` leaves only jobs we found after that, for someone who wants to hear at once."""
+    """`since` leaves only jobs we found after that and haven't looked at for them, for
+    someone who wants to hear at once."""
     now = datetime.now(UTC)
     skipped, only_mine = (
         await session.execute(
@@ -66,7 +69,12 @@ async def shortlist(
     ).one()
     in_reach = _in_reach(skipped, only_mine=only_mine)
     new = and_(Job.first_seen_at >= now - FOUND_LATELY, Job.listed_at >= now - LISTED_LATELY)
-    old_but_good = and_(Match.score >= LEAST_FOR_OLD, Job.listed_at >= now - LONG_OPEN)
+    if since is None:
+        old_but_good = and_(Match.score >= LEAST_FOR_OLD, Job.listed_at >= now - LONG_OPEN)
+        comes_up = and_(or_(new, old_but_good), func.coalesce(ScoutedJob.looks, 0) < LOOKS)
+    else:
+        fresh = Job.listed_at >= now - JUST_LISTED
+        comes_up = and_(Job.first_seen_at >= since, fresh, ScoutedJob.job_id.is_(None))
     looked_through = await session.scalar(
         with_details(select(func.count()), user_id).select_from(Job).where(*in_reach)
     )
@@ -87,12 +95,11 @@ async def shortlist(
             .where(
                 *in_reach,
                 Match.score >= at_least,
-                or_(new, old_but_good) if since is None else and_(new, Job.first_seen_at >= since),
+                comes_up,
                 JobFeedback.job_id.is_(None),
                 Application.id.is_(None),
                 JobRating.rating.is_distinct_from("none"),
                 ScoutedJob.picked_at.is_(None),
-                func.coalesce(ScoutedJob.looks, 0) < LOOKS,
             )
         )
     ).all()

@@ -358,6 +358,30 @@ async def test_reminders_under_the_jobs(
 
 
 @pytest.mark.db
+async def test_next_steps_at_the_end(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    ours = mail.settings(settings)
+    async with app.state.sessionmaker() as session:
+        silent = Application(user_id=user_id, job_id=ids[FERRIES], stage="applied")
+        silent.applied_on = here() - timedelta(days=16)
+        session.add(silent)
+        await session.commit()
+    # That alone isn't worth an email. It would be the same one every morning.
+    await go(app, ours, user_id)
+    assert await the_email(app) is None
+
+    await change(app, delete(AgentRun), delete(ScoutedJob))
+    await go(app, ours, user_id, ids[PIPELINES])
+    email = await the_email(app)
+    assert email and email.plain.count("NEXT STEPS") == 1
+    lines = email.plain.split("NEXT STEPS\n\n")[1].splitlines()
+    assert lines[0].startswith("No answer yet from ") and lines[1].endswith(" 16 days ago.")
+    assert lines[2] == f"{WEB}/applications/{silent.id}#next-step"
+    assert lines[0] in email.html
+
+
+@pytest.mark.db
 async def test_who_gets_none(
     app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
 ) -> None:
