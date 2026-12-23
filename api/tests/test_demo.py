@@ -25,6 +25,7 @@ from careerpilot.db.models import (
     Profile,
     Task,
 )
+from careerpilot.db.usage import DAILY_LIMITS
 from careerpilot.demo import DEMO_PERSON, ahead, visitors
 from careerpilot.demo.stage import ZONE, queue_demo_day, set_the_stage
 from careerpilot.demo.story import BOARD, HARBOURS, READING, TILLS, WIND
@@ -351,6 +352,22 @@ async def test_opening_it(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyP
     assert code(await client.post("/demo", headers=here)) == (429, "too_many")
     there = {"x-real-ip": "192.0.2.2"}
     assert code(await client.post("/demo", headers=there)) == (503, "demo_not_ready")
+
+
+async def test_a_copy_takes_so_many_changes(visit: Visit, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(DAILY_LIMITS, "change_in_demo", 2)
+    mira, someone = await visit(), await visit()
+    application = (await board_of(mira))[WIND.company]["id"]
+    step = {"next": {"text": "Ask about the on-call shifts"}}
+    for _ in range(2):
+        await mira.done("PATCH", f"/applications/{application}", json=step)
+    refused = await mira.ask("PATCH", f"/applications/{application}", json=step)
+    assert code(refused) == (403, "demo") and "open a new one" in refused.json()["error"]["message"]
+    # Looking around costs nothing, and the way out is always open.
+    assert await mira.done("GET", f"/applications/{application}")
+    assert (await mira.ask("DELETE", "/demo")).status_code == 204
+    theirs = (await board_of(someone))[WIND.company]["id"]
+    await someone.done("PATCH", f"/applications/{theirs}", json=step)
 
 
 async def test_what_the_demo_does_not_do(visit: Visit) -> None:

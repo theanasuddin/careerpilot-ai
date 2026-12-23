@@ -21,6 +21,7 @@ from careerpilot.applications.board import Outcome, Stage
 from careerpilot.applications.nudges import Kind as NudgeKind
 from careerpilot.core.steps import StepKind
 from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
+from careerpilot.db.usage import Share
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
@@ -187,6 +188,20 @@ class PreferencesOut(BaseModel):
 class NumbersOut(BaseModel):
     open_jobs: int
     employers: int
+
+
+class ShareOut(BaseModel):
+    """Something everyone gets so much of per day."""
+
+    what: Share
+    left: int
+    a_day: int
+
+
+class SharesOut(BaseModel):
+    shares: list[ShareOut]
+    # When all of them start again.
+    renews_at: datetime
 
 
 class DemoOut(BaseModel):

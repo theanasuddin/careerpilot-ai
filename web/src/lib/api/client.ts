@@ -41,6 +41,8 @@ export type BestMatches = Schemas["BestMatchesOut"];
 export type Picks = Schemas["PicksOut"];
 export type Scoring = Schemas["ScoringOut"];
 export type ScoringInput = Schemas["ScoringIn"];
+/** Something everyone gets so much of per day. */
+export type Share = Schemas["ShareOut"];
 /** Which emails someone gets, and when. */
 export type EmailSettings = Schemas["EmailSettingsOut"];
 export type EmailSettingsInput = Schemas["EmailSettingsIn"];

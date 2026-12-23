@@ -1,6 +1,7 @@
 /** Where everything the API said is kept, for the queries and for whatever changes them. */
 
 export const meKey = ["me"] as const;
+export const sharesKey = ["shares"] as const;
 export const emailSettingsKey = ["email-settings"] as const;
 export const emailSwitchesKey = (token: string) => ["email-switches", token] as const;
 export const profileKey = ["profile"] as const;

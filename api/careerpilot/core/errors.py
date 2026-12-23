@@ -5,6 +5,7 @@ do next.
 """
 
 import logging
+import math
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -16,24 +17,42 @@ logger = logging.getLogger(__name__)
 
 
 class ApiError(Exception):
-    """`field` names the input the message belongs to, so the form can show it there."""
+    """`field` names the input the message belongs to, so the form can show it there.
+    `retry_after` tells other programs how many seconds to wait."""
 
-    def __init__(self, status_code: int, code: str, message: str, *, field: str = "") -> None:
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        *,
+        field: str = "",
+        retry_after: float = 0,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.field = field
+        self.retry_after = retry_after
 
 
 def _body(code: str, message: str, **extra: object) -> dict[str, object]:
     return {"error": {"code": code, "message": message, **extra}}
 
 
+def as_response(exc: ApiError) -> JSONResponse:
+    extra = {"fields": [{"path": exc.field, "message": exc.message}]} if exc.field else {}
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_body(exc.code, exc.message, **extra),
+        headers={"Retry-After": str(math.ceil(exc.retry_after))} if exc.retry_after else None,
+    )
+
+
 async def _api_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)
-    extra = {"fields": [{"path": exc.field, "message": exc.message}]} if exc.field else {}
-    return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message, **extra))
+    return as_response(exc)
 
 
 def _field_message(raw: str) -> str:

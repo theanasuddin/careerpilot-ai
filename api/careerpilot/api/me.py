@@ -17,19 +17,26 @@ from careerpilot.api.schemas import (
     ProfileOut,
     ScoringIn,
     ScoringOut,
+    ShareOut,
+    SharesOut,
     Weights,
 )
 from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
+from careerpilot.core.limits import Limiter
 from careerpilot.db import repositories
 from careerpilot.db.models import Preferences
+from careerpilot.db.usage import DAILY_LIMITS, SHARES, all_left_today, next_day
 from careerpilot.documents.storage import CvStorage, StorageError
 from careerpilot.matching.person import DEFAULT_WEIGHTS
 
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
+
+# It's the largest answer there is, by far.
+_exports = Limiter(6, 60 * 60)
 
 
 def _scoring(preferences: Preferences) -> ScoringOut:
@@ -58,9 +65,29 @@ async def read_me(user: CurrentUserDep, session: SessionDep) -> MeOut:
     )
 
 
-@router.get("/export")
+@router.get("/shares")
+async def my_shares(user: CurrentUserDep, session: SessionDep) -> SharesOut:
+    """What's left of the things that everyone gets so much of per day."""
+    left = await all_left_today(session, user.id)
+    return SharesOut(
+        shares=[ShareOut(what=what, left=left[what], a_day=DAILY_LIMITS[what]) for what in SHARES],
+        renews_at=next_day(),
+    )
+
+
+@router.get(
+    "/export",
+    responses={429: {"model": ErrorOut, "description": "They have it already"}},
+)
 async def export_me(user: CurrentUserDep, session: SessionDep) -> dict[str, Any]:
     """Everything we keep about them. The CV files themselves are under /documents."""
+    if wait := _exports.wait_for(str(user.id)):
+        raise ApiError(
+            429,
+            "too_many",
+            f"You've downloaded it {_exports.most} times within an hour. Try again a little later.",
+            retry_after=wait,
+        )
     return await everything_about(session, user.id)
 
 

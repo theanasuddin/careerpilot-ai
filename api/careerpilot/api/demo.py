@@ -24,12 +24,13 @@ _copies = Limiter(10, 60 * 60)
 )
 async def open_demo(request: Request, session: SessionDep) -> DemoOut:
     """A copy to try things on, and the token for it. Both are gone after a day."""
-    if _copies.wait_for(address_of(request)):
+    if wait := _copies.wait_for(address_of(request)):
         raise ApiError(
             429,
             "too_many",
             f"The demo was opened {_copies.most} times from your network within an hour. "
             "Try again a little later.",
+            retry_after=wait,
         )
     try:
         return DemoOut.model_validate(await welcome(session))

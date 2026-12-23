@@ -1,8 +1,8 @@
 """Daily limits, so one person can't use up everyone's free models in a morning."""
 
 import uuid
-from datetime import UTC, datetime
-from typing import Literal
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal, get_args
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.db.models import DailyUsage
 
-Action = Literal[
+# What everyone gets so much of per day.
+Share = Literal[
     "read_cv",
     "add_job",
     "explain_match",
@@ -21,6 +22,9 @@ Action = Literal[
     "suggest_cv",
     "try_email",
 ]
+Action = Literal[Share, "change_in_demo"]
+SHARES: tuple[Share, ...] = get_args(Share)
+
 DAILY_LIMITS: dict[Action, int] = {
     "read_cv": 5,
     "add_job": 20,
@@ -34,14 +38,25 @@ DAILY_LIMITS: dict[Action, int] = {
     # Up to two questions each.
     "suggest_cv": 8,
     "try_email": 3,
+    # Nobody changes this much by hand in a day. A script might, and the free database is small.
+    "change_in_demo": 500,
 }
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
+
+
+def next_day() -> datetime:
+    """When the counting starts again."""
+    return datetime.combine(_today() + timedelta(days=1), time(), UTC)
 
 
 async def use_one(session: AsyncSession, user_id: uuid.UUID, action: Action) -> bool:
     """Count one use today. Returns False, counting nothing, when the limit is reached."""
     statement = (
         insert(DailyUsage)
-        .values(user_id=user_id, action=action, day=datetime.now(UTC).date(), used=1)
+        .values(user_id=user_id, action=action, day=_today(), used=1)
         .on_conflict_do_update(
             index_elements=["user_id", "action", "day"],
             set_={"used": DailyUsage.used + 1},
@@ -59,7 +74,7 @@ async def give_back(session: AsyncSession, user_id: uuid.UUID, action: Action) -
         .where(
             DailyUsage.user_id == user_id,
             DailyUsage.action == action,
-            DailyUsage.day == datetime.now(UTC).date(),
+            DailyUsage.day == _today(),
             DailyUsage.used > 0,
         )
         .values(used=DailyUsage.used - 1)
@@ -68,11 +83,14 @@ async def give_back(session: AsyncSession, user_id: uuid.UUID, action: Action) -
 
 
 async def left_today(session: AsyncSession, user_id: uuid.UUID, action: Action) -> int:
-    used = await session.scalar(
-        select(DailyUsage.used).where(
-            DailyUsage.user_id == user_id,
-            DailyUsage.action == action,
-            DailyUsage.day == datetime.now(UTC).date(),
+    return (await all_left_today(session, user_id))[action]
+
+
+async def all_left_today(session: AsyncSession, user_id: uuid.UUID) -> dict[Action, int]:
+    rows = await session.execute(
+        select(DailyUsage.action, DailyUsage.used).where(
+            DailyUsage.user_id == user_id, DailyUsage.day == _today()
         )
     )
-    return max(DAILY_LIMITS[action] - (used or 0), 0)
+    used = {action: times for action, times in rows}
+    return {action: max(most - used.get(action, 0), 0) for action, most in DAILY_LIMITS.items()}

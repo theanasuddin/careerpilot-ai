@@ -318,6 +318,63 @@
         ]
       }
     },
+    "/me/shares": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "My Shares",
+        "description": "What's left of the things that everyone gets so much of per day.",
+        "operationId": "my_shares_me_shares_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/me/export": {
       "get": {
         "tags": [
@@ -361,6 +418,16 @@
           },
           "422": {
             "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "They have it already",
             "content": {
               "application/json": {
                 "schema": {
@@ -13154,6 +13221,63 @@
           "usual_weights"
         ],
         "title": "ScoringOut"
+      },
+      "ShareOut": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "read_cv",
+              "add_job",
+              "explain_match",
+              "run_agent",
+              "write_letter",
+              "write_answer",
+              "write_sentence",
+              "suggest_cv",
+              "try_email"
+            ],
+            "title": "What"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          },
+          "a_day": {
+            "type": "integer",
+            "title": "A Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "left",
+          "a_day"
+        ],
+        "title": "ShareOut",
+        "description": "Something everyone gets so much of per day."
+      },
+      "SharesOut": {
+        "properties": {
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/ShareOut"
+            },
+            "type": "array",
+            "title": "Shares"
+          },
+          "renews_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Renews At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shares",
+          "renews_at"
+        ],
+        "title": "SharesOut"
       },
       "SkillGapOut": {
         "properties": {

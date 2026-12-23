@@ -59,6 +59,9 @@ def settings() -> Settings:
         cloudflare_account_id="test-account",
         # It would add its own ads to every test with a scheduler in it.
         has_demo=False,
+        # All tests come from one address.
+        requests_per_address=1_000_000,
+        requests_per_person=1_000_000,
     )
 
 

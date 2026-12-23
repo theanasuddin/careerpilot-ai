@@ -38,6 +38,7 @@ from careerpilot.db.models import (
     ProfileLanguage,
     ProfileSkill,
 )
+from careerpilot.db.usage import use_one
 from careerpilot.demo import DEMO_PERSON
 
 LASTS = timedelta(days=1)
@@ -104,6 +105,13 @@ async def find_visitor(session: AsyncSession, token: str) -> uuid.UUID | None:
             DemoVisitor.created_at > datetime.now(UTC) - LASTS,
         )
     )
+
+
+async def may_change(session: AsyncSession, visitor: uuid.UUID) -> bool:
+    """Whether their copy takes one more change. Commits."""
+    fine = await use_one(session, visitor, "change_in_demo")
+    await session.commit()
+    return fine
 
 
 async def clear_out(session: AsyncSession, now: datetime | None = None) -> int:

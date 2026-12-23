@@ -28,6 +28,8 @@ from careerpilot.api import (
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.core.db import create_engine, create_sessionmaker
 from careerpilot.core.errors import CatchUnexpectedErrors, register_error_handlers
+from careerpilot.core.headers import SafeHeaders
+from careerpilot.core.limits import LimitAddresses, Limiter
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -44,13 +46,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         description="Job discovery, matching and the career agent behind CareerPilot.",
         lifespan=lifespan,
+        docs_url="/docs" if settings.shows_docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.shows_docs else None,
     )
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessionmaker = create_sessionmaker(engine)
+    app.state.per_person = Limiter(settings.requests_per_person, 60)
 
-    # Starlette runs the last middleware added first, so CORS wraps the error catcher.
+    # Starlette runs the last middleware added first. CORS wraps whatever can answer with an
+    # error, or the browser wouldn't let the web app read it.
     app.add_middleware(CatchUnexpectedErrors)
+    app.add_middleware(LimitAddresses, limiter=Limiter(settings.requests_per_address, 60))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
@@ -59,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
         max_age=600,
     )
+    app.add_middleware(SafeHeaders)
     register_error_handlers(app)
 
     app.include_router(health.router)

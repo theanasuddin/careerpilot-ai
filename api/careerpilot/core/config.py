@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     # Whether people without an account can look around in a made-up person's search.
     has_demo: bool = True
 
+    # How often one address and one person may ask for anything in a minute. A whole office can
+    # share an address.
+    requests_per_address: int = 600
+    requests_per_person: int = 240
+
     # Browser origins allowed to call the API, comma separated. Links in emails lead to the
     # first one.
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(
@@ -87,6 +92,11 @@ class Settings(BaseSettings):
             if value.startswith(prefix):
                 return "postgresql+asyncpg://" + value.removeprefix(prefix)
         return value
+
+    @property
+    def shows_docs(self) -> bool:
+        """The API's own documentation, for whoever works on it."""
+        return self.environment != "production"
 
     @property
     def can_email(self) -> bool:

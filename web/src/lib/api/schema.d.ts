@@ -143,6 +143,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Shares
+         * @description What's left of the things that everyone gets so much of per day.
+         */
+        get: operations["my_shares_me_shares_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/export": {
         parameters: {
             query?: never;
@@ -3328,6 +3348,31 @@ export interface components {
             usual_weights: components["schemas"]["Weights"];
         };
         /**
+         * ShareOut
+         * @description Something everyone gets so much of per day.
+         */
+        ShareOut: {
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "read_cv" | "add_job" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "try_email";
+            /** Left */
+            left: number;
+            /** A Day */
+            a_day: number;
+        };
+        /** SharesOut */
+        SharesOut: {
+            /** Shares */
+            shares: components["schemas"]["ShareOut"][];
+            /**
+             * Renews At
+             * Format: date-time
+             */
+            renews_at: string;
+        };
+        /**
          * SkillGapOut
          * @description A skill they lack, and how many more jobs would be strong matches with it.
          */
@@ -3871,6 +3916,53 @@ export interface operations {
             };
         };
     };
+    my_shares_me_shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     export_me_me_export_get: {
         parameters: {
             query?: never;
@@ -3911,6 +4003,15 @@ export interface operations {
             };
             /** @description Some fields need fixing */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description They have it already */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

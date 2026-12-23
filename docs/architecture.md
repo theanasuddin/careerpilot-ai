@@ -415,6 +415,24 @@ text. When a provider says how long to wait, the router leaves that model alone 
 Decision 3 explains the choice of models, decision 4 what they do for the scores, and decision 6
 who writes letters and who corrects them.
 
+## Limits
+
+Everything runs on free plans, so a few limits keep one person or one script from using them up.
+
+- Everyone gets so many letters, goals for the agent, explanations and so on per day. `db/usage.py`
+  has the numbers and counts in the database, and Settings shows what's left.
+- One address may ask for 600 things a minute, and one person for 240 (`core/limits.py`). Opening
+  every page of the app in a row takes about 40. This is counted in memory, so each server counts on
+  its own and starts from nothing.
+- One address gets ten copies of the demo an hour, and each copy takes 500 changes.
+
+Vercel's firewall can stop a flood before it reaches the API at all. `docs/deploy.md` says how to
+switch that on.
+
+Neither app can be shown inside another site. Pages load scripts from their own address only, and talk
+to nobody but our API and Supabase (`web/next.config.ts`). So if something in an ad ever got past both
+rounds of cleaning, it couldn't load more code or send anything away.
+
 ## What comes later
 
 | Milestone | Adds |

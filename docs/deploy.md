@@ -209,6 +209,18 @@ Both projects build a preview for every branch. To let web previews call the API
 `https://careerpilot-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app`, and add
 `https://*-anas-uddins-projects-424c2cce.vercel.app/auth/confirm` to the Supabase Redirect URLs.
 
+## Optional: a firewall rule
+
+The API turns an address away after 600 requests in a minute. Each of those still counts as a call
+on Vercel's free plan, which has a million a month. A rule in Vercel's firewall stops a flood
+earlier. The free plan has room for one per project.
+
+1. Open the `careerpilot-api` project > Firewall > Configure > New Rule, and call it `Floods`.
+2. If: Request Path, Starts with, `/`.
+3. Then: Rate Limit, Fixed Window, 10 minutes, 2,000 requests, by IP address. Leave the action at
+   Too Many Requests (429).
+4. Save Rule > Review Changes > Publish.
+
 ## 9. Check the agent
 
 This gives the agent a goal for a made-up person, over the real jobs and with the real models.

@@ -11,6 +11,7 @@ import { AccountSection } from "./account-section";
 import { AppearanceSection } from "./appearance-section";
 import { DataSection } from "./data-section";
 import { EmailsSection } from "./emails-section";
+import { LimitsSection } from "./limits-section";
 import { PreferencesForm } from "./preferences-form";
 import { ScoringForm } from "./scoring-form";
 
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: "scoring", label: "Scores" },
   { id: "emails", label: "Emails" },
   { id: "appearance", label: "Appearance" },
+  { id: "limits", label: "Daily limits" },
   { id: "account", label: "Account" },
   { id: "data", label: "Your data" },
 ];
@@ -55,6 +57,7 @@ export function SettingsView() {
           <ScoringForm scoring={me.scoring} />
           <EmailsSection inDemo={inDemo} />
           <AppearanceSection />
+          <LimitsSection inDemo={inDemo} />
           <AccountSection email={me.email} inDemo={inDemo} />
           <DataSection inDemo={inDemo} />
         </div>
