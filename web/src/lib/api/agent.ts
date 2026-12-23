@@ -10,11 +10,13 @@ import {
   allTextsKey,
   applicationPagesKey,
   applicationsKey,
+  bestMatchesKey,
   chatKey,
   cvsKey,
   jobPagesKey,
   jobsKey,
   meKey,
+  picksKey,
   ratingReportKey,
 } from "./keys";
 
@@ -135,6 +137,9 @@ export function useDeleteChat() {
       );
       // Its page is still open for a moment, and asking for it again would show an error.
       void queryClient.invalidateQueries({ queryKey: chatKey(id), refetchType: "none" });
+      // It may have been today's picks, which go back among the best matches.
+      void queryClient.invalidateQueries({ queryKey: picksKey });
+      void queryClient.invalidateQueries({ queryKey: bestMatchesKey });
     },
   });
 }

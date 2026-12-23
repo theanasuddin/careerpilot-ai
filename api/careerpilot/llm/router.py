@@ -50,6 +50,7 @@ Purpose = Literal[
     "explain_match",
     "run_agent",
     "check_goal",
+    "pick_jobs",
     "write_text",
     "suggest_cv",
     "fix_text",
@@ -71,6 +72,9 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "explain_match": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # A run asks several times within a minute, so it often needs more than one of these.
     "run_agent": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # Once a day for each person. Nobody waits for it, so the one that can only write a
+    # little at a time comes last.
+    "pick_jobs": (GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B, GROQ_QWEN),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
     # A letter or an answer to a form. Qwen writes the way people do, in two seconds. The next
@@ -100,6 +104,9 @@ _A_MOMENT = 0.3
 class Answer[T]:
     value: T
     model: Model
+    input_tokens: int = 0
+    output_tokens: int = 0
+    milliseconds: int = 0
 
 
 class Question(TypedDict):
@@ -236,7 +243,9 @@ async def _ask[T](
         )  # fmt: skip
         await session.commit()
         if value is not None:
-            return Answer(value, model)
+            assert reply is not None
+            took = round((time.monotonic() - started) * 1000)
+            return Answer(value, model, reply.input_tokens, reply.output_tokens, took)
         assert failure is not None
         log.warning("%s: %s gave no answer (%s)", purpose, model.label, failure.status)
         if failure.retry_at is not None:

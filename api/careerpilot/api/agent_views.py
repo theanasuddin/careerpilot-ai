@@ -14,6 +14,7 @@ from careerpilot.api.schemas import (
     JobRefOut,
     JobSummaryOut,
     NotedJobOut,
+    PicksOut,
     ProposalOut,
     RunOut,
     StepOut,
@@ -22,6 +23,7 @@ from careerpilot.applications.board import Stage
 from careerpilot.db.models import AgentRun, AgentStep, Application, Job, Preferences
 from careerpilot.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from careerpilot.reading.roles import ROLES
+from careerpilot.scout.round import picked_in
 
 SUGGESTIONS = 4
 # A level of Finnish that covers most jobs that ask for it.
@@ -70,6 +72,7 @@ def _run_out(
     return RunOut(
         id=run.id,
         chat_id=run.chat_id,
+        scheduled=run.scheduled,
         goal=run.goal,
         status=run.status,  # type: ignore[arg-type]
         stopping=run.status == "working" and run.stop_asked,
@@ -84,6 +87,23 @@ def _run_out(
         milliseconds=run.milliseconds,
         created_at=run.created_at,
         finished_at=run.finished_at,
+    )
+
+
+async def picks_out(session: AsyncSession, user_id: uuid.UUID, run: AgentRun) -> PicksOut:
+    [round_] = await runs_out(session, user_id, [run])
+    jobs = [
+        noted
+        for noted in (round_.answer.jobs if round_.answer else ())
+        if noted.job.closed_at is None and noted.job.feedback != "bad"
+    ]
+    return PicksOut(
+        chat_id=run.chat_id,
+        text=round_.answer.text if round_.answer else "",
+        looked=round_.steps[0].title if round_.steps else "",
+        picked=len(picked_in(run)),
+        jobs=jobs,
+        created_at=run.created_at,
     )
 
 
@@ -151,6 +171,7 @@ def chat_refs(runs: Iterable[AgentRun]) -> list[ChatRefOut]:
     found = [
         ChatRefOut(
             id=chat_id,
+            scheduled=chat[0].scheduled,
             goal=chat[0].goal,
             status=chat[-1].status,  # type: ignore[arg-type]
             questions=len(chat),

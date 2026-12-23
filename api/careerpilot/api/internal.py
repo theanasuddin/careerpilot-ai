@@ -16,6 +16,7 @@ from careerpilot.cv.check import check_cv
 from careerpilot.db.models import InternalSetting
 from careerpilot.letters.check import check_letter
 from careerpilot.llm.check import check_models
+from careerpilot.scout.check import check_picks
 from careerpilot.tasks.tick import run_tick
 
 
@@ -75,6 +76,17 @@ async def check_the_agent(
             effort=effort,
         )
     )
+
+
+@router.post("/check-picks")
+async def check_the_picks(
+    request: Request,
+    model: Annotated[str | None, Body()] = None,
+    effort: Annotated[str | None, Body()] = None,
+) -> dict[str, Any]:
+    """Pick jobs for a made-up person the way it's done every day."""
+    state = request.app.state
+    return asdict(await check_picks(state.sessionmaker, state.settings, model=model, effort=effort))
 
 
 @router.post("/check-letter")

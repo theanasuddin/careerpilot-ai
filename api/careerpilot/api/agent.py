@@ -7,16 +7,17 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.sse import EventSourceResponse
-from sqlalchemy import select
+from sqlalchemy import func, not_, or_, select
 
 from careerpilot.agent import runs
-from careerpilot.api.agent_views import chat_refs, runs_out, suggestions
+from careerpilot.api.agent_views import chat_refs, picks_out, runs_out, suggestions
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
     AgentOut,
     ChatOut,
     ErrorOut,
     GoalIn,
+    PicksOut,
     ReplyIn,
     RunOut,
 )
@@ -29,6 +30,7 @@ from careerpilot.db import repositories
 from careerpilot.db.models import AgentRun
 from careerpilot.db.usage import DAILY_LIMITS, left_today
 from careerpilot.jobs.search import read_viewer
+from careerpilot.scout.round import last_round
 
 router = APIRouter(prefix="/agent", tags=["agent"], responses=ERROR_RESPONSES)
 
@@ -76,9 +78,11 @@ async def read_agent(user: CurrentUserDep, session: SessionDep) -> AgentOut:
     await repositories.get_or_create_profile(session, user.id, user.email)
     await runs.end_quiet_runs(session, user.id)
     await session.commit()
+    # A round that picked nothing is no chat to come back to.
+    picked = func.jsonb_array_length(AgentRun.answer["jobs"]) > 0
     latest = (
         select(AgentRun)
-        .where(AgentRun.user_id == user.id)
+        .where(AgentRun.user_id == user.id, or_(not_(AgentRun.scheduled), picked))
         .order_by(AgentRun.created_at.desc())
         .limit(200)
     )
@@ -93,6 +97,13 @@ async def read_agent(user: CurrentUserDep, session: SessionDep) -> AgentOut:
         runs_left=await left_today(session, user.id, "run_agent"),
         runs_a_day=RUNS_A_DAY,
     )
+
+
+@router.get("/picks")
+async def read_picks(user: CurrentUserDep, session: SessionDep) -> PicksOut | None:
+    """What the last round picked. Null when there hasn't been one for a day."""
+    run = await last_round(session, user.id)
+    return await picks_out(session, user.id, run) if run else None
 
 
 @router.get("/chats/{chat_id}", responses=_NO_CHAT)

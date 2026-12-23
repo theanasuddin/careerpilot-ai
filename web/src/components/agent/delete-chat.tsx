@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { titleOf } from "@/lib/agent";
 import { useDeleteChat } from "@/lib/api/agent";
 import type { ChatRef } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -15,7 +16,7 @@ export function DeleteChat({
   className,
   onDeleted,
 }: {
-  chat: Pick<ChatRef, "id" | "goal">;
+  chat: Pick<ChatRef, "id" | "scheduled" | "goal" | "created_at">;
   className?: string;
   onDeleted?: () => void;
 }) {
@@ -26,7 +27,7 @@ export function DeleteChat({
       <Button
         variant="ghost"
         size="icon"
-        aria-label={`Delete "${chat.goal}"`}
+        aria-label={`Delete "${titleOf(chat)}"`}
         title="Delete"
         onClick={() => setOpen(true)}
         className={cn(className)}
@@ -40,7 +41,11 @@ export function DeleteChat({
           if (!next) remove.reset();
         }}
         title="Delete this chat?"
-        description="The questions, the steps and the answers will be gone. Jobs it saved stay on your board."
+        description={
+          chat.scheduled
+            ? "The picks and what you asked about them will be gone, also from Today. Jobs you saved stay on your board."
+            : "The questions, the steps and the answers will be gone. Jobs it saved stay on your board."
+        }
         confirm="Delete"
         pending={remove.isPending}
         error={messageOf(remove.error)}

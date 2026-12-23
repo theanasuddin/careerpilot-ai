@@ -85,6 +85,8 @@ class Profile(Base):
     # Only for letters and CVs. No model ever sees it.
     phone: Mapped[str | None] = mapped_column(Text)
     links: Mapped[list[str]] = _text_list()
+    # When they last had the app open, give or take an hour.
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -117,13 +119,20 @@ class Preferences(Base):
     limit_role: Mapped[bool] = _yes()
     limit_skills: Mapped[bool] = _yes()
     only_my_places: Mapped[bool] = _yes()
-    alert_threshold: Mapped[int] = mapped_column(
-        SmallInteger, server_default=text("75"), nullable=False
-    )
+    # The daily email, and at what hour the round behind it begins.
     digest_enabled: Mapped[bool] = _yes()
     digest_hour: Mapped[int] = mapped_column(SmallInteger, server_default=text("7"), nullable=False)
+    # An email during the day about a new job with this score or a better one.
+    alerts_enabled: Mapped[bool] = _yes()
+    alert_threshold: Mapped[int] = mapped_column(
+        SmallInteger, server_default=text("85"), nullable=False
+    )
     timezone: Mapped[str] = mapped_column(
         Text, server_default=text("'Europe/Helsinki'"), nullable=False
+    )
+    # Lets the link in an email switch emails off without signing in. It can't do more.
+    email_token: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), server_default=text("gen_random_uuid()"), nullable=False, unique=True
     )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
@@ -599,6 +608,8 @@ class AgentRun(Base):
     user_id: Mapped[uuid.UUID] = _owner()
     # A chat is a goal and the questions that followed it. It has the ID of its first run.
     chat_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    # The daily round, which the scheduler began.
+    scheduled: Mapped[bool] = _no()
     goal: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, server_default=text("'working'"), nullable=False)
     # {"text": ..., "jobs": [{"job_id", "text", "by_model"}]}
@@ -850,6 +861,66 @@ class InternalSetting(Base):
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = _updated_at()
+
+
+class ScoutedJob(Base):
+    """A job that the daily round has looked at for someone, so it doesn't come up again
+    every day."""
+
+    __tablename__ = "scouted_jobs"
+
+    user_id: Mapped[uuid.UUID] = _person()
+    job_id: Mapped[int] = _job()
+    # Null for one that others were better than.
+    picked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    looks: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+EMAIL_KINDS = ("daily", "alert", "owner")
+EMAIL_STATUSES = ("ready", "sent", "failed")
+
+
+class Email(Base):
+    """An email from us. It's stored before it's sent, so trying again sends the same one."""
+
+    __tablename__ = "emails"
+    __table_args__ = (
+        CheckConstraint(_in_list("kind", EMAIL_KINDS), name="kind_known"),
+        CheckConstraint(_in_list("status", EMAIL_STATUSES), name="status_known"),
+        Index("ix_emails_user_id", "user_id", text("created_at desc")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    # Null for one to whoever looks after the app.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # "daily:<user>:2026-12-23". There's only one email for each.
+    key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'ready'"), nullable=False)
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    plain: Mapped[str] = mapped_column(Text, nullable=False)
+    html: Mapped[str] = mapped_column(Text, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class PutOff(Base):
+    """A next step that someone doesn't want to see for a while."""
+
+    __tablename__ = "put_off"
+
+    user_id: Mapped[uuid.UUID] = _person()
+    # "follow_up:<application>"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
 
 
 class ModelCall(Base):

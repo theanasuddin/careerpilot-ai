@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isOver, nextHint } from "@/lib/agent";
+import { isOver, nextHint, titleOf } from "@/lib/agent";
 import { useAskAgent, useChat } from "@/lib/api/agent";
 
 import { DeleteChat } from "./delete-chat";
@@ -43,7 +43,7 @@ export function ChatView({ id }: { id: string }) {
           All chats
         </Link>
         {chat && latest && latest.status !== "working" ? (
-          <DeleteChat chat={{ id, goal: chat.runs[0]!.goal }} onDeleted={() => router.push("/agent")} />
+          <DeleteChat chat={{ ...chat.runs[0]!, id }} onDeleted={() => router.push("/agent")} />
         ) : null}
       </div>
 
@@ -57,7 +57,7 @@ export function ChatView({ id }: { id: string }) {
         <LoadError error={error} onRetry={() => void refetch()} />
       ) : (
         <>
-          <title>{`${chat.runs[0]!.goal} | CareerPilot`}</title>
+          <title>{`${titleOf(chat.runs[0]!)} | CareerPilot`}</title>
           <div className="space-y-14">
             {chat.runs.map((run, index) => (
               <RunView

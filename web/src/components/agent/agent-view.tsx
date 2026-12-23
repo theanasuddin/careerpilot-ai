@@ -9,7 +9,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { PulseDot } from "@/components/ui/pulse-dot";
 import { Skeleton } from "@/components/ui/skeleton";
-import { countOf, STATUS_WORDS } from "@/lib/agent";
+import { countOf, STATUS_WORDS, titleOf } from "@/lib/agent";
 import { useAgent, useAskAgent } from "@/lib/api/agent";
 import type { ChatRef } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -30,7 +30,7 @@ function ChatRow({ chat }: { chat: ChatRef }) {
       <div className="min-w-0 flex-1 space-y-1">
         <h3 className="font-semibold leading-snug text-fg [overflow-wrap:anywhere] group-hover:text-accent-text">
           <Link href={`/agent/${chat.id}`} className="line-clamp-2 after:absolute after:inset-0 after:rounded-xl">
-            {chat.goal}
+            {titleOf(chat)}
           </Link>
         </h3>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">

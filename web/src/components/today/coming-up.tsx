@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { useApplications } from "@/lib/api/applications";
 import { comingUp, dayLabel, daysUntil } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 
-const DAYS = 7;
+import { Section } from "./section";
+
+const DAYS
+ = 7;
 const MOST = 5;
 
 /** What someone planned to do about their applications this week, what they missed, and which of
@@ -17,17 +19,13 @@ export function ComingUp() {
   const planned = comingUp(data?.items ?? [], DAYS);
   if (!planned.length) return null;
   return (
-    <section aria-labelledby="coming-up" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <h2 id="coming-up" className="text-lg font-semibold leading-tight text-fg">
-          Coming up
-        </h2>
-        <Link href="/applications" className="group inline-flex items-center gap-1 text-sm font-medium text-accent-text">
-          {planned.length > MOST ? `See all ${planned.length}` : "Go to your board"}
-          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </Link>
-      </div>
-      <ul className="divide-y divide-line rounded-xl bg-surface/50 px-4 ring-1 ring-line md:px-5">
+    <Section
+      id="coming-up"
+      title="Coming up"
+      link={{ href: "/applications", label: planned.length > MOST ? `See all ${planned.length}` : "Go to your board" }}
+    >
+      <ul
+ className="divide-y divide-line rounded-xl bg-surface/50 px-4 ring-1 ring-line md:px-5">
         {planned.slice(0, MOST).map(({ application: { id, job }, kind, on, text }) => (
           <li key={`${id}-${kind}`} className="group relative flex gap-x-6 gap-y-0.5 py-3 text-sm max-sm:flex-col">
             <span className={cn("shrink-0 font-medium sm:w-24", daysUntil(on) < 0 ? "text-warning" : "text-fg")}>
@@ -49,6 +47,6 @@ export function ComingUp() {
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }

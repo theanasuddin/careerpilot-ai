@@ -37,6 +37,7 @@ def _scoring(preferences: Preferences) -> ScoringOut:
 @router.get("")
 async def read_me(user: CurrentUserDep, session: SessionDep) -> MeOut:
     profile = await repositories.get_or_create_profile(session, user.id, user.email)
+    await repositories.mark_seen(session, user.id)
     preferences = await repositories.get_preferences(session, user.id)
     return MeOut(
         user_id=user.id,

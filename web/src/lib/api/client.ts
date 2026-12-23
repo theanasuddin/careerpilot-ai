@@ -36,6 +36,8 @@ export type Explanation = Schemas["ExplanationOut"];
 export type RequirementLine = Schemas["RequirementLineOut"];
 export type FeedbackInput = Schemas["FeedbackIn"];
 export type BestMatches = Schemas["BestMatchesOut"];
+/** What the scout picked for someone today. */
+export type Picks = Schemas["PicksOut"];
 export type Scoring = Schemas["ScoringOut"];
 export type ScoringInput = Schemas["ScoringIn"];
 export type Ratings = Schemas["RatingsOut"];

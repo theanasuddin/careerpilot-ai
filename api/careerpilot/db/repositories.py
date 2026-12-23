@@ -1,9 +1,10 @@
 """Data access. Every function takes the user's ID, so no query can read another user's rows."""
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +29,24 @@ async def get_or_create_profile(
         await session.refresh(profile)
     await session.commit()
     return profile
+
+
+async def mark_seen(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """They have the app open. Noted once an hour, and it doesn't count as a change to the
+    profile, which would have every job scored again."""
+    await session.execute(
+        update(Profile)
+        .where(
+            Profile.user_id == user_id,
+            or_(
+                Profile.last_seen_at.is_(None),
+                Profile.last_seen_at < func.now() - timedelta(hours=1),
+            ),
+        )
+        .values(last_seen_at=func.now(), updated_at=Profile.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
 
 
 async def get_preferences(session: AsyncSession, user_id: uuid.UUID) -> Preferences:

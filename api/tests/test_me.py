@@ -21,7 +21,7 @@ async def test_first_visit_creates_profile_and_default_preferences(
     body = first.json()
     assert body["user_id"] == str(user_id)
     assert body["profile"]["email"] == "anas@example.com"
-    assert body["preferences"]["alert_threshold"] == 75
+    assert body["preferences"]["alert_threshold"] == 85
     assert body["preferences"]["timezone"] == "Europe/Helsinki"
     assert second.json()["profile"] == body["profile"]
 

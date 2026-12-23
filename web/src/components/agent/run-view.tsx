@@ -15,6 +15,7 @@ import {
   isOver,
   STATUS_WORDS,
   timeLabel,
+  titleOf,
   writtenIn,
   type Written,
 } from "@/lib/agent";
@@ -158,6 +159,7 @@ export function RunView({
   const [open, setOpen] = useState(!run.answer);
   const [justAsked] = useState(!first && !over);
   const Goal = first ? "h1" : "h2";
+  const title = titleOf(run);
   const written = over ? writtenIn(run.steps) : [];
 
   useEffect(() => {
@@ -176,14 +178,14 @@ export function RunView({
           id={id}
           className={cn(
             "whitespace-pre-line tracking-tight text-fg [overflow-wrap:anywhere]",
-            run.goal.length > HEADLINE
+            title.length > HEADLINE
               ? "text-lg font-semibold leading-snug"
               : first
                 ? "text-2xl font-bold md:text-3xl"
                 : "text-xl font-bold md:text-2xl",
           )}
         >
-          {run.goal}
+          {title}
         </Goal>
         {over ? <Facts run={run} open={open} onToggle={() => setOpen(!open)} /> : <AtWork run={run} />}
       </header>

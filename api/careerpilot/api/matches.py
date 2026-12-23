@@ -39,6 +39,7 @@ from careerpilot.llm.router import NoModelAvailable
 from careerpilot.matching import explain
 from careerpilot.matching.score import POSSIBLE
 from careerpilot.profile import store
+from careerpilot.scout.round import last_round, picked_in
 
 router = APIRouter(tags=["matches"], responses=ERROR_RESPONSES)
 
@@ -54,7 +55,8 @@ _NO_JOB: dict[int | str, dict[str, Any]] = {404: {"model": ErrorOut, "descriptio
 
 @router.get("/matches/best")
 async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatchesOut:
-    """The best open jobs that the person hasn't said anything about yet."""
+    """The best open jobs that the person hasn't said anything about yet. Those that today's
+    round picked are shown above them, so they're not in here again."""
     viewer = await read_viewer(session, user.id)
     if viewer.matcher is None:
         return BestMatchesOut(
@@ -107,6 +109,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
         Job.listed_at.desc(),
         Job.id.desc(),
     )
+    picked = picked_in(await last_round(session, user.id))
     ranked = (
         with_details(
             select(
@@ -117,7 +120,7 @@ async def best_matches(user: CurrentUserDep, session: SessionDep) -> BestMatches
             ),
             user.id,
         )
-        .where(*worth_a_look, unseen)
+        .where(*worth_a_look, unseen, Job.id.not_in(picked))
         .subquery()
     )
     rows = await session.execute(

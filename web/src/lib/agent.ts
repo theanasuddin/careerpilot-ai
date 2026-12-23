@@ -1,4 +1,5 @@
 import type { Chat, ChatRef, Run, RunStep } from "@/lib/api/client";
+import { dateLabel, isoDay } from "@/lib/applications";
 
 export type RunStatus = Run["status"];
 
@@ -15,6 +16,11 @@ export function isOver(status: RunStatus): boolean {
   return status !== "working" && status !== "waiting";
 }
 
+/** What a chat or a run is called. Nobody asked for the scout's, so it can't be a question. */
+export function titleOf({ scheduled, goal, created_at }: Pick<Run, "scheduled" | "goal" | "created_at">): string {
+  return scheduled ? `Daily picks, ${dateLabel(isoDay(new Date(created_at)))}` : goal;
+}
+
 /** A chat with the latest state of one of its runs, or with a run that has just begun. */
 export function withRun(chat: Chat, run: Run): Chat {
   const known = chat.runs.some(({ id }) => id === run.id);
@@ -26,6 +32,7 @@ export function refOf({ id, runs }: Chat, now: Date = new Date()): ChatRef {
   const [first, last] = [runs[0]!, runs.at(-1)!];
   return {
     id,
+    scheduled: first.scheduled,
     goal: first.goal,
     status: last.status,
     questions: runs.length,

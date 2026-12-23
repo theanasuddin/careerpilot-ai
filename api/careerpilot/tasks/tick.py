@@ -1,14 +1,16 @@
 """One scheduler run. Supabase Cron calls POST /internal/tick every minute.
 
-Each run follows the watchlist, queues the boards that are due, works through queued tasks,
-reads what new ads ask for and brings everyone's scores up to date, until its time budget is
-spent. Whatever is left waits for the next minute.
+Each run follows the watchlist, queues the boards that are due and the daily rounds of everyone
+whose hour it is, works through queued tasks, reads what new ads ask for and brings everyone's
+scores up to date, until its time budget is spent. Whatever is left waits for the next minute.
 """
 
 import logging
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 import httpx
@@ -24,6 +26,7 @@ from careerpilot.jobs.refresh import (
     sync_watchlist,
 )
 from careerpilot.matching.upkeep import keep_scores_fresh
+from careerpilot.scout.round import DAILY_ROUND, make_round, queue_rounds
 from careerpilot.sources.base import make_client
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import expire_abandoned, lease_next, mark_done, mark_failed, prune
@@ -37,8 +40,12 @@ BUDGET_SECONDS = 40.0
 @dataclass(frozen=True)
 class Context:
     session: AsyncSession
+    # For work that needs more than one, or none while it waits for a model.
+    sessions: async_sessionmaker[AsyncSession]
     client: httpx.AsyncClient
     settings: Settings
+    # The first one is 1.
+    attempt: int
 
 
 Handler = Callable[[Context, dict[str, Any]], Awaitable[object]]
@@ -56,10 +63,21 @@ async def _english_ad(context: Context, payload: dict[str, Any]) -> object:
     return await write_english(context.session, context.settings, int(payload["job_id"]))
 
 
+async def _daily_round(context: Context, payload: dict[str, Any]) -> object:
+    return await make_round(
+        context.sessions,
+        context.settings,
+        uuid.UUID(payload["user_id"]),
+        date.fromisoformat(payload["day"]),
+        attempt=context.attempt,
+    )
+
+
 HANDLERS: dict[str, Handler] = {
     FETCH_BOARD: _fetch_board,
     READ_CV: _read_cv,
     ENGLISH_AD: _english_ad,
+    DAILY_ROUND: _daily_round,
 }
 
 
@@ -67,6 +85,7 @@ HANDLERS: dict[str, Handler] = {
 class TickSummary:
     watchlist_changed: bool = False
     queued: int = 0
+    rounds: int = 0
     done: int = 0
     failed: int = 0
     retrying: int = 0
@@ -91,6 +110,7 @@ async def run_tick(
     async with sessionmaker() as session:
         summary.watchlist_changed = await sync_watchlist(session)
         summary.queued = await enqueue_due_fetches(session)
+        summary.rounds = await queue_rounds(session)
         await expire_abandoned(session)
         await session.commit()
 
@@ -104,7 +124,8 @@ async def run_tick(
                 try:
                     if handler is None:
                         raise TaskError(f"No handler for {task.kind}.", retryable=False)
-                    await handler(Context(session, client, settings), task.payload)
+                    context = Context(session, sessionmaker, client, settings, task.attempts)
+                    await handler(context, task.payload)
                 except TaskError as exc:
                     await session.rollback()
                     await mark_failed(

@@ -25,6 +25,7 @@ function run(changes: Partial<Run> = {}): Run {
   return {
     id: "one",
     chat_id: "one",
+    scheduled: false,
     goal: "Find data jobs",
     status: "working",
     stopping: false,

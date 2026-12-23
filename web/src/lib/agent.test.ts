@@ -13,6 +13,7 @@ import {
   nextHint,
   nextDay,
   refOf,
+  titleOf,
   withRun,
   writtenBy,
   writtenIn,
@@ -40,6 +41,7 @@ function run(changes: Partial<Run> = {}): Run {
   return {
     id: "run-1",
     chat_id: "run-1",
+    scheduled: false,
     goal: "Find data jobs",
     status: "working",
     stopping: false,
@@ -74,6 +76,7 @@ describe("a chat while its runs change", () => {
     const second = run({ id: "run-2", goal: "Why the first one?", tokens: 1500, created_at: "2026-12-22T10:05:00Z" });
     expect(refOf({ id: "run-1", runs: [first, second] }, new Date("2026-12-22T10:05:02Z"))).toEqual({
       id: "run-1",
+      scheduled: false,
       goal: "Find data jobs",
       status: "working",
       questions: 2,
@@ -81,6 +84,13 @@ describe("a chat while its runs change", () => {
       created_at: "2026-12-22T10:00:00Z",
       updated_at: "2026-12-22T10:05:02.000Z",
     });
+  });
+});
+
+describe("what a chat is called", () => {
+  it("has the question as its name, or the day when nobody asked", () => {
+    expect(titleOf(run())).toBe("Find data jobs");
+    expect(titleOf(run({ scheduled: true, created_at: "2025-12-22T10:00:00Z" }))).toBe("Daily picks, 22 Dec 2025");
   });
 });
 

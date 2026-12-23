@@ -26,6 +26,8 @@ import {
   type JobPasteInput,
   type JobSummary,
   type Me,
+  type NotedJob,
+  type Picks,
   type PreferencesInput,
   type ProfileInput,
   type ProfileItemInput,
@@ -49,6 +51,7 @@ import {
   jobPagesKey,
   jobsKey,
   meKey,
+  picksKey,
   profileKey,
   ratingReportKey,
   ratingsKey,
@@ -336,6 +339,14 @@ export function useBestMatches() {
   });
 }
 
+/** What the scout picked in the last day. Null when it hasn't been round yet. */
+export function usePicks() {
+  return useQuery({
+    queryKey: picksKey,
+    queryFn: () => call(getApi().GET("/agent/picks")),
+  });
+}
+
 export function useJob(id: number) {
   return useQuery({
     queryKey: jobKey(id),
@@ -384,12 +395,13 @@ export function useDeleteJob() {
 // Matches
 
 /**
- * Changes a job wherever it's shown: in lists, on its own page and in the agent's answers. Lists
- * keep a job that no longer belongs there until they're next opened, so that a slip of the
- * finger can be taken back.
+ * Changes a job wherever it's shown: in lists, on its own page, among today's picks and in the
+ * agent's answers. Lists keep a job that no longer belongs there until they're next opened, so
+ * that a slip of the finger can be taken back.
  */
 export function markJob(queryClient: QueryClient, id: number, change: (job: JobSummary) => Partial<Job>) {
   const mark = <T extends JobSummary>(job: T): T => (job.id === id ? { ...job, ...change(job) } : job);
+  const markNoted = (jobs: NotedJob[]) => jobs.map((noted) => ({ ...noted, job: mark(noted.job) }));
   queryClient.setQueryData<Job>(jobKey(id), (job) => (job ? mark(job) : job));
   queryClient.setQueriesData<InfiniteData<JobList>>({ queryKey: jobListKey }, (list) =>
     list
@@ -399,16 +411,16 @@ export function markJob(queryClient: QueryClient, id: number, change: (job: JobS
   queryClient.setQueryData<BestMatches>(bestMatchesKey, (best) =>
     best ? { ...best, items: best.items.map(mark) } : best,
   );
+  queryClient.setQueryData<Picks | null>(picksKey, (picks) =>
+    picks ? { ...picks, jobs: markNoted(picks.jobs) } : picks,
+  );
   queryClient.setQueriesData<Chat>({ queryKey: chatsKey }, (chat) =>
     chat
       ? {
           ...chat,
           runs: chat.runs.map(({ answer, ...run }) => ({
             ...run,
-            answer: answer && {
-              ...answer,
-              jobs: answer.jobs.map((noted) => ({ ...noted, job: mark(noted.job) })),
-            },
+            answer: answer && { ...answer, jobs: markNoted(answer.jobs) },
           })),
         }
       : chat,

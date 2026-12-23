@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowRight, Inbox } from "lucide-react";
-import Link from "next/link";
+import { Inbox } from "lucide-react";
 
 import { JobCard } from "@/components/jobs/job-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BestMatches as Best } from "@/lib/api/client";
-import { useBestMatches } from "@/lib/api/queries";
+import { useBestMatches, usePicks } from "@/lib/api/queries";
+
+import { Section } from "./section";
 
 type Counts = Pick<Best, "strong" | "strong_left" | "possible" | "new_strong" | "new_days" | "long_open">;
 
@@ -29,9 +30,11 @@ export function countLabel(counts: Counts): string {
   return `${which} ${last} last.`;
 }
 
-/** The best jobs that someone hasn't looked at yet. Saying good or bad makes room for others. */
+/** The best jobs that someone hasn't looked at yet, apart from today's picks. Saying good or bad
+ * makes room for others. */
 export function BestMatches() {
   const { data: best, isPending, error, refetch } = useBestMatches();
+  const { data: picks } = usePicks();
 
   if (isPending) return <Skeleton className="h-64 rounded-xl" />;
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
@@ -43,6 +46,8 @@ export function BestMatches() {
     );
   }
   if (!best.items.length) {
+    // They haven't been through everything while there are jobs in the list above this one.
+    if (picks?.jobs.length) return null;
     return (
       <EmptyState icon={Inbox} title="Nothing left to look at">
         <p>
@@ -53,27 +58,17 @@ export function BestMatches() {
     );
   }
   return (
-    <section aria-labelledby="best-matches" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="space-y-1">
-          <h2 id="best-matches" className="text-lg font-semibold leading-tight text-fg">
-            Best matches
-          </h2>
-          <p className="text-sm text-fg-muted">{countLabel(best)}</p>
-        </div>
-        <Link
-          href={best.strong ? "/jobs?fit=strong" : "/jobs?fit=possible"}
-          className="group inline-flex items-center gap-1 text-sm font-medium text-accent-text"
-        >
-          See them all
-          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </Link>
-      </div>
+    <Section
+      id="best-matches"
+      title="Best matches"
+      description={countLabel(best)}
+      link={{ href: best.strong ? "/jobs?fit=strong" : "/jobs?fit=possible", label: "See them all" }}
+    >
       <ul className="space-y-3">
         {best.items.map((job) => (
           <JobCard key={job.id} job={job} />
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }

@@ -1786,7 +1786,7 @@
           "matches"
         ],
         "summary": "Best Matches",
-        "description": "The best open jobs that the person hasn't said anything about yet.",
+        "description": "The best open jobs that the person hasn't said anything about yet. Those that today's\nround picked are shown above them, so they're not in here again.",
         "operationId": "best_matches_matches_best_get",
         "responses": {
           "200": {
@@ -4912,6 +4912,61 @@
         ]
       }
     },
+    "/agent/picks": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Picks",
+        "description": "What the last round picked. Null when there hasn't been one for a day.",
+        "operationId": "read_picks_agent_picks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PicksOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Picks Agent Picks Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/agent/chats/{chat_id}": {
       "get": {
         "tags": [
@@ -5988,6 +6043,10 @@
             "format": "uuid",
             "title": "Id"
           },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled"
+          },
           "goal": {
             "type": "string",
             "title": "Goal"
@@ -6025,6 +6084,7 @@
         "type": "object",
         "required": [
           "id",
+          "scheduled",
           "goal",
           "status",
           "questions",
@@ -9552,6 +9612,50 @@
         ],
         "title": "NotedJobOut"
       },
+      "PicksOut": {
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chat Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "looked": {
+            "type": "string",
+            "title": "Looked"
+          },
+          "picked": {
+            "type": "integer",
+            "title": "Picked"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/NotedJobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chat_id",
+          "text",
+          "looked",
+          "picked",
+          "jobs",
+          "created_at"
+        ],
+        "title": "PicksOut",
+        "description": "What today's round picked, without the jobs they've turned down since."
+      },
       "PointOut": {
         "properties": {
           "kind": {
@@ -10608,6 +10712,10 @@
             "format": "uuid",
             "title": "Chat Id"
           },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled"
+          },
           "goal": {
             "type": "string",
             "title": "Goal"
@@ -10713,6 +10821,7 @@
         "required": [
           "id",
           "chat_id",
+          "scheduled",
           "goal",
           "status",
           "stopping",
@@ -11106,6 +11215,7 @@
             "enum": [
               "search_jobs",
               "read_jobs",
+              "pick_jobs",
               "skill_gaps",
               "read_profile",
               "list_applications",

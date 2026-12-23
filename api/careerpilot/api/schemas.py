@@ -1109,6 +1109,7 @@ class StepOut(BaseModel):
     kind: Literal[
         "search_jobs",
         "read_jobs",
+        "pick_jobs",
         "skill_gaps",
         "read_profile",
         "list_applications",
@@ -1150,6 +1151,8 @@ class RunOut(BaseModel):
 
     id: uuid.UUID
     chat_id: uuid.UUID
+    # The daily round, which nobody asked for.
+    scheduled: bool
     goal: str
     status: RunStatus
     # The person has asked it to stop, and it will after the step it's on.
@@ -1178,6 +1181,8 @@ class ChatOut(BaseModel):
 
 class ChatRefOut(BaseModel):
     id: uuid.UUID
+    # Whether it began with a daily round.
+    scheduled: bool
     # The goal it began with.
     goal: str
     # How its last run stands.
@@ -1186,6 +1191,21 @@ class ChatRefOut(BaseModel):
     tokens: int
     created_at: datetime
     updated_at: datetime
+
+
+class PicksOut(BaseModel):
+    """What today's round picked, without the jobs they've turned down since."""
+
+    # To ask the agent about them.
+    chat_id: uuid.UUID
+    # "2 new jobs fit you, and 1 that has been open for a while."
+    text: str
+    # "Looked through 1,396 open jobs"
+    looked: str
+    # How many it picked. `jobs` leaves out those that have closed since, or were turned down.
+    picked: int
+    jobs: list[NotedJobOut]
+    created_at: datetime
 
 
 class AgentOut(BaseModel):

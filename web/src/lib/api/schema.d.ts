@@ -418,7 +418,8 @@ export interface paths {
         };
         /**
          * Best Matches
-         * @description The best open jobs that the person hasn't said anything about yet.
+         * @description The best open jobs that the person hasn't said anything about yet. Those that today's
+         *     round picked are shown above them, so they're not in here again.
          */
         get: operations["best_matches_matches_best_get"];
         put?: never;
@@ -1046,6 +1047,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Picks
+         * @description What the last round picked. Null when there hasn't been one for a day.
+         */
+        get: operations["read_picks_agent_picks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/chats/{chat_id}": {
         parameters: {
             query?: never;
@@ -1354,6 +1375,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Scheduled */
+            scheduled: boolean;
             /** Goal */
             goal: string;
             /**
@@ -2427,6 +2450,30 @@ export interface components {
             /** Note */
             note: string;
         };
+        /**
+         * PicksOut
+         * @description What today's round picked, without the jobs they've turned down since.
+         */
+        PicksOut: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Text */
+            text: string;
+            /** Looked */
+            looked: string;
+            /** Picked */
+            picked: number;
+            /** Jobs */
+            jobs: components["schemas"]["NotedJobOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** PointOut */
         PointOut: {
             /**
@@ -2753,6 +2800,8 @@ export interface components {
              * Format: uuid
              */
             chat_id: string;
+            /** Scheduled */
+            scheduled: boolean;
             /** Goal */
             goal: string;
             /**
@@ -2886,7 +2935,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "search_jobs" | "read_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "save_jobs" | "update_application" | "change_preferences" | "wait";
+            kind: "search_jobs" | "read_jobs" | "pick_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "save_jobs" | "update_application" | "change_preferences" | "wait";
             /** Title */
             title: string;
             /** Why */
@@ -6444,6 +6493,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_picks_agent_picks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PicksOut"] | null;
                 };
             };
             /** @description Not signed in, or the session has ended */

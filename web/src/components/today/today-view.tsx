@@ -7,11 +7,13 @@ import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClientValue } from "@/components/ui/use-client-value";
-import { useBestMatches, useMe, useProfile } from "@/lib/api/queries";
+import { useApplications } from "@/lib/api/applications";
+import { useBestMatches, useMe, usePicks, useProfile } from "@/lib/api/queries";
 
 import { AgentNotice } from "./agent-notice";
 import { BestMatches } from "./best-matches";
 import { ComingUp } from "./coming-up";
+import { DailyPicks } from "./daily-picks";
 import { RatePrompt } from "./rate-prompt";
 import { SetupChecklist } from "./setup-checklist";
 
@@ -26,6 +28,9 @@ export function TodayView() {
   const date = useClientValue(todayLabel, "");
   const firstName = profile.data?.full_name?.trim().split(/\s+/)[0];
   const error = me.error ?? profile.error;
+  // What these find comes before the best matches, which would jump down the page.
+  const [picks, applications] = [usePicks(), useApplications()];
+  const waiting = picks.isPending || applications.isPending;
 
   useEffect(() => {
     sessionStorage.setItem(JOB_BACK_KEY, "/today");
@@ -45,7 +50,7 @@ export function TodayView() {
             void profile.refetch();
           }}
         />
-      ) : !me.data || !profile.data ? (
+      ) : !me.data || !profile.data || waiting ? (
         <div className="space-y-6">
           <Skeleton className="h-64 rounded-xl" />
           <Skeleton className="h-40 rounded-xl" />
@@ -55,6 +60,7 @@ export function TodayView() {
           <AgentNotice />
           <SetupChecklist profile={profile.data} preferences={me.data.preferences} />
           <ComingUp />
+          <DailyPicks />
           <BestMatches />
           {best.data?.scored ? <RatePrompt /> : null}
         </div>
