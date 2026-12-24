@@ -126,7 +126,7 @@ export function TagInput({
           maxLength={maxLength}
           aria-invalid={invalid || undefined}
           aria-describedby={[describedBy, notice ? noticeId : null].filter(Boolean).join(" ") || undefined}
-          className="min-w-32 flex-1 bg-transparent py-0.5 text-sm text-fg outline-none placeholder:text-fg-muted/80 disabled:cursor-not-allowed"
+          className="min-w-32 flex-1 bg-transparent py-0.5 text-sm text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed"
         />
       </div>
       <p id={noticeId} className="mt-1 text-xs text-fg-muted" aria-live="polite">

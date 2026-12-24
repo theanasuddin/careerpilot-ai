@@ -61,6 +61,7 @@ export function ChatView({ id }: { id: string }) {
       ) : (
         <>
           <title>{`${titleOf(chat.runs[0]!)} | CareerPilot`}</title>
+          <h1 className="sr-only">Chat with the agent</h1>
           <div className="space-y-14">
             {chat.runs.map((run, index) => (
               <RunView

@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 
 const tones = {
   muted: "bg-line/50 text-fg-muted",
+  plain: "bg-line/50 text-fg",
   warning: "bg-warning/10 text-warning",
   success: "bg-success/10 text-success",
 };

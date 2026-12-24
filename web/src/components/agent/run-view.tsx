@@ -157,7 +157,6 @@ export function RunView({
   // Someone who watched the steps keeps them. Someone who comes back later wants the answer.
   const [open, setOpen] = useState(!run.answer);
   const [justAsked] = useState(!first && !over);
-  const Goal = first ? "h1" : "h2";
   const title = titleOf(run);
   const written = over ? writtenIn(run.steps) : [];
 
@@ -173,7 +172,7 @@ export function RunView({
       className={cn("scroll-mt-20 space-y-6", justAsked && last && "min-h-[calc(100dvh-8rem)]")}
     >
       <header className="space-y-3">
-        <Goal
+        <h2
           id={id}
           className={cn(
             "whitespace-pre-line tracking-tight text-fg [overflow-wrap:anywhere]",
@@ -185,7 +184,7 @@ export function RunView({
           )}
         >
           {title}
-        </Goal>
+        </h2>
         {over ? <Facts run={run} open={open} onToggle={() => setOpen(!open)} /> : <AtWork run={run} />}
       </header>
       {open || !over ? <Timeline run={run} /> : null}

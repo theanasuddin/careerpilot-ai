@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export const inputClasses =
-  "block w-full rounded-md border border-field bg-input px-3 py-2 text-sm text-fg shadow-xs placeholder:text-fg-muted/80 transition-colors hover:border-fg-muted focus-visible:border-hue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hue/30 aria-[invalid=true]:border-accent-text disabled:opacity-60";
+  "block w-full rounded-md border border-field bg-input px-3 py-2 text-sm text-fg shadow-xs placeholder:text-fg-muted transition-colors hover:border-fg-muted focus-visible:border-hue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hue/30 aria-[invalid=true]:border-accent-text disabled:opacity-60";
 
 /** With an `id` it belongs to a field, whose control points at it. Without one it says why a
  * button didn't work, so screen readers read it out at once. */

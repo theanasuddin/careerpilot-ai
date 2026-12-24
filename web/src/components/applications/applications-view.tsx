@@ -72,7 +72,7 @@ function StageTabs({
             )}
           >
             {STAGE_LABELS[stage]}
-            {count ? <span className="text-xs tabular-nums opacity-70">{count}</span> : null}
+            {count ? <span className="text-xs tabular-nums">{count}</span> : null}
           </button>
         );
       })}

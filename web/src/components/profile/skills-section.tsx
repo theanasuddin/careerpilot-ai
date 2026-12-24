@@ -96,7 +96,7 @@ export function SkillsSection({ skills }: { skills: Skill[] }) {
               <dt className="text-sm text-fg-muted">{group}</dt>
               <dd className="flex flex-wrap items-start gap-1.5">
                 {members.map((skill) => (
-                  <Chip key={skill.slug} className="text-fg">
+                  <Chip key={skill.slug} tone="plain">
                     {skill.name}
                   </Chip>
                 ))}

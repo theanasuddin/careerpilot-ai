@@ -27,9 +27,9 @@ function Parts({ parts }: { parts: Breakdown["parts"] }) {
   return (
     <ul className="space-y-4">
       {parts.map(({ part, value, points, weight, text }) => (
-        <li key={part} className={cn("space-y-1.5", weight === 0 && "opacity-60")}>
+        <li key={part} className="space-y-1.5">
           <p className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="font-medium text-fg">{PART_LABELS[part]}</span>
+            <span className={cn("font-medium", weight === 0 ? "text-fg-muted" : "text-fg")}>{PART_LABELS[part]}</span>
             <span className="text-xs tabular-nums text-fg-muted">
               {weight === 0 ? (
                 "not counted"
@@ -42,7 +42,10 @@ function Parts({ parts }: { parts: Breakdown["parts"] }) {
             </span>
           </p>
           <div className="h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
-            <div className="h-full rounded-full bg-fg/70" style={{ width: `${Math.round(value * 100)}%` }} />
+            <div
+              className={cn("h-full rounded-full", weight === 0 ? "bg-fg/25" : "bg-fg/70")}
+              style={{ width: `${Math.round(value * 100)}%` }}
+            />
           </div>
           <p className="text-xs leading-relaxed text-fg-muted">{text}</p>
         </li>

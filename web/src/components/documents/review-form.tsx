@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
+import { useFirstProblem } from "@/components/forms/use-first-problem";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { AboutFields, firstError } from "@/components/profile/about-fields";
 import { AddSections } from "@/components/profile/add-sections";
@@ -118,6 +119,7 @@ export function ReviewForm({
   const key = `${document.id}:${document.read_at}`;
   const id = useId();
   const sections = useRef<HTMLDivElement>(null);
+  const goToProblem = useFirstProblem(sections);
   const apply = useApplyDocument(document.id);
   const [problems, setProblems] = useState<Record<number, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -162,6 +164,7 @@ export function ReviewForm({
     setProblems(found);
     if (Object.keys(found).length) {
       setMessage("Some entries need fixing first.");
+      goToProblem();
       return;
     }
     setMessage(null);
@@ -191,8 +194,18 @@ export function ReviewForm({
           if (first) wrong[index] = `Edit this entry. ${first}`;
         });
         setProblems(wrong);
+        goToProblem();
       },
     });
+  }
+
+  async function submit() {
+    let refused = false;
+    await form.handleSubmit(check, () => {
+      refused = true;
+      setMessage("Some fields need fixing.");
+    })();
+    if (refused) goToProblem();
   }
 
   const shown = KIND_ORDER.filter((kind) => added.includes(kind) || items.some((item) => item.kind === kind));
@@ -278,18 +291,14 @@ export function ReviewForm({
                 rows={field.value}
                 onChange={field.onChange}
                 problems={languageErrors ? rowProblems(field.value) : {}}
+                unsure={draft.languages.filter(({ level }) => !level).map(({ code }) => code)}
               />
             )}
           />
         </Card>
 
         <div className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-fill/90 px-5 py-4 backdrop-blur lg:mx-0 lg:rounded-t-xl lg:border-x">
-          <Button
-            onClick={() => {
-              void form.handleSubmit(check, () => setMessage("Some fields need fixing."))();
-            }}
-            disabled={apply.isPending}
-          >
+          <Button onClick={() => void submit()} disabled={apply.isPending}>
             {apply.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
             Save as my profile
           </Button>

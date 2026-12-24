@@ -12,10 +12,12 @@
 
 /*
   Colour tokens. They follow Anas Uddin's portfolio (anas-uddin.vercel.app): near-black and
-  off-white fills, a red accent, muted grey text. Two additions for accessibility:
+  off-white fills, a red accent, muted grey text. Three changes for accessibility:
   - accent-text and accent-fill use #D41F1F where #FF2D2D would fall below 4.5:1, which is
     small red text on the light fill and white text on a red button.
   - field borders are darker than the decorative lines, so inputs reach 3:1 against the page.
+  - grey, green and amber text is a little darker on the light fill, so it reaches 4.5:1 on a
+    chip too.
 */
 :root,
 .light {
@@ -25,13 +27,13 @@
   --cp-input: #ffffff;
   --cp-field: #8c8c8c;
   --cp-fg: #000000;
-  --cp-fg-muted: #6b6b6b;
+  --cp-fg-muted: #626262;
   --cp-hue: #ff2d2d;
   --cp-accent-text: #d41f1f;
   --cp-accent-fill: #d41f1f;
   --cp-accent-fill-hover: #b91c1c;
-  --cp-success: #15803d;
-  --cp-warning: #b45309;
+  --cp-success: #136f36;
+  --cp-warning: #9e4807;
   color-scheme: light;
 }
 

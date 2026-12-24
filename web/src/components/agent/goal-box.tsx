@@ -98,7 +98,7 @@ export function GoalBox({
             enterKeyHint="send"
             aria-describedby={`${id}-left`}
             className={cn(
-              "block max-h-60 w-full resize-none bg-transparent px-4 text-fg outline-none field-sizing-content placeholder:text-fg-muted/80",
+              "block max-h-60 w-full resize-none bg-transparent px-4 text-fg outline-none field-sizing-content placeholder:text-fg-muted",
               framed ? "min-h-20 pt-4 text-base leading-relaxed" : "min-h-10 pt-1.5 text-sm leading-relaxed",
             )}
           />

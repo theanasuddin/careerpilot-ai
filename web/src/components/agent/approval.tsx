@@ -41,21 +41,27 @@ function ProposedJob({
           className="relative z-10 mt-1 size-4 shrink-0 accent-accent-fill"
         />
       )}
-      <div className={cn("min-w-0 flex-1 space-y-1 transition-opacity", !ticked && "opacity-60")}>
+      <div className="min-w-0 flex-1 space-y-1">
         {only ? (
           <p className="font-semibold leading-snug text-fg">{job.title}</p>
         ) : (
           // The label covers the whole row, except for the link.
-          <label htmlFor={id} className="cursor-pointer font-semibold leading-snug text-fg after:absolute after:inset-0">
+          <label
+            htmlFor={id}
+            className={cn(
+              "cursor-pointer font-semibold leading-snug transition-colors after:absolute after:inset-0",
+              ticked ? "text-fg" : "text-fg-muted",
+            )}
+          >
             {job.title}
           </label>
         )}
         <p className="text-sm text-fg-muted">
-          <span className="text-fg">{job.company.name}</span>
+          <span className={cn("transition-colors", ticked && "text-fg")}>{job.company.name}</span>
           <span aria-hidden="true"> · </span>
           {placeLabel(job)}
         </p>
-        <p className={cn("text-sm leading-relaxed", update ? "text-fg" : "text-fg-muted")}>{note}</p>
+        <p className={cn("text-sm leading-relaxed", update && ticked ? "text-fg" : "text-fg-muted")}>{note}</p>
         <Link
           href={application ? `/applications/${application.id}` : `/jobs/${job.id}`}
           className="relative z-10 inline-flex items-center gap-1 text-sm font-medium text-accent-text underline-offset-4 hover:underline"
@@ -65,7 +71,7 @@ function ProposedJob({
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
-      {job.match && !update ? <ScoreMark match={job.match} className={cn(!ticked && "opacity-60")} /> : null}
+      {job.match && !update ? <ScoreMark match={job.match} /> : null}
     </li>
   );
 }

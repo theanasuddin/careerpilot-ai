@@ -5,6 +5,7 @@ import { useId } from "react";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
+import { CheckNote } from "@/components/ui/check-note";
 import { FieldError, Select } from "@/components/ui/field";
 import type { SpokenLanguage } from "@/lib/api/client";
 import { LANGUAGE_LEVELS, LANGUAGE_OPTIONS, languageName } from "@/lib/languages";
@@ -37,10 +38,13 @@ export function LanguageRows({
   rows,
   onChange,
   problems = {},
+  unsure = [],
 }: {
   rows: LanguageRow[];
   onChange: (rows: LanguageRow[]) => void;
   problems?: Record<number, string>;
+  /** Languages that the CV names without saying how well. */
+  unsure?: string[];
 }) {
   const id = useId();
   const taken = new Set(rows.map((row) => row.code));
@@ -104,6 +108,9 @@ export function LanguageRows({
                   </Button>
                 </div>
                 <FieldError id={describedBy}>{problem}</FieldError>
+                {!problem && !row.level && unsure.includes(row.code) ? (
+                  <CheckNote>Your CV doesn&apos;t say how well you speak it.</CheckNote>
+                ) : null}
               </li>
             );
           })}

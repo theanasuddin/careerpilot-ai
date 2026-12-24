@@ -323,6 +323,7 @@ export function ItemsSection({
                           onClick={() => edit(index)}
                           aria-label={`Edit ${item.title}`}
                           data-focus={`edit-${index}`}
+                          data-problem={problems[index] ? "" : undefined}
                         >
                           <Pencil aria-hidden="true" />
                         </Button>
