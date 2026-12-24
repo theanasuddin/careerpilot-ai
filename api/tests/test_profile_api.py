@@ -54,6 +54,8 @@ class TestProfile:
             "is_current": True,
             "url": "https://wolt.com/careers",
             "highlights": ["Built pipelines", "Ran them"],
+            "on_cv": True,
+            "key": first["key"],
         }
         assert second["title"] == "Intern"
 
@@ -152,9 +154,9 @@ class TestProfile:
         saved = await save((" Interests ", ["Skiing and old radios"]), ("Patents", ["One", " Two"]))
 
         assert saved.status_code == 200, saved.text
-        assert saved.json()["own_sections"] == [
-            {"heading": "Interests", "lines": ["Skiing and old radios"]},
-            {"heading": "Patents", "lines": ["One", "Two"]},
+        assert [(own["heading"], own["lines"]) for own in saved.json()["own_sections"]] == [
+            ("Interests", ["Skiing and old radios"]),
+            ("Patents", ["One", "Two"]),
         ]
         assert saved.json()["skills"] and saved.json()["items"] == []
         assert (await client.get("/profile", headers=headers)).json() == saved.json()

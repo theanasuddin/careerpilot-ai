@@ -256,6 +256,20 @@ def test_a_project_without_a_word() -> None:
     assert (notice.what, notice.where) == ("Nothing says what Bus map is.", "project-0-points")
 
 
+def test_what_is_not_on_it_is_nobodys_business() -> None:
+    empty = job("2022-06", "2024-05", title="Develper")
+    assert found(cv(NOW, empty, MASTERS)).keys() > {"typo:develper"}
+    empty.on_cv = False
+    # But the time it took is missing now.
+    [notice] = found(cv(NOW, empty, MASTERS)).values()
+    assert notice.what == "Between Dec 2022 and Aug 2024 there's nothing on it."
+    # The places on the profile page count every entry.
+    [notice] = found(cv(NOW, empty, job("2022-12", "2024-08"), MASTERS)).values()
+    assert notice.where == "experience-2-points"
+    sections = [{"heading": "Interests", "lines": ["Baroque musik"], "on_cv": False}]
+    assert found(own_sections=sections) == {}
+
+
 def test_what_someone_leaves_stays_left() -> None:
     """The keys don't depend on where something stands."""
     empty = job("2025-01", "2026-01")

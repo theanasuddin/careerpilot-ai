@@ -17,6 +17,7 @@ from tests.tailor_helpers import (
     BUSES,
     COURIERS,
     DEGREE,
+    FEED,
     KUURA,
     LOIMU,
     MAP,
@@ -128,6 +129,65 @@ def test_only_accepted_changes_are_on_the_final_cv() -> None:
     assert marked.sections[1].entries[0].left_out == changes[-1].id
     order = [0, 1, 3, 2, 4]
     assert marked.changes == [changes[index].id for index in order]
+
+
+def test_what_is_left_out_takes_its_suggestions_along() -> None:
+    changes = [
+        change("line", BUSES, "Shows where the buses are, with a REST API.", state="open"),
+        change("points", (BUSES,), (BUSES,), entry=key_of(MAP), state="open"),
+        change("left_out", MAP.title, entry=key_of(MAP)),
+    ]
+    marked = cv_of(mira_parts(), *changes, marked=True)
+    # Nobody could see them on the page any more, or answer them.
+    assert marked.changes == [changes[-1].id]
+
+
+def test_what_someone_keeps_off_their_cv() -> None:
+    parts = mira_parts(KUURA, MAP, FEED, DEGREE)
+
+    def projects(*changes: Change, marked: bool = False) -> list[str]:
+        cv = cv_of(parts, *changes, marked=marked)
+        [section] = [section for section in cv.sections if section.kind == "project"]
+        return [entry.title for entry in section.entries]
+
+    assert projects() == projects(marked=True) == [MAP.title]
+    page = cv_of(parts, marked=True)
+    assert [(each.key, each.name) for each in page.not_on_it] == [(key_of(FEED), FEED.title)]
+    assert cv_of(parts).not_on_it == ()
+
+    # The CV for one job can have it all the same.
+    wanted = change("put_on", FEED.title, entry=key_of(FEED), by_hand=True)
+    assert projects(wanted) == [MAP.title, FEED.title]
+    page = cv_of(parts, wanted, marked=True)
+    assert (page.changes, page.not_on_it) == ([wanted.id], ())
+    # A suggestion stands in its place, and it isn't on the finished CV.
+    perhaps = replace(wanted, state="open")
+    assert (projects(perhaps, marked=True), projects(perhaps)) == (
+        [MAP.title, FEED.title],
+        [MAP.title],
+    )
+    no = replace(wanted, state="skipped")
+    assert projects(no, marked=True) == projects(no) == [MAP.title]
+    # What they left out before they kept it off everywhere doesn't count any more.
+    before = change("left_out", FEED.title, entry=key_of(FEED))
+    assert projects(before, wanted) == [MAP.title, FEED.title]
+
+
+def test_a_section_of_their_own_can_stay_off_too() -> None:
+    sections = [
+        {"heading": "Interests", "lines": ["Old radios"]},
+        {"heading": "References", "lines": ["Anna Virtanen, Kuura Oy"], "on_cv": False},
+    ]
+    who, what = mira(own_sections=sections), mira_parts()
+    assert [own.heading for own in compose(who, what).own_sections] == ["Interests"]
+    page = compose(who, what, marked=True)
+    assert [each.name for each in page.not_on_it] == ["References"]
+    wanted = change("put_on", "References", entry=page.not_on_it[0].key)
+    both = compose(who, what, [wanted], marked=True)
+    assert [(own.heading, own.put_on) for own in both.own_sections] == [
+        ("Interests", None),
+        ("References", wanted.id),
+    ]
 
 
 def test_things_move_and_what_came_later_goes_last() -> None:
@@ -262,6 +322,22 @@ def test_a_long_cv_can_do_without_what_says_nothing_about_the_job() -> None:
     settled = [change("left_out", talk.title, entry=key_of(talk)) for talk in talks]
     again = suggest(both.found, both.person, both.profile, both.parts, settled)
     assert not {each.entry for each in again} & {each.entry for each in settled}
+
+
+def test_what_only_shows_off_their_cv_can_go_on_this_one() -> None:
+    both = sides(of=mira_parts(KUURA, MAP, FEED, DEGREE))
+    found = suggested(both)["put_on"]
+    assert (found.before, found.entry) == ((FEED.title,), key_of(FEED))
+    assert found.why == "Only this one shows Apache Kafka and SQL, which the ad asks for."
+    assert "Kafka or another tool for streaming" in [line.text for line in found.ad]
+    # Once it's settled, that's that.
+    for state in ("accepted", "skipped"):
+        assert "put_on" not in suggested(both, replace(found, state=state))
+    # Something on the CV shows it already, or the ad doesn't insist on it.
+    reads = ["Reads it from Kafka into PostgreSQL."]
+    streams = item("project", "Bus feed", "2024", "2024", highlights=reads)
+    assert "put_on" not in suggested(sides(of=mira_parts(KUURA, streams, FEED, DEGREE)))
+    assert "put_on" not in suggested(sides(must=["Docker"], nice=["Kafka"], of=both.parts))
 
 
 def test_what_is_settled_is_not_suggested_again() -> None:

@@ -118,7 +118,7 @@ describe("a suggestion", () => {
   });
 
   it("has no number when only leaving something out would help", () => {
-    expect(suggestion({ pages: null, why: "long" })).toMatch(/^That's long\. .* so leave out what's old/);
+    expect(suggestion({ pages: null, why: "long" })).toMatch(/^That's long\. .* so take off what's old/);
   });
 });
 

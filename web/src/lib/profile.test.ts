@@ -75,8 +75,10 @@ describe("the form for one entry", () => {
       is_current: true,
       url: null,
       highlights: ["Built pipelines", "Ran them"],
+      on_cv: false,
     };
-    expect(toItemInput(toItemValues(item))).toEqual(item);
+    // The form doesn't ask about the CV, so it has to be told.
+    expect(toItemInput(toItemValues(item), item.on_cv)).toEqual(item);
   });
 
   it("drops the end date of something that's still going on", () => {

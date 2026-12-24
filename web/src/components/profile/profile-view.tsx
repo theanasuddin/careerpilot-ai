@@ -12,7 +12,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { FullProfile, Notice } from "@/lib/api/client";
 import { useNotices } from "@/lib/api/noticed";
-import { useProfile, useProfileReplacements, useSaveItems, useSaveOwnSections } from "@/lib/api/queries";
+import {
+  useKeepOffCv,
+  useProfile,
+  useProfileReplacements,
+  useSaveItems,
+  useSaveOwnSections,
+} from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { goTo } from "@/lib/go-to";
 import { toOwnItem, toOwnSection } from "@/lib/own-sections";
@@ -32,12 +38,21 @@ const ALWAYS_SHOWN: ListKind[] = ["experience", "education", "project"];
 /** On a large screen there's room for the list of what to look at beside all this. */
 const BESIDE = "xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-12 xl:space-y-0";
 
+/** Keeps an entry off their CV, or puts it on it again. */
+function useKeepOff() {
+  const keep = useKeepOffCv();
+  return async ({ key }: EditableItem, off: boolean) => {
+    if (key) await keep.mutateAsync({ key, off });
+  };
+}
+
 function SavedItems({ kind, profile, ref }: { kind: ItemKind; profile: FullProfile; ref: Ref<ItemsHandle> }) {
   const save = useSaveItems(kind);
+  const keepOff = useKeepOff();
 
   async function store(items: EditableItem[]) {
     await save.mutateAsync(
-      items.map(({ title, organization, location, start_date, end_date, is_current, url, highlights }) => ({
+      items.map(({ title, organization, location, start_date, end_date, is_current, url, highlights, on_cv }) => ({
         title,
         organization,
         location,
@@ -46,6 +61,7 @@ function SavedItems({ kind, profile, ref }: { kind: ItemKind; profile: FullProfi
         is_current,
         url,
         highlights,
+        on_cv,
       })),
     );
   }
@@ -57,12 +73,14 @@ function SavedItems({ kind, profile, ref }: { kind: ItemKind; profile: FullProfi
       kind={kind}
       items={profile.items.filter((item) => item.kind === kind)}
       onSave={store}
+      onKeepOff={keepOff}
     />
   );
 }
 
 function SavedOwnSections({ profile, ref }: { profile: FullProfile; ref: Ref<ItemsHandle> }) {
   const save = useSaveOwnSections();
+  const keepOff = useKeepOff();
   // An open form keeps what's typed as long as these stay the same.
   const items = useMemo(() => profile.own_sections.map(toOwnItem), [profile.own_sections]);
 
@@ -70,7 +88,7 @@ function SavedOwnSections({ profile, ref }: { profile: FullProfile; ref: Ref<Ite
     await save.mutateAsync(next.map(toOwnSection));
   }
 
-  return <ItemsSection ref={ref} id="own" kind="own" items={items} onSave={store} />;
+  return <ItemsSection ref={ref} id="own" kind="own" items={items} onSave={store} onKeepOff={keepOff} />;
 }
 
 function Sections({ profile }: { profile: FullProfile }) {

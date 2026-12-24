@@ -275,6 +275,8 @@ class ProfileItem(Base):
     is_current: Mapped[bool] = _no()
     url: Mapped[str | None] = mapped_column(Text)
     highlights: Mapped[list[str]] = _text_list()
+    # Whether it's on their CV. What isn't still counts for matches and letters.
+    on_cv: Mapped[bool] = _yes()
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 

@@ -6,7 +6,7 @@ import re
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, Literal, get_args
+from typing import Any, Literal, Protocol, get_args
 
 from careerpilot.db.models import ProfileItem
 from careerpilot.llm.grounding import Line
@@ -22,6 +22,8 @@ ChangeKind = Literal[
     "projects",
     # An entry or a section of their own that this CV does without
     "left_out",
+    # One that isn't on their CV otherwise, and is on this one
+    "put_on",
 ]
 ChangeState = Literal["open", "accepted", "skipped"]
 TextKind = Literal["headline", "summary", "line"]
@@ -69,7 +71,20 @@ def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-def key_of(item: ProfileItem) -> str:
+class Named(Protocol):
+    """What tells a job or a project from the others, in whatever shape it comes."""
+
+    @property
+    def kind(self) -> str: ...
+    @property
+    def title(self) -> str: ...
+    @property
+    def organization(self) -> str | None: ...
+    @property
+    def start_date(self) -> str | None: ...
+
+
+def key_of(item: ProfileItem | Named) -> str:
     """The same for the same job or project, however often the profile is saved. The rows get
     new IDs each time."""
     return _key(item.kind, item.title, item.organization or "", item.start_date or "")

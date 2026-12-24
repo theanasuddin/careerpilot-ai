@@ -12,7 +12,7 @@ vi.mock("@/lib/api/client", () => ({ getApi: () => api }));
 
 const job = (title: string, highlights: string[] = []): FullProfile["items"][number] => ({
   id: title.length, kind: "experience", title, organization: "Kuura", location: null, start_date: "2021", end_date: "2022",
-  is_current: false, url: null, highlights,
+  is_current: false, url: null, highlights, on_cv: true, key: title,
 });
 const PROFILE: FullProfile = {
   email: "mira@example.com", full_name: "Mira Lind", headline: null, city: "Tampere", country: "Finland", phone: null,
@@ -154,16 +154,67 @@ describe("the way to what a finding is about", () => {
   });
 });
 
+describe("something they keep off their CV", () => {
+  const jobs = () => within(screen.getByRole("region", { name: "Experience" }));
+  const choose = async (name: string, what: string) => {
+    fireEvent.keyDown(jobs().getByRole("button", { name: `More for ${name}` }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: what }));
+  };
+
+  beforeEach(() => {
+    api.PUT.mockImplementation((path: string, { params, body }) => {
+      const off = path === "/profile/cv/entries/{key}";
+      const items = off
+        ? profile.items.map((item) => (item.key === params.path.key ? { ...item, on_cv: !body.left_out } : item))
+        : body.items.map((item: FullProfile["items"][number]) => ({ ...item, kind: "experience", key: item.title }));
+      profile = { ...profile, items };
+      return Promise.resolve(says(profile));
+    });
+  });
+
+  it("stays on the profile, and says so", async () => {
+    await open();
+    await choose("Trainee", "Keep off my CV");
+    expect(await jobs().findByText("Not on your CV")).toBeTruthy();
+    expect(api.PUT).toHaveBeenLastCalledWith("/profile/cv/entries/{key}", { params: { path: { key: "Trainee" } }, body: { left_out: true } });
+    expect(jobs().getByText("Trainee is off your CV, and still counts for matches and letters.")).toBeTruthy();
+    fireEvent.click(jobs().getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(jobs().queryByText("Not on your CV")).toBeNull());
+    expect(jobs().queryByRole("button", { name: "Undo" })).toBeNull();
+
+    await choose("Trainee", "Keep off my CV");
+    expect(await jobs().findByText("Not on your CV")).toBeTruthy();
+    await choose("Trainee", "Put on my CV");
+    await waitFor(() => expect(jobs().queryByText("Not on your CV")).toBeNull());
+  });
+
+  it("doesn't come back with a change to it, or when it moves", async () => {
+    profile = { ...PROFILE, items: [{ ...job("Trainee"), on_cv: false }, job("Data engineer")] };
+    const saved = () => api.PUT.mock.lastCall?.[1].body.items.map((item: { title: string; on_cv: boolean }) => [item.title, item.on_cv]);
+    await open();
+    fireEvent.click(jobs().getByRole("button", { name: "Edit Trainee" }));
+    fireEvent.change(field("Job title"), { target: { value: "Junior engineer" } });
+    fireEvent.click(jobs().getByRole("button", { name: "Save" }));
+    expect(await jobs().findByText("Junior engineer")).toBeTruthy();
+    expect(saved()).toEqual([["Junior engineer", false], ["Data engineer", true]]);
+    await choose("Junior engineer", "Move down");
+    await waitFor(() => expect(saved()).toEqual([["Data engineer", true], ["Junior engineer", false]]));
+    expect(jobs().getByText("Not on your CV")).toBeTruthy();
+  });
+});
+
 describe("sections of their own", () => {
-  const RADIOS = { heading: "Interests", lines: ["Old radios"] };
-  const REFEREES = { heading: "References", lines: ["Anna Virtanen, Kuura Oy", "Pekka Korhonen, Loimu"] };
+  const RADIOS = { heading: "Interests", lines: ["Old radios"], on_cv: true };
+  const REFEREES = { heading: "References", lines: ["Anna Virtanen, Kuura Oy", "Pekka Korhonen, Loimu"], on_cv: true };
+  const saved = (...sections: Omit<FullProfile["own_sections"][number], "key">[]) =>
+    sections.map((section) => ({ ...section, key: section.heading }));
   const own = () => within(screen.getByRole("region", { name: "Your own sections" }));
   const names = () => own().queryAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
   const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
   beforeEach(() => {
     api.PUT.mockImplementation((_: string, { body }: { body: { sections: FullProfile["own_sections"] } }) => {
-      profile = { ...profile, own_sections: body.sections };
+      profile = { ...profile, own_sections: saved(...body.sections) };
       return Promise.resolve(says(profile));
     });
   });
@@ -193,7 +244,7 @@ describe("sections of their own", () => {
   });
 
   it("have a heading that none of the others has", async () => {
-    profile = { ...PROFILE, own_sections: [RADIOS] };
+    profile = { ...PROFILE, own_sections: saved(RADIOS) };
     await open();
     click("Add a section");
     await hasFocus("Heading");
@@ -209,7 +260,7 @@ describe("sections of their own", () => {
   });
 
   it("change places, and come back after they were removed", async () => {
-    profile = { ...PROFILE, own_sections: [RADIOS, REFEREES] };
+    profile = { ...PROFILE, own_sections: saved(RADIOS, REFEREES) };
     await open();
     fireEvent.keyDown(own().getByRole("button", { name: "More for References" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
@@ -226,7 +277,7 @@ describe("sections of their own", () => {
 
   it("are where a finding leads", async () => {
     notices = [found("teh", "own-1-points", { do: "Go there", word: "teh" })];
-    profile = { ...PROFILE, own_sections: [REFEREES, { heading: "Interests", lines: ["Walks by teh sea"] }] };
+    profile = { ...PROFILE, own_sections: saved(REFEREES, { ...RADIOS, lines: ["Walks by teh sea"] }) };
     await open();
     press("Go there: About teh");
     const said = field("What it says");

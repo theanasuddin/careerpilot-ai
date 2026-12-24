@@ -18,6 +18,7 @@ import {
   type ApplicationRef,
   type BestMatches,
   type Chat,
+  type DesignPage,
   type DocumentDetail,
   type FeedbackInput,
   type FullProfile,
@@ -34,7 +35,7 @@ import {
   type Ratings,
   type ReviewedCv,
   type ScoringInput,
-  type OwnSection,
+  type OwnSectionInput,
   type SpokenLanguage,
 } from "./client";
 import { call } from "./errors";
@@ -44,6 +45,7 @@ import {
   bestMatchesKey,
   chatsKey,
   cvsKey,
+  designKey,
   documentKey,
   documentsKey,
   insightsKey,
@@ -144,9 +146,10 @@ export function profileChanged(queryClient: QueryClient, profile: FullProfile) {
   papersChanged(queryClient);
 }
 
-/** CVs say what's on the profile, and letters are checked against it. */
+/** CVs say what's on the profile, the design page lists it, and letters are checked against it. */
 function papersChanged(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: cvsKey });
+  void queryClient.invalidateQueries({ queryKey: designKey });
   void queryClient.invalidateQueries({ queryKey: allTextsKey });
 }
 
@@ -178,11 +181,37 @@ export function useSaveItems(kind: ItemKind) {
 export function useSaveOwnSections() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (sections: OwnSection[]) => call(getApi().PUT("/profile/sections", { body: { sections } })),
+    mutationFn: (sections: OwnSectionInput[]) => call(getApi().PUT("/profile/sections", { body: { sections } })),
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKey, profile);
       papersChanged(queryClient);
     },
+  });
+}
+
+/**
+ * Keep a job, a project or a section of their own off their CV, or put it on it again. It stays on
+ * the profile, and no score depends on it.
+ */
+export function useKeepOffCv() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: "kept-off" },
+    mutationFn: ({ key, off }: { key: string; off: boolean }) =>
+      call(getApi().PUT("/profile/cv/entries/{key}", { params: { path: { key } }, body: { left_out: off } })),
+    // On the design page the tick changes at once.
+    onMutate: ({ key, off }) => {
+      queryClient.setQueryData<DesignPage>(designKey, (page) =>
+        page
+          ? { ...page, pieces: page.pieces.map((piece) => (piece.key === key ? { ...piece, on_cv: !off } : piece)) }
+          : page,
+      );
+    },
+    onSuccess: (profile) => {
+      queryClient.setQueryData(profileKey, profile);
+      void queryClient.invalidateQueries({ queryKey: cvsKey });
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: designKey }),
   });
 }
 

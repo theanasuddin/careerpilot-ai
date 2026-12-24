@@ -20,7 +20,7 @@ it("says what goes under a heading", () => {
 });
 
 it("looks like the other entries in a list, and nowhere else", () => {
-  const section = { heading: "Interests", lines: ["Old radios"] };
+  const section = { heading: "Interests", lines: ["Old radios"], on_cv: false };
   expect(toOwnItem(section)).toMatchObject({ title: "Interests", highlights: ["Old radios"], organization: null });
   expect(toOwnSection(toOwnItem(section))).toEqual(section);
 });

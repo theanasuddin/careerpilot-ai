@@ -32,7 +32,8 @@ export type FullProfile = Schemas["FullProfileOut"];
 export type ProfileItem = Schemas["ProfileItemOut"];
 export type ProfileItemInput = Schemas["ProfileItemIn"];
 export type SpokenLanguage = Schemas["SpokenLanguage"];
-export type OwnSection = Schemas["OwnSection"];
+export type OwnSection = Schemas["OwnSectionOut"];
+export type OwnSectionInput = Schemas["OwnSection"];
 export type DocumentSummary = Schemas["DocumentOut"];
 export type DocumentDetail = Schemas["DocumentDetailOut"];
 export type DocumentList = Schemas["DocumentListOut"];
@@ -96,6 +97,8 @@ export type DesignPage = Schemas["DesignOut"];
 export type DesignChoices = Schemas["Choices"];
 export type Design = Schemas["Design"];
 export type CvPart = DesignPage["parts"][number];
+/** A job, a project or a section of their own, which can be on their CV or not. */
+export type CvPiece = DesignPage["pieces"][number];
 /** A signature, as shapes of ink. */
 export type Ink = Schemas["Ink"];
 export type DesignPreview = Schemas["PreviewOut"];

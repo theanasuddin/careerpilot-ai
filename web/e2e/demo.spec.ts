@@ -97,6 +97,20 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await expect(text).toContainText(/työkokemus/i);
     await expect(text).toContainText(/osaaminen/i);
     await expect(page.getByText("All of it comes through.")).toBeVisible();
+    await expect(text).toContainText("Bus times on a map");
+    await page.keyboard.press("Escape");
+  });
+
+  await test.step("a project that stays off the CV", async () => {
+    await page.getByRole("button", { name: "Projects 1 on your CV" }).click();
+    const project = page.getByRole("checkbox", { name: "Bus times on a map" });
+    await project.click();
+    await expect(project).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Projects 0 of 1 on your CV" })).toBeVisible();
+    await page.getByRole("button", { name: "What software reads" }).click();
+    const text = page.getByRole("region", { name: "The text in the PDF" });
+    await expect(text).toContainText(/osaaminen/i);
+    await expect(text).not.toContainText("Bus times on a map");
     await page.keyboard.press("Escape");
   });
 
@@ -134,6 +148,9 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
       called: { fi: { skills: "Osaaminen" } },
     });
     expect(everything.signatures[0].ink.shapes).toHaveLength(1);
+    expect(everything.profile_items).toContainEqual(
+      expect.objectContaining({ title: "Bus times on a map", on_cv: false }),
+    );
   });
 
   await leaveDemo(page);

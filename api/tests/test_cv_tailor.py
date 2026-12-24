@@ -19,6 +19,8 @@ from tests.cv_helpers import CLOUDFLARE, GROQ
 from tests.letter_helpers import BUSY
 from tests.tailor_helpers import (
     COURIERS,
+    DEGREE,
+    FEED,
     KUURA,
     LOIMU,
     NIGHTLY,
@@ -27,6 +29,7 @@ from tests.tailor_helpers import (
     TESTS,
     change,
     in_finnish,
+    mira_parts,
     sides,
     tailored,
     wordings,
@@ -123,6 +126,17 @@ async def test_a_headline_a_summary_and_a_clearer_line(
     assert f"\n{RUN_TESTS}. {TESTS}\n14. Bus times on a map (2023)\n" in question
     assert question.endswith("\n\nNOT ON THE CV\nLines 8 of the ad")
     assert "mira@example.com" not in question
+
+
+async def test_a_model_sees_what_is_on_this_cv(session: AsyncSession, settings: Settings) -> None:
+    groq = respx.post(GROQ).mock(return_value=tailored())
+    both = sides(of=mira_parts(KUURA, LOIMU, FEED, DEGREE))
+    out = change("left_out", LOIMU.title, entry=key_of(LOIMU))
+    await look(session, settings, both, out)
+    await look(session, settings, both, change("put_on", FEED.title, entry=key_of(FEED)))
+    first, second = asked(groq)
+    assert COURIERS not in first and "Order feed" not in first
+    assert COURIERS in second and "Order feed (2018)" in second
 
 
 @pytest.mark.parametrize(

@@ -66,8 +66,13 @@ function toReviewValues(draft: Draft): ReviewValues {
   return {
     profile: toAboutValues(draft),
     items: [
-      ...draft.items,
-      ...draft.own_sections.map((own) => ({ ...toOwnItem(own), kind: "own" as const, lines: own.spot })),
+      // All of a new CV is on it, of course.
+      ...draft.items.map((item) => ({ ...item, on_cv: true })),
+      ...draft.own_sections.map((own) => ({
+        ...toOwnItem({ ...own, on_cv: true }),
+        kind: "own" as const,
+        lines: own.spot,
+      })),
     ],
     skills: draft.skills,
     languages: draft.languages.map(({ code, level }) => ({ code, level: level ?? "" })),
@@ -90,7 +95,7 @@ function toReviewedCv(values: ReviewValues, draft: Draft): ReviewedCv {
     profile: phone || draft.phone ? { ...about, phone } : about,
     items: values.items
       .filter((item): item is EditableItem & { kind: ItemKind } => item.kind !== "own")
-      .map(({ kind, title, organization, location, start_date, end_date, is_current, url, highlights }) => ({
+      .map(({ kind, title, organization, location, start_date, end_date, is_current, url, highlights, on_cv }) => ({
         kind,
         title,
         organization,
@@ -100,6 +105,7 @@ function toReviewedCv(values: ReviewValues, draft: Draft): ReviewedCv {
         is_current,
         url,
         highlights,
+        on_cv,
       })),
     own_sections: values.items.filter(({ kind }) => kind === "own").map(toOwnSection),
     skills: values.skills,
@@ -225,6 +231,7 @@ export function ReviewForm({
   }
 
   const shown = LIST_ORDER.filter((kind) => opened.includes(kind) || items.some((item) => item.kind === kind));
+  const keepsSome = [...(profile?.items ?? []), ...(profile?.own_sections ?? [])].some(({ on_cv }) => !on_cv);
   const languageErrors = formState.errors.languages;
 
   return (
@@ -333,7 +340,9 @@ export function ReviewForm({
           if (!open) setConfirming(null);
         }}
         title="Replace your profile?"
-        description="What you see here takes the place of everything on your profile now, including changes you made there by hand."
+        description={`What you see here takes the place of everything on your profile now, including changes you made there by hand.${
+          keepsSome ? " Only what you keep off your CV stays." : ""
+        }`}
         confirm="Replace it"
         pending={apply.isPending}
         onConfirm={() => confirming && save(confirming)}

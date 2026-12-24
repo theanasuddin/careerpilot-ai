@@ -425,7 +425,8 @@ export interface paths {
         put?: never;
         /**
          * Apply Document
-         * @description Make the reviewed draft the profile. This replaces everything on it.
+         * @description Make the reviewed draft the profile. This replaces everything on it but what they keep off
+         *     their CV, because a new CV can't tell about that.
          */
         post: operations["apply_document_documents__document_id__apply_post"];
         delete?: never;
@@ -1302,6 +1303,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/cv/entries/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep Off Cv
+         * @description Keep a job, a project or a section of their own off every CV, or put it on them again. It
+         *     stays on the profile.
+         */
+        put: operations["keep_off_cv_profile_cv_entries__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile/cv/noticed": {
         parameters: {
             query?: never;
@@ -2145,7 +2167,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "headline" | "summary" | "line" | "skills" | "points" | "projects" | "left_out";
+            kind: "headline" | "summary" | "line" | "skills" | "points" | "projects" | "left_out" | "put_on";
             /**
              * State
              * @enum {string}
@@ -2195,6 +2217,8 @@ export interface components {
             languages_heading: string;
             /** Own Sections */
             own_sections: components["schemas"]["CvOwnSectionOut"][];
+            /** Not On It */
+            not_on_it: components["schemas"]["NotOnItOut"][];
             /**
              * Written
              * @enum {string}
@@ -2229,6 +2253,8 @@ export interface components {
             order: string | null;
             /** Left Out */
             left_out: string | null;
+            /** Put On */
+            put_on: string | null;
         };
         /**
          * CvLengthOut
@@ -2293,6 +2319,33 @@ export interface components {
             lines: string[];
             /** Left Out */
             left_out: string | null;
+            /** Put On */
+            put_on: string | null;
+        };
+        /**
+         * CvPieceOut
+         * @description A job, a project or a section of their own, which can be on their CV or not.
+         */
+        CvPieceOut: {
+            /** Key */
+            key: string;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own";
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Is Current */
+            is_current: boolean;
+            /** On Cv */
+            on_cv: boolean;
         };
         /** CvSectionOut */
         CvSectionOut: {
@@ -2473,8 +2526,8 @@ export interface components {
             parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[];
             /** Summary */
             summary: boolean;
-            /** Own */
-            own: string[];
+            /** Pieces */
+            pieces: components["schemas"]["CvPieceOut"][];
             /** Headings */
             headings: {
                 [key: string]: {
@@ -2996,7 +3049,7 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["LanguageOut"][];
             /** Own Sections */
-            own_sections: components["schemas"]["OwnSection"][];
+            own_sections: components["schemas"]["OwnSectionOut"][];
         };
         /** GoalIn */
         GoalIn: {
@@ -3304,6 +3357,11 @@ export interface components {
              */
             highlights: string[];
             /**
+             * On Cv
+             * @default true
+             */
+            on_cv: boolean;
+            /**
              * Kind
              * @enum {string}
              */
@@ -3541,6 +3599,16 @@ export interface components {
             /** Key */
             key: string;
         };
+        /**
+         * NotOnItOut
+         * @description Something on the profile that they keep off their CV, and that could be on this one.
+         */
+        NotOnItOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
         /** NoteIn */
         NoteIn: {
             /** Text */
@@ -3631,6 +3699,25 @@ export interface components {
             heading: string;
             /** Lines */
             lines: string[];
+            /**
+             * On Cv
+             * @default true
+             */
+            on_cv: boolean;
+        };
+        /** OwnSectionOut */
+        OwnSectionOut: {
+            /** Heading */
+            heading: string;
+            /** Lines */
+            lines: string[];
+            /**
+             * On Cv
+             * @default true
+             */
+            on_cv: boolean;
+            /** Key */
+            readonly key: string;
         };
         /** OwnSectionsIn */
         OwnSectionsIn: {
@@ -3818,6 +3905,11 @@ export interface components {
              * @default []
              */
             highlights: string[];
+            /**
+             * On Cv
+             * @default true
+             */
+            on_cv: boolean;
         };
         /** ProfileItemOut */
         ProfileItemOut: {
@@ -3844,6 +3936,13 @@ export interface components {
             url: string | null;
             /** Highlights */
             highlights: string[];
+            /** On Cv */
+            on_cv: boolean;
+            /**
+             * Key
+             * @description What the addresses for CVs call it. The ID changes whenever the list gets saved.
+             */
+            readonly key: string;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -9373,6 +9472,68 @@ export interface operations {
             };
             /** @description Not in the state it's in */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    keep_off_cv_profile_cv_entries__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

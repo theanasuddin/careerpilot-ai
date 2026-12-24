@@ -1483,7 +1483,7 @@
           "documents"
         ],
         "summary": "Apply Document",
-        "description": "Make the reviewed draft the profile. This replaces everything on it.",
+        "description": "Make the reviewed draft the profile. This replaces everything on it but what they keep off\ntheir CV, because a new CV can't tell about that.",
         "operationId": "apply_document_documents__document_id__apply_post",
         "security": [
           {
@@ -6597,6 +6597,94 @@
         }
       }
     },
+    "/profile/cv/entries/{key}": {
+      "put": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Keep Off Cv",
+        "description": "Keep a job, a project or a section of their own off every CV, or put it on them again. It\nstays on the profile.",
+        "operationId": "keep_off_cv_profile_cv_entries__key__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvEntryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullProfileOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/profile/cv/noticed": {
       "get": {
         "tags": [
@@ -9955,7 +10043,8 @@
               "skills",
               "points",
               "projects",
-              "left_out"
+              "left_out",
+              "put_on"
             ],
             "title": "Kind"
           },
@@ -10108,6 +10197,13 @@
             "type": "array",
             "title": "Own Sections"
           },
+          "not_on_it": {
+            "items": {
+              "$ref": "#/components/schemas/NotOnItOut"
+            },
+            "type": "array",
+            "title": "Not On It"
+          },
           "written": {
             "type": "string",
             "enum": [
@@ -10140,6 +10236,7 @@
           "skills_heading",
           "languages_heading",
           "own_sections",
+          "not_on_it",
           "written",
           "language"
         ],
@@ -10216,6 +10313,17 @@
               }
             ],
             "title": "Left Out"
+          },
+          "put_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Put On"
           }
         },
         "type": "object",
@@ -10227,7 +10335,8 @@
           "url",
           "lines",
           "order",
-          "left_out"
+          "left_out",
+          "put_on"
         ],
         "title": "CvEntryOut"
       },
@@ -10421,6 +10530,17 @@
               }
             ],
             "title": "Left Out"
+          },
+          "put_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Put On"
           }
         },
         "type": "object",
@@ -10428,10 +10548,85 @@
           "key",
           "heading",
           "lines",
-          "left_out"
+          "left_out",
+          "put_on"
         ],
         "title": "CvOwnSectionOut",
         "description": "Interests, references or whatever else has a heading of their own."
+      },
+      "CvPieceOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "skills",
+              "experience",
+              "education",
+              "project",
+              "certificate",
+              "publication",
+              "volunteering",
+              "languages",
+              "own"
+            ],
+            "title": "Part"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          },
+          "on_cv": {
+            "type": "boolean",
+            "title": "On Cv"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "part",
+          "name",
+          "about",
+          "start_date",
+          "end_date",
+          "is_current",
+          "on_cv"
+        ],
+        "title": "CvPieceOut",
+        "description": "A job, a project or a section of their own, which can be on their CV or not."
       },
       "CvSectionOut": {
         "properties": {
@@ -10914,12 +11109,12 @@
             "type": "boolean",
             "title": "Summary"
           },
-          "own": {
+          "pieces": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/CvPieceOut"
             },
             "type": "array",
-            "title": "Own"
+            "title": "Pieces"
           },
           "headings": {
             "additionalProperties": {
@@ -10986,7 +11181,7 @@
           "usual_order",
           "parts",
           "summary",
-          "own",
+          "pieces",
           "headings",
           "skills",
           "language",
@@ -12473,7 +12668,7 @@
           },
           "own_sections": {
             "items": {
-              "$ref": "#/components/schemas/OwnSection"
+              "$ref": "#/components/schemas/OwnSectionOut"
             },
             "type": "array",
             "title": "Own Sections"
@@ -13685,6 +13880,11 @@
             "title": "Highlights",
             "default": []
           },
+          "on_cv": {
+            "type": "boolean",
+            "title": "On Cv",
+            "default": true
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -14520,6 +14720,25 @@
         ],
         "title": "NotNowIn"
       },
+      "NotOnItOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "NotOnItOut",
+        "description": "Something on the profile that they keep off their CV, and that could be on this one."
+      },
       "NoteIn": {
         "properties": {
           "text": {
@@ -14770,6 +14989,11 @@
             "maxItems": 15,
             "minItems": 1,
             "title": "Lines"
+          },
+          "on_cv": {
+            "type": "boolean",
+            "title": "On Cv",
+            "default": true
           }
         },
         "type": "object",
@@ -14779,6 +15003,44 @@
         ],
         "title": "OwnSection",
         "description": "A part of a CV under a heading of the person's own, such as interests or references. It may\nname other people, so no model ever sees it."
+      },
+      "OwnSectionOut": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Heading"
+          },
+          "lines": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 15,
+            "minItems": 1,
+            "title": "Lines"
+          },
+          "on_cv": {
+            "type": "boolean",
+            "title": "On Cv",
+            "default": true
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "heading",
+          "lines",
+          "key"
+        ],
+        "title": "OwnSectionOut"
       },
       "OwnSectionsIn": {
         "properties": {
@@ -15372,6 +15634,11 @@
             "maxItems": 25,
             "title": "Highlights",
             "default": []
+          },
+          "on_cv": {
+            "type": "boolean",
+            "title": "On Cv",
+            "default": true
           }
         },
         "type": "object",
@@ -15468,6 +15735,16 @@
             },
             "type": "array",
             "title": "Highlights"
+          },
+          "on_cv": {
+            "type": "boolean",
+            "title": "On Cv"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "What the addresses for CVs call it. The ID changes whenever the list gets saved.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -15481,7 +15758,9 @@
           "end_date",
           "is_current",
           "url",
-          "highlights"
+          "highlights",
+          "on_cv",
+          "key"
         ],
         "title": "ProfileItemOut"
       },

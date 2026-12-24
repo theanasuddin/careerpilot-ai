@@ -9,8 +9,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 
-from careerpilot.cv.changes import Change, new_id, place_of
-from careerpilot.cv.document import Cv, CvEntry, compose, without, written_on
+from careerpilot.cv.changes import Change, key_of, new_id, place_of
+from careerpilot.cv.document import Cv, CvEntry, compose, is_on_cv, without, written_on
 from careerpilot.cv.skills import best_of
 from careerpilot.db.models import JobRequirements, Profile
 from careerpilot.llm.grounding import Line, skills_in
@@ -36,7 +36,7 @@ MAX_NAMED = 3
 MAX_POINTS_FIRST, BURIED = 3, 2
 # A CV longer than this doesn't get read to the end.
 MAX_PAGES = 2.0
-MAX_LEFT_OUT = 4
+MAX_LEFT_OUT, MAX_PUT_ON = 4, 2
 # What a long CV can do without. Jobs and degrees stay, because a gap raises questions.
 _CAN_GO = ("volunteering", "publication", "certificate", "project")
 
@@ -108,12 +108,14 @@ def suggest(
     if not asked.weights:
         return []
     settled = list(settled)
-    cv = compose(profile, parts, [change for change in settled if change.kind == "left_out"])
+    on_it = [change for change in settled if change.kind in ("left_out", "put_on")]
+    cv = compose(profile, parts, on_it)
     cv = replace(cv, skills=best_of(cv, most_skills))
     changes = [
         *_skills_first(asked, parts, _not_listed(asked, person, profile, parts)),
         *_points_first(asked, cv),
         *_projects_first(asked, cv),
+        *_put_on(asked, cv, parts),
         *_leave_out(asked, cv, pages),
     ]
     taken = {place_of(change) for change in settled}
@@ -246,6 +248,32 @@ def _projects_first(asked: Asked, cv: Cv) -> Iterable[Change]:
         why=f"{first.title} shows {shown}, which the ad asks for.",
         ad=asked.lines(_skills_of(first)),
     )
+
+
+def _put_on(asked: Asked, cv: Cv, parts: ProfileParts) -> Iterable[Change]:
+    """Someone keeps an old project off their CV, and then this ad asks for what only that one
+    shows."""
+    on_it = [entry for section in cv.sections for entry in section.entries]
+    shown = frozenset().union(*map(_skills_of, on_it))
+    found: list[tuple[int, Change]] = []
+    for item in parts.items:
+        if is_on_cv(item) or key_of(item) in {entry.key for entry in on_it}:
+            continue
+        only = frozenset().union(*map(skills_in, [item.title, *item.highlights])) - shown
+        if max((asked.weights.get(slug, 0) for slug in only), default=0) < MUST:
+            continue
+        change = Change(
+            new_id(),
+            "put_on",
+            before=(item.title,),
+            after=(),
+            entry=key_of(item),
+            why=f"Only this one shows {asked.listed(only)}, which the ad asks for.",
+            ad=asked.lines(only),
+        )
+        found.append((asked.weight(only), change))
+    found.sort(key=lambda each: -each[0])
+    return [change for _, change in found[:MAX_PUT_ON]]
 
 
 def _leave_out(asked: Asked, cv: Cv, wanted: int | None) -> Iterable[Change]:

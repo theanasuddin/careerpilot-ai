@@ -9,6 +9,8 @@ export type ListKind = ItemKind | "own";
 
 /** An entry on the profile, or one from a CV that's still being checked. */
 export type EditableItem = ProfileItemInput & {
+  /** What the API calls it when it's about their CV. One that isn't saved yet has none. */
+  key?: string;
   /** The lines of the CV it came from. */
   lines?: LineRange | null;
   /** Fields that don't stand word for word in the CV. */
@@ -279,7 +281,8 @@ export function toItemValues(item: ProfileItemInput): ItemValues {
   };
 }
 
-export function toItemInput(values: ItemValues): ProfileItemInput {
+/** The form doesn't ask whether it's on their CV. */
+export function toItemInput(values: ItemValues, onCv = true): ProfileItemInput {
   return {
     title: values.title,
     organization: values.organization || null,
@@ -289,6 +292,7 @@ export function toItemInput(values: ItemValues): ProfileItemInput {
     is_current: values.is_current,
     url: values.url || null,
     highlights: splitPoints(values.points),
+    on_cv: onCv,
   };
 }
 

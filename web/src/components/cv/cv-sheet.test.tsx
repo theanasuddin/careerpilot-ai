@@ -37,14 +37,19 @@ function change(id: string, more: Partial<CvChange> = {}): CvChange {
 }
 
 /** A CV with one job, two lines and a project. `changes` have to name their places. */
-function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
+function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}, off: CvForJob["cv"]["not_on_it"] = []): CvForJob {
   const at = (kind: CvChange["kind"]) => changes.find((each) => each.kind === kind);
   const text = (kind: "headline" | "line", now: string) => {
     const there = at(kind);
     return { text: there && there.state !== "skipped" ? (there.after[0] ?? "") : now, change: there?.id ?? null };
   };
-  const leftOut = (name: string) => changes.find(({ kind, before }) => kind === "left_out" && before[0] === name)?.id ?? null;
-  const entry = { place: "", when: "", url: null, order: null, left_out: null, lines: [] };
+  const about = (name: string, wanted: CvChange["kind"]) =>
+    changes.find(({ kind, before }) => kind === wanted && before[0] === name)?.id ?? null;
+  const on = (name: string) => ({ left_out: about(name, "left_out"), put_on: about(name, "put_on") });
+  const isOff = (key: string) => off.some((thing) => thing.key === key);
+  const entry = { place: "", when: "", url: null, order: null, left_out: null, put_on: null, lines: [] };
+  const project = { ...entry, key: "hsl", title: "Tram delays", ...on("Tram delays") };
+  const interests = { key: "own", heading: "Interests", lines: ["Old radios"], ...on("Interests") };
   return {
     status: "ready",
     cv: {
@@ -55,10 +60,11 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
           kind: "experience", heading: "Work experience", order: null,
           entries: [{ ...entry, key: "job", title: "Data engineer", place: "Kuura Retail", order: at("points")?.id ?? null, lines: [text("line", LINE), { text: "Ran Airflow.", change: null }] }],
         },
-        { kind: "project", heading: "Projects", order: null, entries: [{ ...entry, key: "hsl", title: "Tram delays", left_out: leftOut("Tram delays") }] },
+        ...(isOff("hsl") ? [] : [{ kind: "project" as const, heading: "Projects", order: null, entries: [project] }]),
       ],
       languages: ["Finnish (native)"],
-      own_sections: [{ key: "own", heading: "Interests", lines: ["Old radios"], left_out: leftOut("Interests") }],
+      own_sections: isOff("own") ? [] : [interests],
+      not_on_it: off,
       skills_heading: "Skills", languages_heading: "Languages", written: "en", language: "en",
     },
     changes, open: changes.filter(({ state }) => state === "open").length,
@@ -146,6 +152,47 @@ describe("CvSheet", () => {
     expect(screen.queryByText("Old radios")).toBeNull();
     press("Put it back");
     expect(actions.decide.mutate).toHaveBeenLastCalledWith({ id: "own", state: "skipped" });
+  });
+
+  it("offers what they keep off their CV, when the ad asks for it", () => {
+    const offered = (more: Partial<CvChange> = {}) =>
+      change("p", { kind: "put_on", before: ["Tram delays"], after: [], diff: [], why: "Only this one shows Kafka, which the ad asks for.", ...more });
+    const { rerender } = render(sheet(cv([offered()])));
+    expect(screen.getByText("Tram delays isn't on your CV, and could be on this one.")).toBeTruthy();
+    expect(screen.getByText("Tram delays").tagName).toBe("INS");
+    press("Leave it off");
+    expect(actions.decide.mutate).toHaveBeenLastCalledWith({ id: "p", state: "skipped" });
+    press("Put it on this one");
+    expect(actions.decide.mutate).toHaveBeenLastCalledWith({ id: "p", state: "accepted" });
+
+    rerender(sheet(cv([offered({ state: "accepted" })])));
+    expect(screen.getByRole("heading", { name: "Tram delays" })).toBeTruthy();
+    expect(screen.getByText("On this CV only")).toBeTruthy();
+    // One way to take it off is enough.
+    expect(screen.queryByRole("button", { name: /^Leave Tram delays/ })).toBeNull();
+    press("Take it off");
+    expect(actions.decide.mutate).toHaveBeenLastCalledWith({ id: "p", state: "skipped" });
+  });
+
+  it("lists the rest of what's off their CV, and goes to where it lands", () => {
+    window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
+    const scrolled = (Element.prototype.scrollIntoView = vi.fn());
+    const off = [{ key: "hsl", name: "Tram delays" }, { key: "own", name: "Interests" }];
+    const { rerender } = render(sheet(cv([], {}, off)));
+    const list = within(screen.getByRole("region", { name: "On your profile, and not on your CV" }));
+    expect(list.getAllByRole("button").map((button) => button.textContent)).toEqual(["Tram delays", "Interests"]);
+    // It isn't part of the CV.
+    expect(screen.getByRole("article").textContent).not.toMatch(/Tram delays|Interests/);
+    press("Put Interests on this CV");
+    expect(actions.leaveOut.mutate.mock.lastCall?.[0]).toEqual({ key: "own", leftOut: false });
+
+    const put = change("own", { kind: "put_on", state: "accepted", before: ["Interests"], after: [], diff: [], by_hand: true });
+    rerender(sheet(cv([put], {}, off.slice(0, 1))));
+    expect(within(document.activeElement as HTMLElement).getByText("Old radios")).toBeTruthy();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("On this CV only")).toBeTruthy();
+    rerender(sheet(cv()));
+    expect(screen.queryByText("On your profile, and not on your CV")).toBeNull();
   });
 
   it("explains a new order next to what it moves", () => {

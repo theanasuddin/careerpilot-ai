@@ -50,9 +50,11 @@ class CvEntry:
     when: str
     url: str | None
     lines: tuple[CvText, ...]
-    # The changes to the order of its lines, and whether it's on this CV at all.
+    # The changes to the order of its lines, and whether it's on this CV at all. `put_on` is for
+    # one that isn't on their CV otherwise.
     order: str | None = None
     left_out: str | None = None
+    put_on: str | None = None
     # What `when` says: "2024-08", None, and whether it still goes on.
     dates: tuple[str | None, str | None, bool] = (None, None, False)
 
@@ -80,6 +82,15 @@ class CvOwnSection:
     heading: str
     lines: tuple[str, ...]
     left_out: str | None = None
+    put_on: str | None = None
+
+
+@dataclass(frozen=True)
+class NotOnIt:
+    """Something on the profile that isn't on the CV, unless they put it on this one."""
+
+    key: str
+    name: str
 
 
 @dataclass(frozen=True)
@@ -92,6 +103,8 @@ class Cv:
     # The code and the level of each language.
     speaks: tuple[tuple[str, str], ...]
     own_sections: tuple[CvOwnSection, ...] = ()
+    # Only for the page where people look at the changes.
+    not_on_it: tuple[NotOnIt, ...] = ()
     # The skills on it that the job asks for, with what matters most first.
     asked: tuple[str, ...] = ()
     # What the person wrote it in, and what our own words on it are in: the headings, the dates
@@ -142,8 +155,9 @@ class Cv:
         for section in self.sections:
             found.append(section.order)
             for entry in section.entries:
-                found += [entry.left_out, entry.order, *(line.change for line in entry.lines)]
-        found += [own.left_out for own in self.own_sections]
+                found += [entry.put_on, entry.left_out, entry.order]
+                found += [line.change for line in entry.lines]
+        found += [change for own in self.own_sections for change in (own.put_on, own.left_out)]
         return list(dict.fromkeys(change for change in found if change))
 
 
@@ -177,6 +191,7 @@ def compose(
         sections=tuple(section for section in sections if section.entries),
         speaks=tuple((spoken.code, spoken.level) for spoken in parts.languages),
         own_sections=_own_sections(profile.own_sections or (), placed),
+        not_on_it=tuple(_not_on_it(profile, parts, placed)) if marked else (),
         written=written,
     )
     return in_language(cv, language or written, called)
@@ -237,6 +252,13 @@ class _Changes:
     def is_used(self, change: Change | None) -> bool:
         return change is not None and change.state in self._used
 
+    def takes(self, key: str, *, on_cv: bool) -> bool:
+        """Whether this CV has an entry. `on_cv` says it for the others. The page with the changes
+        shows what they left out of this one, too."""
+        if on_cv:
+            return self.marked or not self.is_used(self.of("left_out", key))
+        return self.is_used(self.of("put_on", key))
+
     def text(self, kind: ChangeKind, now: str | None) -> CvText:
         now = (now or "").strip()
         change = self.of(kind, now if kind == "line" else None)
@@ -261,21 +283,23 @@ def kinds_in_order(parts: ProfileParts, today: date) -> Sequence[ItemKind]:
 
 def _section(kind: ItemKind, items: Sequence[ProfileItem], changes: _Changes) -> CvSection:
     order = changes.of("projects") if kind == "project" else None
+    items = [item for item in items if changes.takes(key_of(item), on_cv=is_on_cv(item))]
     entries = [_entry(item, changes) for item in items]
     if order and changes.is_used(order):
         entries.sort(key=lambda entry: _place_in(order.after, entry.title))
-    if not changes.marked:
-        entries = [entry for entry in entries if entry.left_out is None]
     return CvSection(kind, "", tuple(entries), changes.mark(order))
 
 
 def _entry(item: ProfileItem, changes: _Changes) -> CvEntry:
-    key = key_of(item)
+    key, on_cv = key_of(item), is_on_cv(item)
     texts = list(item.highlights)
-    order, left_out = changes.of("points", key), changes.of("left_out", key)
+    left_out = changes.of("left_out", key) if on_cv else None
+    # Then nobody needs to decide about its lines any more.
+    is_gone = left_out is not None and left_out.state == "accepted"
+    order = None if is_gone else changes.of("points", key)
     if order and changes.is_used(order):
         texts.sort(key=lambda text: _place_in(order.after, text))
-    lines = [changes.text("line", text) for text in texts]
+    lines = [CvText(text) if is_gone else changes.text("line", text) for text in texts]
     return CvEntry(
         key=key,
         title=item.title,
@@ -286,8 +310,14 @@ def _entry(item: ProfileItem, changes: _Changes) -> CvEntry:
         url=item.url,
         lines=tuple(line for line in lines if line.text or changes.marked),
         order=changes.mark(order),
-        left_out=left_out.id if left_out else None,
+        left_out=changes.mark(left_out),
+        put_on=None if on_cv else changes.mark(changes.of("put_on", key)),
     )
+
+
+def is_on_cv(item: ProfileItem) -> bool:
+    """One that was never saved doesn't say."""
+    return item.on_cv is not False
 
 
 def _own_sections(
@@ -295,12 +325,26 @@ def _own_sections(
 ) -> tuple[CvOwnSection, ...]:
     found: list[CvOwnSection] = []
     for each in stored:
-        typed, lines = each["heading"], tuple(each["lines"])
-        left_out = changes.of("left_out", key := key_of_own(typed))
-        if changes.marked or left_out is None:
-            left = left_out.id if left_out else None
-            found.append(CvOwnSection(key, typed, typed, lines, left))
+        typed, lines, on_cv = each["heading"], tuple(each["lines"]), each.get("on_cv", True)
+        key = key_of_own(typed)
+        if not changes.takes(key, on_cv=on_cv):
+            continue
+        mark = changes.mark(changes.of("left_out" if on_cv else "put_on", key))
+        left_out, put_on = (mark, None) if on_cv else (None, mark)
+        found.append(CvOwnSection(key, typed, typed, lines, left_out, put_on))
     return tuple(found)
+
+
+def _not_on_it(profile: Profile, parts: ProfileParts, changes: _Changes) -> Iterable[NotOnIt]:
+    """In the order they have on the profile."""
+    every = [(key_of(item), item.title, is_on_cv(item)) for item in parts.items]
+    every += [
+        (key_of_own(own["heading"]), own["heading"], own.get("on_cv", True))
+        for own in profile.own_sections or ()
+    ]
+    for key, name, on_cv in every:
+        if not changes.takes(key, on_cv=on_cv):
+            yield NotOnIt(key, name)
 
 
 def _skills(now: Sequence[str], change: Change | None) -> tuple[str, ...]:

@@ -370,11 +370,47 @@ async def test_interests_and_references_stay_with_us(
         assert response.status_code == 200, response.text
         return response.json()["own_sections"]
 
-    mine = [{"heading": "References", "lines": ["Available on request"]}]
-    assert await apply(own_sections=mine) == mine
+    mine = {"heading": "References", "lines": ["Available on request"]}
+    [saved] = await apply(own_sections=[mine])
+    assert saved == mine | {"on_cv": True, "key": saved["key"]}
     # A page from before there were any doesn't take them away.
-    assert await apply() == mine
+    assert await apply() == [saved]
     assert await apply(own_sections=[]) == []
+
+
+async def test_a_new_cv_leaves_alone_what_is_kept_off(
+    client: httpx.AsyncClient, make_token: TokenFactory, web: respx.MockRouter, upload: Upload
+) -> None:
+    web.post(GROQ).mock(return_value=model_reply(JUDE))
+    token = make_token(uuid.uuid4())
+    address = f"/documents/{(await upload(token)).json()['id']}"
+    draft = (await client.post(f"{address}/read", json={}, headers=auth(token))).json()["draft"]
+
+    async def apply(**changes: Any) -> tuple[list[tuple[str, bool]], list[tuple[str, bool]]]:
+        form = reviewed(draft, languages=[], **changes)
+        answer = await client.post(f"{address}/apply", json=form, headers=auth(token))
+        assert answer.status_code == 200, answer.text
+        saved = answer.json()
+        return (
+            [(item["title"], item["on_cv"]) for item in saved["items"]],
+            [(own["heading"], own["on_cv"]) for own in saved["own_sections"]],
+        )
+
+    old = {"kind": "project", "title": "Radio log", "highlights": ["Python"]}
+    radios = {"heading": "Interests", "lines": ["Old radios"]}
+    await apply(items=[old | {"on_cv": False}], own_sections=[radios | {"on_cv": False}])
+
+    # The new one can't have it, so that says nothing.
+    new = {"kind": "project", "title": "Tide table"}
+    assert await apply(items=[new], own_sections=[]) == (
+        [("Tide table", True), ("Radio log", False)],
+        [("Interests", False)],
+    )
+    # Unless it does.
+    assert await apply(items=[old], own_sections=[radios]) == (
+        [("Radio log", True)],
+        [("Interests", True)],
+    )
 
 
 async def test_a_review_with_mistakes_says_where_they_are(

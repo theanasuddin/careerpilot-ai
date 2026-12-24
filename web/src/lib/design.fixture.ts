@@ -1,4 +1,4 @@
-import type { Design, DesignPage, DesignPreview } from "@/lib/api/client";
+import type { CvPiece, Design, DesignPage, DesignPreview } from "@/lib/api/client";
 import { PART_NAMES } from "@/lib/design";
 
 const CLASSIC: Design = {
@@ -31,6 +31,18 @@ const PILOT: Design = {
   justified: false,
 };
 
+/** A section of their own, unless it says something else. */
+export const PIECE: CvPiece = {
+  key: "",
+  part: "own",
+  name: "",
+  about: "",
+  start_date: null,
+  end_date: null,
+  is_current: false,
+  on_cv: true,
+};
+
 /** What the API says to someone who hasn't chosen anything, with two of the styles. */
 export const DESIGN_PAGE: DesignPage = {
   choices: { style: "classic" },
@@ -46,7 +58,11 @@ export const DESIGN_PAGE: DesignPage = {
   ],
   parts: ["skills", "experience", "education", "languages"],
   summary: false,
-  own: [],
+  pieces: [
+    { ...PIECE, key: "engineer", part: "experience", name: "Data Engineer", about: "Kuura Oy", start_date: "2022-01", is_current: true },
+    { ...PIECE, key: "intern", part: "experience", name: "Intern", about: "Halla Labs", start_date: "2021" },
+    { ...PIECE, key: "msc", part: "education", name: "MSc in Computer Science", about: "Tampere University" },
+  ],
   headings: {
     en: { ...PART_NAMES },
     fi: { ...PART_NAMES, summary: "Profiili", skills: "Taidot", experience: "Työkokemus", education: "Koulutus" },

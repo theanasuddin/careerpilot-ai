@@ -69,6 +69,8 @@ class ProfileItemIn(BaseModel):
     is_current: bool = False
     url: WebAddress = None
     highlights: Annotated[list[Highlight], Field(max_length=MAX_HIGHLIGHTS)] = []
+    # Whether it's on their CV. What isn't still counts for matches and letters.
+    on_cv: bool = True
 
     @model_validator(mode="after")
     def _dates_in_order(self) -> Self:
@@ -92,6 +94,7 @@ class OwnSection(BaseModel):
 
     heading: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     lines: Annotated[list[Highlight], Field(min_length=1, max_length=MAX_OWN_LINES)]
+    on_cv: bool = True
 
 
 def _each_heading_once(sections: list[OwnSection]) -> list[OwnSection]:

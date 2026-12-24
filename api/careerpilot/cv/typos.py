@@ -134,8 +134,8 @@ def _texts(profile: Profile, parts: ProfileParts) -> Iterator[_Text]:
                 put = partial(_put_point, entry.item, number)
                 yield _Text(point, "text", entry.at("points"), f"under {entry.name}", put)
     for place, own in enumerate(profile.own_sections or ()):
-        if own_kind(own["heading"]) == "references":
-            continue  # names, titles and employers of other people
+        if not own.get("on_cv", True) or own_kind(own["heading"]) == "references":
+            continue  # These have names, titles and employers of other people.
         for number, line in enumerate(own["lines"]):
             put = partial(_put_line, profile, place, number)
             yield _Text(line, "text", f"own-{place}-points", f"under {own['heading']}", put)

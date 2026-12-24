@@ -1,4 +1,4 @@
-import type { OwnSection, ProfileItemInput } from "@/lib/api/client";
+import type { OwnSection, OwnSectionInput, ProfileItemInput } from "@/lib/api/client";
 import type { EditableItem } from "@/lib/profile";
 
 /** What people add most often, and how to tell that they have it, in any of our languages. */
@@ -32,10 +32,10 @@ const NO_DETAILS = {
 };
 
 /** In the shape of the other entries, so the same list and form can show it. */
-export function toOwnItem({ heading, lines }: OwnSection): EditableItem {
-  return { ...NO_DETAILS, title: heading, highlights: lines };
+export function toOwnItem({ heading, lines, on_cv, key }: OwnSectionInput & Partial<OwnSection>): EditableItem {
+  return { ...NO_DETAILS, title: heading, highlights: lines, on_cv, key };
 }
 
-export function toOwnSection({ title, highlights }: ProfileItemInput): OwnSection {
-  return { heading: title, lines: highlights };
+export function toOwnSection({ title, highlights, on_cv }: ProfileItemInput): OwnSectionInput {
+  return { heading: title, lines: highlights, on_cv };
 }

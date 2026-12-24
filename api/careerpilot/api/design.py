@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from base64 import b64encode
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -12,6 +13,7 @@ from careerpilot.api.files import set_in_type
 from careerpilot.api.problems import LIMIT, NONE, in_plain_words
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
+    CvPieceOut,
     DesignOut,
     PaperIn,
     PreviewIn,
@@ -23,10 +25,12 @@ from careerpilot.api.schemas import (
 from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
+from careerpilot.cv.changes import key_of, key_of_own
 from careerpilot.cv.document import kinds_in_order, language_written
 from careerpilot.cv.wording import WORDINGS
 from careerpilot.db import repositories
-from careerpilot.profile.store import read_parts
+from careerpilot.db.models import Profile
+from careerpilot.profile.store import ProfileParts, read_parts
 from careerpilot.typeset import store
 from careerpilot.typeset.design import (
     COLOURS,
@@ -71,12 +75,38 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         usual_order=order,
         parts=[part for part in order if part in has],
         summary=bool(profile.summary),
-        own=[own["heading"] for own in profile.own_sections],
+        pieces=list(_pieces(profile, parts)),
         headings={language: dict(words.headings) for language, words in WORDINGS.items()},
         skills=len(parts.skills),
         language=written,
         signature=await store.read_signature(session, user.id),
     )
+
+
+def _pieces(profile: Profile, parts: ProfileParts) -> Iterator[CvPieceOut]:
+    """In the order they have on the profile."""
+    for item in parts.items:
+        yield CvPieceOut(
+            key=key_of(item),
+            part=item.kind,  # type: ignore[arg-type]
+            name=item.title,
+            about=item.organization or "",
+            start_date=item.start_date,
+            end_date=item.end_date,
+            is_current=item.is_current,
+            on_cv=item.on_cv,
+        )
+    for own in profile.own_sections:
+        yield CvPieceOut(
+            key=key_of_own(own["heading"]),
+            part="own",
+            name=own["heading"],
+            about="",
+            start_date=None,
+            end_date=None,
+            is_current=False,
+            on_cv=own.get("on_cv", True),
+        )
 
 
 @router.put("")

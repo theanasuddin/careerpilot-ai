@@ -23,6 +23,7 @@ from careerpilot.core.steps import Step
 from careerpilot.cv.changes import (
     TEXTS,
     Change,
+    ChangeKind,
     ChangeState,
     TextKind,
     as_json,
@@ -32,7 +33,7 @@ from careerpilot.cv.changes import (
     new_id,
     place_of,
 )
-from careerpilot.cv.document import Cv, compose, written_on
+from careerpilot.cv.document import Cv, compose, is_on_cv, written_on
 from careerpilot.cv.rules import gaps, those_asked_for
 from careerpilot.cv.skills import best_of
 from careerpilot.cv.tailor import MAX_SECONDS, Tailor
@@ -362,19 +363,23 @@ async def write_by_hand(
 async def leave_out(
     session: AsyncSession, application: Application, entry: str, *, out: bool
 ) -> Look:
-    """Do without a job, a project or a section of their own on this CV, or put it back."""
+    """Do without a job, a project or a section of their own on this CV, or put it on it."""
     sides = await read_both_sides(session, application)
-    names = {key_of(item): item.title for item in sides.parts.items}
-    names |= {key_of_own(own["heading"]): own["heading"] for own in sides.profile.own_sections}
-    if entry not in names:
+    found = {key_of(item): (item.title, is_on_cv(item)) for item in sides.parts.items}
+    for own in sides.profile.own_sections:
+        found[key_of_own(own["heading"])] = own["heading"], own.get("on_cv", True)
+    if entry not in found:
         raise NoSuchChange
+    name, on_cv = found[entry]
     row = await _find(session, application, to_change=True) or _new(session, application)
     changes = _changes_of(row)
-    mine = Change(new_id(), "left_out", (names[entry],), (), entry=entry, by_hand=True)
+    kind: ChangeKind = "left_out" if on_cv else "put_on"
+    mine = Change(new_id(), kind, (name,), (), entry=entry, by_hand=True)
     old = next((each for each in changes if place_of(each) == place_of(mine)), None)
-    if out:
+    if out == on_cv:
         new = replace(old or mine, state="accepted")
     else:
+        # It's the way it is on their other CVs again.
         new = replace(old, state="skipped") if old and not old.by_hand else None
     return await _save(session, application, row, sides, _instead(changes, old, new))
 

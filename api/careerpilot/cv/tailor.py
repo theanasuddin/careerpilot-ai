@@ -9,7 +9,7 @@ The person decides about the rest.
 import re
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Collection, Iterable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Literal
@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Rewrite, Step, Steps
 from careerpilot.cv.changes import Change, ChangeKind, Place, key_of, new_id, place_of
-from careerpilot.cv.document import written_on
+from careerpilot.cv.document import compose, written_on
 from careerpilot.cv.rules import MAX_NAMED, MUST, Asked, listing, suggest
 from careerpilot.documents.redact import redact
 from careerpilot.letters.claims import check_claims, check_line, lost, taken_up
@@ -503,9 +503,11 @@ class Tailor:
         return lines_behind(text, near, near)
 
 
-def _rows(sides: BothSides, settled: Collection[Place]) -> list[_Row]:
+def _rows(sides: BothSides, settled: Mapping[Place, Change]) -> list[_Row]:
     """The CV as a model gets it: no contact details, and headings above their lines."""
     profile, parts, person = sides.profile, sides.parts, sides.person
+    cv = compose(profile, parts, settled.values())
+    on_it = {entry.key for section in cv.sections for entry in section.entries}
     rows: list[_Row] = []
     if place := ", ".join(filter(None, [profile.city, profile.country])):
         rows.append(_Row(f"Lives in: {place}"))
@@ -526,7 +528,7 @@ def _rows(sides: BothSides, settled: Collection[Place]) -> list[_Row]:
     order = ("experience", "project", "education", "volunteering", "publication", "certificate")
     for kind in order:
         for index, item in enumerate(parts.items):
-            if item.kind != kind:
+            if item.kind != kind or key_of(item) not in on_it:
                 continue
             when = time_of(item)
             name = ", ".join(filter(None, [item.title, item.organization]))

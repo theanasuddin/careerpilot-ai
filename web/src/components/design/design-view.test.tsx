@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DesignChoices, DesignPage, DesignPreview } from "@/lib/api/client";
-import { DESIGN_PAGE, PREVIEW } from "@/lib/design.fixture";
+import { DESIGN_PAGE, PIECE, PREVIEW } from "@/lib/design.fixture";
 
 import { DesignView } from "./design-view";
 
@@ -16,10 +16,13 @@ const says = (data: unknown) => ({ data, response: new Response() });
 const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
 const toggle = (name: string) => screen.getByRole("switch", { name }) as HTMLInputElement;
 const button = (name: string) => screen.getByRole("button", { name });
+const tick = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 /** What was saved last. */
 const kept = () => api.PUT.mock.lastCall?.[1].body as DesignChoices;
-/** The parts of the CV, from top to bottom. */
-const parts = () => within(screen.getByRole("list", { name: "Sections" })).getAllByRole("listitem");
+const parts = () => within(screen.getByRole("list", { name: "Sections" }));
+/** The parts of the CV, from top to bottom, without how much is in them. */
+const names = () =>
+  parts().getAllByRole("listitem").map((part) => part.textContent.replace(/[\d of]* on your CV$/, "").trim());
 /** What the preview was asked for last. */
 const asked = () => api.POST.mock.lastCall?.[1].body;
 
@@ -88,20 +91,20 @@ describe("DesignView", () => {
 
   it("moves a part of the CV, and says where it is now", async () => {
     await show();
-    expect(parts().map((part) => part.textContent)).toEqual(["Skills", "Work experience", "Education"]);
+    expect(names()).toEqual(["Skills", "Work experience", "Education"]);
     fireEvent.click(button("Move Education up"));
-    expect(parts().map((part) => part.textContent)).toEqual(["Skills", "Education", "Work experience"]);
+    expect(names()).toEqual(["Skills", "Education", "Work experience"]);
     expect(screen.getByText("Education is number 2 of 3 now.")).toBeTruthy();
     fireEvent.click(button("Move Skills up"));
-    expect(parts()[0]!.textContent).toBe("Skills");
+    expect(names()[0]).toBe("Skills");
     fireEvent.click(button("Usual order"));
-    expect(parts()[1]!.textContent).toBe("Work experience");
+    expect(names()[1]).toBe("Work experience");
     await waitFor(() => expect(kept().order).toBeNull());
   });
 
   it("lets them change what a heading says, and gives the usual one back", async () => {
     await show({}, {}, { summary: true });
-    expect(parts()[0]!.textContent).toBe("Summary");
+    expect(names()[0]).toBe("Summary");
     expect(screen.queryByRole("button", { name: "Move Summary up" })).toBeNull();
     fireEvent.click(button("Change the heading Work experience"));
     const field = () => screen.getByRole("textbox", { name: "Heading for Work experience" }) as HTMLInputElement;
@@ -110,7 +113,7 @@ describe("DesignView", () => {
     fireEvent.change(field(), { target: { value: "Experience" } });
     fireEvent.submit(field());
     // What we call it stays beside it.
-    expect(parts()[2]!.textContent).toBe("ExperienceWork experience");
+    expect(names()[2]).toBe("Experience Work experience");
     expect(screen.getByText("The heading is Experience now.")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(button("Change the heading Experience")));
     await waitFor(() => expect(kept().called).toEqual({ en: { experience: "Experience" } }));
@@ -118,22 +121,79 @@ describe("DesignView", () => {
     fireEvent.click(button("Change the heading Experience"));
     fireEvent.change(field(), { target: { value: "Something else" } });
     fireEvent.keyDown(field(), { key: "Escape" });
-    expect(parts()[2]!.textContent).toBe("ExperienceWork experience");
+    expect(names()[2]).toBe("Experience Work experience");
 
     fireEvent.click(button("Change the heading Experience"));
     fireEvent.change(field(), { target: { value: "" } });
     fireEvent.click(button("Done"));
-    expect(parts()[2]!.textContent).toBe("Work experience");
+    expect(names()[2]).toBe("Work experience");
     await waitFor(() => expect(kept().called).toBeUndefined());
   });
 
   it("names their own sections, and leads to the profile for those", async () => {
-    await show({}, {}, { parts: [...DESIGN_PAGE.parts, "own"], own: ["Interests", "References"], language: "fi" });
-    expect(parts().map((part) => part.textContent)).toEqual([
-      "TaidotSkills", "TyökokemusWork experience", "KoulutusEducation", "Interests, ReferencesYour own sections",
+    const own = ["Interests", "References"].map((name) => ({ ...PIECE, key: name, name }));
+    const page = { parts: [...DESIGN_PAGE.parts, "own" as const], pieces: [...DESIGN_PAGE.pieces, ...own] };
+    await show({}, {}, { ...page, language: "fi" });
+    expect(names()).toEqual([
+      "Taidot Skills", "Työkokemus Work experience", "Koulutus Education", "Interests, References Your own sections",
     ]);
     const link = screen.getByRole("link", { name: "Change your own sections on your profile" });
     expect(link.getAttribute("href")).toBe("/profile#own");
+
+    // Only those that are on the CV give it its name.
+    api.PUT.mockResolvedValue(says({}));
+    fireEvent.click(button("Interests, References Your own sections 2 on your CV"));
+    expect(screen.getByText("What's off your CV stays on your profile.")).toBeTruthy();
+    fireEvent.click(tick("Interests"));
+    expect(await parts().findByRole("button", { name: "References Your own sections 1 of 2 on your CV" })).toBeTruthy();
+    fireEvent.click(tick("References"));
+    expect(await parts().findByRole("button", { name: "Your own sections 0 of 2 on your CV" })).toBeTruthy();
+  });
+
+  it("lets them pick what's on their CV", async () => {
+    await show();
+    const jobs = () => parts().getByRole("button", { name: /^Work experience/ });
+    expect(jobs().getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(jobs());
+    expect(jobs().getAttribute("aria-expanded")).toBe("true");
+    const list = within(screen.getByRole("group", { name: "What's on your CV: Work experience" }));
+    expect(list.getAllByRole("checkbox")).toHaveLength(2);
+
+    api.PUT.mockResolvedValue(says({}));
+    fireEvent.click(tick("Intern Halla Labs From 2021"));
+    // It shows at once, and the CV gets new pictures when it's saved.
+    await waitFor(() => expect(tick("Intern Halla Labs From 2021").checked).toBe(false));
+    expect(jobs().textContent).toBe("Work experience  1 of 2 on your CV");
+    const saved = (left_out: boolean) => ["/profile/cv/entries/{key}", { params: { path: { key: "intern" } }, body: { left_out } }];
+    expect(api.PUT.mock.lastCall).toEqual(saved(true));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(kept()).not.toHaveProperty("style");
+
+    fireEvent.click(tick("Intern Halla Labs From 2021"));
+    await waitFor(() => expect(api.PUT.mock.lastCall).toEqual(saved(false)));
+    await waitFor(() => expect(jobs().textContent).toBe("Work experience  2 on your CV"));
+  });
+
+  it("puts the tick back when that wasn't saved, and turns to the CV", async () => {
+    address.params = new URLSearchParams("show=letter");
+    const turned = vi.spyOn(window.history, "replaceState");
+    await show();
+    fireEvent.click(parts().getByRole("button", { name: /^Education/ }));
+    const error = { error: { code: "not_found", message: "That isn't on your profile any more." } };
+    api.PUT.mockResolvedValue({ error, response: new Response(null, { status: 404 }) });
+    fireEvent.click(tick("MSc in Computer Science Tampere University"));
+    expect(turned).toHaveBeenLastCalledWith(null, "", "/documents/design");
+    expect(await screen.findByText("That isn't on your profile any more.")).toBeTruthy();
+    await waitFor(() => expect(tick("MSc in Computer Science Tampere University").checked).toBe(true));
+  });
+
+  it("leads to the sections when the CV is too long for any size of type", async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
+    Element.prototype.scrollIntoView = vi.fn();
+    await show({ pages: ["A", "B", "C", "D"], advice: { pages: null, why: "long" } });
+    fireEvent.click(button("Choose what stays"));
+    expect(document.activeElement).toBe(parts().getByRole("button", { name: /^Work experience/ }));
   });
 
   it("has the headings in the language of the profile, until they pick another", async () => {

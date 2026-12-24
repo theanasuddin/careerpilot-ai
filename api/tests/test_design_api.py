@@ -278,7 +278,13 @@ async def test_sections_of_their_own(desk: Desk) -> None:
     ]
     await desk.done("PUT", "/profile/sections", sections=sections)
     after = await desk.done("GET", "/design")
-    assert after["parts"][-1] == "own" and after["own"] == ["Interests", "References"]
+    assert after["parts"][-1] == "own"
+    pieces = [(each["part"], each["name"], each["about"]) for each in after["pieces"]]
+    assert pieces == [
+        *((each["part"], each["name"], each["about"]) for each in before["pieces"]),
+        ("own", "Interests", ""),
+        ("own", "References", ""),
+    ]
 
     seen = await desk.done("POST", "/design/reading", show="cv")
     assert seen["parts"][-1] == {"part": "own", "found": 3, "of": 3}
@@ -300,7 +306,7 @@ async def test_calling_a_part_something_else(desk: Desk) -> None:
     before = await desk.done("GET", "/design")
     assert before["headings"]["en"]["certificate"] == "Certificates"
     assert before["headings"]["fi"]["skills"] == "Taidot"
-    assert before["summary"] is False and before["own"] == []
+    assert before["summary"] is False
 
     called = {"en": {"skills": " What I bring ", "experience": "Experience"}}
     choices: dict[str, Any] = {"called": called}

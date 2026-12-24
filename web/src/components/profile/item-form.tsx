@@ -108,7 +108,7 @@ export function ItemForm({
       return;
     }
     try {
-      await onSubmit(toItemInput(values));
+      await onSubmit(toItemInput(values, item?.on_cv));
     } catch (error) {
       setFormError(applyServerErrors(error, FIELDS, setError));
     }

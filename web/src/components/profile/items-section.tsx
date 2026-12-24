@@ -1,12 +1,13 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowDown, ArrowUp, ArrowUpRight, Ellipsis, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Ellipsis, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
+import { Chip } from "@/components/ui/chip";
 import { Dotted } from "@/components/ui/dotted";
 import { FieldError } from "@/components/ui/field";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
@@ -22,15 +23,19 @@ function EntryMenu({
   name,
   isFirst,
   isLast,
+  isOnCv,
   disabled,
   onMove,
+  onKeepOff,
   onRemove,
 }: {
   name: string;
   isFirst: boolean;
   isLast: boolean;
+  isOnCv: boolean;
   disabled: boolean;
   onMove: (step: -1 | 1) => void;
+  onKeepOff?: (off: boolean) => void;
   onRemove: () => void;
 }) {
   return (
@@ -51,6 +56,12 @@ function EntryMenu({
             Move down
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          {onKeepOff ? (
+            <DropdownMenu.Item onSelect={() => onKeepOff(isOnCv)} className={menuItemClasses}>
+              {isOnCv ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              {isOnCv ? "Keep off my CV" : "Put on my CV"}
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Item onSelect={onRemove} className={menuItemClasses}>
             <Trash2 aria-hidden="true" />
             Remove
@@ -115,7 +126,10 @@ function Entry({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           {dates ? <p className="font-mono text-xs text-fg-muted">{dates}</p> : null}
-          <h3 className="font-semibold leading-snug text-fg [overflow-wrap:anywhere]">{item.title}</h3>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="font-semibold leading-snug text-fg [overflow-wrap:anywhere]">{item.title}</h3>
+            {item.on_cv ? null : <Chip>Not on your CV</Chip>}
+          </div>
           {item.organization || item.location ? (
             <Dotted className="text-sm text-fg-muted">
               {item.organization}
@@ -179,6 +193,7 @@ export function ItemsSection({
   kind,
   items,
   onSave,
+  onKeepOff,
   submitLabel = "Save",
   problems = {},
   onEditingChange,
@@ -189,6 +204,8 @@ export function ItemsSection({
   kind: ListKind;
   items: EditableItem[];
   onSave: (items: EditableItem[]) => Promise<void> | void;
+  /** Keep one off their CV, or put it on it again. */
+  onKeepOff?: (item: EditableItem, off: boolean) => Promise<void>;
   submitLabel?: string;
   /** What's wrong with an entry, by its place in the list. */
   problems?: Record<number, string>;
@@ -204,7 +221,8 @@ export function ItemsSection({
   // What a new one is called to begin with.
   const [heading, setHeading] = useState("");
   const [startAt, setStartAt] = useState<ItemStart | null>(null);
-  const [removed, setRemoved] = useState<{ item: EditableItem; index: number } | null>(null);
+  // What someone did last, and could take back.
+  const [last, setLast] = useState<{ did: "removed" | "kept off"; item: EditableItem; index: number } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const titleId = useId();
@@ -249,7 +267,7 @@ export function ItemsSection({
     } catch (reason) {
       throw errorForItem(reason, index, isOwn ? "sections" : "items");
     }
-    setRemoved(null);
+    setLast(null);
     close();
   }
 
@@ -262,11 +280,12 @@ export function ItemsSection({
     return store(next, index);
   }
 
-  async function rearrange(next: EditableItem[]): Promise<boolean> {
+  /** Whether it worked. */
+  async function attempt(change: () => Promise<void> | void): Promise<boolean> {
     setPending(true);
     setError(undefined);
     try {
-      await onSave(next);
+      await change();
       return true;
     } catch (reason) {
       setError(messageOf(reason));
@@ -279,18 +298,27 @@ export function ItemsSection({
   function move(index: number, step: -1 | 1) {
     const next = [...items];
     [next[index], next[index + step]] = [next[index + step], next[index]];
-    setRemoved(null);
-    void rearrange(next);
+    setLast(null);
+    void attempt(() => onSave(next));
   }
 
   async function remove(index: number) {
     const item = items[index];
-    if (await rearrange(items.filter((_, other) => other !== index))) setRemoved({ item, index });
+    if (await attempt(() => onSave(items.filter((_, other) => other !== index)))) {
+      setLast({ did: "removed", item, index });
+    }
   }
 
-  async function putBack() {
-    if (!removed) return;
-    if (await rearrange(items.toSpliced(removed.index, 0, removed.item))) setRemoved(null);
+  async function keepOff(index: number, off: boolean) {
+    const item = items[index];
+    if (await attempt(() => onKeepOff?.(item, off))) setLast(off ? { did: "kept off", item, index } : null);
+  }
+
+  async function undo() {
+    if (!last) return;
+    const { did, item, index } = last;
+    const back = did === "removed" ? () => onSave(items.toSpliced(index, 0, item)) : () => onKeepOff?.(item, false);
+    if (await attempt(back)) setLast(null);
   }
 
   const isEmpty = items.length === 0 && editing === null;
@@ -378,8 +406,10 @@ export function ItemsSection({
                           name={item.title}
                           isFirst={index === 0}
                           isLast={index === items.length - 1}
+                          isOnCv={item.on_cv}
                           disabled={pending}
                           onMove={(step) => move(index, step)}
+                          onKeepOff={onKeepOff && ((off) => void keepOff(index, off))}
                           onRemove={() => void remove(index)}
                         />
                       </>
@@ -393,12 +423,16 @@ export function ItemsSection({
       ) : null}
       {fresh && isOwn ? <div className={cn(items.length > 0 && "mt-6")}>{fresh}</div> : null}
       <div role="status" aria-live="polite">
-        {removed && editing === null ? (
+        {last && editing === null ? (
           <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-4 text-sm text-fg-muted">
-            <span className="[overflow-wrap:anywhere]">Removed {removed.item.title}.</span>
+            <span className="[overflow-wrap:anywhere]">
+              {last.did === "removed"
+                ? `Removed ${last.item.title}.`
+                : `${last.item.title} is off your CV${isOwn ? "." : ", and still counts for matches and letters."}`}
+            </span>
             <button
               type="button"
-              onClick={() => void putBack()}
+              onClick={() => void undo()}
               disabled={pending}
               className="font-medium text-accent-text underline-offset-4 hover:underline"
             >

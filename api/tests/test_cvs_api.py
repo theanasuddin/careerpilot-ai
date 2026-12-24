@@ -251,6 +251,63 @@ async def test_leaving_out_an_entry(cvs: Cvs) -> None:
     assert code(await cvs.ask("PUT", path, left_out=True)) == (409, "changed")
 
 
+async def test_keeping_an_entry_off_every_cv(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
+    async def changed() -> Any:
+        async with app.state.sessionmaker() as session:
+            return await session.scalar(select(Profile.updated_at))
+
+    async def general() -> str:
+        return "\n".join(text for _, text in paper(await cvs.ask("GET", "/profile/cv/word")))
+
+    at = await changed()
+    [_, first_job] = (await cvs.cv())["cv"]["sections"][0]["entries"]
+    key, title = first_job["key"], first_job["title"]
+    profile = await cvs.done("PUT", f"/profile/cv/entries/{key}", left_out=True)
+    jobs = [each for each in profile["items"] if each["kind"] == "experience"]
+    assert [job["on_cv"] for job in jobs] == [True, False] and jobs[1]["key"] == key
+    assert MODELS not in await general() and MODELS not in await cvs.finished()
+    # The page for this job says what else there is.
+    now = await cvs.cv()
+    assert now["cv"]["not_on_it"] == [{"key": key, "name": title}]
+    assert (len(now["cv"]["sections"][0]["entries"]), now["changes"]) == (1, [])
+    # It says nothing new about how well a job fits.
+    assert await changed() == at
+    # Another title doesn't bring it back.
+    renamed = [jobs[0], jobs[1] | {"title": "Junior data engineer"}]
+    saved = await cvs.done("PUT", "/profile/items/experience", items=renamed)
+    jobs = [each for each in saved["items"] if each["kind"] == "experience"]
+    assert [job["on_cv"] for job in jobs] == [True, False]
+
+    # On the CV for one job, and on no other.
+    [other] = (await cvs.cv())["cv"]["not_on_it"]
+    after = await cvs.cv("PUT", f"/entries/{other['key']}", left_out=False)
+    put_on = of(after, "put_on")
+    assert (put_on["state"], put_on["by_hand"], after["accepted"]) == ("accepted", True, 1)
+    assert after["cv"]["sections"][0]["entries"][1]["put_on"] == put_on["id"]
+    assert after["cv"]["not_on_it"] == []
+    assert MODELS in await cvs.finished() and MODELS not in await general()
+    after = await cvs.cv("PUT", f"/entries/{other['key']}", left_out=True)
+    assert (after["changes"], after["cv"]["not_on_it"]) == ([], [other])
+
+    # And back on all of them.
+    await cvs.done("PUT", f"/profile/cv/entries/{other['key']}", left_out=False)
+    assert MODELS in await general() and MODELS in await cvs.finished()
+    answer = await cvs.ask("PUT", "/profile/cv/entries/nothing", left_out=True)
+    assert code(answer) == (404, "not_found")
+
+
+async def test_keeping_a_section_of_their_own_off_every_cv(cvs: Cvs) -> None:
+    referees = {"heading": "References", "lines": ["Anna Virtanen, Kuura Oy"]}
+    saved = await cvs.done("PUT", "/profile/sections", sections=[referees])
+    [own] = saved["own_sections"]
+    assert own == referees | {"on_cv": True, "key": own["key"]}
+    after = await cvs.done("PUT", f"/profile/cv/entries/{own['key']}", left_out=True)
+    assert after["own_sections"] == [own | {"on_cv": False}]
+    assert "References" not in await cvs.finished("Heading 1")
+    await cvs.cv("PUT", f"/entries/{own['key']}", left_out=False)
+    assert (await cvs.finished("Heading 1"))[-1] == "References"
+
+
 async def test_leaving_out_a_section_of_their_own(cvs: Cvs) -> None:
     radios = {"heading": "Interests", "lines": ["Old radios"]}
     referees = {"heading": "References", "lines": ["Anna Virtanen, Kuura Oy", "Pekka Korhonen"]}

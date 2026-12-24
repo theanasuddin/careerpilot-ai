@@ -263,7 +263,7 @@ export function inPages(count: number): string {
 /** How many pages we'd suggest, and why. */
 export function suggestion({ pages, why }: NonNullable<DesignPreview["advice"]>): string {
   if (!pages) {
-    return "That's long. The advice in Finland is two pages at most, so leave out what's old or has little to do with the jobs you want.";
+    return "That's long. The advice in Finland is two pages at most, so take off what's old or has little to do with the jobs you want.";
   }
   const reasons: Record<typeof why, string> = {
     uploaded: "The CV you uploaded had one, too.",

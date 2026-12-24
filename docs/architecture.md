@@ -183,6 +183,9 @@ lines that are full. The model's grouping counts only where that leaves a doubt.
 model wrote that isn't in the CV word for word is marked on the screen where the person checks
 the draft.
 
+Once it's checked, the draft takes the place of the profile. Only what someone keeps off their CV stays,
+because the file couldn't have it (decision 15).
+
 Files are in a private Storage bucket called `cvs`. The API has no key for it. It passes on
 the person's own access token, and the bucket's policies let each person into the folder
 named after their user ID.
@@ -359,16 +362,18 @@ An answer is written, checked and approved like a letter, in the same table. It 
 
 ## CVs for one job
 
-The profile is the CV. `cv/document.py` puts it in the order employers expect, with studies first
-for someone who's still a student. For one job it also takes a list of changes: a text in other
-words, the same things in another order, or an entry this CV does without. `application_cvs` has the
-changes of each application and what the person said to them. The profile never changes.
+The CV is the profile without what someone keeps off it (decision 15). `cv/document.py` puts it in the
+order employers expect, with studies first for someone who's still a student. For one job it also takes
+a list of changes: a text in other words, the same things in another order, an entry this CV does
+without, or one that's only on this CV. `application_cvs` has the changes of each application and what
+the person said to them. The profile never changes.
 
 Someone who asks for suggestions gets them like this (`cv/tailor.py`):
 
 1. `rules.py` compares the profile with what the ad asks for. The skills it names go first, and
    those that the person has and didn't list join them. In each job the point that answers the ad
-   best goes on top, and so does the best project. When the CV runs past two pages, or past the
+   best goes on top, and so does the best project. The rules offer to put on what's off the CV when
+   nothing else shows a skill that the ad insists on. When the CV runs past two pages, or past the
    number the person chose, projects and certificates that have nothing to do with the ad can go.
 2. A model writes a headline, a summary and up to five lines in other words. A line only counts when
    it brings a skill or a word the ad looks for.
@@ -439,6 +444,8 @@ flowchart LR
   Finnish, Swedish or German (`cv/wording.py`, decision 13). A design can ask for another one, and it
   holds what someone calls a part of their CV instead, for each language. `typeset/reading.py` finds
   headings that an employer's software may not know.
+- Which jobs, projects and other entries are on the CV isn't part of the design. It's kept with each of
+  them on the profile (`cv/entries.py`), and the page has a tick for each.
 - `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
   pages the one they uploaded had, and how long they've worked.
 - A design can limit how many skills a CV names. `cv/skills.py` picks them: first those that the job asks

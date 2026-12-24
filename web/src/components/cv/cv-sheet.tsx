@@ -2,11 +2,12 @@
 
 import { EyeOff, Pencil, Plus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useMemo, useState, type ReactNode, type Ref } from "react";
+import { Fragment, useId, useMemo, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dotted } from "@/components/ui/dotted";
 import { Problem } from "@/components/ui/problem";
+import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { CvChange, CvDocument, CvEntry, CvForJob, CvText, CvWording, Profile } from "@/lib/api/client";
 import { useLeaveOut, useWriteByHand } from "@/lib/api/cvs";
 import { cn } from "@/lib/cn";
@@ -52,7 +53,7 @@ function RowTool({
       title={label}
       disabled={locked || pending}
       onClick={onClick}
-      className="absolute -top-0.5 right-0 size-7! opacity-0 transition-opacity before:absolute before:inset-y-0 before:-left-2 before:w-2 focus-visible:opacity-100 group-hover/row:opacity-100 sm:-right-9 pointer-coarse:opacity-100"
+      className="absolute -top-0.5 right-0 size-7! opacity-0 transition-opacity before:absolute before:inset-y-0 before:-left-2 before:w-2 focus-visible:opacity-100 disabled:not-pointer-coarse:opacity-0! group-hover/row:opacity-100 sm:-right-9 pointer-coarse:opacity-100"
     >
       <Icon className="size-3.5!" aria-hidden="true" />
     </Button>
@@ -188,10 +189,13 @@ function Lines({ entry }: { entry: CvEntry }) {
 function Entry({ entry }: { entry: CvEntry }) {
   const { applicationId, written } = usePlace();
   const leaveOut = useLeaveOut(applicationId);
-  const change = useChange(entry.left_out);
+  const change = useChange(entry.left_out ?? entry.put_on);
   const { title, place, when, url } = entry;
+  // It isn't on their CV otherwise.
+  const isExtra = entry.put_on !== null;
+  const isOpen = change?.state === "open";
 
-  if (change?.state === "accepted") {
+  if (change?.state === "accepted" && !isExtra) {
     return (
       <Spot>
         <p lang={written} className="text-fg-muted line-through">
@@ -205,19 +209,21 @@ function Entry({ entry }: { entry: CvEntry }) {
     <div className="space-y-2">
       {change ? (
         <Spot>
-          {change.state === "open" ? (
+          {isOpen ? (
             <Suggestion change={change}>
-              <p className="text-sm font-medium text-fg">This CV can do without {title}.</p>
+              <p className="text-sm font-medium text-fg">
+                {isExtra ? `${title} isn't on your CV, and could be on this one.` : `This CV can do without ${title}.`}
+              </p>
             </Suggestion>
           ) : (
             <Settled change={change} />
           )}
         </Spot>
       ) : null}
-      <Spot className={ROW}>
+      <Spot entry={entry.key} className={ROW}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h4 lang={written} className="font-semibold text-fg">
-            {title}
+            {isExtra && isOpen ? <ins className={NEW_CLASSES}>{title}</ins> : title}
           </h4>
           {when ? <p className="text-sm text-fg-muted">{when}</p> : null}
         </div>
@@ -231,7 +237,7 @@ function Entry({ entry }: { entry: CvEntry }) {
             ) : null}
           </Dotted>
         ) : null}
-        {change?.state === "open" ? null : (
+        {isOpen || isExtra ? null : (
           <RowTool
             label={`Leave ${title} out of this CV`}
             icon={EyeOff}
@@ -318,12 +324,13 @@ function ProfileSection({ section, language }: { section: Section; language: str
 }
 
 /** Interests, references or something else with a heading of their own. */
-function OwnPart({ section: { key, heading, lines, left_out }, language }: { section: OwnSection; language: string }) {
+function OwnPart({ section, language }: { section: OwnSection; language: string }) {
   const { applicationId, written } = usePlace();
   const leaveOut = useLeaveOut(applicationId);
-  const change = useChange(left_out);
+  const { key, heading, lines, left_out, put_on } = section;
+  const change = useChange(left_out ?? put_on);
 
-  if (change) {
+  if (change && !put_on) {
     return (
       <Spot>
         <p lang={language} className="text-fg-muted line-through">
@@ -335,21 +342,65 @@ function OwnPart({ section: { key, heading, lines, left_out }, language }: { sec
   }
   return (
     <Part title={heading} language={language}>
-      <Spot className={ROW}>
+      <Spot entry={key} className={ROW}>
         <div lang={written} className="space-y-1.5">
           {lines.map((line, index) => (
             <p key={index}>{line}</p>
           ))}
         </div>
-        <RowTool
-          label={`Leave ${heading} out of this CV`}
-          icon={EyeOff}
-          pending={leaveOut.isPending}
-          onClick={() => leaveOut.mutate({ key, leftOut: true })}
-        />
+        {change ? (
+          <Settled change={change} />
+        ) : (
+          <RowTool
+            label={`Leave ${heading} out of this CV`}
+            icon={EyeOff}
+            pending={leaveOut.isPending}
+            onClick={() => leaveOut.mutate({ key, leftOut: true })}
+          />
+        )}
         <Problem error={leaveOut.error} />
       </Spot>
     </Part>
+  );
+}
+
+/** What they keep off their CV, for the job that needs it after all. */
+function AlsoOnProfile({ things, onPut }: { things: CvDocument["not_on_it"]; onPut: (key: string) => void }) {
+  const { applicationId, locked } = usePlace();
+  const leaveOut = useLeaveOut(applicationId);
+  const titleId = useId();
+
+  function putOn(key: string) {
+    onPut(key);
+    leaveOut.mutate({ key, leftOut: false });
+  }
+
+  if (!things.length) return null;
+  return (
+    <section aria-labelledby={titleId} className="space-y-3 rounded-xl border border-dashed border-line p-4 md:px-6">
+      <h2 id={titleId} className="text-sm text-fg-muted">
+        On your profile, and not on your CV
+      </h2>
+      <ul className="flex flex-wrap gap-2">
+        {things.map(({ key, name }) => (
+          <li key={key} className="max-w-full">
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={`Put ${name} on this CV`}
+              title={`Put ${name} on this CV`}
+              disabled={locked || leaveOut.isPending}
+              onClick={() => putOn(key)}
+              className="max-w-full"
+            >
+              <Plus aria-hidden="true" />
+              <span className="truncate">{name}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <Problem error={leaveOut.error} />
+    </section>
   );
 }
 
@@ -366,6 +417,8 @@ export function CvSheet({
   ref?: Ref<HTMLElement>;
 }) {
   const last = useLastSpot();
+  const [arriving, setArriving] = useState<string | null>(null);
+  useOnLeave(() => setArriving(null));
   const place = useMemo(
     () => ({
       applicationId,
@@ -373,8 +426,9 @@ export function CvSheet({
       changes: changesById(cv),
       locked: cv.status === "writing",
       last,
+      arriving,
     }),
-    [applicationId, cv, last],
+    [applicationId, cv, last, arriving],
   );
   const { headline, summary, skills, sections, languages, own_sections: own, language } = cv.cv;
   return (
@@ -415,6 +469,7 @@ export function CvSheet({
           <OwnPart key={section.key} section={section} language={language} />
         ))}
       </article>
+      <AlsoOnProfile things={cv.cv.not_on_it} onPut={setArriving} />
     </PlaceContext>
   );
 }

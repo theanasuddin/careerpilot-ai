@@ -8,6 +8,7 @@ from careerpilot.api.schemas import (
     ItemsIn,
     LanguageOut,
     LanguagesIn,
+    OwnSectionOut,
     OwnSectionsIn,
     ProfileItemOut,
     ProfileOut,
@@ -18,7 +19,7 @@ from careerpilot.core.auth import CurrentUser, CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.db import repositories
 from careerpilot.profile import store
-from careerpilot.profile.shapes import ItemKind, OwnSection
+from careerpilot.profile.shapes import ItemKind
 from careerpilot.reading.skills import catalog
 
 router = APIRouter(prefix="/profile", tags=["profile"], responses=ERROR_RESPONSES)
@@ -41,7 +42,7 @@ async def full_profile(session: SessionDep, user: CurrentUser) -> FullProfileOut
             for skill in parts.skills
         ],
         languages=[LanguageOut.model_validate(language) for language in parts.languages],
-        own_sections=[OwnSection.model_validate(own) for own in profile.own_sections],
+        own_sections=[OwnSectionOut.model_validate(own) for own in profile.own_sections],
     )
 
 

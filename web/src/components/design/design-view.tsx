@@ -16,9 +16,12 @@ import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import { useSettled } from "@/components/ui/use-settled";
 import type { Design, DesignChoices, DesignPage } from "@/lib/api/client";
 import { useDesign, useDesignPreview, useSaveDesign } from "@/lib/api/design";
+import { useKeepOffCv } from "@/lib/api/queries";
 import { choose, designHref, designOf, notesOn, SHOWN, standingOf, type Shown } from "@/lib/design";
+import { goTo } from "@/lib/go-to";
 
 import { PageCards } from "./page-cards";
+import type { KeepOff } from "./pieces-list";
 import { PageRoom, Pages, PreviewStatus, TakeAlong } from "./preview";
 import { StylePicker } from "./style-picker";
 import { Suggestion } from "./suggestion";
@@ -71,14 +74,15 @@ export function DesignView() {
 function Designer({ page, application }: { page: DesignPage; application: string | null }) {
   const [choices, setChoices] = useState(page.choices);
   const save = useSaveDesign();
+  const keep = useKeepOffCv();
   const [saved, flashSaved] = useSavedFlash();
   const show: Shown = useSearchParams().get("show") === "letter" ? "letter" : "cv";
   const settled = useSettled(choices);
   const wanted = { choices: settled, show, application };
-  const { data, error, isFetching, isPlaceholderData, refetch } = useDesignPreview(wanted, page.signature);
+  const { data, error, isFetching, refetch } = useDesignPreview(wanted, page.signature);
 
   const design = designOf(page.styles, choices);
-  const working = settled !== choices || isPlaceholderData || (isFetching && !data);
+  const working = settled !== choices || keep.isPending || isFetching;
   // What there's to say about the last one isn't true of the next one.
   const done = working ? undefined : data;
 
@@ -88,13 +92,23 @@ function Designer({ page, application }: { page: DesignPage; application: string
   }
 
   function turnTo(next: Shown) {
-    window.history.replaceState(null, "", designHref(application, next));
+    if (next !== show) window.history.replaceState(null, "", designHref(application, next));
   }
 
   function set<Key extends keyof Design>(key: Key, value: Design[Key]) {
     change(choose(page.styles, choices, key, value));
     const only = ONLY_IN[key];
-    if (only && only !== show) turnTo(only);
+    if (only) turnTo(only);
+  }
+
+  const keepOff: KeepOff = ({ key }, off) => {
+    keep.mutate({ key, off }, { onSuccess: flashSaved });
+    turnTo("cv");
+  };
+
+  function goToSections() {
+    const section = document.getElementById("sections");
+    goTo(section?.querySelector<HTMLElement>("[aria-expanded]"), { section });
   }
 
   return (
@@ -116,7 +130,7 @@ function Designer({ page, application }: { page: DesignPage; application: string
                     {data ? standingOf(data) : null}
                   </PreviewStatus>
                 </div>
-                <Problem error={save.error} />
+                <Problem error={save.error ?? keep.error} />
               </div>
               <PageRoom paper={design.paper}>
                 {data ? (
@@ -136,7 +150,9 @@ function Designer({ page, application }: { page: DesignPage; application: string
             {data ? (
               <div className="space-y-3 text-sm leading-relaxed text-fg-muted max-lg:my-6">
                 <TakeAlong preview={data} wanted={wanted} />
-                {done?.advice ? <Suggestion advice={done.advice} onTake={(pages) => set("pages", pages)} /> : null}
+                {done?.advice ? (
+                  <Suggestion advice={done.advice} onTake={(pages) => set("pages", pages)} onLeaveOff={goToSections} />
+                ) : null}
                 {done ? notesOn(page, design, done, show).map((note) => <p key={note}>{note}</p>) : null}
               </div>
             ) : null}
@@ -144,7 +160,13 @@ function Designer({ page, application }: { page: DesignPage; application: string
         </div>
         <div className="space-y-6">
           <TypeCards page={page} design={design} set={set} />
-          <PageCards page={page} design={design} set={set} tooLong={show === "cv" && done?.fits === false} />
+          <PageCards
+            page={page}
+            design={design}
+            set={set}
+            keepOff={keepOff}
+            tooLong={show === "cv" && done?.fits === false}
+          />
         </div>
       </div>
     </>

@@ -17,6 +17,7 @@ describe("a suggestion", () => {
     expect(suggestionWords(change({ doubts: ["Did you use Kafka here?"] })).use).toBe("Yes, use it");
     expect(suggestionWords(change({ kind: "skills" }))).toEqual({ use: "Use this order", keep: "Keep mine" });
     expect(suggestionWords(change({ kind: "left_out" }))).toEqual({ use: "Leave it out", keep: "Keep it" });
+    expect(suggestionWords(change({ kind: "put_on" }))).toEqual({ use: "Put it on this one", keep: "Leave it off" });
   });
 
   it("counts those that need no answer first", () => {
@@ -58,6 +59,11 @@ describe("a decision", () => {
     const gone = { said: "Left out of this CV", back: "Put it back", state: "skipped" };
     expect(settledWords(change({ state: "accepted", by_hand: true, after: [] }))).toEqual(gone);
     expect(settledWords(change({ kind: "left_out", state: "accepted", after: [] }))).toEqual(gone);
+  });
+
+  it("can put something on one CV only", () => {
+    const on = { said: "On this CV only", back: "Take it off", state: "skipped" };
+    expect(settledWords(change({ kind: "put_on", state: "accepted", after: [] }))).toEqual(on);
   });
 });
 

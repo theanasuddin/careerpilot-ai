@@ -10,6 +10,7 @@ function isOrder({ kind }: Pick<CvChange, "kind">): boolean {
 /** What the two buttons under a suggestion say. */
 export function suggestionWords(change: Pick<CvChange, "kind" | "doubts">): { use: string; keep: string } {
   if (change.kind === "left_out") return { use: "Leave it out", keep: "Keep it" };
+  if (change.kind === "put_on") return { use: "Put it on this one", keep: "Leave it off" };
   if (isOrder(change)) return { use: "Use this order", keep: "Keep mine" };
   return change.doubts.length ? { use: "Yes, use it", keep: "No, keep mine" } : { use: "Use it", keep: "Keep mine" };
 }
@@ -25,6 +26,7 @@ export function settledWords(change: Pick<CvChange, "kind" | "state" | "after" |
     const said = leavesOut ? "You kept it" : isOrder(change) ? "You kept your order" : "You kept yours";
     return { said, back: "See the suggestion", state: "open" };
   }
+  if (change.kind === "put_on") return { said: "On this CV only", back: "Take it off", state: "skipped" };
   // Something that's back needs no suggestion to take it out again.
   if (leavesOut || !change.after.length) return { said: "Left out of this CV", back: "Put it back", state: "skipped" };
   if (change.by_hand) return { said: "In your own words", back: "Undo", state: "skipped" };

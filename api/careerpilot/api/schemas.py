@@ -12,6 +12,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    computed_field,
     field_validator,
     model_validator,
 )
@@ -20,7 +21,7 @@ from careerpilot.agent.steps import StepStatus
 from careerpilot.applications.board import Outcome, Stage
 from careerpilot.applications.nudges import Kind as NudgeKind
 from careerpilot.core.steps import StepKind
-from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
+from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind, key_of, key_of_own
 from careerpilot.cv.wording import Headed, PaperLanguage
 from careerpilot.db.usage import Share
 from careerpilot.documents.draft import Draft
@@ -333,6 +334,21 @@ class ProfileItemOut(BaseModel):
     is_current: bool
     url: str | None
     highlights: list[str]
+    # Whether it's on their CV. What isn't still counts for matches and letters.
+    on_cv: bool
+
+    @computed_field
+    @property
+    def key(self) -> str:
+        """What the addresses for CVs call it. The ID changes whenever the list gets saved."""
+        return key_of(self)
+
+
+class OwnSectionOut(OwnSection):
+    @computed_field
+    @property
+    def key(self) -> str:
+        return key_of_own(self.heading)
 
 
 class SkillOut(BaseModel):
@@ -353,7 +369,7 @@ class FullProfileOut(ProfileOut):
     items: list[ProfileItemOut]
     skills: list[SkillOut]
     languages: list[LanguageOut]
-    own_sections: list[OwnSection]
+    own_sections: list[OwnSectionOut]
 
 
 class ItemsIn(BaseModel):
@@ -1210,9 +1226,11 @@ class CvEntryOut(BaseModel):
     when: str
     url: str | None
     lines: list[CvTextOut]
-    # The changes to the order of its lines, and to whether it's on this CV at all.
+    # The changes to the order of its lines, and to whether it's on this CV at all. `put_on` is for
+    # one that isn't on their CV otherwise.
     order: str | None
     left_out: str | None
+    put_on: str | None
 
 
 class CvSectionOut(BaseModel):
@@ -1232,8 +1250,18 @@ class CvOwnSectionOut(BaseModel):
     key: str
     heading: str
     lines: list[str]
-    # The change to whether it's on this CV at all.
+    # The changes to whether it's on this CV at all.
     left_out: str | None
+    put_on: str | None
+
+
+class NotOnItOut(BaseModel):
+    """Something on the profile that they keep off their CV, and that could be on this one."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    name: str
 
 
 class CvDocumentOut(BaseModel):
@@ -1252,6 +1280,7 @@ class CvDocumentOut(BaseModel):
     skills_heading: str
     languages_heading: str
     own_sections: list[CvOwnSectionOut]
+    not_on_it: list[NotOnItOut]
     # What the person wrote it in, and what our own words on it are in, such as the headings.
     written: PaperLanguage
     language: PaperLanguage
@@ -1328,6 +1357,20 @@ class TypefaceOut(BaseModel):
     small_caps: bool
 
 
+class CvPieceOut(BaseModel):
+    """A job, a project or a section of their own, which can be on their CV or not."""
+
+    key: str
+    part: CvPart
+    name: str
+    # The employer or the school, to tell two of the same name apart, and how old it is.
+    about: str
+    start_date: str | None
+    end_date: str | None
+    is_current: bool
+    on_cv: bool
+
+
 class DesignOut(BaseModel):
     """What someone's CV and letters look like, and what there is to choose from."""
 
@@ -1340,9 +1383,10 @@ class DesignOut(BaseModel):
     # something in them.
     usual_order: list[CvPart]
     parts: list[CvPart]
-    # Whether there's a summary, which always comes first, and what they call their own sections.
+    # Whether there's a summary, which always comes first, and what's in the parts that someone
+    # can leave things out of.
     summary: bool
-    own: list[str]
+    pieces: list[CvPieceOut]
     # What each part is called when they don't call it something else.
     headings: dict[PaperLanguage, dict[Headed, str]]
     # How many skills there are to choose from.

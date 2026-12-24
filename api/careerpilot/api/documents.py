@@ -25,15 +25,17 @@ from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.config import Settings
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
+from careerpilot.cv.changes import key_of, key_of_own
+from careerpilot.cv.document import is_on_cv
 from careerpilot.db import repositories
-from careerpilot.db.models import Document
+from careerpilot.db.models import Document, Profile, ProfileItem
 from careerpilot.db.usage import DAILY_LIMITS, left_today, use_one
 from careerpilot.documents import service
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import MIME_TYPES, UnreadableFile
 from careerpilot.documents.storage import CvStorage, StorageError
 from careerpilot.profile import store
-from careerpilot.profile.shapes import ItemKind
+from careerpilot.profile.shapes import ItemKind, OwnSection
 
 log = logging.getLogger(__name__)
 
@@ -186,27 +188,43 @@ async def start_reading(
 async def apply_document(
     document_id: uuid.UUID, body: ReviewedCvIn, user: CurrentUserDep, session: SessionDep
 ) -> FullProfileOut:
-    """Make the reviewed draft the profile. This replaces everything on it."""
+    """Make the reviewed draft the profile. This replaces everything on it but what they keep off
+    their CV, because a new CV can't tell about that."""
     document = await _own(session, user.id, document_id)
-    await repositories.update_profile(session, user.id, user.email, body.profile.values())
+    profile = await repositories.update_profile(session, user.id, user.email, body.profile.values())
+    items, sections = _kept_off(profile, await store.read_parts(session, user.id), body)
     for kind in get_args(ItemKind):
-        await store.replace_items(
-            session,
-            user.id,
-            kind,
-            [
-                ProfileItemIn.model_validate(item.model_dump(exclude={"kind"}))
-                for item in body.items
-                if item.kind == kind
-            ],
-        )
+        new = [
+            ProfileItemIn.model_validate(item.model_dump(exclude={"kind"}))
+            for item in body.items
+            if item.kind == kind
+        ]
+        kept = [
+            ProfileItemIn.model_validate(item, from_attributes=True)
+            for item in items
+            if item.kind == kind
+        ]
+        await store.replace_items(session, user.id, kind, [*new, *kept])
     await store.replace_skills(session, user.id, body.skills)
     await store.replace_languages(session, user.id, body.languages)
     if body.own_sections is not None:
-        await store.replace_own_sections(session, user.id, body.own_sections)
+        await store.replace_own_sections(session, user.id, [*body.own_sections, *sections])
     document.applied_at = datetime.now(UTC)
     await session.commit()
     return await full_profile(session, user)
+
+
+def _kept_off(
+    profile: Profile, parts: store.ProfileParts, body: ReviewedCvIn
+) -> tuple[list[ProfileItem], list[OwnSection]]:
+    """What isn't on their CV and isn't on the new one either."""
+    named = {key_of(item) for item in body.items}
+    headed = {key_of_own(own.heading) for own in body.own_sections or ()}
+    sections = [OwnSection.model_validate(own) for own in profile.own_sections]
+    return (
+        [item for item in parts.items if not is_on_cv(item) and key_of(item) not in named],
+        [own for own in sections if not own.on_cv and key_of_own(own.heading) not in headed],
+    )
 
 
 @router.get("/{document_id}/file", dependencies=[_MADE_UP])

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentDetail, Draft, ReviewedCv } from "@/lib/api/client";
+import type { DocumentDetail, Draft, FullProfile, ReviewedCv } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
 import { ReviewForm } from "./review-form";
@@ -27,10 +27,10 @@ const DRAFT: Draft = {
 let read = 0;
 const onShowLines = vi.fn();
 
-function show(draft: Draft = DRAFT) {
+function show(draft: Draft = DRAFT, profile?: FullProfile) {
   // What they typed is kept for each time a CV was read.
   const document = { id: "a", read_at: `${++read}`, lines: LINES } as unknown as DocumentDetail;
-  render(<ReviewForm document={document} draft={draft} profile={undefined} onShowLines={onShowLines} onSaved={vi.fn()} />);
+  render(<ReviewForm document={document} draft={draft} profile={profile} onShowLines={onShowLines} onSaved={vi.fn()} />);
 }
 const own = () => within(screen.getByRole("region", { name: "Your own sections" }));
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -58,8 +58,8 @@ describe("sections of their own in a CV", () => {
     press("Save as my profile");
     await waitFor(() => expect(sent()).toBeTruthy());
     expect(sent()?.own_sections).toEqual([
-      { heading: "Interests", lines: ["Old radios"] },
-      { heading: "References", lines: ["Available on request"] },
+      { heading: "Interests", lines: ["Old radios"], on_cv: true },
+      { heading: "References", lines: ["Available on request"], on_cv: true },
     ]);
     expect(sent()?.items.map(({ kind, title }) => [kind, title])).toEqual([["experience", "Data engineer"]]);
   });
@@ -76,7 +76,7 @@ describe("sections of their own in a CV", () => {
     press("Done");
     await waitFor(() => expect(own().getByText("Chess")).toBeTruthy());
     press("Save as my profile");
-    await waitFor(() => expect(sent()?.own_sections).toEqual([{ heading: "Interests", lines: ["Chess"] }]));
+    await waitFor(() => expect(sent()?.own_sections).toEqual([{ heading: "Interests", lines: ["Chess"], on_cv: true }]));
   });
 
   it("show what the API has against them", async () => {
@@ -90,5 +90,20 @@ describe("sections of their own in a CV", () => {
     apply.mutate.mock.lastCall?.[1].onError?.(error);
     expect(await own().findByText("Edit this entry. That's too long.")).toBeTruthy();
     expect(screen.getByText("Edit this entry. That's too short.")).toBeTruthy();
+  });
+});
+
+describe("a new CV", () => {
+  const now = (on_cv: boolean) =>
+    ({ items: [], own_sections: [{ heading: "Interests", lines: ["Chess"], on_cv }], skills: [{ slug: "go" }] }) as unknown as FullProfile;
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])("replaces the profile, but not what's kept off the CV", async (isOnCv, stays) => {
+    show(DRAFT, now(isOnCv));
+    press("Save as my profile");
+    const dialog = await screen.findByRole("dialog", { name: "Replace your profile?" });
+    expect(dialog.textContent?.includes("Only what you keep off your CV stays.")).toBe(stays);
   });
 });

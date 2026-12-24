@@ -13,6 +13,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from careerpilot.cv.document import is_on_cv
 from careerpilot.cv.entries import Entry, entries
 from careerpilot.cv.typos import misspelt
 from careerpilot.cv.wording import MONTHS
@@ -68,7 +69,7 @@ def notices(profile: Profile, parts: ProfileParts, design: Design, today: date) 
         *_without_dates([*jobs, *studies]),
         *_weak_points([*jobs, *projects]),
         *_summary(profile.summary or ""),
-        *_gaps(parts.items, today),
+        *_gaps([item for item in parts.items if is_on_cv(item)], today),
         *_out_of_order(jobs, "jobs"),
         *_out_of_order(studies, "studies"),
         *_too_much([*jobs, *projects], parts, design),

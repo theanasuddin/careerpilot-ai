@@ -9,6 +9,7 @@ import { inPages, LANGUAGES, PAGE_COUNTS, PAPERS, skillCounts } from "@/lib/desi
 import { ChoiceRow } from "./choice-row";
 import { LettersCard } from "./letters-card";
 import { PartsList } from "./parts-list";
+import type { KeepOff } from "./pieces-list";
 import type { Set } from "./type-cards";
 
 /** What's about someone's CV, letters and paper, whatever the style. */
@@ -16,11 +17,13 @@ export function PageCards({
   page,
   design,
   set,
+  keepOff,
   tooLong,
 }: {
   page: DesignPage;
   design: Design;
   set: Set;
+  keepOff: KeepOff;
   /** It takes more pages than they want. */
   tooLong: boolean;
 }) {
@@ -38,7 +41,7 @@ export function PageCards({
               tooLong && design.pages ? (
                 <CheckNote>
                   It&apos;s too long for {inPages(design.pages)}, even in the smallest type that&apos;s easy to
-                  read. Leave out what you can spare.
+                  read. Take something off it, under Sections below.
                 </CheckNote>
               ) : (
                 "Pick a limit, and smaller type and less space make it fit."
@@ -72,7 +75,7 @@ export function PageCards({
             value={design.language ?? page.language}
             onChange={(value) => set("language", value === page.language ? null : value)}
           />
-          <PartsList key={design.language ?? page.language} page={page} design={design} set={set} />
+          <PartsList key={design.language ?? page.language} page={page} design={design} set={set} keepOff={keepOff} />
         </div>
       </Card>
       <LettersCard page={page} design={design} set={set} />

@@ -204,6 +204,7 @@ _KINDS: dict[ChangeKind, str] = {
     "points": "this point first",
     "projects": "this project first",
     "left_out": "without this one",
+    "put_on": "with this one, which isn't on their CV for other jobs",
 }
 
 

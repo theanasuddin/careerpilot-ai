@@ -31,6 +31,11 @@ LOIMU = item(
     organization="Loimu", location="Helsinki", highlights=[COURIERS, SEARCH, TESTS],
 )  # fmt: skip
 MAP = item("project", "Bus times on a map", "2023", "2023", organization=None, highlights=[BUSES])
+# On the profile, and not on the CV.
+FEED = item(
+    "project", "Order feed", "2018", "2018", organization=None, on_cv=False,
+    highlights=["Read the orders of a web shop from Kafka into PostgreSQL."],
+)  # fmt: skip
 DEGREE = item(
     "education", "MSc Computer Science", "2019", "2021", organization="Tampere University"
 )

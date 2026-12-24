@@ -1,24 +1,40 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Pencil, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, type LucideIcon } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import type { CvPart, Design, DesignPage } from "@/lib/api/client";
+import type { CvPart, CvPiece, Design, DesignPage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { callPart, headingOf, LONGEST_HEADING, movePart, PART_NAMES, partsOf, usualHeading, type Headed } from "@/lib/design";
 
+import { PiecesList, type KeepOff } from "./pieces-list";
 import type { Set } from "./type-cards";
 
-/** The parts of a CV from top to bottom, each with what stands above it on paper. */
-export function PartsList({ page, design, set }: { page: DesignPage; design: Design; set: Set }) {
+/** The parts of a CV from top to bottom, each with what stands above it on paper and what's in it. */
+export function PartsList({
+  page,
+  design,
+  set,
+  keepOff,
+}: {
+  page: DesignPage;
+  design: Design;
+  set: Set;
+  keepOff: KeepOff;
+}) {
   const id = useId();
   const list = useRef<HTMLOListElement>(null);
   const [renaming, setRenaming] = useState<Headed | null>(null);
   const [said, setSaid] = useState("");
   const parts = partsOf(page, design);
-  const nameOf = (part: CvPart) => (part === "own" ? page.own.join(", ") : headingOf(page, design, part));
+  const piecesOf = (part: CvPart | "summary") => page.pieces.filter((piece) => piece.part === part);
+  const nameOf = (part: CvPart) => {
+    if (part !== "own") return headingOf(page, design, part);
+    const headings = piecesOf(part).filter(({ on_cv }) => on_cv).map(({ name }) => name);
+    return headings.join(", ") || PART_NAMES.own;
+  };
 
   function move(part: CvPart, by: -1 | 1) {
     const place = parts.indexOf(part) + by;
@@ -53,7 +69,7 @@ export function PartsList({ page, design, set }: { page: DesignPage; design: Des
         />
       </li>
     ) : (
-      <Row key={part} name={heading} what={PART_NAMES[part]}>
+      <Row key={part} name={heading} what={PART_NAMES[part]} pieces={piecesOf(part)} keepOff={keepOff}>
         <Tool label={`Change the heading ${heading}`} icon={Pencil} rename={part} onClick={() => setRenaming(part)} />
         {tools}
       </Row>
@@ -61,14 +77,14 @@ export function PartsList({ page, design, set }: { page: DesignPage; design: Des
   }
 
   return (
-    <div className="space-y-2">
+    <div id="sections" className="scroll-mt-24 space-y-2 max-lg:scroll-mt-[calc(40dvh+9.5rem)]">
       <div className="flex min-h-8 items-center justify-between gap-4">
         <div className="space-y-1">
           <p id={id} className="text-sm font-medium text-fg">
             Sections
           </p>
           <p className="text-xs leading-relaxed text-fg-muted">
-            Move them up or down, or change what the headings say.
+            Move them, change what the headings say, or open one to choose what&apos;s on your CV.
           </p>
         </div>
         {design.order ? (
@@ -93,7 +109,7 @@ export function PartsList({ page, design, set }: { page: DesignPage; design: Des
             </>
           );
           return part === "own" ? (
-            <Row key={part} name={name} what={PART_NAMES.own}>
+            <Row key={part} name={name} what={PART_NAMES.own} pieces={piecesOf(part)} keepOff={keepOff}>
               <ButtonLink
                 variant="ghost"
                 size="icon"
@@ -117,14 +133,55 @@ export function PartsList({ page, design, set }: { page: DesignPage; design: Des
   );
 }
 
-function Row({ name, what, children }: { name: string; what: string; children: ReactNode }) {
+function Row({
+  name,
+  what,
+  pieces,
+  keepOff,
+  children,
+}: {
+  name: string;
+  what: string;
+  /** What can be on the CV or not. Nobody picks single skills here. */
+  pieces: CvPiece[];
+  keepOff: KeepOff;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const on = pieces.filter((piece) => piece.on_cv).length;
+  const label = (
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
+      {name} {what !== name ? <span className="text-xs text-fg-muted">{what}</span> : null}
+    </span>
+  );
   return (
-    <li className="flex items-center justify-between gap-3 py-1 pl-3 pr-1.5 text-sm text-fg">
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
-        {name}
-        {what !== name ? <span className="text-xs text-fg-muted">{what}</span> : null}
-      </span>
-      <span className="flex shrink-0">{children}</span>
+    <li className="text-sm text-fg">
+      <div className="flex items-center justify-between gap-3 py-1 pl-3 pr-1.5">
+        {pieces.length ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            onClick={() => setOpen(!open)}
+            className={cn(
+              "group flex min-h-8 min-w-0 items-center gap-2 rounded-md text-left",
+              // Nothing of it shows on the CV then.
+              !on && "text-fg-muted",
+            )}
+          >
+            {label}{" "}
+            <span className="flex shrink-0 items-center gap-0.5 text-xs text-fg-muted transition-colors group-hover:text-fg">
+              {on === pieces.length ? on : `${on} of ${pieces.length}`} <span className="sr-only">on your CV</span>
+              <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
+            </span>
+          </button>
+        ) : (
+          label
+        )}
+        <span className="flex shrink-0">{children}</span>
+      </div>
+      {open ? <PiecesList id={id} name={name} pieces={pieces} keepOff={keepOff} /> : null}
     </li>
   );
 }

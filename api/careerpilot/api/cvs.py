@@ -38,6 +38,7 @@ from careerpilot.core.live import Live
 from careerpilot.cv import store
 from careerpilot.cv.changes import TEXTS, Change, diff
 from careerpilot.cv.document import language_written
+from careerpilot.cv.entries import put_on_cv
 from careerpilot.cv.noticed import notices
 from careerpilot.cv.typos import correct
 from careerpilot.db import repositories
@@ -193,6 +194,22 @@ async def start_over(application: MineToChange, session: SessionDep) -> CvOut:
     with in_plain_words():
         found = await store.start_over(session, application)
     return await _out(session, application, found)
+
+
+# Their CV for no job in particular
+
+
+@router.put("/profile/cv/entries/{key}", responses=NONE)
+async def keep_off_cv(
+    key: str, body: CvEntryIn, user: CurrentUserDep, session: SessionDep
+) -> FullProfileOut:
+    """Keep a job, a project or a section of their own off every CV, or put it on them again. It
+    stays on the profile."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    if not await put_on_cv(session, user.id, key, on=not body.left_out):
+        raise ApiError(404, "not_found", "That isn't on your profile any more.")
+    await session.commit()
+    return await full_profile(session, user)
 
 
 # What people notice
