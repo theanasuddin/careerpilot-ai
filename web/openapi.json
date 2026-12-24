@@ -16559,6 +16559,10 @@
               }
             ]
           },
+          "better_writer": {
+            "type": "boolean",
+            "title": "Better Writer"
+          },
           "answers": {
             "items": {
               "$ref": "#/components/schemas/TextOut"
@@ -16590,6 +16594,7 @@
         "type": "object",
         "required": [
           "letter",
+          "better_writer",
           "answers",
           "can_write",
           "letters_left",

@@ -14,6 +14,7 @@ from functools import lru_cache
 
 from careerpilot.reading.dates import NamedDay, days_in
 from careerpilot.reading.degrees import degrees_in
+from careerpilot.reading.numbers import digits_of, numbers_in, written_in_digits
 from careerpilot.reading.requirements import title_skills
 from careerpilot.reading.skills import find_skills, with_implied
 from careerpilot.sources.text import fold
@@ -80,8 +81,9 @@ def basis_of(
         said = sentence[day.start : day.end].rstrip(".")
         look_up(said, [line for line in own if any(map(day.same_as, days_in(str(line))))])
         without_days = without_days.replace(said, "")
-    for number in _numbers(without_days):
-        look_up(number, [line for line in own if number in _numbers(str(line))])
+    for number in written_in_digits(without_months(without_days)):
+        digits = digits_of(number)
+        look_up(number, [line for line in own if digits in numbers_in(without_months(str(line)))])
     ours, theirs = all_words(own), all_words(other)
     for stem, word in left.items():
         if stem in PLAIN or stem in also_plain:
@@ -108,7 +110,6 @@ def _has_ai(line: Line) -> bool:
     return _AI.search(str(line)) is not None or bool(skills_in(str(line)) & _KINDS_OF_AI)
 
 
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 # A job that ended in "2022-12" doesn't make it twelve years of anything.
 _MONTH = re.compile(r"(?<=\b(?:19|20)\d\d)-(?:0[1-9]|1[0-2])\b")
 
@@ -123,10 +124,6 @@ _IS_A_DAY = re.compile(r"[A-Z]|20\d\d")
 
 def without_months(text: str) -> str:
     return _MONTH.sub("", text)
-
-
-def _numbers(text: str) -> list[str]:
-    return _NUMBER.findall(without_months(text))
 
 
 @lru_cache(maxsize=4096)

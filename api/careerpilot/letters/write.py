@@ -25,7 +25,14 @@ from careerpilot.letters.text import contracted, halved, names_of, sentences_of,
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.plain import has_link, tidy_sentence
 from careerpilot.llm.providers import Model
-from careerpilot.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask, ask_for_text
+from careerpilot.llm.router import (
+    ROUTES,
+    SOONEST_ANSWER,
+    NoModelAvailable,
+    ask,
+    ask_for_text,
+    first_free,
+)
 
 # At most, and at least. A model that thinks first needs most of it for that.
 MAX_OUTPUT, MIN_OUTPUT = 4_500, 600
@@ -365,6 +372,21 @@ class Writer:
 
     # The draft
 
+    def _instructions(self, *, short: bool) -> str:
+        return self._system.replace("{shape}", _SHORT_SHAPE if short else _SHAPE)
+
+    async def who_would_write(self, *, short: bool) -> Model | None:
+        """The model that a letter would come from right now."""
+        prompt = self._instructions(short=short) + self._sources()
+        return await first_free(
+            self._session,
+            self._settings,
+            self._models,
+            prompt,
+            max_output=MAX_OUTPUT,
+            min_output=MIN_OUTPUT,
+        )
+
     async def _draft(self, *, short: bool) -> tuple[_Paragraphs, str]:
         models = self._models
         best: tuple[_Paragraphs, str] | None = None
@@ -375,7 +397,7 @@ class Writer:
                     self._session,
                     self._settings,
                     "write_text",
-                    system=self._system.replace("{shape}", _SHORT_SHAPE if short else _SHAPE),
+                    system=self._instructions(short=short),
                     user=self._sources(),
                     max_output=MAX_OUTPUT,
                     min_output=MIN_OUTPUT,

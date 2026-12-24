@@ -31,7 +31,7 @@ const question = (changes: Partial<WrittenText> = {}): WrittenText => ({
 
 const show = (answers: WrittenText[] = [], changes: Partial<WrittenTexts> = {}, stage = "saved") => {
   texts = {
-    letter: null, answers, can_write: true, letters_left: 8, letters_a_day: 8, answers_left: 12, answers_a_day: 12,
+    letter: null, better_writer: false, answers, can_write: true, letters_left: 8, letters_a_day: 8, answers_left: 12, answers_a_day: 12,
     ...changes,
   };
   render(<AnswersCard application={{ id: "b", stage } as ApplicationDetail} />);

@@ -128,16 +128,21 @@ async def _earlier(
 
 @router.get("/applications/{application_id}/texts", responses=NONE)
 async def read_texts(
-    application_id: uuid.UUID, user: CurrentUserDep, session: SessionDep
+    application_id: uuid.UUID, user: CurrentUserDep, session: SessionDep, request: Request
 ) -> TextsOut:
     with in_plain_words():
         application = await board.find(session, user.id, application_id)
     texts = await store.texts_of(session, application)
+    letter = next((text for text in texts if text.kind == "letter"), None)
     grounds = await store.read_grounds(session, application)
     open_ones = [text.question for text in texts if text.question and not text.body]
     earlier = await store.earlier_answers(session, application, open_ones)
+    settings = request.app.state.settings
     return TextsOut(
-        letter=next((_out(text, grounds) for text in texts if text.kind == "letter"), None),
+        letter=_out(letter, grounds) if letter else None,
+        better_writer=letter is not None
+        and not user.in_demo
+        and await store.better_writer(session, settings, letter, grounds),
         answers=[
             _out(text, grounds, None if text.body else earlier.get(text.question))
             for text in texts

@@ -4205,6 +4205,8 @@ export interface components {
         /** TextsOut */
         TextsOut: {
             letter: components["schemas"]["TextOut"] | null;
+            /** Better Writer */
+            better_writer: boolean;
             /** Answers */
             answers: components["schemas"]["TextOut"][];
             /** Can Write */

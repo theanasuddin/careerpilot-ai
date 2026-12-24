@@ -270,18 +270,7 @@ def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ())
         found.append(Habit("the dash", "Use a comma, or make it two sentences."))
     if "!" in plain:
         found.append(Habit("the exclamation mark", "A full stop will do."))
-    phrases: list[re.Match[str]] = []
-    for pattern, say in _PHRASES:
-        if match := pattern.search(plain):
-            found.append(Habit(_quoted(match[0]), say))
-            phrases.append(match)
-    for match in _WORDS.finditer(plain):
-        if not _is_name(plain, match) and not any(
-            phrase.start() <= match.start() < phrase.end() for phrase in phrases
-        ):
-            say = "Machines are fond of this word. Use a plainer one, or none."
-            found.append(Habit(_quoted(match[0]), say))
-            break
+    found += worn_out(plain)
     if match := _NOT_ONLY.search(plain):
         first = " ".join(match[0].split()[:2])
         found.append(Habit(_quoted(first), "Say what it is, and skip what it isn't."))
@@ -302,6 +291,25 @@ def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ())
     if copied := copied_from(plain, ad, own):
         say = "These words come straight from the ad. Use your own."
         found.append(Habit(_quoted(copied), say))
+    return found
+
+
+def worn_out(text: str) -> list[Habit]:
+    """What stands in every other letter and CV: one finding for each kind of phrase."""
+    plain = text.replace("\u2019", "'")
+    found: list[Habit] = []
+    phrases: list[re.Match[str]] = []
+    for pattern, say in _PHRASES:
+        if match := pattern.search(plain):
+            found.append(Habit(_quoted(match[0]), say))
+            phrases.append(match)
+    for match in _WORDS.finditer(plain):
+        if not _is_name(plain, match) and not any(
+            phrase.start() <= match.start() < phrase.end() for phrase in phrases
+        ):
+            say = "Machines are fond of this word. Use a plainer one, or none."
+            found.append(Habit(_quoted(match[0]), say))
+            break
     return found
 
 

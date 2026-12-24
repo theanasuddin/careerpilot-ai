@@ -75,7 +75,7 @@ def test_points_that_do_not_hold_up() -> None:
     production = ask("fits", you="You run Python in production")
     assert why(production) == "not on the profile: production"
     assert why(ask("fits", you="You built pipelines in Scala")) == "not on the profile: Scala"
-    assert why(ask("lead_with", you="You moved 90M rows a day")) == "not on the profile: 90"
+    assert why(ask("lead_with", you="You moved 90M rows a day")) == "not on the profile: 90M"
     assert why(ask("fits", they="They want Kafka")) == "not in the ad: Apache Kafka"
     assert (
         why(ask("fits", you="You wrote Python at Example Oy")) == "not on the profile: Example, Oy"

@@ -12,7 +12,7 @@ import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/cli
 import { useMe } from "@/lib/api/queries";
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
 
-import { BeingWritten, WritingProblem } from "./being-written";
+import { BeingWritten, BetterWriter, WritingProblem } from "./being-written";
 import { Exports } from "./exports";
 import { LetterForm } from "./letter-form";
 import { TextEditor } from "./text-editor";
@@ -107,6 +107,9 @@ function Letters({
           />
         </TextView>
         {problem}
+        {texts.better_writer && !there.approved_at && !there.problem ? (
+          <BetterWriter onNew={() => setMode("new")} />
+        ) : null}
       </div>
     );
   }

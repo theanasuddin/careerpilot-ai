@@ -33,7 +33,11 @@ function textChanged(queryClient: QueryClient, applicationId: string, text: Writ
   if (text.kind === "letter") void queryClient.invalidateQueries({ queryKey: designPreviewsKey });
   queryClient.setQueryData<WrittenTexts>(textsKey(applicationId), (texts) => {
     if (!texts) return texts;
-    if (text.kind === "letter") return { ...texts, letter: text };
+    if (text.kind === "letter") {
+      // Who wrote the other version has nothing to do with this one.
+      const sameWriter = texts.letter?.made_by === text.made_by;
+      return { ...texts, letter: text, better_writer: texts.better_writer && sameWriter };
+    }
     const known = texts.answers.some(({ id }) => id === text.id);
     return {
       ...texts,

@@ -10,7 +10,7 @@ import logging
 import math
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, NotRequired, TypedDict, Unpack
@@ -214,9 +214,7 @@ async def _ask[T](
                 continue
             waited.add(model)
             await asyncio.sleep(wait)
-        room = min(max_output, model.answer_limit or max_output)
-        if model.request_limit is not None:
-            room = min(room, model.request_limit - prompt_tokens)
+        room = _room(model, prompt_tokens, max_output)
         started = time.monotonic()
         if room < max(min_output, model.needs) or ends - started < SOONEST_ANSWER:
             continue
@@ -252,6 +250,35 @@ async def _ask[T](
             resting[model.provider, model.name] = failure.retry_at
             line.insert(0, model)
     raise NoModelAvailable(configured=True, retry_at=min(comes_back, default=None))
+
+
+def _room(model: Model, prompt_tokens: int, max_output: int) -> int:
+    """How long an answer can be."""
+    room = min(max_output, model.answer_limit or max_output)
+    return room if model.request_limit is None else min(room, model.request_limit - prompt_tokens)
+
+
+async def first_free(
+    session: AsyncSession,
+    settings: Settings,
+    models: Iterable[Model],
+    prompt: str,
+    *,
+    max_output: int,
+    min_output: int,
+) -> Model | None:
+    """Who would answer this right now."""
+    resting = await models_at_rest(session)
+    tokens = estimate_tokens(prompt)
+    for model in models:
+        room = _room(model, tokens, max_output)
+        if (
+            is_configured(settings, model.provider)
+            and (model.provider, model.name) not in resting
+            and room >= max(min_output, model.needs)
+        ):
+            return model
+    return None
 
 
 def _timeout(seconds: float) -> httpx.Timeout:

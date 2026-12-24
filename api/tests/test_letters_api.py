@@ -19,6 +19,7 @@ from careerpilot.db.models import (
     DailyUsage,
     InternalSetting,
     Job,
+    ModelCall,
     Profile,
     ProfileItem,
 )
@@ -260,6 +261,30 @@ async def test_no_model_has_time(letters: Letters, models: respx.Route) -> None:
     # And so is the one before it.
     back = await letters.done("POST", f"/texts/{letter['id']}/previous")
     assert back["body"] == LETTER
+
+
+async def test_a_better_writer_has_time_again(
+    letters: Letters, app: FastAPI, models: respx.Route
+) -> None:
+    models.mock(return_value=GOOD_DRAFT)
+    letter = await letters.write()
+    assert letter["made_by"] == "qwen3.8-27b on Groq"
+    assert (await letters.texts())["better_writer"] is False
+
+    # Groq is busy, and Cloudflare stands in for it.
+    models.mock(return_value=BUSY)
+    respx.post(CLOUDFLARE).mock(return_value=GOOD_DRAFT)
+    letter = await letters.write()
+    assert letter["made_by"] == "gpt-oss-120b on Cloudflare"
+    assert (await letters.texts())["better_writer"] is False
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(ModelCall).values(retry_at=None))
+        await session.commit()
+    assert (await letters.texts())["better_writer"] is True
+
+    # They're happy with it.
+    await letters.done("POST", f"/texts/{letter['id']}/approve")
+    assert (await letters.texts())["better_writer"] is False
 
 
 async def test_a_letter_whose_server_went_away(

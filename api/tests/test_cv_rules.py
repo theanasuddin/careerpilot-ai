@@ -338,6 +338,7 @@ def test_what_a_new_wording_loses() -> None:
         "PostgreSQL",
     ]
     assert lost(SEARCH, "Cut the order search from 900 ms to 200 ms in Postgres.") == []
+    assert lost("Moved 12,000 rows and 3 tables.", "Moved 12k rows and three tables.") == []
 
 
 def test_words_that_come_from_the_ad() -> None:

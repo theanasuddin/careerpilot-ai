@@ -30,6 +30,7 @@ from careerpilot.llm.plain import has_link
 from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.reading.degrees import Degree, degrees_in
 from careerpilot.reading.language_names import LANGUAGE_NAMES
+from careerpilot.reading.numbers import IN_WORDS, digits_of, numbers_in, written_in_digits
 from careerpilot.reading.skills import find_skills, is_a_kind_of_work
 from careerpilot.sources.text import fold
 
@@ -179,7 +180,7 @@ def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
     wrong += [
         f"This part of your profile doesn't mention {match[0]}."
         for match in _COUNTED.finditer(text)
-        if _NUMBER_WORDS[match[1].lower()] not in known
+        if digits_of(match[1]) not in known
     ]
     if names := unknown_names(text, here):
         wrong.append(f"This part of your profile doesn't mention {_list(names)}.")
@@ -191,7 +192,8 @@ def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
 def lost(old: str, new: str) -> list[str]:
     """The numbers, tools and names of a line that aren't in its new wording."""
     kept = skills_in(new)
-    gone = [match[0] for match in _DIGITS.finditer(old) if match[0] not in _DIGITS.findall(new)]
+    said = numbers_in(new)
+    gone = [number for number in written_in_digits(old) if digits_of(number) not in said]
     gone += [name for slug, name in _skills(old) if slug not in kept]
     gone += unknown_names(old, [Line(new), *(Line(name) for _, name in _skills(old))])
     return list(dict.fromkeys(gone))
@@ -208,9 +210,6 @@ def taken_up(old: str, new: str, ad: Iterable[Line]) -> list[str]:
         for stem, word in stems_of(new).items()
         if stem in theirs and stem not in before and stem not in small and len(word) > 3
     ]
-
-
-_DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 
 
 # The person
@@ -237,7 +236,7 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     said = " ".join(found.doubts)
     if missing := [word for word in basis.unfounded if f"\u201c{word}\u201d" not in said]:
         found.doubts.append(f"Your profile doesn't mention {_list(missing)}.")
-    counted = {match[0]: _NUMBER_WORDS[match[1].lower()] for match in _COUNTED.finditer(text)}
+    counted = {match[0]: digits_of(match[1]) for match in _COUNTED.finditer(text)}
     if counted and (known := {number for line in own for number in _numbers_in(str(line))}):
         found.doubts += [
             f"Your profile doesn't mention {what}."
@@ -475,22 +474,14 @@ _WHEN = re.compile(
     r"(?:every|each) (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",
     re.IGNORECASE,
 )
-_NUMBER_WORDS = {
-    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-    "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
-    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
-    "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
-    "hundred": 100, "dozen": 12,
-}  # fmt: skip
-_ANY_NUMBER = "|".join(_NUMBER_WORDS)
 _YEARS = re.compile(
-    rf"\b(?:(\d+(?:[.,]\d+)?|{_ANY_NUMBER})( and a half)?(?:\+| or more|-plus)?\s+years?"
+    rf"\b(?:(\d+(?:[.,]\d+)?|{IN_WORDS})( and a half)?(?:\+| or more|-plus)?\s+years?"
     r"|(a year and a half)|a decade)\b",
     re.IGNORECASE,
 )
 # "Forty reports" counts something. "Two things" and "one in five" don't.
 _COUNTED = re.compile(
-    rf"\b(?<!\bone in )({_ANY_NUMBER})\s+(?:[\w-]+\s+){{0,2}}?(?:month|week|team|client|"
+    rf"\b(?<!\bone in )({IN_WORDS})\s+(?:[\w-]+\s+){{0,2}}?(?:month|week|team|client|"
     r"customer|user|project|service|report|people|percent|(?!(?:thing|reason|way|part|side|point|"
     r"step|word|line|kind|sort|idea|question|other|place|minute)s)\w{3,}s)\b",
     re.IGNORECASE,
@@ -527,7 +518,8 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             "Your profile doesn't show this result",
         ),
         (
-            r"dozens|hundreds|thousands|millions|billions",
+            r"dozens|hundreds|thousands|millions|billions|"
+            r"(?:few|several|couple(?: of)?) (?:dozen|hundred|thousand|million|billion)",
             "Your profile doesn't give a number like this",
         ),
         (
@@ -537,6 +529,13 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (
             r"taught me|showed me|gave me|learn(?:ed|t) (?:to|how|that|what|why)",
             "Your profile doesn't say what you got out of this",
+        ),
+        (
+            # "By adding an index" is a thing they did. These are how someone says they are.
+            r"by (?:always |only )?(?:keeping|making|focus+ing|listening|asking|thinking|staying|"
+            r"paying|following|breaking|sticking|being)|"
+            r"i (?:always|usually|normally|typically|generally|tend to|make sure|try to)",
+            "Your profile doesn't say you work like this",
         ),
     )
 )
@@ -640,19 +639,12 @@ def _years_of(match: re.Match[str]) -> float:
     """What was said: "2.5 years", "two and a half years", "a decade"."""
     if match[1] is None:
         return 1.5 if match[3] else 10
-    said = match[1].replace(",", ".")
-    years = float(said) if said[0].isdigit() else _as_number(said)
+    years = float(digits_of(match[1]))
     return years + 0.5 if match[2] else years
 
 
-def _as_number(word: str) -> int:
-    return int(word) if word.isdigit() else _NUMBER_WORDS[word.lower()]
-
-
-def _numbers_in(text: str) -> set[int]:
-    """Digits and number words alike."""
-    number = rf"(?<![\w.,])(\d{{1,6}}|{_ANY_NUMBER})(?![\w]|[.,]\d)"
-    return {_as_number(word) for word in re.findall(number, without_months(text), re.IGNORECASE)}
+def _numbers_in(text: str) -> frozenset[str]:
+    return numbers_in(without_months(text))
 
 
 def _list(words: Iterable[str]) -> str:

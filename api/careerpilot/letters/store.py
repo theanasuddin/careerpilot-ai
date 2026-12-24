@@ -30,7 +30,7 @@ from careerpilot.letters.sources import read_both_sides
 from careerpilot.letters.text import lines_of, names_of
 from careerpilot.letters.write import MAX_SECONDS, Writer, Written
 from careerpilot.llm.grounding import Line
-from careerpilot.llm.router import NoModelAvailable
+from careerpilot.llm.router import ROUTES, NoModelAvailable
 from careerpilot.sources.text import fold
 
 log = logging.getLogger(__name__)
@@ -139,6 +139,19 @@ def look_over(text: ApplicationText, grounds: Grounds) -> Review:
         vouched=text.vouched,
         kept=text.kept,
     )
+
+
+async def better_writer(
+    session: AsyncSession, settings: Settings, letter: ApplicationText, grounds: Grounds
+) -> bool:
+    """Whether a draft is from a model that only stood in, and one that writes better has time
+    now."""
+    writers = [model.label for model in ROUTES["write_text"]]
+    if letter.status != "draft" or letter.made_by not in writers[1:]:
+        return False
+    writer = Writer(session, settings, grounds.with_own_words(letter.own_words))
+    free = await writer.who_would_write(short=letter.short)
+    return free is not None and writers.index(free.label) < writers.index(letter.made_by)
 
 
 @dataclass(frozen=True)

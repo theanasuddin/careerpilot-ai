@@ -29,6 +29,41 @@ export function BeingWritten({ text, title }: { text: WrittenText; title: ReactN
   );
 }
 
+/** A word about how a text came about, with a button that has it written again. */
+function Notice({
+  button,
+  disabled,
+  onPress,
+  children,
+}: {
+  /** Left out when nothing can be done about it. */
+  button?: string;
+  disabled?: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg bg-surface px-4 py-3 text-sm text-fg ring-1 ring-line">
+      <p className="min-w-0 flex-1 basis-60">{children}</p>
+      {button ? (
+        <Button size="sm" variant="secondary" disabled={disabled} onClick={onPress}>
+          {button}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** For a draft from a model that only stood in. */
+export function BetterWriter({ onNew }: { onNew: () => void }) {
+  return (
+    <Notice button="Write a new draft" onPress={onNew}>
+      The model that writes best was busy when you asked for this letter. It has time now, and a new draft may read
+      better.
+    </Notice>
+  );
+}
+
 /** Why the last try brought nothing, and a way to try again. */
 export function WritingProblem({
   text: { problem, retry_at: retryAt },
@@ -49,13 +84,8 @@ export function WritingProblem({
     broke_off: brokeOff,
   }[problem];
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg bg-surface px-4 py-3 text-sm text-fg ring-1 ring-line">
-      <p>{said}</p>
-      {problem === "models_missing" ? null : (
-        <Button size="sm" variant="secondary" disabled={pending} onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </div>
+    <Notice button={problem === "models_missing" ? undefined : "Try again"} disabled={pending} onPress={onRetry}>
+      {said}
+    </Notice>
   );
 }

@@ -1071,6 +1071,8 @@ class TextOut(BaseModel):
 
 class TextsOut(BaseModel):
     letter: TextOut | None
+    # The draft is from a model that only stood in, and one that writes better has time now.
+    better_writer: bool
     # The oldest question first.
     answers: list[TextOut]
     # False while there's no work on the profile to write about.

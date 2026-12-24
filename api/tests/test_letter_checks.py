@@ -211,6 +211,7 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "At Kuura I look after package management in Docker images.",
         "The part of this job I want is the streaming of payment events with Kafka.",
         "At Loimu I made the order search faster with an index.",
+        "At Loimu an index took the order search from nine hundred milliseconds to two hundred.",
     ],
 )
 def test_true_sentences_pass(sentence: str) -> None:
@@ -270,6 +271,8 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("I built the reports from scratch.", "doesn't say this was yours alone"),
         ("My pipelines made the reports twice as fast.", "doesn't show this result"),
         ("The courier app I built serves thousands of people.", "doesn't give a number like this"),
+        ("I made reports for a few hundred people.", "like this (\u201cfew hundred\u201d)"),
+        ("I cut the search to three hundred milliseconds.", "mention three hundred milliseconds."),
         ("My Python certificate is new.", "doesn't mention this (\u201ccertificate\u201d)."),
         ("At Nokia I built dashboards.", "Neither the ad nor your profile mentions Nokia."),
         ("I haven't used Airflow yet.", "Your profile says you know Apache Airflow."),
@@ -294,6 +297,8 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("Two developers report to me.", "say you led or managed this (\u201creport to me\u201d)"),
         ("I could start in January.", "Only you can promise this (\u201ccould start in\u201d)."),
         ("I have the right to work in Finland.", "know this (\u201cright to work\u201d)."),
+        ("I do it by keeping the API simple.", "say you work like this (\u201cby keeping\u201d)."),
+        ("I always write the tests first.", "say you work like this (\u201cI always\u201d)."),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:
