@@ -1335,6 +1335,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/next-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Next Round
+         * @description When the scheduler picks jobs for them next.
+         */
+        get: operations["read_next_round_agent_next_round_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/chats/{chat_id}": {
         parameters: {
             query?: never;
@@ -3005,6 +3025,13 @@ export interface components {
             /** Models */
             models: components["schemas"]["ModelUseOut"][];
         };
+        /** NextRoundOut */
+        NextRoundOut: {
+            /** At */
+            at: string | null;
+            /** By Email */
+            by_email: boolean;
+        };
         /**
          * NextStep
          * @description What someone has to do next: "Interview with Laura", and when.
@@ -3066,6 +3093,14 @@ export interface components {
             /** Place */
             place: string | null;
         };
+        /** PickOut */
+        PickOut: {
+            job: components["schemas"]["JobSummaryOut"];
+            /** Note */
+            note: string;
+            /** New */
+            new: boolean;
+        };
         /**
          * PicksOut
          * @description What today's round picked, without the jobs they've turned down since.
@@ -3083,7 +3118,7 @@ export interface components {
             /** Picked */
             picked: number;
             /** Jobs */
-            jobs: components["schemas"]["NotedJobOut"][];
+            jobs: components["schemas"]["PickOut"][];
             /**
              * Created At
              * Format: date-time
@@ -8725,6 +8760,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PicksOut"] | null;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_next_round_agent_next_round_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextRoundOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */

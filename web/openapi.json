@@ -6653,6 +6653,63 @@
         ]
       }
     },
+    "/agent/next-round": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Read Next Round",
+        "description": "When the scheduler picks jobs for them next.",
+        "operationId": "read_next_round_agent_next_round_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextRoundOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/agent/chats/{chat_id}": {
       "get": {
         "tags": [
@@ -12340,6 +12397,32 @@
         ],
         "title": "ModelsOut"
       },
+      "NextRoundOut": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by_email": {
+            "type": "boolean",
+            "title": "By Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "by_email"
+        ],
+        "title": "NextRoundOut"
+      },
       "NextStep": {
         "properties": {
           "text": {
@@ -12520,6 +12603,28 @@
         ],
         "title": "OpeningOut"
       },
+      "PickOut": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobSummaryOut"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "new": {
+            "type": "boolean",
+            "title": "New"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "note",
+          "new"
+        ],
+        "title": "PickOut"
+      },
       "PicksOut": {
         "properties": {
           "chat_id": {
@@ -12541,7 +12646,7 @@
           },
           "jobs": {
             "items": {
-              "$ref": "#/components/schemas/NotedJobOut"
+              "$ref": "#/components/schemas/PickOut"
             },
             "type": "array",
             "title": "Jobs"

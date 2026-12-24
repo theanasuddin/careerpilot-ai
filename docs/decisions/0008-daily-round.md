@@ -42,6 +42,17 @@ agrees, it gets an email of its own, between 8 and 21 and four hours apart.
 Emails leave through a Gmail account that belongs to the app. Each one is stored first and sent by a
 task of its own, so a mail server that's down costs nothing but time.
 
+## What the first emails taught us
+
+Added on 2026-12-24, after the first email that came by itself.
+
+- It said that one of four jobs was new, but not which one. New jobs come first now, with a mark.
+- The model said "you lack explicit experience" of a skill for one job, and nothing about the years
+  that another one asks for. What someone lacks is arithmetic, so rules write that sentence now. The
+  model keeps the two it's good at: what the work is, and what the person has done that comes closest.
+- Someone who set up their profile in the evening heard nothing until the next morning. The first round
+  comes within a minute or two of saying which jobs and places they want.
+
 ## Options we turned down
 
 - A run of the agent for everyone every morning. The scores have done its searching already, and it

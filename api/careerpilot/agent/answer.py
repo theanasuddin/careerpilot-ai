@@ -191,6 +191,8 @@ class JobNote:
     text: str
     # False when our rules wrote it, because nothing the model said held up.
     by_model: bool = True
+    # In a daily round: whether the job came in lately.
+    new: bool = False
 
 
 @dataclass(frozen=True)
@@ -310,7 +312,7 @@ async def check_notes(
     desk: Desk, named: Iterable[tuple[int, str]]
 ) -> tuple[list[JobNote], list[str]]:
     """What the model says about each job, or our rules when it says nothing true."""
-    texts = dict(named)
+    texts = {job_id: without_marks(text) for job_id, text in named}
     return _check_notes(desk, await _open_jobs(desk, texts), texts)
 
 

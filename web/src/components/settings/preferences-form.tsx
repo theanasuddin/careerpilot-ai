@@ -10,12 +10,17 @@ import { FormFooter } from "@/components/forms/form-footer";
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
 import { useStoredValues } from "@/components/forms/use-stored-values";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
+import { canPick } from "@/components/today/setup-checklist";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { MultiChoiceChips, SingleChoiceChips } from "@/components/ui/choice-chips";
 import { Field, FieldError } from "@/components/ui/field";
 import { TagInput } from "@/components/ui/tag-input";
+import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { Preferences, Schemas } from "@/lib/api/client";
-import { useSavePreferences } from "@/lib/api/queries";
+import { useProfile, useSavePreferences } from "@/lib/api/queries";
+
+import { placesFrom, Suggestions, titlesFrom } from "./suggestions";
 
 type WorkMode = NonNullable<Schemas["PreferencesIn"]["work_modes"]>[number];
 type EmploymentType = NonNullable<Schemas["PreferencesIn"]["employment_types"]>[number];
@@ -77,8 +82,12 @@ function toValues(preferences: Preferences): PreferencesValues {
 
 export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const save = useSavePreferences();
+  const profile = useProfile().data;
   const [saved, flashSaved] = useSavedFlash();
   const [formError, setFormError] = useState<string | null>(null);
+  // Whether this was the last thing missing before the first picks can come.
+  const [allSet, setAllSet] = useState(false);
+  useOnLeave(() => setAllSet(false));
 
   const stored = useMemo(() => toValues(preferences), [preferences]);
   const {
@@ -97,8 +106,10 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   async function onSubmit(values: PreferencesValues) {
     setFormError(null);
     try {
-      reset(toValues(await save.mutateAsync(values)));
+      const now = await save.mutateAsync(values);
+      reset(toValues(now));
       flashSaved();
+      if (profile && !canPick(profile, preferences)) setAllSet(canPick(profile, now));
     } catch (error) {
       setFormError(applyServerErrors(error, FIELDS, setError));
     }
@@ -122,16 +133,27 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             control={control}
             name="job_titles"
             render={({ field, fieldState }) => (
-              <TagInput
-                id="job_titles"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="Data Engineer, Backend Developer"
-                max={20}
-                itemLabel="job title"
-                invalid={Boolean(fieldState.error)}
-                describedBy={fieldState.error ? "job_titles-error" : "job_titles-hint"}
-              />
+              <>
+                <TagInput
+                  id="job_titles"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Data Engineer, Backend Developer"
+                  max={20}
+                  itemLabel="job title"
+                  invalid={Boolean(fieldState.error)}
+                  describedBy={fieldState.error ? "job_titles-error" : "job_titles-hint"}
+                />
+                {profile && !stored.job_titles.length ? (
+                  <Suggestions
+                    label="job titles"
+                    itemLabel="job title"
+                    values={titlesFrom(profile)}
+                    chosen={field.value}
+                    onAdd={(title) => field.onChange([...field.value, title])}
+                  />
+                ) : null}
+              </>
             )}
           />
         </Field>
@@ -146,16 +168,27 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             control={control}
             name="locations"
             render={({ field, fieldState }) => (
-              <TagInput
-                id="locations"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="Tampere, Helsinki"
-                max={20}
-                itemLabel="place"
-                invalid={Boolean(fieldState.error)}
-                describedBy={fieldState.error ? "locations-error" : "locations-hint"}
-              />
+              <>
+                <TagInput
+                  id="locations"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Tampere, Helsinki"
+                  max={20}
+                  itemLabel="place"
+                  invalid={Boolean(fieldState.error)}
+                  describedBy={fieldState.error ? "locations-error" : "locations-hint"}
+                />
+                {profile && !stored.locations.length ? (
+                  <Suggestions
+                    label="places"
+                    itemLabel="place"
+                    values={placesFrom(profile)}
+                    chosen={field.value}
+                    onAdd={(place) => field.onChange([...field.value, place])}
+                  />
+                ) : null}
+              </>
             )}
           />
         </Field>
@@ -250,6 +283,14 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             setFormError(null);
           }}
         />
+        {allSet ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3" role="status">
+            <p className="text-sm leading-relaxed">That&apos;s all it needs. Your first picks come in a minute or two.</p>
+            <ButtonLink href="/today" variant="secondary" size="sm">
+              Go to Today
+            </ButtonLink>
+          </div>
+        ) : null}
       </form>
     </Card>
   );

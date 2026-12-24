@@ -27,8 +27,8 @@ const PICKS: Picks = {
   looked: "Looked through 1,396 open jobs",
   picked: 2,
   jobs: [
-    { job: job(1, "Data Engineer"), note: "They build a booking system." },
-    { job: job(2, "Backend Developer"), note: "They run a ferry line." },
+    { job: job(1, "Data Engineer"), note: "They build a booking system.", new: true },
+    { job: job(2, "Backend Developer"), note: "They run a ferry line.", new: true },
   ],
   created_at: new Date().toISOString(),
 };
@@ -56,6 +56,16 @@ describe("DailyPicks", () => {
     expect(screen.getByRole("link", { name: "Data Engineer" }).getAttribute("href")).toBe("/jobs/1");
     expect(screen.getByText("They run a ferry line.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ask about these" }).getAttribute("href")).toBe("/agent/abc");
+  });
+
+  it("marks the new ones when others have been open for a while", () => {
+    show(PICKS);
+    expect(screen.queryByText("New")).toBeNull();
+    cleanup();
+    const [first, second] = PICKS.jobs;
+    show({ ...PICKS, jobs: [first, { ...second, new: false }] });
+    expect(screen.getAllByText("New")).toHaveLength(1);
+    expect(screen.getAllByRole("listitem")[0].textContent).toContain("New");
   });
 
   it("lets someone take a no back while the page is open", async () => {

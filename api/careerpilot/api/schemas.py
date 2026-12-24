@@ -1473,6 +1473,11 @@ class ChatRefOut(BaseModel):
     updated_at: datetime
 
 
+class PickOut(NotedJobOut):
+    # Whether the job came in lately. The others have been open for a while.
+    new: bool
+
+
 class PicksOut(BaseModel):
     """What today's round picked, without the jobs they've turned down since."""
 
@@ -1484,8 +1489,15 @@ class PicksOut(BaseModel):
     looked: str
     # How many it picked. `jobs` leaves out those that have closed since, or were turned down.
     picked: int
-    jobs: list[NotedJobOut]
+    jobs: list[PickOut]
     created_at: datetime
+
+
+class NextRoundOut(BaseModel):
+    # None when it's under way, or begins within the next minute.
+    at: datetime | None
+    # Whether they get what it picks by email too.
+    by_email: bool
 
 
 class AgentOut(BaseModel):

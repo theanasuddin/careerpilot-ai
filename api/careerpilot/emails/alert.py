@@ -19,7 +19,7 @@ async def write_alert(
     session: AsyncSession, settings: Settings, viewer: Viewer, notes: Sequence[JobNote]
 ) -> Page | None:
     """None when there's no job to tell about."""
-    by_job = {note.job_id: note.text for note in notes}
+    by_job = {note.job_id: note for note in notes}
     rows = await read_jobs(session, viewer, by_job)
     if not rows:
         return None
@@ -31,7 +31,7 @@ async def write_alert(
     day = "today" if first.date() == today else "yesterday"
     return Page(
         subject=f"New: {named(rows[0].job)}" + (f", and {others} more" if others else ""),
-        preview=by_job[rows[0].job.id],
+        preview=by_job[rows[0].job.id].text,
         heading=f"{count} new jobs that fit you well" if others else "A new job that fits you well",
         date=f"{today:%A %-d %B}",
         summary=f"We found {'the first one' if others else 'it'} {day} at {first:%-H:%M}.",

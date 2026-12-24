@@ -26,7 +26,7 @@ from careerpilot.jobs.search import TAKES_APPLICATIONS, at_companies, with_detai
 from careerpilot.matching.score import POSSIBLE
 
 # New to us, and to the employer's page. An ad from last year that we found yesterday isn't new.
-FOUND_LATELY, LISTED_LATELY = timedelta(days=7), timedelta(days=30)
+FOUND_LATELY, LISTED_LATELY = timedelta(days=7), timedelta(days=14)
 # Someone who hears at once about a job from three weeks ago would wonder why.
 JUST_LISTED = timedelta(days=7)
 # Some employers keep an ad open for years.

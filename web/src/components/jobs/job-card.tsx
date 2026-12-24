@@ -69,12 +69,15 @@ export function SkillName({ skill }: { skill: JobSkill }) {
 export function JobCard({
   job,
   note,
+  isNew = false,
   href = `/jobs/${job.id}`,
   showTurnedDown = false,
 }: {
   job: JobSummary;
   /** What the agent says about it, in place of the skills. */
   note?: string | null;
+  /** Says that it's new, next to others that aren't. */
+  isNew?: boolean;
   href?: string;
   showTurnedDown?: boolean;
 }) {
@@ -121,6 +124,7 @@ export function JobCard({
       {/* On phones the date and the buttons get a line of their own. */}
       <div className="mt-3 flex items-end justify-between gap-x-4 gap-y-3 max-sm:flex-col max-sm:items-stretch">
         <div className="flex flex-wrap gap-1.5 empty:hidden">
+          {isNew ? <Chip tone="plain">New</Chip> : null}
           <JobChips job={job} />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-fg-muted max-sm:ml-0 max-sm:justify-between">

@@ -45,6 +45,12 @@ function Marker({ done }: { done: boolean }) {
   return <span className="size-6 shrink-0 rounded-full bg-fill ring-2 ring-inset ring-hue/70" />;
 }
 
+/** Whether the scout has what it needs to pick jobs. A name can wait. */
+export function canPick(profile: FullProfile, preferences: Preferences): boolean {
+  const knowsThem = profile.items.length > 0 || profile.skills.length > 0;
+  return knowsThem && preferences.job_titles.length > 0 && preferences.locations.length > 0;
+}
+
 /** What to do before the scores mean something. Gone once it's all done. */
 export function SetupChecklist({ profile, preferences }: { profile: FullProfile; preferences: Preferences }) {
   const steps = stepsFor(profile, preferences);
@@ -56,7 +62,7 @@ export function SetupChecklist({ profile, preferences }: { profile: FullProfile;
       <CardHeader
         id="setup-title"
         title="Get set up"
-        description={`${done} of ${steps.length} done. Takes about five minutes.`}
+        description={done ? `${done} of ${steps.length} done.` : "Takes about five minutes."}
       />
       <ol className="space-y-0">
         {steps.map((step, index) => (

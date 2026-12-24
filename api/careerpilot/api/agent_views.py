@@ -14,6 +14,7 @@ from careerpilot.api.schemas import (
     JobRefOut,
     JobSummaryOut,
     NotedJobOut,
+    PickOut,
     PicksOut,
     ProposalOut,
     RunOut,
@@ -92,8 +93,9 @@ def _run_out(
 
 async def picks_out(session: AsyncSession, user_id: uuid.UUID, run: AgentRun) -> PicksOut:
     [round_] = await runs_out(session, user_id, [run])
+    new = {job["job_id"] for job in run.answer["jobs"] if job.get("new")} if run.answer else set()
     jobs = [
-        noted
+        PickOut(job=noted.job, note=noted.note, new=noted.job.id in new)
         for noted in (round_.answer.jobs if round_.answer else ())
         if noted.job.closed_at is None and noted.job.feedback != "bad"
     ]

@@ -21,6 +21,7 @@ from careerpilot.db.models import (
     AgentRun,
     Application,
     Email,
+    Job,
     JobRequirements,
     Preferences,
     Profile,
@@ -39,7 +40,7 @@ from tests.mail_server import MailServer, mail_server, part
 WEB = "http://localhost:3000"
 WHY = "They keep a ferry line's bookings running. You built pipelines in Python and Spark."
 PAGE = Page(
-    subject="Data Engineer at Öljy & Söhne, and 1 more for you",
+    subject="Data Engineer at Öljy & Söhne, and 1 more",
     preview="2 new jobs fit you.",
     heading="Hi, Mira",
     date="Wednesday 23 December",
@@ -52,6 +53,7 @@ PAGE = Page(
             fit=("82", "Strong"),
             note="They keep a ferry line's bookings running.",
             facts="Listed 3 days ago. Apply by 3 January 2027.",
+            new=True,
         ),
     ),
     button=Link("Ask about these jobs", f"{WEB}/agent/1"),
@@ -81,6 +83,9 @@ def test_what_ads_say_is_text_and_not_html() -> None:
     assert "Data Engineer &lt;b&gt;" in html and "Öljy &amp; Söhne, Helsinki (hybrid)" in html
     assert "<b>" not in html
     assert html.count(f'href="{WEB}/jobs/1"') == 2 and ">Ask about these jobs</a>" in html
+    assert ">New</span>" in html
+    [job] = PAGE.jobs
+    assert ">New<" not in as_html(replace(PAGE, jobs=(replace(job, new=False),)))
 
 
 def test_the_same_as_plain_text() -> None:
@@ -92,7 +97,7 @@ Wednesday 23 December
 
 2 new jobs fit you.
 
-Data Engineer <b>
+Data Engineer <b> (new)
 Öljy & Söhne, Helsinki (hybrid). Fit 82, strong.
 They keep a ferry line's bookings running.
 Listed 3 days ago. Apply by 3 January 2027.
@@ -313,7 +318,7 @@ async def test_the_daily_email(
 
     [got] = mail.got
     assert got["To"] == "mira@example.com"
-    assert got["Subject"] == "Data Engineer at Acme, and 1 more for you"
+    assert got["Subject"] == "Data Engineer at Acme, and 1 more"
     async with app.state.sessionmaker() as session:
         run = (await session.scalars(select(AgentRun))).one()
         token = await session.scalar(select(Preferences.email_token))
@@ -330,6 +335,21 @@ async def test_the_daily_email(
     # It's gone, and stays gone.
     await tick(app, ours)
     assert len(mail.got) == 1
+
+
+@pytest.mark.db
+async def test_new_jobs_come_first_and_say_so(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    long_ago = datetime.now(UTC) - timedelta(days=90)
+    await change(app, update(Job).where(Job.id == ids[PIPELINES]).values(listed_at=long_ago))
+    await go(app, mail.settings(settings), user_id, ids[PIPELINES], ids[SAUNAS])
+
+    email = await the_email(app)
+    assert email and email.subject == "Backend Engineer at Borealis, and 1 more"
+    assert "Backend Engineer (new)\nBorealis" in email.plain
+    assert "\nData Engineer\nAcme" in email.plain
+    assert "1 new job fits you, and 1 that has been open for a while." in email.plain
 
 
 @pytest.mark.db

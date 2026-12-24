@@ -241,6 +241,8 @@ def test_what_the_profile_does_not_show() -> None:
         "Data engineering",
         "Data platforms (AWS, Azure)",
         "Databases (MongoDB, PostgreSQL)",
+        "Snowflake or Databricks",
+        "Machine learning or statistics",
     ]
     both = sides(must=must)
     assert gaps(both.found, both.person) == [
@@ -248,6 +250,8 @@ def test_what_the_profile_does_not_show() -> None:
         "Apache Kafka or RabbitMQ",
         "Data platforms",
         "AWS or Azure",
+        # The third says nothing that the first doesn't.
+        "Machine learning or statistics",
     ]
 
 

@@ -248,13 +248,26 @@ def gaps(found: JobRequirements, person: Person) -> list[str]:
     """What the ad insists on and the profile doesn't show: "Kafka", or "Go or Rust" when one of
     them is enough."""
     known = catalog().skills
-    missing: list[str] = []
+    return [
+        listing([known[first].name, *(in_a_sentence(known[slug].name) for slug in others)], "or")
+        for first, *others in missing_skills(found, person)[:MAX_GAPS]
+    ]
+
+
+def missing_skills(found: JobRequirements, person: Person) -> list[tuple[str, ...]]:
+    """The same as slugs, with every skill that would do in one tuple."""
+    known = catalog().skills
+    missing: list[tuple[str, ...]] = []
     for line in found.must or []:
         slugs = [slug for slug in line["skills"] if slug in known and slug not in LINES_OF_WORK]
         for choice in [slugs] if line["any_of"] else _choices(line["text"], slugs):
             if choice and not person.skills & set(choice):
-                missing.append(listing([known[slug].name for slug in choice], "or"))
-    return list(dict.fromkeys(missing))[:MAX_GAPS]
+                missing.append(tuple(choice))
+    # Someone who learns Databricks has "Databricks or Snowflake" too.
+    alone = {choice[0] for choice in missing if len(choice) == 1}
+    return [
+        choice for choice in dict.fromkeys(missing) if len(choice) == 1 or not alone & set(choice)
+    ]
 
 
 _IN_BRACKETS = re.compile(r"\(([^()]*)\)")

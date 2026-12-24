@@ -131,20 +131,24 @@ async def _write(
     profile = await session.get_one(Profile, viewer.user_id)
     wants = await session.get_one(Preferences, viewer.user_id)
     web = settings.web_url
-    by_job = {note.job_id: note.text for note in notes}
+    by_job = {note.job_id: note for note in notes}
     rows = [
         row
         for row in await read_jobs(session, viewer, by_job)
         if not (row.feedback and row.feedback.verdict == "bad")
     ]
     subject = _subject([row.job for row in rows], due, today)
+    # When all of them are new, the summary says so.
+    mixed = not all(by_job[row.job.id].new for row in rows)
     page = Page(
         subject=subject or "Your emails from CareerPilot arrive",
         preview=" ".join(f"Today: {each.step}." for each in due if each.step and each.on == today),
         heading=f"Hi, {name}" if (name := first_name(profile)) else "Today",
         date=f"{today:%A %-d %B}",
         summary="",
-        jobs=tuple(job_card(row, viewer, by_job[row.job.id], today, web) for row in rows),
+        jobs=tuple(
+            job_card(row, viewer, by_job[row.job.id], today, web, mark=mixed) for row in rows
+        ),
         button=Link("Ask about these jobs", f"{web}/agent/{chat_id}") if rows else None,
         lists=(
             Listing(
@@ -176,7 +180,10 @@ def small_links(settings: Settings, wants: Preferences) -> tuple[Link, ...]:
     )
 
 
-def job_card(row: JobRow, viewer: Viewer, note: str, today: date, web: str) -> JobCard:
+def job_card(
+    row: JobRow, viewer: Viewer, note: JobNote, today: date, web: str, *, mark: bool = False
+) -> JobCard:
+    """`mark` is whether to say that a job is new."""
     job, fit = row.job, viewer.fit(row)
     place = place_label(job)
     closes = row.found.closes_on if row.found else None
@@ -185,10 +192,11 @@ def job_card(row: JobRow, viewer: Viewer, note: str, today: date, web: str) -> J
         url=f"{web}/jobs/{job.id}",
         where=f"{job.company_name}, {place}" if place != "place unknown" else job.company_name,
         fit=(str(fit.total), strength(fit.total).capitalize()) if fit else None,
-        note=note,
+        note=note.text,
         facts=" ".join(
             filter(None, [listed_label(job), closes and f"Apply by {day_label(closes, today)}."])
         ),
+        new=mark and note.new,
     )
 
 
@@ -206,7 +214,7 @@ def _subject(picked: Sequence[Job], due: Sequence[Due], today: date) -> str | No
     """None when nothing in it is worth an email."""
     if picked:
         others = len(picked) - 1
-        return named(picked[0]) + (f", and {others} more for you" if others else "")
+        return named(picked[0]) + (f", and {others} more" if others else "")
     first = next((each for each in due if _worth_an_email(each, today)), None)
     if first is None:
         return None

@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { DocumentDetail, LineRange } from "@/lib/api/client";
 import { ApiError, messageOf } from "@/lib/api/errors";
-import { useDocument, useProfile, useReadDocument } from "@/lib/api/queries";
+import { useDocument, useMe, useProfile, useReadDocument } from "@/lib/api/queries";
 import { clockLabel } from "@/lib/documents";
 import { postedPhrase } from "@/lib/jobs";
 
@@ -95,6 +95,8 @@ function Progress({ document, read }: { document: DocumentDetail; read: Reading 
 }
 
 function SavedCard() {
+  const wants = useMe().data?.preferences;
+  const unsaid = wants && !(wants.job_titles.length && wants.locations.length);
   return (
     <Card className="space-y-5" role="status">
       <div className="flex items-start gap-3">
@@ -103,15 +105,21 @@ function SavedCard() {
         </span>
         <div className="space-y-1">
           <h2 className="font-semibold text-fg">This is your profile now</h2>
-          <p className="text-sm leading-relaxed text-fg-muted">
-            Open any job to see which of its skills you have and whether it needs Finnish.
+          <p className="max-w-prose text-sm leading-relaxed text-fg-muted">
+            {unsaid
+              ? "One thing is left: which jobs do you want, and where? Both count in every score, and your first picks come a minute later."
+              : "Every open job has a score for how well it fits you, with the reasons."}
           </p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <ButtonLink href="/jobs">See the jobs</ButtonLink>
-        <ButtonLink href="/profile" variant="secondary">
-          Open your profile
+        {unsaid ? (
+          <ButtonLink href="/settings#preferences">Choose jobs and places</ButtonLink>
+        ) : (
+          <ButtonLink href="/today">See your best matches</ButtonLink>
+        )}
+        <ButtonLink href="/jobs" variant="secondary">
+          See all jobs
         </ButtonLink>
       </div>
     </Card>

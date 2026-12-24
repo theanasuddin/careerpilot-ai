@@ -12,7 +12,7 @@ import { inputClasses } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useJobFilterOptions, useJobs } from "@/lib/api/queries";
+import { useJobFilterOptions, useJobs, useMe } from "@/lib/api/queries";
 import { useSearches } from "@/lib/api/searches";
 import { cn } from "@/lib/cn";
 import {
@@ -36,7 +36,7 @@ import { newSinceLabel, suggestName } from "@/lib/searches";
 
 import { AddJobDialog } from "./add-job-dialog";
 import { JOB_BACK_KEY } from "./back-link";
-import { LinkedFilter, MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
+import { LinkedFilter, MultiFilterMenu, PlacesToggle, SetPlaces, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
 import { KeysMenu, useJobKeys, useKeysOn } from "./job-keys";
 import { KeepSearch, SearchTabs } from "./saved-searches";
@@ -185,7 +185,8 @@ export function JobsView() {
   const items = uniqueJobs(jobs.data?.pages.flatMap((page) => page.items) ?? []);
   const total = latest?.total ?? 0;
   const scored = latest?.scored ?? true;
-  const mine = (latest?.places ?? "mine") === "mine";
+  const places = useMe().data?.preferences.locations;
+  const mine = (latest?.places ?? "mine") === "mine" && places?.length !== 0;
   const elsewhere = mine ? (latest?.elsewhere ?? 0) : 0;
   const filtering = activeFilterCount(filters) > 0 || filters.q.trim() !== "";
   const facets = options.data;
@@ -216,10 +217,14 @@ export function JobsView() {
         <div className="flex flex-wrap items-center gap-2">
           {scored ? (
             <>
-              <PlacesToggle
-                pressed={mine}
-                onChange={(pressed) => apply({ ...filters, places: pressed ? "mine" : "all" })}
-              />
+              {places?.length === 0 ? (
+                <SetPlaces />
+              ) : (
+                <PlacesToggle
+                  pressed={mine}
+                  onChange={(pressed) => apply({ ...filters, places: pressed ? "mine" : "all" })}
+                />
+              )}
               <MultiFilterMenu
                 label="Fit"
                 options={facets?.fits ?? []}

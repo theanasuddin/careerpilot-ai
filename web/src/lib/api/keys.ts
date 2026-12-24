@@ -19,6 +19,7 @@ export const searchesKey = [...jobsKey, "searches"] as const;
 export const companiesKey = [...jobsKey, "companies"] as const;
 export const bestMatchesKey = [...jobsKey, "best"] as const;
 export const picksKey = [...jobsKey, "picks"] as const;
+export const nextRoundKey = [...jobsKey, "next-round"] as const;
 /** The pages of single jobs. */
 export const jobPagesKey = ["job"] as const;
 export const jobKey = (id: number) => [...jobPagesKey, id] as const;

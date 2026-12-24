@@ -17,6 +17,7 @@ from careerpilot.api.schemas import (
     ChatOut,
     ErrorOut,
     GoalIn,
+    NextRoundOut,
     PicksOut,
     ReplyIn,
     RunOut,
@@ -31,7 +32,7 @@ from careerpilot.db.models import AgentRun
 from careerpilot.db.usage import DAILY_LIMITS, left_today
 from careerpilot.demo import reel
 from careerpilot.jobs.search import read_viewer
-from careerpilot.scout.round import last_round
+from careerpilot.scout.round import last_round, next_round
 
 router = APIRouter(prefix="/agent", tags=["agent"], responses=ERROR_RESPONSES)
 
@@ -111,6 +112,20 @@ async def read_picks(user: CurrentUserDep, session: SessionDep) -> PicksOut | No
     """What the last round picked. Null when there hasn't been one for a day."""
     run = await last_round(session, user.id)
     return await picks_out(session, user.id, run) if run else None
+
+
+@router.get("/next-round")
+async def read_next_round(
+    user: CurrentUserDep, session: SessionDep, request: Request
+) -> NextRoundOut:
+    """When the scheduler picks jobs for them next."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    emails = request.app.state.settings.can_email
+    wants = await repositories.get_preferences(session, user.id)
+    return NextRoundOut(
+        at=await next_round(session, user.id, emails=emails),
+        by_email=emails and wants.digest_enabled,
+    )
 
 
 @router.get("/chats/{chat_id}", responses=_NO_CHAT)

@@ -103,9 +103,14 @@ export default function LandingPage() {
           <p>
             Built by <Author />. The jobs come from the public feeds that employers publish.
           </p>
-          <Link href="/privacy" className={linkClasses}>
-            Privacy
-          </Link>
+          <nav aria-label="More about CareerPilot" className="flex flex-wrap gap-x-6 gap-y-3">
+            <a href="https://github.com/theanasuddin/careerpilot-ai" className={linkClasses}>
+              Source code
+            </a>
+            <Link href="/privacy" className={linkClasses}>
+              Privacy
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

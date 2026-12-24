@@ -52,6 +52,7 @@ import {
   jobPagesKey,
   jobsKey,
   meKey,
+  nextRoundKey,
   nudgesKey,
   picksKey,
   profileKey,
@@ -93,6 +94,12 @@ export function useSaveScoring() {
 
 /** The API scores every job again when it's next asked, so everything with a score is old. */
 export function scoresChanged(queryClient: QueryClient) {
+  // An answer from before the first score says to upload a CV. It mustn't come up again
+  // while the next one is on its way.
+  void queryClient.resetQueries({
+    queryKey: bestMatchesKey,
+    predicate: ({ state }) => !(state.data as BestMatches | undefined)?.scored,
+  });
   void queryClient.invalidateQueries({ queryKey: jobsKey });
   void queryClient.invalidateQueries({ queryKey: jobPagesKey });
   void queryClient.invalidateQueries({ queryKey: ratingReportKey });
@@ -357,10 +364,29 @@ export function useBestMatches() {
 }
 
 /** What the scout picked in the last day. Null when it hasn't been round yet. */
-export function usePicks() {
+export function usePicks({ every = false }: { every?: number | false } = {}) {
   return useQuery({
     queryKey: picksKey,
-    queryFn: () => call(getApi().GET("/agent/picks")),
+    queryFn: async ({ client }) => {
+      const picks = await call(getApi().GET("/agent/picks"));
+      const before = client.getQueryData<Picks | null>(picksKey);
+      // The best matches leave out what's picked, so they're out of date now.
+      if (before !== undefined && picks?.chat_id !== before?.chat_id) {
+        void client.invalidateQueries({ queryKey: bestMatchesKey });
+      }
+      return picks;
+    },
+    refetchInterval: every,
+  });
+}
+
+/** When it goes round for them next. `at` is null when that's now. */
+export function useNextRound() {
+  return useQuery({
+    queryKey: nextRoundKey,
+    queryFn: () => call(getApi().GET("/agent/next-round")),
+    // When every model is busy it can become later.
+    refetchInterval: 30_000,
   });
 }
 
@@ -418,7 +444,8 @@ export function useDeleteJob() {
  */
 export function markJob(queryClient: QueryClient, id: number, change: (job: JobSummary) => Partial<Job>) {
   const mark = <T extends JobSummary>(job: T): T => (job.id === id ? { ...job, ...change(job) } : job);
-  const markNoted = (jobs: NotedJob[]) => jobs.map((noted) => ({ ...noted, job: mark(noted.job) }));
+  const markNoted = <T extends NotedJob>(jobs: T[]): T[] =>
+    jobs.map((noted) => ({ ...noted, job: mark(noted.job) }));
   queryClient.setQueryData<Job>(jobKey(id), (job) => (job ? mark(job) : job));
   queryClient.setQueriesData<InfiniteData<JobList>>({ queryKey: jobListKey }, (list) =>
     list

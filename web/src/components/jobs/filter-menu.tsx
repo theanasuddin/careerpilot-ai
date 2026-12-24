@@ -2,6 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ArrowUpDown, Check, ChevronDown, MapPin, X } from "lucide-react";
+import Link from "next/link";
 
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
@@ -27,7 +28,7 @@ function Trigger({ label, selected }: { label: string; selected: string | null }
 
 function Count({ count }: { count?: number }) {
   if (count === undefined) return null;
-  return <span className="ml-auto pl-4 text-xs tabular-nums opacity-70">{count.toLocaleString("en")}</span>;
+  return <span className="ml-auto pl-4 text-xs tabular-nums">{count.toLocaleString("en")}</span>;
 }
 
 /** A dropdown of checkboxes. The menu stays open so several can be ticked in a row. */
@@ -152,6 +153,16 @@ export function PlacesToggle({ pressed, onChange }: { pressed: boolean; onChange
       )}
       In my places
     </button>
+  );
+}
+
+/** In place of the one above while someone hasn't said where they want to work. */
+export function SetPlaces() {
+  return (
+    <Link href="/settings#preferences" className={cn(triggerClasses, triggerOff)}>
+      <MapPin className="size-3.5" aria-hidden="true" />
+      Set your places
+    </Link>
   );
 }
 

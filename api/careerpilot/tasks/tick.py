@@ -33,7 +33,7 @@ from careerpilot.jobs.refresh import (
     fetch_company,
     sync_watchlist,
 )
-from careerpilot.matching.upkeep import keep_scores_fresh
+from careerpilot.matching.upkeep import keep_scores_fresh, meet
 from careerpilot.scout.alert import ALERT_LOOK, look, queue_alerts
 from careerpilot.scout.round import DAILY_ROUND, make_round, queue_rounds
 from careerpilot.sources.base import make_client
@@ -74,10 +74,13 @@ async def _english_ad(context: Context, payload: dict[str, Any]) -> object:
 
 
 async def _daily_round(context: Context, payload: dict[str, Any]) -> object:
+    user_id = uuid.UUID(payload["user_id"])
+    # The first one comes right after they've said what they look for.
+    await meet(context.session, context.settings, user_id)
     return await make_round(
         context.sessions,
         context.settings,
-        uuid.UUID(payload["user_id"]),
+        user_id,
         date.fromisoformat(payload["day"]),
         attempt=context.attempt,
     )

@@ -16,9 +16,10 @@ import { AgentNotice } from "./agent-notice";
 import { BestMatches } from "./best-matches";
 import { ComingUp } from "./coming-up";
 import { DailyPicks } from "./daily-picks";
+import { NextPicks } from "./next-picks";
 import { NextSteps } from "./next-steps";
 import { RatePrompt } from "./rate-prompt";
-import { SetupChecklist } from "./setup-checklist";
+import { canPick, SetupChecklist } from "./setup-checklist";
 
 function todayLabel(): string {
   return new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -32,8 +33,9 @@ export function TodayView() {
   const inDemo = useInDemo();
   const firstName = profile.data?.full_name?.trim().split(/\s+/)[0];
   const error = me.error ?? profile.error;
+  const picks = usePicks();
   // What these find comes before the best matches, which would jump down the page.
-  const before = [usePicks(), useApplications(), useNudges()];
+  const before = [picks, useApplications(), useNudges()];
   const waiting = before.some((query) => query.isPending);
 
   useEffect(() => {
@@ -67,6 +69,7 @@ export function TodayView() {
           <ComingUp />
           <NextSteps />
           <DailyPicks />
+          {picks.data === null && !inDemo && canPick(profile.data, me.data.preferences) ? <NextPicks /> : null}
           <BestMatches />
           {best.data?.scored && !inDemo ? <RatePrompt /> : null}
         </div>

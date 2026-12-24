@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.agent.desk import Desk, open_desk
 from careerpilot.agent.steps import Step, Steps
 from careerpilot.agent.tools import TOOLS
-from careerpilot.db.models import Job, JobRequirements
+from careerpilot.db.models import AgentRun, Job, JobRequirements
 from careerpilot.jobs.ingest import ingest_board
 from careerpilot.jobs.reading import read_ads
 from tests.jobs_helpers import add_company, posting
@@ -87,6 +87,17 @@ async def set_up(
         ids = await add_openings(session, *(openings or OPENINGS))
         await add_person(session, user_id, **wants)
     return ids
+
+
+async def add_round(app: FastAPI, user_id: uuid.UUID) -> None:
+    """A daily round from long ago, as if they'd been here for a while."""
+    run_id, long_ago = uuid.uuid4(), datetime(2026, 11, 2, 5, tzinfo=UTC)
+    run = AgentRun(
+        id=run_id, chat_id=run_id, user_id=user_id, scheduled=True, goal="", created_at=long_ago
+    )
+    async with app.state.sessionmaker() as session:
+        session.add(run)
+        await session.commit()
 
 
 async def last_day(app: FastAPI, job_id: int, in_days: int) -> date:

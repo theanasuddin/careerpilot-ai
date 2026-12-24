@@ -373,15 +373,16 @@ a CV.
 
 ## The daily round
 
-Once a day the scheduler looks for the few jobs that are worth someone's time (`scout/`). Decision 8
-has the reasons.
+Once a day the scheduler looks for the few jobs that are worth someone's time (`scout/`), at the hour
+they like. The first round comes as soon as they've said which jobs and places they want, so nobody
+waits until the next morning. Decision 8 has the reasons.
 
 ```mermaid
 flowchart LR
   tick[/internal/tick/] -->|whose hour it is| round[Round]
   scores[(matches)] -->|eight at most| round
   round -->|one question| models[Free models in turn]
-  models --> check[Check each reason]
+  models --> check[Check each reason, add what's missing]
   check --> runs[(agent_runs)]
   runs --> today[Today]
   check --> emails[(emails)]
@@ -391,19 +392,21 @@ flowchart LR
 
 1. `candidates.py` takes the open jobs that score 55 or more and that the person hasn't saved, judged or
    been given by a round. A job is new when we found it in the last seven days and the employer listed
-   it in the last thirty. New ones get ten points on top for the order, and older ones need a score of
-   65.
+   it in the last fourteen. New ones get ten points on top for the order, and older ones need a score
+   of 65.
 2. `pick.py` asks a model once. It describes each job the way the agent sees it, with what the person
    has for it, and adds what they took up and turned down lately.
 3. `check_notes` in `agent/answer.py` goes over the reasons and takes out what the ad and the profile
    don't say. `pick_by_rules` steps in when every model is busy.
-4. `round.py` stores the round as a finished run of the agent, with `scheduled` set, and writes the
-   email. `scouted_jobs` remembers who was shown what. A job that others were better than twice doesn't
-   come up again.
+4. `notes.py` adds what the person lacks for each job: a language, years or skills. That's arithmetic,
+   and models got it wrong too often to leave it to them.
+5. `round.py` stores the round as a finished run of the agent, with `scheduled` set, and writes the
+   email. New jobs come first in both. `scouted_jobs` remembers who was shown what. A job that others
+   were better than twice doesn't come up again.
 
-`alert.py` looks for those who want to hear at once, every hour at most. A job counts when we found it
-in the last day, it was listed this week and it scores what they asked for, 85 unless they change it.
-The same question to a model decides.
+`alert.py` looks for those who want to hear at once, every hour at most, and only after their first
+round. A job counts when we found it in the last day, it was listed this week and it scores what they
+asked for, 85 unless they change it. The same question to a model decides.
 
 ## Emails
 
@@ -539,4 +542,4 @@ rounds of cleaning, it couldn't load more code or send anything away.
 | M6 (live) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
 | M7 (live) | The daily round, emails and alerts, last days to apply, next steps on Today, and word to the owner when something keeps failing |
 | M8 (live) | Insights, the demo, someone's own data, saved searches, adding an employer, limits, error reports, evals in CI and the first page |
-| M9 | What the first testers find, a short video, and the code in public |
+| M9 | What the first testers find, and a short video |

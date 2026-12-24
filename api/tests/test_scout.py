@@ -30,11 +30,12 @@ from careerpilot.db.models import (
 )
 from careerpilot.jobs.search import read_viewer
 from careerpilot.scout.candidates import Shortlist, shortlist
-from careerpilot.scout.round import Round, make_round, queue_rounds, sum_up
+from careerpilot.scout.round import Round, make_round, next_round, queue_rounds, sum_up
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.tick import run_tick
-from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, set_up
+from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, add_round, set_up
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
+from tests.matching_helpers import EMBEDDINGS, vectors_reply
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -160,6 +161,7 @@ async def due(app: FastAPI, now: datetime) -> int:
 async def test_a_round_for_everyone_whose_hour_it_is(
     app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
 ) -> None:
+    await add_round(app, user_id)
     # 7 in Helsinki is 5 in London, and 4 the day after when the clocks have changed.
     winter = datetime(2026, 12, 23, tzinfo=UTC)
     assert await due(app, winter + timedelta(hours=4, minutes=59)) == 0
@@ -176,9 +178,60 @@ async def test_a_round_for_everyone_whose_hour_it_is(
     assert await due(app, datetime(2026, 12, 25, 0, 30, tzinfo=UTC)) == 1
 
 
+async def test_the_first_one_comes_when_they_have_said_what_they_look_for(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    ten, in_the_evening = (datetime(2026, 12, 23, hour, tzinfo=UTC) for hour in (8, 19))
+    just_now = update(Profile).values(updated_at=ten - timedelta(minutes=2))
+    await change(app, just_now, update(Preferences).values(job_titles=[]))
+
+    # They've saved their CV, and they're about to say which jobs they want.
+    assert await due(app, ten) == 0
+    # They left it at that. The usual hours will do.
+    assert await due(app, in_the_evening) == 0
+    assert await due(app, ten + timedelta(hours=1)) == 1
+    await change(app, delete(Task), update(Preferences).values(job_titles=["Data Engineer"]))
+    assert await due(app, in_the_evening) == 1
+    assert await due(app, in_the_evening) == 0
+    # From then on it's once a day, at their hour.
+    await add_round(app, user_id)
+    assert await due(app, in_the_evening + timedelta(days=1)) == 0
+    assert await due(app, datetime(2026, 12, 25, 5, tzinfo=UTC)) == 1
+
+
+async def test_when_the_next_one_is(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    helsinki = ZoneInfo("Europe/Helsinki")
+    ten = datetime(2026, 12, 23, 10, tzinfo=helsinki)
+    today, tomorrow = (datetime(2026, 12, day, 7, tzinfo=helsinki) for day in (23, 24))
+
+    async def coming(now: datetime) -> datetime | None:
+        async with app.state.sessionmaker() as session:
+            return await next_round(session, user_id, now)
+
+    # The first one begins right away.
+    assert await coming(ten + timedelta(hours=9)) is None
+    await add_round(app, user_id)
+    assert await coming(ten + timedelta(hours=9)) == tomorrow
+    assert await coming(today - timedelta(hours=2)) == today
+    assert await coming(ten) is None
+
+    assert await due(app, ten) == 1
+    await change(app, update(Task).values(run_after=ten))
+    assert await coming(ten) is None
+    # No model has room before that.
+    later = ten + timedelta(minutes=20)
+    await change(app, update(Task).values(run_after=later))
+    assert await coming(ten) == later
+    await change(app, update(Task).values(status="done"))
+    assert await coming(ten) == tomorrow
+
+
 async def test_no_round_for_someone_with_no_use_for_it(
     app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
 ) -> None:
+    await add_round(app, user_id)
     seven = datetime(2026, 12, 23, 5, tzinfo=UTC)
 
     await change(app, update(Preferences).values(digest_enabled=False))
@@ -315,6 +368,28 @@ async def test_the_scheduler_does_it(
     assert summary.rounds == 1 and summary.done >= 1
     async with app.state.sessionmaker() as session:
         assert (await session.scalars(select(AgentRun))).one().scheduled
+
+
+@respx.mock
+async def test_the_first_round_knows_what_they_have_just_said(
+    app: FastAPI, settings: Settings, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    said = update(Preferences).values(job_titles=["Ferry Engineer"], digest_hour=0)
+    await change(app, said, update(Profile).values(last_seen_at=func.now()), delete(Task))
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if not str(request.url).startswith(EMBEDDINGS):
+            asked.append("which jobs")
+            return picks((ids[SAUNAS], WHY))
+        asked.append("what they mean" if b"Ferry Engineer" in request.content else "ads")
+        return vectors_reply(request)
+
+    respx.post(GROQ).mock(side_effect=answer)
+    respx.post(url__startswith=EMBEDDINGS).mock(side_effect=answer)
+    respx.route().mock(return_value=httpx.Response(404))
+    await run_tick(app.state.sessionmaker, settings=settings, budget_seconds=5)
+    assert asked[:2] == ["what they mean", "which jobs"]
 
 
 @pytest.mark.parametrize(

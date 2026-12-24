@@ -22,9 +22,11 @@ profile answers it. You decide how much each part counts. No model sets a score,
 match in words. Filters you use often can stay on the Jobs page under a name, with the number of jobs
 that are new in each. If an employer you like is missing, add it by its name.
 
-Once a day the app picks five new jobs at most and says why. You find them on the Today page and in your
-inbox, with what's coming up and what you've left lying, such as a letter that's ready or an employer
-who never answered. A new job that fits very well gets an email of its own.
+Once a day the app picks five jobs at most, new ones first, and says why they fit and what you'd lack
+for them. The first picks come a minute or two after you've said which jobs and places you want. You
+find them on the Today page and in your inbox, with what's coming up and what you've left lying, such as
+a letter that's ready or an employer who never answered. A new job that fits very well gets an email of
+its own.
 
 You can also give the agent a goal, such as "find new backend jobs in Tampere that don't need Finnish
 and shortlist five". It searches, reads the ads, and shows every step as it happens. It asks before it

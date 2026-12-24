@@ -22,6 +22,8 @@ export function DailyPicks() {
     ) : null;
   }
   if (!picks.jobs.length) return null;
+  // When all of them are new, the sentence above them says so.
+  const mixed = picks.jobs.some((pick) => !pick.new);
   return (
     <Section
       id="daily-picks"
@@ -30,8 +32,8 @@ export function DailyPicks() {
       link={{ href: `/agent/${picks.chat_id}`, label: "Ask about these" }}
     >
       <ul className="space-y-3">
-        {picks.jobs.map(({ job, note }) => (
-          <JobCard key={job.id} job={job} note={note} />
+        {picks.jobs.map(({ job, note, new: isNew }) => (
+          <JobCard key={job.id} job={job} note={note} isNew={mixed && isNew} />
         ))}
       </ul>
     </Section>

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import ColumnElement, exists, func, not_, or_, select, update
+from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.core.config import Settings
@@ -68,6 +68,16 @@ async def keep_scores_fresh(
         if not time_left():
             break
     return done
+
+
+async def meet(session: AsyncSession, settings: Settings, user_id: uuid.UUID) -> None:
+    """For someone whose scores are needed before their turn comes up in here: those are only
+    complete with a vector of what they've just written."""
+    try:
+        for each in await _people(session, and_(Profile.user_id == user_id, _text_changed())):
+            await embed_person(session, settings, each)
+    except NoModelAvailable as exc:
+        log.info("No vector for now: %s", exc)
 
 
 async def _people(session: AsyncSession, condition: ColumnElement[bool]) -> list[uuid.UUID]:

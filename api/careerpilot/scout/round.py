@@ -1,5 +1,5 @@
 """The daily round: once a day for each person, at the hour they like, which is 7 unless they
-change it.
+change it. The first one comes as soon as they've said what they look for, whatever the hour.
 
 It looks through the open jobs, reads the few that fit on paper, picks those worth their time
 and says why. It's stored like a finished run of the agent, so every step is there to see and
@@ -11,9 +11,11 @@ import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as time_of_day
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Date, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, Select, and_, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -46,6 +48,8 @@ GOAL = "Which new jobs are worth my time today?"
 HOURS_OPEN = 5
 # Someone who doesn't open the app and doesn't want emails has no use for a round.
 SEEN_LATELY = timedelta(days=7)
+# How long a round waits for someone with a new profile to say which jobs and places they want.
+TIME_TO_SAY = timedelta(hours=1)
 STAYS_NEWS = timedelta(days=1)
 # Before boards are fetched, and after CVs that someone is waiting for.
 PRIORITY = 5
@@ -66,43 +70,90 @@ class Round:
 async def queue_rounds(
     session: AsyncSession, now: datetime | None = None, *, emails: bool = True
 ) -> int:
-    """A round for everyone whose hour it is and who hasn't had one today. `emails` is whether
-    we can send any."""
-    now = now or datetime.now(UTC)
-    has_use_for_it = Profile.last_seen_at >= now - SEEN_LATELY
-    if emails:
-        has_use_for_it = or_(Preferences.digest_enabled, has_use_for_it)
-    local = func.timezone(Preferences.timezone, now)
-    hour, day = func.extract("hour", local), cast(local, Date)
-    key = func.concat(DAILY_ROUND, ":", Preferences.user_id, ":", day)
-    due = await session.execute(
-        select(Preferences.user_id, day)
-        .join(Profile, Profile.user_id == Preferences.user_id)
-        .where(
-            # Nobody signs in as the person of the demo, but her page needs picks too.
-            or_(Profile.email.is_not(None), Profile.user_id == DEMO_PERSON),
-            hour >= Preferences.digest_hour,
-            hour < Preferences.digest_hour + HOURS_OPEN,
-            has_use_for_it,
-            or_(_has_any(ProfileSkill), _has_any(ProfileItem)),
-            ~select(Task.id).where(Task.idempotency_key == key).exists(),
-        )
-        .order_by(Preferences.user_id)
-    )
+    """A round for everyone whose turn it is. `emails` is whether we can send any."""
+    due = await session.execute(_due(now or datetime.now(UTC), emails=emails))
     queued = 0
     for user_id, today in due.all():
         queued += await enqueue(
             session,
             DAILY_ROUND,
             {"user_id": str(user_id), "day": today.isoformat()},
-            idempotency_key=f"{DAILY_ROUND}:{user_id}:{today}",
+            idempotency_key=_key(user_id, today),
             priority=PRIORITY,
         )
     return queued
 
 
+def _key(user_id: uuid.UUID, day: date) -> str:
+    return f"{DAILY_ROUND}:{user_id}:{day}"
+
+
+def _due(now: datetime, *, emails: bool) -> Select[uuid.UUID, date]:
+    """Everyone whose hour it is and who hasn't had a round today, with the day it is there."""
+    has_use_for_it = Profile.last_seen_at >= now - SEEN_LATELY
+    if emails:
+        has_use_for_it = or_(Preferences.digest_enabled, has_use_for_it)
+    local = func.timezone(Preferences.timezone, now)
+    hour, day = func.extract("hour", local), cast(local, Date)
+    key = func.concat(DAILY_ROUND, ":", Preferences.user_id, ":", day)
+    said_what = and_(
+        func.cardinality(Preferences.job_titles) > 0, func.cardinality(Preferences.locations) > 0
+    )
+    its_hour = and_(
+        hour >= Preferences.digest_hour,
+        hour < Preferences.digest_hour + HOURS_OPEN,
+        # Not while someone who has just saved their CV fills in the rest.
+        or_(said_what, Profile.updated_at < now - TIME_TO_SAY),
+    )
+    return (
+        select(Preferences.user_id, day)
+        .join(Profile, Profile.user_id == Preferences.user_id)
+        .where(
+            # Nobody signs in as the person of the demo, but her page needs picks too.
+            or_(Profile.email.is_not(None), Profile.user_id == DEMO_PERSON),
+            or_(its_hour, and_(said_what, ~had_a_round())),
+            has_use_for_it,
+            or_(_has_any(ProfileSkill), _has_any(ProfileItem)),
+            ~select(Task.id).where(Task.idempotency_key == key).exists(),
+        )
+        .order_by(Preferences.user_id)
+    )
+
+
+def had_a_round() -> ColumnElement[bool]:
+    """Whether someone has ever had one, for a query over the preferences."""
+    return (
+        select(AgentRun.id)
+        .where(AgentRun.user_id == Preferences.user_id, AgentRun.scheduled)
+        .correlate(Preferences)
+        .exists()
+    )
+
+
 def _has_any(table: type[ProfileSkill] | type[ProfileItem]) -> ColumnElement[bool]:
     return select(table.user_id).where(table.user_id == Profile.user_id).exists()
+
+
+async def next_round(
+    session: AsyncSession, user_id: uuid.UUID, now: datetime | None = None, *, emails: bool = True
+) -> datetime | None:
+    """When someone's next round begins. None when that's now, or in the next minute."""
+    now = now or datetime.now(UTC)
+    wants = await session.get_one(Preferences, user_id)
+    zone = ZoneInfo(wants.timezone)
+    here = now.astimezone(zone)
+    task = await session.scalar(
+        select(Task).where(Task.idempotency_key == _key(user_id, here.date()))
+    )
+    if task and task.status in ("queued", "running"):
+        return task.run_after if task.run_after > now else None
+    due = _due(now, emails=emails).where(Preferences.user_id == user_id)
+    if task is None and (await session.execute(due)).first():
+        return None
+    day = here.date()
+    if task or here.hour >= wants.digest_hour:
+        day += timedelta(days=1)
+    return datetime.combine(day, time_of_day(wants.digest_hour), zone)
 
 
 async def last_round(session: AsyncSession, user_id: uuid.UUID) -> AgentRun | None:
@@ -149,7 +200,7 @@ async def make_round(
         step.title, step.status = f"Looked through {found.looked_through:,} open jobs", "done"
         step.found, step.jobs = _in_words(found), list(found.ids)
     picked = await read_and_pick(desk, found, attempt, models) if found.ids else Picked(())
-    new = found.new & {note.job_id for note in picked.notes}
+    new = frozenset(note.job_id for note in picked.notes if note.new)
     made = Round(
         uuid.uuid4(),
         text=sum_up(len(new), len(picked.notes) - len(new)),
@@ -193,7 +244,7 @@ async def read_and_pick(
             wait = exc.retry_at - datetime.now(UTC) if exc.retry_at else None
             if wait and wait <= WORTH_WAITING and attempt <= PATIENT_TRIES:
                 raise TaskError("Every model is busy.", retry_at=exc.retry_at) from exc
-            picked = pick_by_rules(desk, rows)
+            picked = pick_by_rules(desk, rows, found.new)
             step.found = "Every model was busy, so our own rules picked."
         step.jobs = [note.job_id for note in picked.notes]
         step.title = f"Picked {len(step.jobs)} for you" if step.jobs else "Picked none this time"

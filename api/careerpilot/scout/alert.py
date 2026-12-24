@@ -19,7 +19,7 @@ from careerpilot.emails.alert import write_alert
 from careerpilot.emails.outbox import put
 from careerpilot.llm.router import Model
 from careerpilot.scout.candidates import JUST_LISTED, shortlist
-from careerpilot.scout.round import DAILY_ROUND, read_and_pick, remember
+from careerpilot.scout.round import DAILY_ROUND, had_a_round, read_and_pick, remember
 from careerpilot.tasks.queue import enqueue
 
 ALERT_LOOK = "alert_look"
@@ -47,6 +47,8 @@ async def queue_alerts(session: AsyncSession, now: datetime | None = None) -> in
             hour < UNTIL,
             _something_new(now),
             ~_had_one(now),
+            # The first email someone gets is the one with the jobs of the day.
+            had_a_round(),
             ~_round_to_come(),
         )
         .order_by(Preferences.user_id)

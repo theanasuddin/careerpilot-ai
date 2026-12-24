@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -22,6 +23,7 @@ from careerpilot.db.models import (
     Job,
     JobFeedback,
     Match,
+    Preferences,
     Profile,
     ScoutedJob,
 )
@@ -83,8 +85,10 @@ async def test_the_round_on_the_today_page(
     assert found["looked"] == "Looked through 2 open jobs"
     [first, second] = found["jobs"]
     assert (first["job"]["id"], first["note"]) == (ids[PIPELINES], WHY)
-    assert first["job"]["match"]["score"]
+    assert first["job"]["match"]["score"] and first["new"]
     assert second["job"]["id"] == ids[SAUNAS]
+    # What they lack for it is ours to say.
+    assert second["note"] == f"{WHY} Kubernetes isn't on your profile."
 
     # The same page lists the best matches under these, without repeating them.
     best = (await client.get("/matches/best", headers=headers)).json()
@@ -113,6 +117,31 @@ async def test_the_round_on_the_today_page(
     assert (await client.get("/agent/picks", headers=headers)).json() is None
     best = (await client.get("/matches/best", headers=headers)).json()
     assert [job["id"] for job in best["items"]] == [ids[SAUNAS]]
+
+
+async def test_when_the_next_round_is(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    settings: Settings,
+    user_id: uuid.UUID,
+    headers: dict[str, str],
+    ids: dict[Opening, int],
+) -> None:
+    # The first one begins within a minute.
+    here_now = {"email": "mira@example.com", "last_seen_at": func.now()}
+    await change(app, update(Profile).values(**here_now))
+    found = (await client.get("/agent/next-round", headers=headers)).json()
+    # There's no mail server here.
+    assert found == {"at": None, "by_email": False}
+
+    await go(app, settings, user_id, ids[PIPELINES])
+    here = datetime.now(ZoneInfo("Europe/Helsinki"))
+    hour = (here.hour + 2) % 24
+    await change(app, update(Preferences).values(digest_hour=hour))
+    found = (await client.get("/agent/next-round", headers=headers)).json()
+    at = datetime.fromisoformat(found["at"]).astimezone(here.tzinfo)
+    assert at.hour == hour and timedelta(0) < at - here < timedelta(hours=25)
+    assert (await client.get("/agent/next-round")).status_code == 401
 
 
 async def test_nobody_elses_round(
@@ -237,7 +266,8 @@ async def test_checking_the_picks(
     found = response.json()
     assert response.status_code == 200 and not groq.called and cloudflare.called
     assert found["text"] == "1 new job fits you."
-    assert found["jobs"] == [f"#{ids[SAUNAS]} Backend Engineer at Borealis, new: {why}"]
+    said = f"{why} Kubernetes isn't on your profile."
+    assert found["jobs"] == [f"#{ids[SAUNAS]} Backend Engineer at Borealis, new: {said}"]
     assert found["steps"][-1]["title"] == "Picked 1 for you" and found["tokens"] > 0
 
     # The made-up person is gone, with their round.

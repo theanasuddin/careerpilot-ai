@@ -28,7 +28,7 @@ from careerpilot.jobs.search import read_viewer
 from careerpilot.scout.alert import APART, LATELY, look, queue_alerts
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.tick import run_tick
-from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, set_up
+from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, add_round, set_up
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.mail_server import MailServer, mail_server, part
 
@@ -55,6 +55,7 @@ async def mail() -> AsyncIterator[MailServer]:
 async def ids(app: FastAPI, user_id: uuid.UUID) -> dict[Opening, int]:
     """Two of these fit well, and the scores are there."""
     found = await set_up(app, user_id, PIPELINES, SAUNAS, FERRIES, OLD)
+    await add_round(app, user_id)
     async with app.state.sessionmaker() as session:
         await read_viewer(session, user_id)
         await session.commit()
@@ -118,6 +119,12 @@ async def test_a_look_as_soon_as_something_fits_very_well(
     # It's still morning where they are.
     await change(app, update(Preferences).values(timezone="America/New_York"))
     assert await queued(app, NOON) == 0
+
+
+async def test_the_jobs_of_the_day_come_first(app: FastAPI, ids: dict[Opening, int]) -> None:
+    """Someone who has just set everything up hears of the first round before anything else."""
+    await change(app, delete(AgentRun))
+    assert await queued(app) == 0
 
 
 async def test_no_look_when_there_is_nothing_to_find(
@@ -193,8 +200,8 @@ async def test_the_email(
     assert "/emails/off?token=" in email.plain and "Ask about" not in email.plain
     assert await looked_at(app) == {ids[PIPELINES]: True, ids[SAUNAS]: True}
     async with app.state.sessionmaker() as session:
-        # There's no chat about it.
-        assert await session.scalar(select(func.count()).select_from(AgentRun)) == 0
+        # There's no chat about it, only the round from long ago.
+        assert await session.scalar(select(func.count()).select_from(AgentRun)) == 1
 
     # The same jobs never come up again.
     later = NOON + timedelta(hours=5)

@@ -26,6 +26,8 @@ class JobCard:
     note: str
     # "Listed 3 days ago. Apply by 28 December."
     facts: str
+    # Marked when others in the same email aren't.
+    new: bool = False
 
 
 @dataclass(frozen=True)
@@ -141,7 +143,7 @@ _NO_LINE = "text-decoration:none;"
 
 def _text(size: int, color: str = "text", *, bold: bool = False, line: float = 1.5) -> str:
     """The class and the style of some text."""
-    value = {"text": _TEXT, "muted": _MUTED, "red": _RED, "late": "#b45309"}[color]
+    value = {"text": _TEXT, "muted": _MUTED, "red": _RED, "late": "#9e4807"}[color]
     weight = "font-weight:600;" if bold else ""
     return f'class="{color}" style="color:{value};font-size:{size}px;line-height:{line};{weight}'
 
@@ -170,6 +172,14 @@ def _top(page: Page) -> str:
     )
 
 
+# A chip like those in the app.
+_NEW = (
+    f'<span class="text line" style="display:inline-block;margin-left:4px;padding:0 8px;'
+    f"border:1px solid {_LINE};border-radius:10px;color:{_TEXT};font-size:12px;"
+    'line-height:18px;vertical-align:1px;">New</span>'
+)
+
+
 def _job(job: JobCard, space_above: int) -> str:
     score = ""
     if job.fit:
@@ -180,6 +190,7 @@ def _job(job: JobCard, space_above: int) -> str:
 <div {_text(12, "muted")}">{escape(word)}</div>
 </td>"""
     note = f'<p {_text(14)}margin:12px 0 0;">{escape(job.note)}</p>' if job.note else ""
+    new = f" {_NEW}" if job.new else ""
     return _row(
         f"""\
 <table role="presentation" class="surface line" width="100%" cellpadding="0" cellspacing="0" \
@@ -187,7 +198,8 @@ border="0" style="background-color:{_SURFACE};border:1px solid {_LINE};border-ra
 <tr><td class="inside" style="padding:18px 20px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td valign="top">
-<a href="{escape(job.url)}" {_text(16, bold=True, line=1.35)}{_NO_LINE}">{escape(job.title)}</a>
+<a href="{escape(job.url)}" {_text(16, bold=True, line=1.35)}{_NO_LINE}">\
+{escape(job.title)}</a>{new}
 <div {_text(14, "muted")}margin-top:2px;">{escape(job.where)}</div>
 </td>
 {score}
@@ -276,7 +288,7 @@ def as_plain(page: Page) -> str:
             filter(
                 None,
                 [
-                    job.title,
+                    f"{job.title} (new)" if job.new else job.title,
                     f"{job.where}."
                     + (f" Fit {job.fit[0]}, {job.fit[1].lower()}." if job.fit else ""),
                     job.note,
