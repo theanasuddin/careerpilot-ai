@@ -45,6 +45,11 @@ LaTeX sets your CV and your letters, in one of five styles. You can change the t
 the spacing, the order of the parts and the number of pages, and a preview of your own CV follows every
 choice. Download them as a PDF, for Word, or as LaTeX to change by hand.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/design-light.png">
+  <img src="docs/images/design-dark.png" alt="The page where people choose the design of their documents. Pictures of the five styles, a list of typefaces, and beside them a whole CV in the style Pilot, with thin red lines that fade out.">
+</picture>
+
 A board keeps track of your applications, from saved to offer. The Insights page shows what the jobs
 within your reach ask for, which skill would bring you more of them, and how long employers take to
 answer. In Settings you can download everything the app keeps about you, or delete your account.
