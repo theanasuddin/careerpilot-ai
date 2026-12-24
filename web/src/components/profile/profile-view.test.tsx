@@ -1,0 +1,153 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { FullProfile, Notice } from "@/lib/api/client";
+
+import { NoticedLink } from "./noticed-link";
+import { ProfileView } from "./profile-view";
+
+const api = { GET: vi.fn(), PUT: vi.fn() };
+vi.mock("@/lib/api/client", () => ({ getApi: () => api }));
+
+const job = (title: string, highlights: string[] = []): FullProfile["items"][number] => ({
+  id: title.length, kind: "experience", title, organization: "Kuura", location: null, start_date: "2021", end_date: "2022",
+  is_current: false, url: null, highlights,
+});
+const PROFILE: FullProfile = {
+  email: "mira@example.com", full_name: "Mira Lind", headline: null, city: "Tampere", country: "Finland", phone: null,
+  summary: null, links: [], updated_at: "2026-12-24T10:00:00Z", items: [job("Trainee"), job("Data engineer", ["Built it."])],
+  skills: [{ slug: "python", name: "Python", group: "Programming languages" }], languages: [{ code: "en", level: "c1" }],
+};
+const found = (key: string, where: string, more: Partial<Notice> = {}): Notice => ({
+  key, what: `About ${key}`, why: "Because.", where, do: "Add it", left: false, ...more,
+});
+const says = (data: unknown) => ({ data, response: new Response() });
+
+let notices: Notice[];
+let profile: FullProfile;
+
+async function open(page = <ProfileView />, until = "What people notice") {
+  api.GET.mockImplementation((path: string) => Promise.resolve(says(path === "/profile/cv/noticed" ? { notices } : profile)));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{page}</QueryClientProvider>,
+  );
+  await screen.findByText(until);
+}
+const card = () => within(screen.getByRole("region", { name: "What people notice" }));
+const headings = () => card().getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+const press = (name: string) => fireEvent.click(card().getByRole("button", { name }));
+const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name: new RegExp(`^${name}`) });
+const level = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Your level in Finnish" });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  notices = [];
+  profile = PROFILE;
+  Element.prototype.scrollIntoView = vi.fn();
+  window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
+});
+afterEach(cleanup);
+
+describe("what people notice", () => {
+  it("shows three things at first, and the rest when asked", async () => {
+    notices = ["a", "b", "c", "d", "e"].map((key) => found(key, "skills"));
+    await open();
+    expect(card().getByText("5 things")).toBeTruthy();
+    expect(headings()).toEqual(["About a", "About b", "About c"]);
+    press("Show the other 2");
+    expect(headings()).toHaveLength(5);
+    press("Show fewer");
+    expect(headings()).toHaveLength(3);
+  });
+
+  it("says when nothing stands out", async () => {
+    await open();
+    expect(card().getByText("Nothing stands out.")).toBeTruthy();
+    expect(card().queryByRole("listitem")).toBeNull();
+  });
+
+  it("leaves something as it is, and brings it back", async () => {
+    notices = [found("phone", "about-phone"), found("links", "about-links")];
+    api.PUT.mockImplementation((_: string, { body }: { body: { key: string; left: boolean } }) => {
+      notices = notices.map((notice) => (notice.key === body.key ? { ...notice, left: body.left } : notice));
+      return Promise.resolve(says(undefined));
+    });
+    await open();
+    press("Leave it as it is: About phone");
+    await waitFor(() => expect(headings()).toEqual(["About links"]));
+    expect(document.activeElement?.textContent).toBe("What people notice");
+    expect(card().getByRole("status").textContent).toBe("Left as it is.");
+    expect(card().getByText("1 thing you left as it is")).toBeTruthy();
+    expect(api.PUT).toHaveBeenCalledExactlyOnceWith("/profile/cv/noticed", { body: { key: "phone", left: true } });
+
+    fireEvent.click(card().getByRole("button", { name: "Bring it back: About phone", hidden: true }));
+    await waitFor(() => expect(headings()).toEqual(["About phone", "About links"]));
+    expect(card().queryByText(/you left/)).toBeNull();
+  });
+
+  it("isn't there before there's a CV", async () => {
+    profile = { ...PROFILE, items: [], skills: [] };
+    await open(<ProfileView />, "Start with your CV");
+    expect(screen.queryByText("What people notice")).toBeNull();
+  });
+
+  it("is a click away from a CV, with how much there is", async () => {
+    notices = [found("a", "skills"), found("b", "skills"), found("c", "skills", { left: true })];
+    await open(<NoticedLink />);
+    const link = await screen.findByRole("link", { name: "What people notice, 2 things" });
+    expect(link.getAttribute("href")).toBe("/profile#noticed");
+  });
+});
+
+describe("the way to what a finding is about", () => {
+  it("goes to a field, a section and the page of the design", async () => {
+    notices = [
+      found("phone", "about-phone"),
+      found("gap", "experience"),
+      found("many", "design", { do: "Set a limit" }),
+    ];
+    await open();
+    press("Add it: About phone");
+    expect(document.activeElement).toBe(field("Phone"));
+    press("Add it: About gap");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a job" }));
+    const link = card().getByRole("link", { name: "Set a limit: About many" });
+    expect(link.getAttribute("href")).toBe("/documents/design#cv");
+  });
+
+  it("adds the language that's missing, and asks for the level", async () => {
+    notices = [found("finnish", "languages-fi")];
+    await open();
+    press("Add it: About finnish");
+    expect(document.activeElement).toBe(level());
+    fireEvent.change(level(), { target: { value: "a2" } });
+    // Nobody has it twice.
+    press("Add it: About finnish");
+    expect(screen.getAllByLabelText("Language")).toHaveLength(2);
+    expect(level().value).toBe("a2");
+  });
+
+  it("opens a job at the right place, but never drops what's in another one", async () => {
+    notices = [found("empty", "experience-0-points"), found("dates", "experience-1-start_date")];
+    await open();
+    press("Add it: About empty");
+    expect(document.activeElement).toBe(field("What you did"));
+    expect(field("Job title").value).toBe("Trainee");
+    // Nothing has changed in it, so the other one can open.
+    press("Add it: About dates");
+    expect(field("Job title").value).toBe("Data engineer");
+    expect(document.activeElement).toBe(field("Start"));
+
+    fireEvent.change(field("Job title"), { target: { value: "Senior data engineer" } });
+    press("Add it: About empty");
+    expect(field("Job title").value).toBe("Senior data engineer");
+    expect(screen.getByRole("alert").textContent).toBe("Save this one first, or cancel it.");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    press("Add it: About empty");
+    expect(field("Job title").value).toBe("Trainee");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

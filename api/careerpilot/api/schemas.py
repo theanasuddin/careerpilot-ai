@@ -1208,6 +1208,8 @@ class CvOut(BaseModel):
     changes: list[CvChangeOut]
     open: int
     accepted: int
+    # How many skills aren't on it, because their design has only so many.
+    skills_left_out: int
     # What the ad insists on and the profile doesn't show.
     gaps: list[str]
     # Whether there's anything on the profile yet.
@@ -1219,6 +1221,33 @@ class CvOut(BaseModel):
     left: int
     a_day: int
     updated_at: datetime | None
+
+
+class NoticeOut(BaseModel):
+    """Something that people would miss in a CV, or stumble over."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # The same for as long as it's about the same thing.
+    key: str
+    what: str
+    why: str
+    # Where to see to it: "design" is the page for that, and the others are places on the profile
+    # page, such as "about-phone", "skills" and "experience-2-points". And what a link there says.
+    where: str
+    do: str
+    # They said that it's fine the way it is.
+    left: bool
+
+
+class NoticesOut(BaseModel):
+    # What matters most comes first.
+    notices: list[NoticeOut]
+
+
+class NoticeLeftIn(BaseModel):
+    key: str = Field(min_length=1, max_length=200)
+    left: bool
 
 
 class CvLengthOut(BaseModel):
@@ -1247,6 +1276,8 @@ class DesignOut(BaseModel):
     # something in them.
     usual_order: list[CvPart]
     parts: list[CvPart]
+    # How many skills there are to choose from.
+    skills: int
     # The one they drew, if they did.
     signature: Ink | None
 

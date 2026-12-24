@@ -45,7 +45,8 @@ LaTeX sets your CV and your letters, in one of five styles. You can change the t
 the spacing, the order of the parts and the number of pages, and a preview of your own CV follows every
 choice. Letters can end with your signature, which you draw or take from a photo. Download everything as
 a PDF, for Word, or as LaTeX to change by hand, or take the letter and the CV in one PDF. One more
-button shows what an employer's system reads in it.
+button shows what an employer's system reads in it, and a list beside your profile says what a recruiter
+would miss in it, such as your phone number or what you did in a job.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/design-light.png">
@@ -94,6 +95,7 @@ These are the choices that shaped it, each with the options we turned down:
 8. [The app comes to people once a day, with a few jobs and by email](docs/decisions/0008-daily-round.md)
 9. [Anyone can try the app, on a copy of a made-up person's search](docs/decisions/0009-the-demo.md)
 10. [LaTeX sets the documents, in a design people choose](docs/decisions/0010-documents-in-latex.md)
+11. [Rules say what people would notice in a CV](docs/decisions/0011-what-people-notice.md)
 
 ## How good are the scores?
 

@@ -1,12 +1,14 @@
 """A profile as a CV, what to put first for one ad, and what the page shows of a change."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
 from careerpilot.cv.changes import Change, as_json, diff, from_json, key_of
 from careerpilot.cv.document import Cv, compose
-from careerpilot.cv.rules import gaps, listing, suggest
+from careerpilot.cv.rules import gaps, listing, suggest, those_asked_for
+from careerpilot.cv.skills import best_of
 from careerpilot.letters.claims import check_line, lost, taken_up
 from careerpilot.letters.sources import BothSides
 from careerpilot.profile.store import ProfileParts
@@ -177,6 +179,28 @@ def test_skills_that_the_ad_names_come_first() -> None:
 def test_skills_in_the_right_order_stay_as_they_are() -> None:
     both = sides(must=["Python", "SQL"], nice=[], of=mira_parts(skills=["SQL", "Python", "Go"]))
     assert suggest(both.found, both.person, both.profile, both.parts) == []
+
+
+def test_which_skills_stay_when_someone_wants_only_a_few() -> None:
+    cv = cv_of(mira_parts())
+    assert best_of(cv, None) == best_of(cv, len(SKILLS)) == SKILLS
+    # Nothing they did shows dbt or Docker.
+    assert best_of(cv, 8) == tuple(name for name in SKILLS if name not in ("dbt", "Docker"))
+    # One shows in two of their jobs and projects, and the catalog doesn't know the other.
+    shop = item("project", "A page for Origami", "2024", "2024", highlights=["Built it in React."])
+    more = replace(cv_of(mira_parts(KUURA, MAP, shop)), skills=("Linux", *SKILLS, "Origami"))
+    assert best_of(more, 1) == ("React",)
+    assert best_of(more, 6)[-1] == "Origami" and "Linux" not in best_of(more, 6)
+
+    # What the ad asks for stays before all of that.
+    found = sides().found
+    asked = those_asked_for(found, SKILLS)
+    assert asked == ("Python", "SQL", "Apache Airflow", "dbt")
+    assert best_of(replace(cv, asked=asked), 4) == asked
+    assert best_of(replace(cv, asked=asked), 1) == ("Python",)
+    # GitHub Actions brings the CI/CD that it wants.
+    names = ["Origami", "GitHub Actions", "Python", "Kotlin"]
+    assert those_asked_for(found, names) == ("Python", "GitHub Actions")
 
 
 def test_the_point_that_answers_the_ad_goes_to_the_top() -> None:

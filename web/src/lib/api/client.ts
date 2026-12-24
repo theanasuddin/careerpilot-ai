@@ -101,6 +101,8 @@ export type DesignPreview = Schemas["PreviewOut"];
 export type DesignPreviewInput = Schemas["PreviewIn"];
 /** What software gets out of the PDF, and the same document as plain text. */
 export type DesignReading = Schemas["ReadingOut"];
+export type Notices = Schemas["NoticesOut"];
+export type Notice = Schemas["NoticeOut"];
 export type DesignReadingInput = Schemas["ReadingIn"];
 /** What the jobs within reach ask for, and how far applications got. */
 export type Market = Schemas["MarketOut"];

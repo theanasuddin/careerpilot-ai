@@ -16,6 +16,7 @@ vi.mock("@/lib/api/cvs", () => ({
 const application = { id: "a", job: { title: "Data engineer", company: { name: "Tulva" } } } as ApplicationDetail;
 vi.mock("@/lib/api/applications", () => ({ useApplication: () => ({ data: application }) }));
 vi.mock("@/lib/api/queries", () => ({ useMe: () => ({ data: { profile: { full_name: "Mira Lind" } } }) }));
+vi.mock("@/lib/api/noticed", () => ({ useNotices: () => ({ data: { notices: [] } }) }));
 vi.mock("./cv-sheet", () => ({ CvSheet: () => null }));
 vi.mock("./suggestions-card", () => ({ SuggestionsCard: () => null }));
 

@@ -379,6 +379,10 @@ what was accepted. Both come from the same function, so they can't say different
 A person can look for changes 8 times a day. Without a job, `/profile/cv/pdf` gives the whole profile
 as a CV.
 
+`GET /profile/cv/noticed` says what a recruiter would miss in the CV, or stumble over
+(`cv/noticed.py`). Only rules look at it, and each finding names the field on the profile page where it
+can change. Decision 11 has the reasons and the guides they follow.
+
 ## How documents get set
 
 Every CV and letter can be downloaded as a PDF, a Word file or LaTeX, and all of them look the way the
@@ -419,6 +423,9 @@ flowchart LR
   A last page that's nearly empty is saved without asking, if the first four steps can do it.
 - `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
   pages the one they uploaded had, and how long they've worked.
+- A design can limit how many skills a CV names. `cv/skills.py` picks them: first those that the job asks
+  for, then those that the most jobs, projects and studies show. `typeset/points.py` ends all points the
+  same way.
 - `GET /applications/{id}/cv/length` counts the pages of the CV for one job. The pages of an application
   ask for it after every change, and show it when it's there.
 - pdfTeX comes with the API, because Vercel's servers have no TeX. It gets 20 seconds, an empty folder

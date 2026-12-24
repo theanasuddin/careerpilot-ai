@@ -58,8 +58,9 @@ class BothSides:
     person: Person
     profile: Profile
     parts: ProfileParts
-    # How many pages their CV may have, when they've said so.
+    # How many pages and skills their CV may have, when they've said so.
     pages: int | None = None
+    most_skills: int | None = None
 
     @cached_property
     def grounds(self) -> Grounds:
@@ -73,8 +74,11 @@ async def read_both_sides(session: AsyncSession, application: Application) -> Bo
     preferences = await session.get_one(Preferences, application.user_id)
     parts = await read_parts(session, application.user_id)
     person = describe_person(profile, parts, preferences)
-    pages = preferences.document_design.get("pages")
-    return BothSides(job, found or JobRequirements(must=[], nice=[]), person, profile, parts, pages)
+    design = preferences.document_design
+    return BothSides(
+        job, found or JobRequirements(must=[], nice=[]), person, profile, parts,
+        pages=design.get("pages"), most_skills=design.get("most_skills"),
+    )  # fmt: skip
 
 
 def grounds_of(

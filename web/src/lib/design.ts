@@ -88,6 +88,12 @@ export const PAGE_COUNTS: Option<`${number}` | "any">[] = [
   { value: "3", label: "3" },
 ];
 
+/** How many skills a CV may name, for someone who has so many. */
+export function skillCounts(skills: number): Option<`${number}` | "all">[] {
+  const fewer = [40, 30, 20].filter((count) => count < skills);
+  return [{ value: "all", label: "All" }, ...fewer.map((count) => ({ value: `${count}` as const, label: `${count}` }))];
+}
+
 /** The headings of the CV. */
 export const PART_NAMES: Record<CvPart, string> = {
   skills: "Skills",

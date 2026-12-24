@@ -1,7 +1,8 @@
 "use client";
 
 import { LoaderCircle, Pencil } from "lucide-react";
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
@@ -9,15 +10,35 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Problem } from "@/components/ui/problem";
 import type { FullProfile } from "@/lib/api/client";
 import { useSaveLanguages } from "@/lib/api/queries";
+import { goTo } from "@/lib/go-to";
 import { languageName, levelLabel } from "@/lib/languages";
 
 import { LanguageRows, rowProblems, toSpokenLanguages, type LanguageRow } from "./language-rows";
 
-export function LanguagesSection({ languages }: { languages: FullProfile["languages"] }) {
+/** For what's elsewhere on the page and leads here, to a language that's missing. */
+export type LanguagesHandle = { add: (code: string) => void };
+
+export function LanguagesSection({
+  languages,
+  ref,
+}: {
+  languages: FullProfile["languages"];
+  ref?: Ref<LanguagesHandle>;
+}) {
+  const card = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState<LanguageRow[] | null>(null);
   const [problems, setProblems] = useState<Record<number, string>>({});
   const save = useSaveLanguages();
   useUnsavedWarning(draft !== null);
+
+  useImperativeHandle(ref, () => ({
+    add(code) {
+      const rows: LanguageRow[] = draft ?? languages;
+      flushSync(() => setDraft(rows.some((row) => row.code === code) ? rows : [...rows, { code, level: "" }]));
+      // Whatever nobody has picked yet comes next.
+      goTo([...(card.current?.querySelectorAll("select") ?? [])].find((select) => !select.value));
+    },
+  }));
 
   function close() {
     setDraft(null);
@@ -38,7 +59,7 @@ export function LanguagesSection({ languages }: { languages: FullProfile["langua
   }
 
   return (
-    <Card id="languages" aria-labelledby="languages-title" className="scroll-mt-24">
+    <Card ref={card} id="languages" aria-labelledby="languages-title" className="scroll-mt-24">
       <CardHeader
         id="languages-title"
         title="Languages"

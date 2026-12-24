@@ -60,6 +60,8 @@ class Design:
     justified: bool
     # Whether the skills stand in a line for each kind, or all in one list.
     skills_by_kind: bool
+    # A CV names at most so many. None is all of them.
+    most_skills: int | None
     # A CV has at most so many. None is as many as it needs.
     pages: int | None
     paper: Paper
@@ -104,6 +106,7 @@ _USUAL = Design(
     lines=True,
     justified=False,
     skills_by_kind=True,
+    most_skills=None,
     pages=None,
     paper="a4",
     signature=False,
@@ -215,6 +218,7 @@ class Choices(BaseModel):
     lines: bool | None = None
     justified: bool | None = None
     skills_by_kind: bool | None = None
+    most_skills: Annotated[int, Field(ge=10, le=100)] | None = None
     pages: Annotated[int, Field(ge=1, le=MOST_PAGES)] | None = None
     paper: Paper | None = None
     signature: bool | None = None

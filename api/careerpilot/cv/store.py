@@ -32,7 +32,8 @@ from careerpilot.cv.changes import (
     place_of,
 )
 from careerpilot.cv.document import Cv, compose
-from careerpilot.cv.rules import gaps
+from careerpilot.cv.rules import gaps, those_asked_for
+from careerpilot.cv.skills import best_of
 from careerpilot.cv.tailor import MAX_SECONDS, Tailor
 from careerpilot.db.models import Application, ApplicationCv
 from careerpilot.db.usage import give_back, use_one
@@ -58,6 +59,8 @@ class Look:
     final: Cv
     # Those that have a place, from the top of the CV to the bottom.
     changes: Sequence[Change]
+    # How many skills aren't on either, because the person wants only so many.
+    skills_left_out: int
     # What the ad insists on and the profile doesn't show.
     gaps: Sequence[str]
     can_write: bool
@@ -113,13 +116,20 @@ async def look(session: AsyncSession, application: Application) -> Look:
 
 def look_at(row: ApplicationCv | None, sides: BothSides) -> Look:
     changes = _changes_of(row)
-    marked = compose(sides.profile, sides.parts, changes, marked=True)
+
+    def cv(*, marked: bool) -> Cv:
+        found = compose(sides.profile, sides.parts, changes, marked=marked)
+        return replace(found, asked=those_asked_for(sides.found, found.skills))
+
+    marked = cv(marked=True)
+    on_paper = best_of(marked, sides.most_skills)
     by_id = {change.id: change for change in changes}
     return Look(
         row=row,
-        marked=marked,
-        final=compose(sides.profile, sides.parts, changes),
+        marked=replace(marked, skills=on_paper),
+        final=cv(marked=False),
         changes=[by_id[each] for each in marked.changes],
+        skills_left_out=len(marked.skills) - len(on_paper),
         gaps=gaps(sides.found, sides.person),
         can_write=bool(sides.parts.items),
     )

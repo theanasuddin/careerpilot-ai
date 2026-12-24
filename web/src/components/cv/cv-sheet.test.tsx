@@ -60,6 +60,7 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
     },
     changes, open: changes.filter(({ state }) => state === "open").length,
     accepted: changes.filter(({ state }) => state === "accepted").length,
+    skills_left_out: 0,
     gaps: [], can_write: true,
     steps: [{ kind: "read", title: "Read the ad and your CV", status: "done", found: null, changes: [], made_by: null, milliseconds: 10 }],
     made_by: null, problem: null, retry_at: null, left: 7, a_day: 8, updated_at: null, ...more,
@@ -141,6 +142,13 @@ describe("CvSheet", () => {
     expect(screen.getByText("Data pipelines").tagName).toBe("INS");
     expect(screen.getByText("Yours:").parentElement?.textContent).toBe("Yours: SQL, Python");
     expect(screen.getAllByRole("button", { name: "Use this order" })).toHaveLength(2);
+  });
+
+  it("says how many skills their design leaves out", () => {
+    render(sheet(cv([], { skills_left_out: 44 })));
+    const said = screen.getByRole("link", { name: "your design" });
+    expect(said.parentElement?.textContent).toBe("44 more aren't on it, because your design has the best 2.");
+    expect(said.getAttribute("href")).toBe("/documents/design?for=a#cv");
   });
 
   it("keeps still while someone looks for changes", () => {

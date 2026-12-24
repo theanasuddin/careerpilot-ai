@@ -13,7 +13,7 @@ from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import STEPS, fit
 from careerpilot.typeset.paper import CvPaper, Paper
 from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.reading import ReadPart, read_back
+from careerpilot.typeset.reading import Found, ReadPart, read_back
 from careerpilot.typeset.tex import as_tex
 
 CLASSIC = STYLES["classic"]
@@ -75,6 +75,12 @@ async def test_what_is_missing() -> None:
     assert told(skills, pdf)["skills"] == (2, 4)
     sender = replace(CV.sender, phone="+358 40 555 0100")
     assert told(replace(CV, sender=sender), pdf)["contact"] == (6, 7)
+
+
+async def test_skills_that_someone_leaves_out_are_not_missing() -> None:
+    few = replace(CLASSIC, most_skills=10)
+    parts = read_back((await fit(CV, few)).printed.pdf, CV, few).parts
+    assert Found("skills", 10, 10) in parts
 
 
 async def test_skills_that_are_mostly_signs() -> None:

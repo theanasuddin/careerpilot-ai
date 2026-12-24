@@ -15,7 +15,7 @@ from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docx.oxml.ns import qn
 from pydantic import ValidationError
 
-from careerpilot.cv.document import CvText
+from careerpilot.cv.document import CvSection, CvText
 from careerpilot.db.models import ProfileItem
 from careerpilot.documents.draft import draft_from_rules
 from careerpilot.documents.extract import extract
@@ -37,7 +37,8 @@ from careerpilot.typeset.engine import FOLDER, run
 from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import STEPS, fit
 from careerpilot.typeset.pages import WIDTH, in_one, pictures
-from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper
+from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper, parts_of
+from careerpilot.typeset.plain import as_text
 from careerpilot.typeset.tex import HEAD, as_tex, left_out
 from careerpilot.typeset.word import as_word
 from careerpilot.typeset.words import EVERY_SIGN, latex, unprintable
@@ -235,6 +236,43 @@ async def test_kinds_with_one_skill_share_a_line() -> None:
     few = replace(CV.cv, skills=("Python", "PostgreSQL", "Docker", "Scrum", "Origami"))
     text = await text_of(replace(CV, cv=few))
     assert "Other: Python, PostgreSQL, Docker, Scrum, Origami" in text
+
+
+async def test_only_so_many_skills() -> None:
+    # Nothing on the CV shows the last two of the twelve.
+    few = replace(STYLES["classic"], most_skills=10)
+    word = "\n".join(paragraph.text for paragraph in Document(BytesIO(as_word(CV, few))).paragraphs)
+    for text in (await text_of(CV, few), as_text(CV, few), word):
+        assert "TypeScript" in text
+        assert "GitHub Actions" not in text and "Linux" not in text
+
+
+@pytest.mark.parametrize(
+    ("points", "alike"),
+    [
+        (["Built it.", "Ran it", "Sold it."], ["Built it.", "Ran it.", "Sold it."]),
+        (["Built it.", "Ran it", "Sold it"], ["Built it", "Ran it", "Sold it"]),
+        # Several sentences need their full stops, and decide when it's a tie.
+        (["Built it. Ran it", "Sold it", "Left"], ["Built it. Ran it.", "Sold it", "Left"]),
+        (["Built it. Ran it.", "Sold it", "Left."], ["Built it. Ran it.", "Sold it.", "Left."]),
+        # These have an end of their own, whatever the others do.
+        (
+            ["Built it", "Ran it", "Sold it in the U.S.", "Used Kafka, Spark etc.", "And more..."],
+            ["Built it", "Ran it", "Sold it in the U.S.", "Used Kafka, Spark etc.", "And more..."],
+        ),
+        (
+            ["Moved it to Python 3.12.", "See code.example.com/mira", "Why not?", "Cut it by 40%"],
+            ["Moved it to Python 3.12", "See code.example.com/mira", "Why not?", "Cut it by 40%"],
+        ),
+    ],
+)
+def test_points_end_alike(points: list[str], alike: list[str]) -> None:
+    [jobs, *_] = CV.cv.sections
+    entry = replace(jobs.entries[0], lines=tuple(map(CvText, points)))
+    cv = replace(CV.cv, skills=(), sections=(replace(jobs, entries=(entry,)),), languages=())
+    [section] = parts_of(cv, STYLES["classic"])
+    assert isinstance(section, CvSection)
+    assert [line.text for line in section.entries[0].lines] == alike
 
 
 async def test_a_cv_with_next_to_nothing_on_it() -> None:

@@ -11,6 +11,7 @@ from functools import cached_property
 
 from careerpilot.cv.changes import Change, new_id, place_of
 from careerpilot.cv.document import Cv, CvEntry, compose, without
+from careerpilot.cv.skills import best_of
 from careerpilot.db.models import JobRequirements, Profile
 from careerpilot.llm.grounding import Line, skills_in
 from careerpilot.matching.explain import in_english
@@ -21,6 +22,7 @@ from careerpilot.reading.skills import (
     catalog,
     find_skills,
     in_a_sentence,
+    skill_named,
     with_implied,
 )
 
@@ -96,14 +98,16 @@ def suggest(
     settled: Iterable[Change] = (),
     *,
     pages: int | None = None,
+    most_skills: int | None = None,
 ) -> list[Change]:
-    """`settled` is what the person has decided already. It stays that way. `pages` is how many
-    their CV may have, when they've said so."""
+    """`settled` is what the person has decided already. It stays that way. `pages` and
+    `most_skills` are how many of them their CV may have, when they've said so."""
     asked = Asked(found)
     if not asked.weights:
         return []
     settled = list(settled)
     cv = compose(profile, parts, [change for change in settled if change.kind == "left_out"])
+    cv = replace(cv, skills=best_of(cv, most_skills))
     changes = [
         *_skills_first(asked, person, parts),
         *_points_first(asked, cv),
@@ -114,17 +118,31 @@ def suggest(
     return [change for change in changes if place_of(change) not in taken]
 
 
+def those_asked_for(found: JobRequirements, names: Iterable[str]) -> tuple[str, ...]:
+    """The skills on a CV that answer the ad, with what matters most first."""
+    known = {name: skill_named(name) for name in names}
+    weights = _weights(Asked(found), {name: skill.slug for name, skill in known.items() if skill})
+    named = [name for name, weight in weights.items() if weight > 0]
+    return tuple(sorted(named, key=lambda name: -weights[name]))
+
+
+def _weights(asked: Asked, slugs: Mapping[str, str]) -> dict[str, float]:
+    """What the skills on a list count for a job, by the name they have there."""
+    listed = set(slugs.values())
+    weights: dict[str, float] = {}
+    for name, slug in slugs.items():
+        # Docker counts too when the ad asks for containers, but after what it names.
+        along = with_implied({slug}) - listed
+        implied = max((asked.weights.get(each, 0) for each in along), default=0) - 0.5
+        weights[name] = max(asked.weights.get(slug, 0), implied)
+    return weights
+
+
 def _skills_first(asked: Asked, person: Person, parts: ProfileParts) -> Iterable[Change]:
     now = [skill.name for skill in parts.skills]
     if not now:
         return
-    listed = {skill.slug for skill in parts.skills}
-    weights: dict[str, float] = {}
-    for skill in parts.skills:
-        # Docker counts too when the ad asks for containers, but after what it names.
-        along = with_implied({skill.slug}) - listed
-        implied = max((asked.weights.get(slug, 0) for slug in along), default=0) - 0.5
-        weights[skill.name] = max(asked.weights.get(skill.slug, 0), implied)
+    weights = _weights(asked, {skill.name: skill.slug for skill in parts.skills})
     new = _not_listed(asked, person, parts)
     weights |= {name: weight for name, (weight, _) in new.items()}
     answering = [name for name in [*now, *new] if weights[name] > 0]

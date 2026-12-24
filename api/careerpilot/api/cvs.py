@@ -1,11 +1,13 @@
-"""CVs: what to change on one for a job, and the finished thing on paper."""
+"""CVs: what to change on one for a job, what people notice, and the finished thing on paper."""
 
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
+from sqlalchemy import select
 
 from careerpilot.api.files import A_FILE, FileFormat, file_of, set_in_type
 from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
@@ -19,6 +21,9 @@ from careerpilot.api.schemas import (
     CvOut,
     CvWordingIn,
     DiffPartOut,
+    NoticeLeftIn,
+    NoticeOut,
+    NoticesOut,
     SourceLineOut,
     WritingStepOut,
 )
@@ -28,12 +33,17 @@ from careerpilot.core.db import SessionDep
 from careerpilot.core.live import Live
 from careerpilot.cv import store
 from careerpilot.cv.changes import TEXTS, Change, diff
+from careerpilot.cv.noticed import notices
 from careerpilot.db import repositories
-from careerpilot.db.models import Application
+from careerpilot.db.models import Application, Preferences
 from careerpilot.db.usage import DAILY_LIMITS, left_today
+from careerpilot.profile.store import read_parts
 from careerpilot.typeset.store import cv_for, own_cv, read_choices
 
 router = APIRouter(tags=["cvs"], responses=ERROR_RESPONSES)
+
+# Of the things someone wants to leave the way they are, the last ones they said so about.
+MOST_LEFT = 200
 
 
 def _change(change: Change) -> CvChangeOut:
@@ -61,6 +71,7 @@ async def _out(session: SessionDep, application: Application, found: store.Look)
         changes=[_change(change) for change in found.changes],
         open=found.count("open"),
         accepted=found.count("accepted"),
+        skills_left_out=found.skills_left_out,
         gaps=list(found.gaps),
         can_write=found.can_write,
         steps=[WritingStepOut(**step) for step in row.steps] if row else [],
@@ -175,6 +186,36 @@ async def start_over(application: MineToChange, session: SessionDep) -> CvOut:
     with in_plain_words():
         found = await store.start_over(session, application)
     return await _out(session, application, found)
+
+
+# What people notice
+
+
+@router.get("/profile/cv/noticed")
+async def read_notices(user: CurrentUserDep, session: SessionDep) -> NoticesOut:
+    """What people would miss in their CV, or stumble over. An empty profile has none yet."""
+    profile = await repositories.get_or_create_profile(session, user.id, user.email)
+    parts = await read_parts(session, user.id)
+    if not parts.items and not parts.skills:
+        return NoticesOut(notices=[])
+    design = (await read_choices(session, user.id)).design()
+    found = notices(profile, parts, design, await board.today_for(session, user.id))
+    left = (await repositories.get_preferences(session, user.id)).cv_left_as_is
+    return NoticesOut(
+        notices=[NoticeOut(**asdict(notice), left=notice.key in left) for notice in found]
+    )
+
+
+@router.put("/profile/cv/noticed", status_code=204)
+async def leave_notice(body: NoticeLeftIn, user: CurrentUserDep, session: SessionDep) -> None:
+    """Say that something is fine the way it is, or that it isn't after all."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    theirs = Preferences.user_id == user.id
+    left = await session.scalar(select(Preferences.cv_left_as_is).where(theirs).with_for_update())
+    keys = [key for key in left or [] if key != body.key]
+    if body.left:
+        keys = [*keys, body.key][-MOST_LEFT:]
+    await repositories.save_quietly(session, theirs, {"cv_left_as_is": keys})
 
 
 # On paper

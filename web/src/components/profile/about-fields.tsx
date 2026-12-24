@@ -18,10 +18,12 @@ export function firstError(error: unknown): string | undefined {
 
 /**
  * Name, phone, headline, place, links and summary. The profile page and the CV review share them,
- * so the names get a prefix there: "profile.full_name".
+ * so the names get a prefix there: "profile.full_name". On the profile page they have an `id` of
+ * their own, so that something else can lead there: "about-phone".
  */
-export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; unsure?: string[] }) {
-  const formId = useId();
+export function AboutFields({ id, prefix = "", unsure = [] }: { id?: string; prefix?: string; unsure?: string[] }) {
+  const anyId = useId();
+  const formId = id ?? anyId;
   const {
     register,
     control,
@@ -37,7 +39,7 @@ export function AboutFields({ prefix = "", unsure = [] }: { prefix?: string; uns
   }
 
   const fullName = field("full_name");
-  const phone = field("phone", "Goes at the top of your letters. No model gets to see it.");
+  const phone = field("phone", "Goes at the top of your CV and your letters. No model gets to see it.");
   const headline = field("headline", "One line, like the one under your name on LinkedIn.");
   const city = field("city");
   const country = field("country");

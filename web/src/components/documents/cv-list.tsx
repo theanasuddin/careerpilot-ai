@@ -3,6 +3,7 @@
 import { FileUser } from "lucide-react";
 import Link from "next/link";
 
+import { NoticedLink } from "@/components/profile/noticed-link";
 import { useApplications } from "@/lib/api/applications";
 import type { Application, CvStanding } from "@/lib/api/client";
 import { useDownloadCv } from "@/lib/api/cvs";
@@ -48,7 +49,9 @@ export function CvList() {
               <p className="text-sm text-fg-muted">Everything on your profile, in the order it has there</p>
             </div>
           </div>
-          <FileButtons download={download} />
+          <FileButtons download={download}>
+            <NoticedLink />
+          </FileButtons>
         </li>
         {cvs.map(({ id, job, cv }) => (
           <li

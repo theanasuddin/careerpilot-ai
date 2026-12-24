@@ -19,9 +19,12 @@ from careerpilot.db.models import (
     DailyUsage,
     InternalSetting,
     Job,
+    Preferences,
     Profile,
     ProfileItem,
+    ProfileSkill,
 )
+from careerpilot.reading.skills import catalog
 from tests.agent_helpers import Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
@@ -401,6 +404,62 @@ async def test_how_many_pages_it_takes(cvs: Cvs, app: FastAPI, user_id: uuid.UUI
     for entry in experience["entries"][4:]:
         await cvs.cv("PUT", f"/entries/{entry['key']}", left_out=True)
     assert await cvs.cv(path="/length") == {"pages": 1, "at_most": 1}
+
+
+async def test_only_the_best_skills(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
+    known = [skill for skill in catalog().skills.values() if skill.slug != "apache-kafka"]
+    async with app.state.sessionmaker() as session:
+        await session.execute(delete(ProfileSkill).where(ProfileSkill.user_id == user_id))
+        session.add_all(
+            ProfileSkill(user_id=user_id, position=place, slug=skill.slug, name=skill.name)
+            for place, skill in enumerate([*known[:40], catalog().skills["apache-kafka"]])
+        )
+        await session.commit()
+    assert (await cvs.done("GET", "/design"))["skills"] == 41
+    before = await cvs.cv()
+    assert (len(before["cv"]["skills"]), before["skills_left_out"]) == (41, 0)
+
+    await cvs.done("PUT", "/design", most_skills=20)
+    now = await cvs.cv()
+    assert (len(now["cv"]["skills"]), now["skills_left_out"]) == (20, 21)
+    # The ad asks for it, so it stays, although it's the last one on the list.
+    assert now["cv"]["skills"][-1] == "Apache Kafka"
+    [general] = [text for text in await cvs.finished("Normal") if "Apache Kafka" in text]
+    assert general
+
+
+# What people notice
+
+
+async def test_what_people_notice(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
+    async def noticed() -> dict[str, bool]:
+        found = await cvs.done("GET", "/profile/cv/noticed")
+        return {notice["key"]: notice["left"] for notice in found["notices"]}
+
+    async def changed() -> Any:
+        async with app.state.sessionmaker() as session:
+            return await session.scalar(select(Preferences.updated_at))
+
+    before, at = await noticed(), await changed()
+    assert before["phone"] is False
+    left = {"key": "phone", "left": True}
+    assert (await cvs.ask("PUT", "/profile/cv/noticed", **left)).status_code == 204
+    await cvs.ask("PUT", "/profile/cv/noticed", **left)
+    assert await noticed() == before | {"phone": True}
+    # No score depends on it.
+    assert await changed() == at
+    await cvs.ask("PUT", "/profile/cv/noticed", key="phone", left=False)
+    assert await noticed() == before
+
+    # Whatever they add is gone from the list.
+    await cvs.done("PUT", "/me/profile", full_name="Test Person", phone="+358 40 555 0100")
+    assert "phone" not in await noticed()
+    async with app.state.sessionmaker() as session:
+        for table in (ProfileItem, ProfileSkill):
+            await session.execute(delete(table).where(table.user_id == user_id))
+        await session.commit()
+    # There's no CV to look at yet.
+    assert await noticed() == {}
 
 
 # The check with real models, on a made-up person

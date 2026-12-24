@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { applyServerErrors } from "@/components/forms/apply-server-errors";
@@ -12,6 +12,7 @@ import { CheckNote } from "@/components/ui/check-note";
 import { describedBy, Field, FieldError, Input, Textarea } from "@/components/ui/field";
 import { MonthYearInput } from "@/components/ui/month-year-input";
 import type { ProfileItemInput } from "@/lib/api/client";
+import { goTo } from "@/lib/go-to";
 import {
   EMPTY_ITEM,
   itemSchema,
@@ -33,29 +34,39 @@ const FIELDS = [
   "points",
 ] as const;
 
-type Name = (typeof FIELDS)[number];
+export type ItemField = (typeof FIELDS)[number];
+
+/** The field that something else led to, or "save" when this one has to be finished first. */
+export type ItemStart = { field: ItemField | "save" };
+export type ItemFormHandle = { hasChanges: boolean };
 
 /** One job, degree or project, with its own save and cancel buttons. */
 export function ItemForm({
   kind,
   item,
   unsure = [],
+  startAt,
   submitLabel,
   onSubmit,
   onCancel,
+  ref,
 }: {
   kind: ItemKind;
   /** Null for a new one. */
   item: ProfileItemInput | null;
   /** Fields that don't stand word for word in the CV. */
   unsure?: string[];
+  /** Where to begin, when something else led here. Each new object goes there again. */
+  startAt?: ItemStart | null;
   submitLabel: string;
   /** May throw an ApiError, whose messages then show on the fields. */
   onSubmit: (item: ProfileItemInput) => Promise<void> | void;
   onCancel: () => void;
+  ref?: Ref<ItemFormHandle>;
 }) {
   const words = KINDS[kind];
   const id = useId();
+  const save = useRef<HTMLButtonElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -70,7 +81,11 @@ export function ItemForm({
   });
   const isCurrent = useWatch({ control, name: "is_current" });
   useUnsavedWarning(isDirty);
-  useEffect(() => setFocus("title"), [setFocus]);
+  useImperativeHandle(ref, () => ({ hasChanges: isDirty }), [isDirty]);
+  useEffect(() => {
+    if (!startAt) setFocus("title");
+    else goTo(startAt.field === "save" ? save.current : document.getElementById(`${id}-${startAt.field}`));
+  }, [id, setFocus, startAt]);
 
   async function submit(values: ItemValues) {
     setFormError(null);
@@ -81,7 +96,7 @@ export function ItemForm({
     }
   }
 
-  function field(name: Name, hint?: string) {
+  function field(name: ItemField, hint?: string) {
     const fieldId = `${id}-${name}`;
     const error = errors[name]?.message;
     const note = name.endsWith("_date") ? "This date couldn't be read." : "Not word for word in your CV. Is it right?";
@@ -103,6 +118,7 @@ export function ItemForm({
           name={name}
           render={({ field: input }) => (
             <MonthYearInput
+              ref={input.ref}
               id={fieldId}
               label={label}
               value={disabled ? "" : input.value}
@@ -159,9 +175,9 @@ export function ItemForm({
           <Textarea id={points.id} rows={6} {...register("points")} {...points.aria} />
         </Field>
       </div>
-      <FieldError>{formError}</FieldError>
+      <FieldError>{formError ?? (startAt?.field === "save" ? "Save this one first, or cancel it." : null)}</FieldError>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={isSubmitting}>
+        <Button ref={save} type="submit" size="sm" disabled={isSubmitting}>
           {isSubmitting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
           {submitLabel}
         </Button>

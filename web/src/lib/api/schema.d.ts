@@ -1262,6 +1262,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/cv/noticed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Notices
+         * @description What people would miss in their CV, or stumble over. An empty profile has none yet.
+         */
+        get: operations["read_notices_profile_cv_noticed_get"];
+        /**
+         * Leave Notice
+         * @description Say that something is fine the way it is, or that it isn't after all.
+         */
+        put: operations["leave_notice_profile_cv_noticed_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/cv/length": {
         parameters: {
             query?: never;
@@ -1964,6 +1988,8 @@ export interface components {
             justified?: boolean | null;
             /** Skills By Kind */
             skills_by_kind?: boolean | null;
+            /** Most Skills */
+            most_skills?: number | null;
             /** Pages */
             pages?: number | null;
             /** Paper */
@@ -2140,6 +2166,8 @@ export interface components {
             open: number;
             /** Accepted */
             accepted: number;
+            /** Skills Left Out */
+            skills_left_out: number;
             /** Gaps */
             gaps: string[];
             /** Can Write */
@@ -2297,6 +2325,8 @@ export interface components {
             justified: boolean;
             /** Skills By Kind */
             skills_by_kind: boolean;
+            /** Most Skills */
+            most_skills: number | null;
             /** Pages */
             pages: number | null;
             /**
@@ -2331,6 +2361,8 @@ export interface components {
             usual_order: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
             /** Parts */
             parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
+            /** Skills */
+            skills: number;
             signature: components["schemas"]["Ink"] | null;
         };
         /**
@@ -3376,6 +3408,36 @@ export interface components {
             job: components["schemas"]["JobSummaryOut"];
             /** Note */
             note: string;
+        };
+        /** NoticeLeftIn */
+        NoticeLeftIn: {
+            /** Key */
+            key: string;
+            /** Left */
+            left: boolean;
+        };
+        /**
+         * NoticeOut
+         * @description Something that people would miss in a CV, or stumble over.
+         */
+        NoticeOut: {
+            /** Key */
+            key: string;
+            /** What */
+            what: string;
+            /** Why */
+            why: string;
+            /** Where */
+            where: string;
+            /** Do */
+            do: string;
+            /** Left */
+            left: boolean;
+        };
+        /** NoticesOut */
+        NoticesOut: {
+            /** Notices */
+            notices: components["schemas"]["NoticeOut"][];
         };
         /**
          * NudgeOut
@@ -8982,6 +9044,102 @@ export interface operations {
             };
             /** @description Not in the state it's in */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_notices_profile_cv_noticed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    leave_notice_profile_cv_noticed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeLeftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -9,7 +9,7 @@ import {
   type Ink,
 } from "./client";
 import { call } from "./errors";
-import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey } from "./keys";
+import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey, noticesKey } from "./keys";
 
 /** What someone's CV and letters look like. */
 export function useDesign() {
@@ -29,6 +29,7 @@ export function useSaveDesign() {
       queryClient.setQueryData<DesignPage>(designKey, (page) => (page ? { ...page, choices } : page));
       void queryClient.invalidateQueries({ queryKey: cvLengthsKey });
       void queryClient.invalidateQueries({ queryKey: designReadingsKey });
+      void queryClient.invalidateQueries({ queryKey: noticesKey });
     },
   });
 }

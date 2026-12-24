@@ -47,7 +47,7 @@ export function AboutForm({ profile }: { profile: Omit<Profile, "email" | "updat
       />
       <FormProvider {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-          <AboutFields />
+          <AboutFields id="about" />
           <FormFooter
             dirty={isDirty}
             saving={save.isPending}

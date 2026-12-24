@@ -135,6 +135,9 @@ class Preferences(Base):
     document_design: Mapped[dict[str, Any]] = mapped_column(
         JSONB, server_default=text("'{}'::jsonb"), nullable=False
     )
+    # What the check of their CV found and they said is fine: the keys of
+    # `careerpilot.cv.noticed.Notice`.
+    cv_left_as_is: Mapped[list[str]] = _text_list()
     # Lets the link in an email switch emails off without signing in. It can't do more.
     email_token: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), server_default=text("gen_random_uuid()"), nullable=False, unique=True

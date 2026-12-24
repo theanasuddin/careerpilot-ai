@@ -12,6 +12,7 @@ const CLASSIC: Design = {
   lines: true,
   justified: true,
   skills_by_kind: true,
+  most_skills: null,
   pages: null,
   paper: "a4",
   signature: false,
@@ -41,6 +42,7 @@ export const DESIGN_PAGE: DesignPage = {
     "skills", "experience", "project", "education", "certificate", "publication", "volunteering", "languages",
   ],
   parts: ["skills", "experience", "education", "languages"],
+  skills: 12,
   signature: null,
 };
 

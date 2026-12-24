@@ -9,7 +9,7 @@ import { CheckNote } from "@/components/ui/check-note";
 import { Switch } from "@/components/ui/switch";
 import type { CvPart, Design, DesignPage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { inPages, movePart, PAGE_COUNTS, PAPERS, PART_NAMES, partsOf } from "@/lib/design";
+import { inPages, movePart, PAGE_COUNTS, PAPERS, PART_NAMES, partsOf, skillCounts } from "@/lib/design";
 
 import { ChoiceRow } from "./choice-row";
 import { LettersCard } from "./letters-card";
@@ -28,9 +28,11 @@ export function PageCards({
   /** It takes more pages than they want. */
   tooLong: boolean;
 }) {
+  const counts = skillCounts(page.skills);
   return (
     <>
-      <Card aria-labelledby="cv-title">
+      {/* On phones the preview covers the upper half. */}
+      <Card id="cv" aria-labelledby="cv-title" className="scroll-mt-24 max-lg:scroll-mt-[calc(40dvh+9.5rem)]">
         <CardHeader id="cv-title" title="Your CV" />
         <div className="space-y-5">
           <ChoiceRow
@@ -50,6 +52,16 @@ export function PageCards({
             value={design.pages ? `${design.pages}` : "any"}
             onChange={(value) => set("pages", value === "any" ? null : Number(value))}
           />
+          {counts.length > 1 ? (
+            <ChoiceRow
+              name="most_skills"
+              label="How many skills"
+              hint={`You have ${page.skills}.${page.skills > 30 ? " We suggest 30 at most." : ""} The ones a job asks for stay first, then the ones your work shows most.`}
+              options={counts}
+              value={counts.find(({ value }) => value === `${design.most_skills}`)?.value ?? "all"}
+              onChange={(value) => set("most_skills", value === "all" ? null : Number(value))}
+            />
+          ) : null}
           <Switch
             label="Sort the skills by kind"
             hint="A line for programming, one for databases and so on, with your languages below. Otherwise they're all in one list."

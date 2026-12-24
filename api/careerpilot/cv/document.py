@@ -76,6 +76,8 @@ class Cv:
     sections: tuple[CvSection, ...]
     # "English (C1)"
     languages: tuple[str, ...]
+    # The skills on it that the job asks for, with what matters most first.
+    asked: tuple[str, ...] = ()
 
     @property
     def pages(self) -> float:

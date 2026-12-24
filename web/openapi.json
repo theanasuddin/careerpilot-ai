@@ -6431,6 +6431,121 @@
         }
       }
     },
+    "/profile/cv/noticed": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Read Notices",
+        "description": "What people would miss in their CV, or stumble over. An empty profile has none yet.",
+        "operationId": "read_notices_profile_cv_noticed_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Leave Notice",
+        "description": "Say that something is fine the way it is, or that it isn't after all.",
+        "operationId": "leave_notice_profile_cv_noticed_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeLeftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/applications/{application_id}/cv/length": {
       "get": {
         "tags": [
@@ -9213,6 +9328,19 @@
             ],
             "title": "Skills By Kind"
           },
+          "most_skills": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Skills"
+          },
           "pages": {
             "anyOf": [
               {
@@ -9779,6 +9907,10 @@
             "type": "integer",
             "title": "Accepted"
           },
+          "skills_left_out": {
+            "type": "integer",
+            "title": "Skills Left Out"
+          },
           "gaps": {
             "items": {
               "type": "string"
@@ -9864,6 +9996,7 @@
           "changes",
           "open",
           "accepted",
+          "skills_left_out",
           "gaps",
           "can_write",
           "steps",
@@ -10157,6 +10290,17 @@
             "type": "boolean",
             "title": "Skills By Kind"
           },
+          "most_skills": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Skills"
+          },
           "pages": {
             "anyOf": [
               {
@@ -10218,6 +10362,7 @@
           "lines",
           "justified",
           "skills_by_kind",
+          "most_skills",
           "pages",
           "paper",
           "signature"
@@ -10319,6 +10464,10 @@
             "type": "array",
             "title": "Parts"
           },
+          "skills": {
+            "type": "integer",
+            "title": "Skills"
+          },
           "signature": {
             "anyOf": [
               {
@@ -10338,6 +10487,7 @@
           "colours",
           "usual_order",
           "parts",
+          "skills",
           "signature"
         ],
         "title": "DesignOut",
@@ -13857,6 +14007,81 @@
           "note"
         ],
         "title": "NotedJobOut"
+      },
+      "NoticeLeftIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "left"
+        ],
+        "title": "NoticeLeftIn"
+      },
+      "NoticeOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "where": {
+            "type": "string",
+            "title": "Where"
+          },
+          "do": {
+            "type": "string",
+            "title": "Do"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "what",
+          "why",
+          "where",
+          "do",
+          "left"
+        ],
+        "title": "NoticeOut",
+        "description": "Something that people would miss in a CV, or stumble over."
+      },
+      "NoticesOut": {
+        "properties": {
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeOut"
+            },
+            "type": "array",
+            "title": "Notices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notices"
+        ],
+        "title": "NoticesOut"
       },
       "NudgeOut": {
         "properties": {

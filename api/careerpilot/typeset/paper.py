@@ -1,15 +1,17 @@
 """What goes on paper, whichever program writes it: a CV or a letter, and whose it is."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 
 from careerpilot.cv.document import Cv, CvSection
+from careerpilot.cv.skills import best_of
 from careerpilot.db.models import Profile
 from careerpilot.reading.skills import skill_named
 from careerpilot.typeset.design import Design
 from careerpilot.typeset.ink import Ink
+from careerpilot.typeset.points import ending_alike
 
 # Kinds of skills that have a longer name in the catalog.
 _KINDS = {
@@ -120,11 +122,12 @@ def sender_of(profile: Profile) -> Sender:
 
 def parts_of(cv: Cv, design: Design) -> Iterator[Skills | CvSection | Languages]:
     """What comes after the summary, in the order someone wants it in."""
-    by_kind = design.skills_by_kind and bool(cv.skills)
-    lines = _by_kind(cv) if by_kind else (Line("", cv.skills),) if cv.skills else ()
+    skills = best_of(cv, design.most_skills)
+    by_kind = design.skills_by_kind and bool(skills)
+    lines = _by_kind(skills, cv.languages) if by_kind else (Line("", skills),) if skills else ()
     parts = {
         "skills": Skills(lines) if lines else None,
-        **{section.kind: section for section in cv.sections},
+        **{section.kind: section for section in ending_alike(cv.sections)},
         "languages": Languages(cv.languages) if cv.languages and not by_kind else None,
     }
     order = design.order or ("skills", *(section.kind for section in cv.sections), "languages")
@@ -133,17 +136,17 @@ def parts_of(cv: Cv, design: Design) -> Iterator[Skills | CvSection | Languages]
             yield found
 
 
-def _by_kind(cv: Cv) -> tuple[Line, ...]:
+def _by_kind(skills: Sequence[str], languages: Sequence[str]) -> tuple[Line, ...]:
     kinds: dict[str, list[str]] = {}
-    for skill in cv.skills:
+    for skill in skills:
         kinds.setdefault(_kind_of(skill), []).append(skill)
-    lonely = [kind for kind, skills in kinds.items() if len(skills) == 1]
+    lonely = [kind for kind, names in kinds.items() if len(names) == 1]
     if len(lonely) >= _LONELY:
         others = [skill for kind in lonely if kind != _OTHER for skill in kinds.pop(kind)]
         kinds[_OTHER] = others + kinds.get(_OTHER, [])
     # What doesn't belong anywhere goes last, and the languages people speak close the list.
     kinds[_OTHER] = kinds.pop(_OTHER, [])
-    kinds["Languages"] = list(cv.languages)
+    kinds["Languages"] = list(languages)
     return tuple(Line(kind, tuple(names)) for kind, names in kinds.items() if names)
 
 

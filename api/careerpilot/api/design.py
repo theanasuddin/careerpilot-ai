@@ -66,6 +66,7 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         usual_order=order,
         # Everyone has skills and languages, sooner or later.
         parts=[part for part in order if part in has or part in ("skills", "languages")],
+        skills=len(parts.skills),
         signature=await store.read_signature(session, user.id),
     )
 

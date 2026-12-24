@@ -7,6 +7,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { FileButtons } from "@/components/documents/file-buttons";
 import { ReadingButton } from "@/components/documents/reading";
+import { NoticedLink } from "@/components/profile/noticed-link";
 import { DialogPanel } from "@/components/ui/dialog";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
 import { useOnLeave } from "@/components/ui/use-on-leave";
@@ -148,6 +149,7 @@ export function TakeAlong({
   if (show === "cv") {
     return (
       <FileButtons download={download}>
+        <NoticedLink />
         <ReadingButton paper={wanted} />
       </FileButtons>
     );

@@ -10,6 +10,7 @@ import {
   notesOn,
   partsOf,
   sizeOf,
+  skillCounts,
   standingOf,
   suggestion,
   withoutChanges,
@@ -73,6 +74,13 @@ describe("a design", () => {
     // Back where it was, it's the usual order again.
     expect(movePart(page, { ...classic, order }, "education", 1)).toBeNull();
   });
+});
+
+it("lets someone with many skills name fewer of them", () => {
+  const labels = (skills: number) => skillCounts(skills).map(({ label }) => label);
+  expect(labels(64)).toEqual(["All", "40", "30", "20"]);
+  expect(labels(30)).toEqual(["All", "20"]);
+  expect(labels(20)).toEqual(["All"]);
 });
 
 describe("a suggestion", () => {

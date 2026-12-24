@@ -10,6 +10,7 @@ import type { CvChange, CvDocument, CvEntry, CvForJob, CvText, CvWording, Profil
 import { useLeaveOut, useWriteByHand } from "@/lib/api/cvs";
 import { cn } from "@/lib/cn";
 import { changesById, keysOf, movedUp, paragraphsOf } from "@/lib/cv";
+import { designHref } from "@/lib/design";
 import { bareLink, contactLine } from "@/lib/paper";
 
 import { DiffText, NEW_CLASSES } from "./diff-text";
@@ -248,7 +249,8 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Skills({ cv }: { cv: CvDocument }) {
+function Skills({ cv, leftOut }: { cv: CvDocument; leftOut: number }) {
+  const { applicationId } = usePlace();
   const change = useChange(cv.skills_change);
   const open = change?.state === "open";
   const added = new Set(open ? change.after.filter((name) => !change.before.includes(name)) : []);
@@ -279,6 +281,15 @@ function Skills({ cv }: { cv: CvDocument }) {
           </>
         )}
       </Spot>
+      {leftOut ? (
+        <p className="text-sm text-fg-muted">
+          {leftOut === 1 ? "One more isn't" : `${leftOut} more aren't`} on it, because{" "}
+          <Link href={`${designHref(applicationId)}#cv`} className="underline underline-offset-2 hover:text-fg">
+            your design
+          </Link>{" "}
+          has the best {cv.skills.length}.
+        </p>
+      ) : null}
     </Part>
   );
 }
@@ -344,7 +355,7 @@ export function CvSheet({
           </p>
         </header>
         <Wording kind="summary" text={summary} label="Edit the summary" />
-        {skills.length ? <Skills cv={cv.cv} /> : null}
+        {skills.length ? <Skills cv={cv.cv} leftOut={cv.skills_left_out} /> : null}
         {sections.map((section) => (
           <ProfileSection key={section.kind} section={section} />
         ))}

@@ -7,6 +7,7 @@ import {
   Bot,
   Building2,
   Check,
+  Eye,
   FileUp,
   Languages,
   ListChecks,
@@ -231,6 +232,14 @@ function Palette({ close }: { close: () => void }) {
           >
             <PaletteIcon aria-hidden="true" />
             Choose a design for your documents
+          </Item>
+          <Item
+            value="See what people notice in your CV"
+            keywords={["resume", "check", "advice", "recruiter", "missing", "gaps", "phone"]}
+            onSelect={() => run(() => router.push("/profile#noticed"))}
+          >
+            <Eye aria-hidden="true" />
+            See what people notice in your CV
           </Item>
           <Item
             value="Edit your skills"

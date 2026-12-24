@@ -93,6 +93,17 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await page.keyboard.press("Escape");
   });
 
+  await test.step("what people notice in the CV", async () => {
+    await page.getByRole("link", { name: /^What people notice/ }).click();
+    const list = page.getByRole("region", { name: "What people notice" });
+    const missing = "There's no phone number on it.";
+    await list.getByRole("button", { name: `Add it: ${missing}` }).click();
+    await expect(page.getByRole("textbox", { name: /^Phone/ })).toBeFocused();
+    await page.keyboard.type("+358 40 555 0101");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(list.getByText(missing)).toBeHidden();
+  });
+
   await test.step("a card on the board", async () => {
     await goTo("Applications");
     await page.getByRole("button", { name: /^Move or remove Backend Developer \(Python\)/ }).click();

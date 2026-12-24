@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from careerpilot.cv.document import CvEntry
+from careerpilot.cv.skills import best_of
 from careerpilot.documents.extract import read_pdf
 from careerpilot.typeset.design import Design, Part
 from careerpilot.typeset.paper import (
@@ -62,7 +63,8 @@ def read_back(pdf: bytes, paper: Paper, design: Design) -> Reading:
         parts.append(_tally("summary", (seen.says(" ".join(lines)) for lines in summary)))
     for part in parts_of(cv, design):
         if isinstance(part, Skills):
-            parts.append(_tally("skills", map(seen.names, cv.skills)))
+            skills = best_of(cv, design.most_skills)
+            parts.append(_tally("skills", map(seen.names, skills)))
             if design.skills_by_kind and cv.languages:
                 parts.append(_tally("languages", map(seen.names, cv.languages)))
         elif isinstance(part, Languages):

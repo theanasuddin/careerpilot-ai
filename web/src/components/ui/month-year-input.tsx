@@ -1,5 +1,7 @@
 "use client";
 
+import type { Ref } from "react";
+
 import { MONTHS } from "@/lib/profile";
 
 import { Input, Select } from "./field";
@@ -17,6 +19,7 @@ export function MonthYearInput({
   disabled,
   invalid,
   describedBy,
+  ref,
 }: {
   id: string;
   /** For screen readers, such as "Start". */
@@ -26,6 +29,8 @@ export function MonthYearInput({
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  /** Of the year, which every date has. */
+  ref?: Ref<HTMLInputElement>;
 }) {
   const [year = "", month = ""] = value.split("-");
 
@@ -49,6 +54,7 @@ export function MonthYearInput({
         ))}
       </Select>
       <Input
+        ref={ref}
         id={id}
         inputMode="numeric"
         autoComplete="off"

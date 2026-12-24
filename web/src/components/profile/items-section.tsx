@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ArrowDown, ArrowUp, ArrowUpRight, Ellipsis, Pencil, Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { bareLink } from "@/lib/paper";
 import { dateRange, errorForItem, KINDS, MAX_ITEMS, whatToCheck, type EditableItem, type ItemKind } from "@/lib/profile";
 
-import { ItemForm } from "./item-form";
+import { ItemForm, type ItemField, type ItemFormHandle, type ItemStart } from "./item-form";
 
 function EntryMenu({
   name,
@@ -154,6 +154,9 @@ function Entry({
   );
 }
 
+/** For what's elsewhere on the page and leads to a field of an entry. */
+export type ItemsHandle = { open: (index: number, field: ItemField) => void };
+
 /**
  * One list on the profile, such as all jobs. Entries are edited in place, one at a time.
  *
@@ -169,6 +172,8 @@ export function ItemsSection({
   startWithNew = false,
   onEditingChange,
   source,
+  id,
+  ref,
 }: {
   kind: ItemKind;
   items: EditableItem[];
@@ -181,22 +186,37 @@ export function ItemsSection({
   onEditingChange?: (editing: boolean) => void;
   /** For entries that came out of a CV. */
   source?: Source;
+  id?: string;
+  ref?: Ref<ItemsHandle>;
 }) {
   const words = KINDS[kind];
   const [editing, setEditing] = useState<number | "new" | null>(startWithNew ? "new" : null);
+  const [startAt, setStartAt] = useState<ItemStart | null>(null);
   const [removed, setRemoved] = useState<{ item: EditableItem; index: number } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
+  const form = useRef<ItemFormHandle>(null);
 
   function edit(next: number | "new" | null) {
     setEditing(next);
+    setStartAt(null);
     setError(undefined);
     onEditingChange?.(next !== null);
     const lines = typeof next === "number" ? items[next]?.lines : null;
     if (lines) source?.show(lines);
   }
+
+  useImperativeHandle(ref, () => ({
+    open(index, field) {
+      if (!items[index]) return;
+      // The changes in another one would be gone.
+      const isHeld = editing !== index && form.current?.hasChanges;
+      if (editing !== index && !isHeld) edit(index);
+      setStartAt({ field: isHeld ? "save" : field });
+    },
+  }));
 
   function close() {
     const back = editing === "new" ? "add" : `edit-${editing}`;
@@ -249,7 +269,7 @@ export function ItemsSection({
   }
 
   return (
-    <Card ref={card} data-kind={kind} aria-labelledby={titleId} className="scroll-mt-24">
+    <Card ref={card} id={id} data-kind={kind} aria-labelledby={titleId} className="scroll-mt-24">
       <CardHeader
         id={titleId}
         title={words.heading}
@@ -267,8 +287,10 @@ export function ItemsSection({
       {editing === "new" ? (
         <div className={cn(items.length > 0 && "mb-6")}>
           <ItemForm
+            ref={form}
             kind={kind}
             item={null}
+            startAt={startAt}
             submitLabel={submitLabel}
             onSubmit={async (item) => {
               // New entries go on top, where the latest job belongs.
@@ -300,9 +322,11 @@ export function ItemsSection({
               />
               {editing === index ? (
                 <ItemForm
+                  ref={form}
                   kind={kind}
                   item={item}
                   unsure={item.unsure}
+                  startAt={startAt}
                   submitLabel={submitLabel}
                   onSubmit={(changed) => submit(index, changed)}
                   onCancel={close}

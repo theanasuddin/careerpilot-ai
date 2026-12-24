@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DesignChoices, DesignPreview } from "@/lib/api/client";
+import type { DesignChoices, DesignPage, DesignPreview } from "@/lib/api/client";
 import { DESIGN_PAGE, PREVIEW } from "@/lib/design.fixture";
 
 import { DesignView } from "./design-view";
@@ -21,8 +21,13 @@ const kept = () => api.PUT.mock.lastCall?.[1].body as DesignChoices;
 /** What the preview was asked for last. */
 const asked = () => api.POST.mock.lastCall?.[1].body;
 
-async function show(preview: Partial<DesignPreview> = {}, choices: Partial<DesignChoices> = {}) {
-  api.GET.mockResolvedValue(says({ ...DESIGN_PAGE, choices: { ...DESIGN_PAGE.choices, ...choices } }));
+async function show(
+  preview: Partial<DesignPreview> = {},
+  choices: Partial<DesignChoices> = {},
+  page: Partial<DesignPage> = {},
+) {
+  const design = { ...DESIGN_PAGE, choices: { ...DESIGN_PAGE.choices, ...choices }, ...page };
+  api.GET.mockImplementation((path: string) => Promise.resolve(says(path === "/design" ? design : { notices: [] })));
   api.POST.mockResolvedValue(says({ ...PREVIEW, ...preview }));
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -128,6 +133,20 @@ describe("DesignView", () => {
     await show({ fits: false, pages: ["AAAA", "BBBB", "CCCC"] }, { pages: 2 });
     expect(screen.getByText(/^It's too long for two pages, even/)).toBeTruthy();
     expect(screen.getByRole("img", { name: "Page 3 of the CV" })).toBeTruthy();
+  });
+
+  it("lets a CV name fewer skills, when there are many", async () => {
+    await show({}, {}, { skills: 64 });
+    const counts = within(screen.getByRole("radiogroup", { name: "How many skills" }));
+    expect(counts.getAllByRole("radio").map((each) => (each as HTMLInputElement).checked)).toEqual([true, false, false, false]);
+    expect(screen.getByText(/^You have 64\. We suggest 30 at most\./)).toBeTruthy();
+    fireEvent.click(counts.getByRole("radio", { name: "30" }));
+    await waitFor(() => expect(kept().most_skills).toBe(30));
+    fireEvent.click(counts.getByRole("radio", { name: "All" }));
+    await waitFor(() => expect(kept().most_skills).toBeNull());
+    cleanup();
+    await show();
+    expect(screen.queryByText("How many skills")).toBeNull();
   });
 
   it("says that the made-up person is made up", async () => {

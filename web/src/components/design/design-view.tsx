@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Problem } from "@/components/ui/problem";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import { useSettled } from "@/components/ui/use-settled";
 import type { Design, DesignChoices, DesignPage } from "@/lib/api/client";
 import { useDesign, useDesignPreview, useSaveDesign } from "@/lib/api/design";
@@ -26,6 +27,7 @@ import { TypeCards } from "./type-cards";
 /** What only one of the two has. The preview turns to that one when it changes. */
 const ONLY_IN: Partial<Record<keyof Design, Shown>> = {
   pages: "cv",
+  most_skills: "cv",
   skills_by_kind: "cv",
   order: "cv",
   signature: "letter",
@@ -36,6 +38,7 @@ export function DesignView() {
   const { data, error, refetch } = useDesign();
   // The page of an application leads here with its own documents.
   const application = useSearchParams().get("for");
+  useScrollToHash(data !== undefined);
 
   return (
     <div data-wide className="space-y-6">

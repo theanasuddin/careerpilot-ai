@@ -3,7 +3,7 @@
 `fit.py` turns someone's CV or letter into LaTeX, sets it with pdfTeX, and tries again with less space when a page can be saved. That takes 0.1 to 0.3 seconds. `word.py` makes a Word file of the same design, for the forms that want one.
 
 - `design.py`: the five styles, the typefaces, and everything someone can change.
-- `paper.py`: what goes on paper, whatever it will look like.
+- `paper.py`: what goes on paper, whatever it will look like. `points.py` ends all points the same way.
 - `tex.py`, `words.py` and `styles/`: the LaTeX for it. `shared.tex` belongs to every style.
 - `engine.py`, `fit.py` and `pages.py`: running pdfTeX, fitting pages, and pictures of them for the preview.
 - `ink.py`: a signature, as the outlines of its ink.
