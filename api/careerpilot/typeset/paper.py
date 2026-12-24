@@ -168,20 +168,21 @@ def whose_page(paper: Paper, design: Design) -> str:
 
 
 def in_words_of(cv: Cv, design: Design) -> Cv:
-    """The CV with its headings in the language that someone chose for them, if they did."""
-    return in_language(cv, design.language) if design.language else cv
+    """The CV with the headings that someone wants: in another language than the rest, or with
+    other words."""
+    return in_language(cv, design.language or cv.written, design.called)
 
 
 def parts_of(cv: Cv, design: Design) -> Iterator[CvPart]:
     """What comes below the top, in the order someone wants it in. The summary is the first."""
     cv = in_words_of(cv, design)
     if said := paragraphs(cv.summary.text):
-        yield Summary(cv.words.summary, said)
+        yield Summary(cv.headings["summary"], said)
     skills = best_of(cv, design.most_skills)
     by_kind = design.skills_by_kind and bool(skills)
     lines = _by_kind(skills, cv) if by_kind else (Line("", skills),) if skills else ()
     parts: dict[Part, Sequence[CvPart]] = {
-        "skills": [Skills(cv.words.skills, lines)] if lines else [],
+        "skills": [Skills(cv.headings["skills"], lines)] if lines else [],
         **{section.kind: [section] for section in ending_alike(cv.sections)},
         "languages": [_spoken(cv)] if cv.languages and not by_kind else [],
         "own": [Own(own.heading, own.lines) for own in cv.own_sections],
@@ -194,7 +195,7 @@ def parts_of(cv: Cv, design: Design) -> Iterator[CvPart]:
 def _spoken(cv: Cv) -> Languages:
     """Finnish and Swedish write them small, but a line begins with a capital."""
     first, *others = cv.languages
-    return Languages(cv.words.languages, (first[:1].upper() + first[1:], *others))
+    return Languages(cv.headings["languages"], (first[:1].upper() + first[1:], *others))
 
 
 def _by_kind(skills: Sequence[str], cv: Cv) -> tuple[Line, ...]:

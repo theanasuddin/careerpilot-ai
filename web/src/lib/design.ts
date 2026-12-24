@@ -102,8 +102,12 @@ export const LANGUAGES: Option<DesignPage["language"]>[] = [
   { value: "de", label: "German" },
 ];
 
-/** The headings of the CV. */
-export const PART_NAMES: Record<CvPart, string> = {
+/** The parts of a CV with a heading of ours. What people add has one of their own. */
+export type Headed = Exclude<CvPart, "own"> | "summary";
+
+/** What we call the parts of a CV, and what their headings usually say in English. */
+export const PART_NAMES: Record<CvPart | "summary", string> = {
+  summary: "Summary",
   skills: "Skills",
   experience: "Work experience",
   project: "Projects",
@@ -121,13 +125,13 @@ type ReadPart = DesignReading["parts"][number]["part"];
 const READ_PARTS: Record<ReadPart, string> = {
   ...PART_NAMES,
   contact: "Contact details",
-  summary: "Summary",
   letter: "The letter",
 };
 
 /** "Skills, 21 of 22". Where nobody would count, the numbers only show when something's missing. */
 export function readLabel({ part, found, of }: DesignReading["parts"][number]): string {
-  return part in PART_NAMES || found !== of ? `${READ_PARTS[part]}, ${found} of ${of}` : READ_PARTS[part];
+  const counted = part in PART_NAMES && part !== "summary";
+  return counted || found !== of ? `${READ_PARTS[part]}, ${found} of ${of}` : READ_PARTS[part];
 }
 
 /** Half points around the usual size of a typeface. */
@@ -221,6 +225,31 @@ export function movePart(page: DesignPage, design: Design, part: CvPart, by: -1 
   return order.every((each, index) => each === page.usual_order[index]) ? null : order;
 }
 
+/** As long as a heading can be. */
+export const LONGEST_HEADING = 40;
+
+/** What stands above a part of the CV when nobody calls it something else. */
+export function usualHeading(page: DesignPage, { language }: Design, part: Headed): string {
+  return page.headings[language ?? page.language]![part]!;
+}
+
+/** What stands above a part of their CV. */
+export function headingOf(page: DesignPage, design: Design, part: Headed): string {
+  return design.called?.[design.language ?? page.language]?.[part] ?? usualHeading(page, design, part);
+}
+
+/** Call a part something else, in the language that the headings are in. Without a text it's what
+ * it usually is. */
+export function callPart(page: DesignPage, design: Design, part: Headed, heading: string): Design["called"] {
+  const language = design.language ?? page.language;
+  const text = heading.trim();
+  const names = { ...design.called?.[language], [part]: text };
+  if (!text || text === usualHeading(page, design, part)) delete names[part];
+  const called = { ...design.called, [language]: names };
+  if (!Object.keys(names).length) delete called[language];
+  return Object.keys(called).length ? called : undefined;
+}
+
 /** "2 pages, text at 10.5 pt" */
 export function standingOf({ pages, size }: Pick<DesignPreview, "pages" | "size">): string {
   return `${countOf(pages.length, "page")}, text at ${points(size)}`;
@@ -247,7 +276,7 @@ export function suggestion({ pages, why }: NonNullable<DesignPreview["advice"]>)
 
 /** What someone should know about how their document came out. */
 export function notesOn(page: DesignPage, design: Design, preview: DesignPreview, show: Shown): string[] {
-  const { size, tighter, fits, advice, nearly_empty: nearlyEmpty, left_out: leftOut } = preview;
+  const { size, tighter, fits, advice, nearly_empty: nearlyEmpty, left_out: leftOut, odd_headings: odd } = preview;
   const notes = [];
   if (tighter && fits) {
     const smaller = size < sizeOf(page, design);
@@ -262,6 +291,10 @@ export function notesOn(page: DesignPage, design: Design, preview: DesignPreview
   // A suggestion says how to save it.
   if (nearlyEmpty && fits && !advice) {
     notes.push("There's next to nothing on the last page. A smaller size or tighter spacing could save it.");
+  }
+  if (odd.length) {
+    const headings = new Intl.ListFormat("en-GB", { type: "disjunction" }).format(odd.map((each) => `“${each}”`));
+    notes.push(`Employers' software goes by the usual headings, and may not know ${headings}.`);
   }
   if (leftOut.length) {
     notes.push(

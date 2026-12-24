@@ -126,10 +126,7 @@ def test_nothing_stays_in_english(language: PaperLanguage) -> None:
     assert set(words.kinds) == groups
     assert set(words.headings) == set(english.headings)
     assert set(words.names) == set(LANGUAGE_NAMES)
-    texts = [words.summary, words.skills, words.languages, *words.headings.values()]
-    assert not {*texts} & {
-        english.summary, english.skills, english.languages, *english.headings.values(),
-    }  # fmt: skip
+    assert not {*words.headings.values()} & {*english.headings.values()}
 
 
 @pytest.mark.parametrize(

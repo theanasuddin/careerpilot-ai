@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  callPart,
   changedLook,
   choose,
   designHref,
   designOf,
+  headingOf,
   headingsOf,
   movePart,
   notesOn,
@@ -78,6 +80,30 @@ describe("a design", () => {
   });
 });
 
+describe("what the parts are called", () => {
+  const classic = designOf(styles, page.choices);
+
+  it("is up to them, in the language that the headings are in", () => {
+    const called = callPart(page, classic, "experience", "  Experience ");
+    expect(called).toEqual({ en: { experience: "Experience" } });
+    const theirs = { ...classic, called };
+    expect(headingOf(page, theirs, "experience")).toBe("Experience");
+    expect(headingOf(page, theirs, "skills")).toBe("Skills");
+    // In Finnish it's the usual one, and what they call that is kept beside the other.
+    const finnish = { ...theirs, language: "fi" as const };
+    expect(headingOf(page, finnish, "experience")).toBe("Työkokemus");
+    expect(callPart(page, finnish, "skills", "Osaaminen")).toEqual({ ...called, fi: { skills: "Osaaminen" } });
+  });
+
+  it("is what it was when they take their words out again", () => {
+    const theirs = { ...classic, called: { en: { experience: "Experience", skills: "Toolbox" } } };
+    expect(callPart(page, theirs, "skills", " ")).toEqual({ en: { experience: "Experience" } });
+    const one = { ...classic, called: { en: { skills: "Toolbox" } } };
+    expect(callPart(page, one, "skills", "")).toBeUndefined();
+    expect(callPart(page, one, "skills", "Skills")).toBeUndefined();
+  });
+});
+
 it("lets someone with many skills name fewer of them", () => {
   const labels = (skills: number) => skillCounts(skills).map(({ label }) => label);
   expect(labels(64)).toEqual(["All", "40", "30", "20"]);
@@ -114,6 +140,13 @@ describe("notes on how it came out", () => {
     const tooLong = { ...PREVIEW, pages: ["AAAA", "BBBB"], tighter: true, fits: false };
     expect(notesOn(page, classic, tooLong, "cv")).toEqual([]);
     expect(notesOn(page, classic, tooLong, "letter")).toEqual([expect.stringMatching(/too long for one page/)]);
+  });
+
+  it("say which headings software may not know", () => {
+    const one = notesOn(page, classic, { ...PREVIEW, odd_headings: ["What I bring"] }, "cv");
+    expect(one).toEqual(["Employers' software goes by the usual headings, and may not know “What I bring”."]);
+    const two = notesOn(page, classic, { ...PREVIEW, odd_headings: ["Toolbox", "What I bring"] }, "cv");
+    expect(two[0]).toMatch(/may not know “Toolbox” or “What I bring”\.$/);
   });
 
   it("say what's left out, and when a page is wasted", () => {

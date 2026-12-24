@@ -9243,6 +9243,36 @@
         "title": "BreakdownOut",
         "description": "What a score is made of."
       },
+      "Called": {
+        "additionalProperties": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "summary",
+              "skills",
+              "experience",
+              "education",
+              "project",
+              "certificate",
+              "publication",
+              "volunteering",
+              "languages"
+            ]
+          },
+          "type": "object"
+        },
+        "propertyNames": {
+          "enum": [
+            "en",
+            "fi",
+            "sv",
+            "de"
+          ]
+        },
+        "type": "object"
+      },
       "ChangedSentenceOut": {
         "properties": {
           "was": {
@@ -9672,6 +9702,46 @@
               }
             ],
             "title": "Language"
+          },
+          "called": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "minLength": 1
+                  },
+                  "propertyNames": {
+                    "enum": [
+                      "summary",
+                      "skills",
+                      "experience",
+                      "education",
+                      "project",
+                      "certificate",
+                      "publication",
+                      "volunteering",
+                      "languages"
+                    ]
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "en",
+                    "fi",
+                    "sv",
+                    "de"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Called"
           }
         },
         "type": "object",
@@ -10718,6 +10788,9 @@
               }
             ],
             "title": "Language"
+          },
+          "called": {
+            "$ref": "#/components/schemas/Called"
           }
         },
         "type": "object",
@@ -10837,6 +10910,48 @@
             "type": "array",
             "title": "Parts"
           },
+          "summary": {
+            "type": "boolean",
+            "title": "Summary"
+          },
+          "own": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Own"
+          },
+          "headings": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "summary",
+                  "skills",
+                  "experience",
+                  "education",
+                  "project",
+                  "certificate",
+                  "publication",
+                  "volunteering",
+                  "languages"
+                ]
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "enum": [
+                "en",
+                "fi",
+                "sv",
+                "de"
+              ]
+            },
+            "type": "object",
+            "title": "Headings"
+          },
           "skills": {
             "type": "integer",
             "title": "Skills"
@@ -10870,6 +10985,9 @@
           "colours",
           "usual_order",
           "parts",
+          "summary",
+          "own",
+          "headings",
           "skills",
           "language",
           "signature"
@@ -15032,6 +15150,13 @@
             "type": "array",
             "title": "Left Out"
           },
+          "odd_headings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Odd Headings"
+          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -15062,6 +15187,7 @@
           "advice",
           "nearly_empty",
           "left_out",
+          "odd_headings",
           "title",
           "application",
           "example"

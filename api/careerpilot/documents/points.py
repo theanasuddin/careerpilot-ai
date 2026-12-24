@@ -32,20 +32,26 @@ _SENTENCE_END = re.compile(r"[.!?\u2026][)\]\"'\u201d\u2019]*$")
 _BETWEEN_SENTENCES = re.compile(r"(?<=[.!?])\s+")
 # Headings that come after an entry, such as "Certifications & Awards" or "Kielitaito".
 _HEADING_WORD = (
-    r"(?:about|academic|achievements?|activities|additional|awards?|background|career|"
+    r"(?:about(?: me)?|academic|achievements?|activities|additional|awards?|background|career|"
     r"certificat(?:es?|ions?)|competenc(?:es?|ies)|courses?|education|employment|experience|"
-    r"history|hobbies|honou?rs|information|interests?|languages?|other|positions?|professional|"
-    r"profile|projects?|publications?|references?|skills?|studies|summary|technical|"
-    r"technologies|tools|training|volunteer(?:ing)?|work|"
-    r"harrastukset|julkaisut|kielet|kielitaito|koulutus|kurssit|luottamustoimet|muut?|"
-    r"osaaminen|palkinnot|projektit|sertifikaatit|suosittelijat|taidot|työkokemus|"
-    r"vapaaehtoistyö|arbetslivserfarenhet|certifikat|erfarenhet|färdigheter|intressen|"
-    r"kompetenser|projekt|publikationer|referenser|språk|utbildning|övrigt|ausbildung|"
-    r"berufserfahrung|ehrenamt|interessen|kenntnisse|projekte|sprachen|sprachkenntnisse|"
-    r"zertifikate)"
+    r"expertise|history|hobbies|honou?rs|information|interests?|languages?|licen[cs]es|"
+    r"objective|other|patents|positions?|professional|profile|projects?|publications?|"
+    r"qualifications|references?|skills?|studies|summary|talks|technical|technologies|tools|"
+    r"training|volunteer(?:ing)?|work|"
+    r"harrastukset|julkaisut|kielet|kielitaito|koulutus|kurssit|luottamustehtävät|"
+    r"luottamustoimet|muut?|osaaminen|palkinnot|profiili|projektit|sertifikaatit|suosittelijat|"
+    r"taidot|tiivistelmä|työhistoria|työkokemus|vapaaehtoistyö|yhteenveto|"
+    r"arbetslivserfarenhet|certifikat|erfarenhet|frivilligarbete|färdigheter|"
+    r"förtroendeuppdrag|intressen|kompetenser|kurser|profil|projekt|publikationer|referenser|"
+    r"sammanfattning|språk|språkkunskaper|utbildning|övrigt|"
+    r"ausbildung|berufserfahrung|ehrenamt|interessen|kenntnisse|projekte|sprachen|"
+    r"sprachkenntnisse|studium|veröffentlichungen|weiterbildung|zertifikate|zusammenfassung)"
 )
+# "Selected projects and key skills". Alone, these are the end of a sentence.
+_HEADING_WORDS = rf"(?:(?:core|key|personal|relevant|selected)\s+)?{_HEADING_WORD}"
+_NEXT_WORD = r"(?:\s*[,/&]\s*|\s+(?:(?:and|ja|och|und)\s+)?)"
 HEADING = re.compile(
-    rf"{_HEADING_WORD}(?:(?:\s*[,/&]\s*|\s+(?:(?:and|ja|och|und)\s+)?){_HEADING_WORD}){{0,4}}:?",
+    rf"{_HEADING_WORDS}(?:{_NEXT_WORD}{_HEADING_WORDS}){{0,4}}:?",
     re.IGNORECASE,
 )
 

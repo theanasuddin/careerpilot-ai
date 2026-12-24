@@ -1,4 +1,5 @@
 import type { Design, DesignPage, DesignPreview } from "@/lib/api/client";
+import { PART_NAMES } from "@/lib/design";
 
 const CLASSIC: Design = {
   style: "classic",
@@ -18,6 +19,7 @@ const CLASSIC: Design = {
   signature: false,
   order: null,
   language: null,
+  called: {},
 };
 const PILOT: Design = {
   ...CLASSIC,
@@ -43,6 +45,12 @@ export const DESIGN_PAGE: DesignPage = {
     "skills", "experience", "project", "education", "certificate", "publication", "volunteering", "languages", "own",
   ],
   parts: ["skills", "experience", "education", "languages"],
+  summary: false,
+  own: [],
+  headings: {
+    en: { ...PART_NAMES },
+    fi: { ...PART_NAMES, summary: "Profiili", skills: "Taidot", experience: "Työkokemus", education: "Koulutus" },
+  },
   skills: 12,
   language: "en",
   signature: null,
@@ -56,6 +64,7 @@ export const PREVIEW: DesignPreview = {
   advice: null,
   nearly_empty: false,
   left_out: [],
+  odd_headings: [],
   title: "Mira Lind, CV",
   application: null,
   example: false,

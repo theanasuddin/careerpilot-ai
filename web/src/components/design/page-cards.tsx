@@ -1,27 +1,14 @@
 "use client";
 
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { useId, useState } from "react";
-
-import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
 import { Switch } from "@/components/ui/switch";
-import type { CvPart, Design, DesignPage } from "@/lib/api/client";
-import { cn } from "@/lib/cn";
-import {
-  inPages,
-  LANGUAGES,
-  movePart,
-  PAGE_COUNTS,
-  PAPERS,
-  PART_NAMES,
-  partsOf,
-  skillCounts,
-} from "@/lib/design";
+import type { Design, DesignPage } from "@/lib/api/client";
+import { inPages, LANGUAGES, PAGE_COUNTS, PAPERS, skillCounts } from "@/lib/design";
 
 import { ChoiceRow } from "./choice-row";
 import { LettersCard } from "./letters-card";
+import { PartsList } from "./parts-list";
 import type { Set } from "./type-cards";
 
 /** What's about someone's CV, letters and paper, whatever the style. */
@@ -85,7 +72,7 @@ export function PageCards({
             value={design.language ?? page.language}
             onChange={(value) => set("language", value === page.language ? null : value)}
           />
-          <PartOrder page={page} design={design} onChange={(order) => set("order", order)} />
+          <PartsList key={design.language ?? page.language} page={page} design={design} set={set} />
         </div>
       </Card>
       <LettersCard page={page} design={design} set={set} />
@@ -101,82 +88,5 @@ export function PageCards({
         />
       </Card>
     </>
-  );
-}
-
-function PartOrder({
-  page,
-  design,
-  onChange,
-}: {
-  page: DesignPage;
-  design: Design;
-  onChange: (order: CvPart[] | null) => void;
-}) {
-  const id = useId();
-  const [said, setSaid] = useState("");
-  const parts = partsOf(page, design);
-
-  function move(part: CvPart, by: -1 | 1) {
-    const place = parts.indexOf(part) + by;
-    if (!parts[place]) return;
-    onChange(movePart(page, design, part, by));
-    setSaid(`${PART_NAMES[part]} is number ${place + 1} of ${parts.length} now.`);
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <p id={id} className="text-sm font-medium text-fg">
-          What comes first
-        </p>
-        {design.order ? (
-          <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-            Usual order
-          </Button>
-        ) : null}
-      </div>
-      <ol aria-labelledby={id} className="divide-y divide-line rounded-lg ring-1 ring-line">
-        {parts.map((part, index) => (
-          <li key={part} className="flex items-center justify-between gap-4 py-1 pl-3 pr-1.5 text-sm text-fg">
-            {PART_NAMES[part]}
-            <span className="flex">
-              <MoveButton part={part} by={-1} end={index === 0} onMove={move} />
-              <MoveButton part={part} by={1} end={index === parts.length - 1} onMove={move} />
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p role="status" className="sr-only">
-        {said}
-      </p>
-    </div>
-  );
-}
-
-function MoveButton({
-  part,
-  by,
-  end,
-  onMove,
-}: {
-  part: CvPart;
-  by: -1 | 1;
-  /** It can't go any further. A button that's switched off would lose the focus. */
-  end: boolean;
-  onMove: (part: CvPart, by: -1 | 1) => void;
-}) {
-  const Icon = by < 0 ? ArrowUp : ArrowDown;
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={`Move ${PART_NAMES[part]} ${by < 0 ? "up" : "down"}`}
-      aria-disabled={end}
-      onClick={() => onMove(part, by)}
-      className={cn(end && "pointer-events-none opacity-30")}
-    >
-      <Icon aria-hidden="true" />
-    </Button>
   );
 }

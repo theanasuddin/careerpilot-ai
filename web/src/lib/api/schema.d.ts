@@ -1946,6 +1946,11 @@ export interface components {
             /** Limits */
             limits: components["schemas"]["LimitOut"][];
         };
+        Called: {
+            [key: string]: {
+                [key: string]: string;
+            };
+        };
         /** ChangedSentenceOut */
         ChangedSentenceOut: {
             /** Was */
@@ -2062,6 +2067,12 @@ export interface components {
             order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[] | null;
             /** Language */
             language?: ("en" | "fi" | "sv" | "de") | null;
+            /** Called */
+            called?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            } | null;
         };
         /** CompanyIn */
         CompanyIn: {
@@ -2436,6 +2447,7 @@ export interface components {
             order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[] | null;
             /** Language */
             language?: ("en" | "fi" | "sv" | "de") | null;
+            called?: components["schemas"]["Called"];
         };
         /**
          * DesignOut
@@ -2459,6 +2471,16 @@ export interface components {
             usual_order: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[];
             /** Parts */
             parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[];
+            /** Summary */
+            summary: boolean;
+            /** Own */
+            own: string[];
+            /** Headings */
+            headings: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
             /** Skills */
             skills: number;
             /**
@@ -3740,6 +3762,8 @@ export interface components {
             nearly_empty: boolean;
             /** Left Out */
             left_out: string[];
+            /** Odd Headings */
+            odd_headings: string[];
             /** Title */
             title: string;
             /** Application */

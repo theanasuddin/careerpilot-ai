@@ -18,6 +18,8 @@ const toggle = (name: string) => screen.getByRole("switch", { name }) as HTMLInp
 const button = (name: string) => screen.getByRole("button", { name });
 /** What was saved last. */
 const kept = () => api.PUT.mock.lastCall?.[1].body as DesignChoices;
+/** The parts of the CV, from top to bottom. */
+const parts = () => within(screen.getByRole("list", { name: "Sections" })).getAllByRole("listitem");
 /** What the preview was asked for last. */
 const asked = () => api.POST.mock.lastCall?.[1].body;
 
@@ -86,7 +88,6 @@ describe("DesignView", () => {
 
   it("moves a part of the CV, and says where it is now", async () => {
     await show();
-    const parts = () => within(screen.getByRole("list", { name: "What comes first" })).getAllByRole("listitem");
     expect(parts().map((part) => part.textContent)).toEqual(["Skills", "Work experience", "Education"]);
     fireEvent.click(button("Move Education up"));
     expect(parts().map((part) => part.textContent)).toEqual(["Skills", "Education", "Work experience"]);
@@ -96,6 +97,43 @@ describe("DesignView", () => {
     fireEvent.click(button("Usual order"));
     expect(parts()[1]!.textContent).toBe("Work experience");
     await waitFor(() => expect(kept().order).toBeNull());
+  });
+
+  it("lets them change what a heading says, and gives the usual one back", async () => {
+    await show({}, {}, { summary: true });
+    expect(parts()[0]!.textContent).toBe("Summary");
+    expect(screen.queryByRole("button", { name: "Move Summary up" })).toBeNull();
+    fireEvent.click(button("Change the heading Work experience"));
+    const field = () => screen.getByRole("textbox", { name: "Heading for Work experience" }) as HTMLInputElement;
+    expect(document.activeElement).toBe(field());
+    expect(field().value).toBe("Work experience");
+    fireEvent.change(field(), { target: { value: "Experience" } });
+    fireEvent.submit(field());
+    // What we call it stays beside it.
+    expect(parts()[2]!.textContent).toBe("ExperienceWork experience");
+    expect(screen.getByText("The heading is Experience now.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(button("Change the heading Experience")));
+    await waitFor(() => expect(kept().called).toEqual({ en: { experience: "Experience" } }));
+
+    fireEvent.click(button("Change the heading Experience"));
+    fireEvent.change(field(), { target: { value: "Something else" } });
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(parts()[2]!.textContent).toBe("ExperienceWork experience");
+
+    fireEvent.click(button("Change the heading Experience"));
+    fireEvent.change(field(), { target: { value: "" } });
+    fireEvent.click(button("Done"));
+    expect(parts()[2]!.textContent).toBe("Work experience");
+    await waitFor(() => expect(kept().called).toBeUndefined());
+  });
+
+  it("names their own sections, and leads to the profile for those", async () => {
+    await show({}, {}, { parts: [...DESIGN_PAGE.parts, "own"], own: ["Interests", "References"], language: "fi" });
+    expect(parts().map((part) => part.textContent)).toEqual([
+      "TaidotSkills", "TyökokemusWork experience", "KoulutusEducation", "Interests, ReferencesYour own sections",
+    ]);
+    const link = screen.getByRole("link", { name: "Change your own sections on your profile" });
+    expect(link.getAttribute("href")).toBe("/profile#own");
   });
 
   it("has the headings in the language of the profile, until they pick another", async () => {

@@ -85,12 +85,17 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await expect(signature).not.toHaveAttribute("d", hers!);
   });
 
-  await test.step("what software reads in the CV, with headings in Finnish", async () => {
+  await test.step("what software reads in the CV, with headings in Finnish and one of their own", async () => {
     await page.getByRole("radiogroup", { name: "What to look at" }).getByText("CV", { exact: true }).click();
     await expect(page.getByRole("img", { name: "The CV" })).toBeVisible();
     await page.getByRole("radiogroup", { name: "Headings in" }).getByText("Finnish").click();
+    await page.getByRole("button", { name: "Change the heading Taidot" }).click();
+    await page.getByRole("textbox", { name: "Heading for Skills" }).fill("Osaaminen");
+    await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "What software reads" }).click();
-    await expect(page.getByRole("region", { name: "The text in the PDF" })).toContainText(/työkokemus/i);
+    const text = page.getByRole("region", { name: "The text in the PDF" });
+    await expect(text).toContainText(/työkokemus/i);
+    await expect(text).toContainText(/osaaminen/i);
     await expect(page.getByText("All of it comes through.")).toBeVisible();
     await page.keyboard.press("Escape");
   });
@@ -124,7 +129,10 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     const button = page.getByRole("region", { name: "Your data" }).getByRole("button", { name: "Download" });
     const everything = JSON.parse((await fileFrom(page, button)).content.toString());
     expect(everything.profiles[0].full_name).toBe("Mira Lind");
-    expect(everything.preferences[0].document_design.style).toBe("pilot");
+    expect(everything.preferences[0].document_design).toMatchObject({
+      style: "pilot",
+      called: { fi: { skills: "Osaaminen" } },
+    });
     expect(everything.signatures[0].ink.shapes).toHaveLength(1);
   });
 

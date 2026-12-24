@@ -30,6 +30,7 @@ from careerpilot.typeset.paper import (
     Skills,
     Summary,
     bare,
+    in_words_of,
     parts_of,
     roles_in,
     sentence,
@@ -82,8 +83,10 @@ def as_tex(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> str:
     )
 
 
-def left_out(paper: Paper) -> list[str]:
+def left_out(paper: Paper, design: Design) -> list[str]:
     """The characters on it that LaTeX's typefaces don't have."""
+    if isinstance(paper, CvPaper):
+        paper = replace(paper, cv=in_words_of(paper.cv, design))
     return unprintable(json.dumps(asdict(paper), ensure_ascii=False, default=str))
 
 

@@ -24,6 +24,10 @@ from careerpilot.reading.spelling import is_english
 PaperLanguage = Literal["en", "fi", "sv", "de"]
 # What people often put on a CV under a heading of their own.
 OwnKind = Literal["interests", "references", "military service", "driving licence"]
+# The parts of a CV whose heading comes from us.
+Headed = Literal["summary", "skills", ItemKind, "languages"]
+# What someone calls these parts instead. That's in one language, so another has none of it.
+type Called = Mapping[PaperLanguage, Mapping[Headed, str]]
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -32,10 +36,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 class Wording:
     # The language and the country, for whatever checks the spelling.
     code: str
-    summary: str
-    skills: str
-    languages: str
-    headings: Mapping[ItemKind, str]
+    headings: Mapping[Headed, str]
     # "Programming: Python, SQL". Those that aren't here keep their name from the catalog.
     kinds: Mapping[str, str]
     # What people call the parts that we have no place for. The first one is what we'd say.
@@ -108,16 +109,16 @@ _GERMAN_MONTHS = (
 WORDINGS: dict[PaperLanguage, Wording] = {
     "en": Wording(
         code="en-GB",
-        summary="Summary",
-        skills="Skills",
-        languages="Languages",
         headings={
+            "summary": "Summary",
+            "skills": "Skills",
             "experience": "Work experience",
             "project": "Projects",
             "education": "Education",
             "certificate": "Certificates",
             "publication": "Publications",
             "volunteering": "Volunteering",
+            "languages": "Languages",
         },
         kinds={
             "Programming languages": "Programming",
@@ -159,16 +160,16 @@ WORDINGS: dict[PaperLanguage, Wording] = {
     ),
     "fi": Wording(
         code="fi-FI",
-        summary="Profiili",
-        skills="Taidot",
-        languages="Kielitaito",
         headings={
+            "summary": "Profiili",
+            "skills": "Taidot",
             "experience": "Työkokemus",
             "project": "Projektit",
             "education": "Koulutus",
             "certificate": "Sertifikaatit",
             "publication": "Julkaisut",
             "volunteering": "Luottamustehtävät ja vapaaehtoistyö",
+            "languages": "Kielitaito",
         },
         kinds={
             "Programming languages": "Ohjelmointi",
@@ -212,16 +213,16 @@ WORDINGS: dict[PaperLanguage, Wording] = {
     ),
     "sv": Wording(
         code="sv-SE",
-        summary="Profil",
-        skills="Kompetenser",
-        languages="Språkkunskaper",
         headings={
+            "summary": "Profil",
+            "skills": "Kompetenser",
             "experience": "Arbetslivserfarenhet",
             "project": "Projekt",
             "education": "Utbildning",
             "certificate": "Certifikat",
             "publication": "Publikationer",
             "volunteering": "Förtroendeuppdrag och frivilligarbete",
+            "languages": "Språkkunskaper",
         },
         kinds={
             "Programming languages": "Programmering",
@@ -260,16 +261,16 @@ WORDINGS: dict[PaperLanguage, Wording] = {
     ),
     "de": Wording(
         code="de-DE",
-        summary="Profil",
-        skills="Kenntnisse",
-        languages="Sprachkenntnisse",
         headings={
+            "summary": "Profil",
+            "skills": "Kenntnisse",
             "experience": "Berufserfahrung",
             "project": "Projekte",
             "education": "Ausbildung",
             "certificate": "Zertifikate",
             "publication": "Veröffentlichungen",
             "volunteering": "Ehrenamt",
+            "languages": "Sprachkenntnisse",
         },
         kinds={
             "Programming languages": "Programmierung",

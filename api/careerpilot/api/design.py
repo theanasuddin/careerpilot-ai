@@ -24,6 +24,7 @@ from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.cv.document import kinds_in_order, language_written
+from careerpilot.cv.wording import WORDINGS
 from careerpilot.db import repositories
 from careerpilot.profile.store import read_parts
 from careerpilot.typeset import store
@@ -39,9 +40,9 @@ from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import NEARLY_EMPTY
 from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.pages import pictures
-from careerpilot.typeset.paper import Paper
+from careerpilot.typeset.paper import CvPaper, Paper
 from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.reading import read_back
+from careerpilot.typeset.reading import odd_headings, read_back
 from careerpilot.typeset.tex import left_out
 
 router = APIRouter(prefix="/design", tags=["design"], responses=ERROR_RESPONSES)
@@ -69,6 +70,9 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         colours=COLOURS,
         usual_order=order,
         parts=[part for part in order if part in has],
+        summary=bool(profile.summary),
+        own=[own["heading"] for own in profile.own_sections],
+        headings={language: dict(words.headings) for language, words in WORDINGS.items()},
         skills=len(parts.skills),
         language=written,
         signature=await store.read_signature(session, user.id),
@@ -113,7 +117,8 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
         fits=fitted.fits,
         advice=await store.advice_on(session, user.id, fitted.length) if asks else None,
         nearly_empty=printed.pages > 1 and printed.last_page < NEARLY_EMPTY,
-        left_out=left_out(paper),
+        left_out=left_out(paper, design),
+        odd_headings=odd_headings(paper.cv, design) if isinstance(paper, CvPaper) else [],
         title=paper.title,
         application=application,
         example=example,

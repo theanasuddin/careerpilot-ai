@@ -1,11 +1,11 @@
-"""What someone's CV and letters design like: a style, and what they changed about it."""
+"""What someone's CV and letters look like: a style, and what they changed about it."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
-from careerpilot.cv.wording import PaperLanguage
+from careerpilot.cv.wording import Called, Headed, PaperLanguage
 from careerpilot.profile.shapes import ItemKind
 
 StyleName = Literal["classic", "pilot", "plain", "timeline", "compact"]
@@ -26,6 +26,7 @@ PARTS: tuple[Part, ...] = (
     "skills", "experience", "project", "education", "certificate", "publication",
     "volunteering", "languages", "own",
 )  # fmt: skip
+HeadingText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 # Half points around the size that suits the typeface.
 SMALLEST, LARGEST = -4, 4
 # Someone with more than this knows what they're doing, and takes as many as it needs.
@@ -37,7 +38,7 @@ class Typeface:
     # What LaTeX calls the family, and the weight that stands for bold.
     family: str
     bold: str
-    # In points. With these all of them design about equally large.
+    # In points. With these, all of them look about equally large.
     size: float
     small_caps: bool
     package: str
@@ -73,6 +74,8 @@ class Design:
     # What the headings, dates and names of languages on a CV are in. None is the language of
     # the rest. Letters always go by their text.
     language: PaperLanguage | None = None
+    # What someone calls the parts of their CV instead of the usual.
+    called: Called = field(default_factory=dict)
 
 
 TYPEFACES: dict[TypefaceName, Typeface] = {
@@ -240,6 +243,7 @@ class Choices(BaseModel):
     signature: bool | None = None
     order: Annotated[tuple[Part, ...] | None, AfterValidator(_all_of_them)] = None
     language: PaperLanguage | None = None
+    called: dict[PaperLanguage, dict[Headed, HeadingText]] | None = None
 
     def design(self, written: PaperLanguage) -> Design:
         """For a text in that language."""

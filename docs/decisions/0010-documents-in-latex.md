@@ -29,6 +29,15 @@ headings, lines, the order of the parts, and how many pages a CV may take. Only 
 stored, and the rest comes from the style. One design counts for everything they send, so a letter goes
 with its CV.
 
+Our headings are the usual ones, such as "Work experience" and "Certificates". Someone may like
+"Experience" or "Certifications & awards" better, so each can say something else, in up to 40
+characters. That counts for one language: whoever switches to Finnish headings gets ours in Finnish,
+without their own English ones in between. Employers' software finds the parts of a CV by their
+headings, and the makers of one such program [warn of "nonstandard
+headers"](https://developer.textkernel.com/tx-platform/v9/resume-parser/overview/parser-output/). So
+the page names a heading that has none of the usual words in it, such as "What I bring", and leaves the
+choice to the person.
+
 The preview is the PDF itself, as pictures. Nothing imitates it in HTML, so it can't look different from
 the file.
 
@@ -80,6 +89,8 @@ typefaces, nothing was. The same page copies a CV as plain text, for forms that 
   the sign itself, pdfTeX can't start programs, and it runs in an empty folder without our keys.
 - The typefaces have Latin letters only. A sign they don't have is left out, and the page says which one.
 - `paper.py` decides what goes on paper, for LaTeX and for Word. A new part goes there first.
+- `reading.py` has the words that tell one part of a CV from another. `HEADING` in `documents/points.py`
+  is for CVs that people upload, and only fits a line that's nothing but a heading.
 - Only LaTeX knows how many pages a CV takes, so whatever says it has to set the CV in type first. The
   suggestions for one job go by an estimate for the Classic style, because they try out one change after
   the other.

@@ -436,7 +436,9 @@ flowchart LR
   the first one that takes no more pages than the person wants, and a letter always tries for one page.
   A last page that's nearly empty is saved without asking, if the first four steps can do it.
 - Headings, dates and the names of languages come in the language of the CV or the letter: English,
-  Finnish, Swedish or German (`cv/wording.py`, decision 13). A design can ask for another one.
+  Finnish, Swedish or German (`cv/wording.py`, decision 13). A design can ask for another one, and it
+  holds what someone calls a part of their CV instead, for each language. `typeset/reading.py` finds
+  headings that an employer's software may not know.
 - `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
   pages the one they uploaded had, and how long they've worked.
 - A design can limit how many skills a CV names. `cv/skills.py` picks them: first those that the job asks

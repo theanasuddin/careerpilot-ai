@@ -5,12 +5,19 @@ The page with the changes and every kind of file begin here, so they can't diffe
 
 import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
 from careerpilot.cv.changes import Change, ChangeKind, key_of, key_of_own, place_of
-from careerpilot.cv.wording import WORDINGS, PaperLanguage, Wording, language_of
+from careerpilot.cv.wording import (
+    WORDINGS,
+    Called,
+    Headed,
+    PaperLanguage,
+    Wording,
+    language_of,
+)
 from careerpilot.db.models import Profile, ProfileItem
 from careerpilot.matching.person import months_of
 from careerpilot.profile.shapes import ItemKind
@@ -82,9 +89,8 @@ class Cv:
     skills: tuple[str, ...]
     skills_change: str | None
     sections: tuple[CvSection, ...]
-    # "English (C1)", and the same as a code and a level.
-    languages: tuple[str, ...]
-    speaks: tuple[tuple[str, str], ...] = ()
+    # The code and the level of each language.
+    speaks: tuple[tuple[str, str], ...]
     own_sections: tuple[CvOwnSection, ...] = ()
     # The skills on it that the job asks for, with what matters most first.
     asked: tuple[str, ...] = ()
@@ -92,18 +98,25 @@ class Cv:
     # and the names of languages.
     written: PaperLanguage = "en"
     language: PaperLanguage = "en"
+    # What stands above its parts: our words, or what someone calls them instead.
+    headings: Mapping[Headed, str] = field(default_factory=lambda: WORDINGS["en"].headings)
 
     @property
     def words(self) -> Wording:
         return WORDINGS[self.language]
 
     @property
+    def languages(self) -> tuple[str, ...]:
+        """ "English (C1)" """
+        return tuple(self.words.language(code, level) for code, level in self.speaks)
+
+    @property
     def skills_heading(self) -> str:
-        return self.words.skills
+        return self.headings["skills"]
 
     @property
     def languages_heading(self) -> str:
-        return self.words.languages
+        return self.headings["languages"]
 
     @property
     def pages(self) -> float:
@@ -142,11 +155,13 @@ def compose(
     marked: bool = False,
     today: date | None = None,
     language: PaperLanguage | None = None,
+    called: Called | None = None,
 ) -> Cv:
     """The CV with every change that was accepted. `marked` is for the page where people look
     at the changes: it has those that are still open as well, and says where each one is.
 
-    Its headings are in the language of the rest, or in the one that someone chose."""
+    Its headings are in the language of the rest, or in the one that someone chose. `called` has
+    what they'd rather call a part of it."""
     placed = _Changes(changes, marked=marked)
     sections = [
         _section(kind, [item for item in parts.items if item.kind == kind], placed)
@@ -160,12 +175,11 @@ def compose(
         skills=_skills([skill.name for skill in parts.skills], skills),
         skills_change=placed.mark(skills),
         sections=tuple(section for section in sections if section.entries),
-        languages=(),
         speaks=tuple((spoken.code, spoken.level) for spoken in parts.languages),
         own_sections=_own_sections(profile.own_sections or (), placed),
         written=written,
     )
-    return in_language(cv, language or written)
+    return in_language(cv, language or written, called)
 
 
 def written_on(profile: Profile, parts: ProfileParts) -> str:
@@ -180,17 +194,18 @@ def language_written(profile: Profile, parts: ProfileParts) -> PaperLanguage:
     return language_of(written_on(profile, parts))
 
 
-def in_language(cv: Cv, language: PaperLanguage) -> Cv:
+def in_language(cv: Cv, language: PaperLanguage, called: Called | None = None) -> Cv:
     """The same CV with our own words in that language. What the person wrote stays."""
     words = WORDINGS[language]
+    headings = {**words.headings, **(called or {}).get(language, {})}
     return replace(
         cv,
         language=language,
-        languages=tuple(words.language(code, level) for code, level in cv.speaks),
+        headings=headings,
         sections=tuple(
             replace(
                 section,
-                heading=words.headings[section.kind],
+                heading=headings[section.kind],
                 entries=tuple(
                     replace(entry, when=words.dates(*entry.dates)) for entry in section.entries
                 ),

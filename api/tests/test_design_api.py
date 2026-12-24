@@ -94,7 +94,8 @@ async def test_a_preview_of_their_own(desk: Desk) -> None:
     assert base64.b64decode(page).startswith(b"\x89PNG")
     assert seen == {
         "size": 11, "tighter": False, "fits": True, "advice": None, "nearly_empty": False,
-        "left_out": [], "title": "Test Person, CV", "application": None, "example": False,
+        "left_out": [], "odd_headings": [], "title": "Test Person, CV", "application": None,
+        "example": False,
     }  # fmt: skip
     # Looking doesn't save anything.
     assert (await desk.done("GET", "/design"))["choices"]["style"] == "classic"
@@ -276,7 +277,8 @@ async def test_sections_of_their_own(desk: Desk) -> None:
         {"heading": "References", "lines": referees},
     ]
     await desk.done("PUT", "/profile/sections", sections=sections)
-    assert (await desk.done("GET", "/design"))["parts"][-1] == "own"
+    after = await desk.done("GET", "/design")
+    assert after["parts"][-1] == "own" and after["own"] == ["Interests", "References"]
 
     seen = await desk.done("POST", "/design/reading", show="cv")
     assert seen["parts"][-1] == {"part": "own", "found": 3, "of": 3}
@@ -292,6 +294,36 @@ async def test_sections_of_their_own(desk: Desk) -> None:
     assert (await desk.done("GET", "/design"))["choices"]["order"] == [*order, "own"]
     text = (await desk.text_of("/profile/cv/pdf")).lower()
     assert text.index("koulutus") < text.index("harrastukset") < text.index("suosittelijat")
+
+
+async def test_calling_a_part_something_else(desk: Desk) -> None:
+    before = await desk.done("GET", "/design")
+    assert before["headings"]["en"]["certificate"] == "Certificates"
+    assert before["headings"]["fi"]["skills"] == "Taidot"
+    assert before["summary"] is False and before["own"] == []
+
+    called = {"en": {"skills": " What I bring ", "experience": "Experience"}}
+    choices: dict[str, Any] = {"called": called}
+    await desk.choose(**choices)
+    kept = (await desk.done("GET", "/design"))["choices"]["called"]
+    assert kept == {"en": {"skills": "What I bring", "experience": "Experience"}}
+    assert (await desk.preview(choices=choices))["odd_headings"] == ["What I bring"]
+    mine = f"/applications/{desk.application}/cv"
+    for path in ("/profile/cv/pdf", f"{mine}/pdf"):
+        text = (await desk.text_of(path)).lower()
+        assert "what i bring" in text and "work experience" not in text
+    cv = (await desk.done("GET", mine))["cv"]
+    assert cv["skills_heading"] == "What I bring"
+    assert "Experience" in [section["heading"] for section in cv["sections"]]
+    # On a CV with headings in Finnish these say nothing.
+    choices = {"called": called, "language": "fi"}
+    await desk.choose(**choices)
+    assert (await desk.preview(choices=choices))["odd_headings"] == []
+    assert (await desk.done("GET", mine))["cv"]["skills_heading"] == "Taidot"
+
+    for heading in ("", "x" * 41):
+        answer = await desk.ask("PUT", "/design", called={"en": {"skills": heading}})
+        assert code(answer) == (422, "invalid_input")
 
 
 async def test_only_so_many_a_day(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
@@ -335,7 +367,7 @@ async def test_a_cv_in_finnish(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> 
         await session.commit()
     mine = f"/applications/{desk.application}/cv"
     page = await desk.done("GET", "/design")
-    assert page["language"] == "fi"
+    assert page["language"] == "fi" and page["summary"] is True
     # Long words would leave gaps.
     assert page["styles"]["classic"]["justified"] is False
     assert (await desk.done("GET", mine))["cv"]["skills_heading"] == "Taidot"

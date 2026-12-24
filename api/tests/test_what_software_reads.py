@@ -66,7 +66,7 @@ async def test_what_is_missing() -> None:
 
     assert told(with_job(), pdf)["experience"] == (2, 2)
     # The dates of another job don't count for this one.
-    assert told(with_job(when=JOBS.entries[1].when), pdf)["experience"] == (1, 2)
+    assert told(with_job(dates=JOBS.entries[1].dates), pdf)["experience"] == (1, 2)
     points = (*JOBS.entries[0].lines, CvText("Answered the phone."))
     assert told(with_job(lines=points), pdf)["experience"] == (1, 2)
 

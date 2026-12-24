@@ -169,8 +169,12 @@ def test_characters_no_typeface_has() -> None:
     assert unprintable("Caf\u00e9, \u0106iri\u0107, 5 \u2264 6") == []
     assert unprintable("Hi \U0001f600 \u4f60\u597d \u4f60") == ["\U0001f600", "\u4f60", "\u597d"]
     assert latex("Hi \U0001f600!") == "Hi~!"
-    assert left_out(says("Thanks \U0001f64f")) == ["\U0001f64f"]
-    assert left_out(CV) == left_out(LETTER) == []
+    design = STYLES["classic"]
+    assert left_out(says("Thanks \U0001f64f"), design) == ["\U0001f64f"]
+    assert left_out(CV, design) == left_out(LETTER, design) == []
+    # What someone calls a part of their CV is on it as well.
+    called = replace(design, called={"en": {"skills": "My toolbox \U0001f6e0"}})
+    assert left_out(CV, called) == ["\U0001f6e0"]
 
 
 # What people choose
@@ -283,7 +287,7 @@ async def test_only_so_many_skills() -> None:
 def test_points_end_alike(points: list[str], alike: list[str]) -> None:
     [jobs, *_] = CV.cv.sections
     entry = replace(jobs.entries[0], lines=tuple(map(CvText, points)))
-    cv = replace(CV.cv, skills=(), sections=(replace(jobs, entries=(entry,)),), languages=())
+    cv = replace(CV.cv, skills=(), sections=(replace(jobs, entries=(entry,)),), speaks=())
     [_, section] = parts_of(cv, STYLES["classic"])
     assert isinstance(section, CvSection)
     assert [line.text for line in section.entries[0].lines] == alike
@@ -291,7 +295,7 @@ def test_points_end_alike(points: list[str], alike: list[str]) -> None:
 
 async def test_a_cv_with_next_to_nothing_on_it() -> None:
     empty = replace(
-        CV.cv, headline=CvText(""), summary=CvText(""), skills=(), sections=(), languages=()
+        CV.cv, headline=CvText(""), summary=CvText(""), skills=(), sections=(), speaks=()
     )
     sender = replace(CV.sender, name="", place="", links=())
     for design in STYLES.values():

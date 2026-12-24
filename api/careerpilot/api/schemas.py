@@ -21,7 +21,7 @@ from careerpilot.applications.board import Outcome, Stage
 from careerpilot.applications.nudges import Kind as NudgeKind
 from careerpilot.core.steps import StepKind
 from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
-from careerpilot.cv.wording import PaperLanguage
+from careerpilot.cv.wording import Headed, PaperLanguage
 from careerpilot.db.usage import Share
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
@@ -1340,6 +1340,11 @@ class DesignOut(BaseModel):
     # something in them.
     usual_order: list[CvPart]
     parts: list[CvPart]
+    # Whether there's a summary, which always comes first, and what they call their own sections.
+    summary: bool
+    own: list[str]
+    # What each part is called when they don't call it something else.
+    headings: dict[PaperLanguage, dict[Headed, str]]
     # How many skills there are to choose from.
     skills: int
     # What they wrote their profile in, as far as we can tell.
@@ -1381,6 +1386,8 @@ class PreviewOut(BaseModel):
     nearly_empty: bool
     # Characters that the typefaces don't have.
     left_out: list[str]
+    # Headings that employers' software may not know.
+    odd_headings: list[str]
     # What its file is called, without the ending.
     title: str
     # The application it's for, if it's for one.

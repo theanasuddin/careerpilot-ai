@@ -30,6 +30,8 @@ const ONLY_IN: Partial<Record<keyof Design, Shown>> = {
   most_skills: "cv",
   skills_by_kind: "cv",
   order: "cv",
+  called: "cv",
+  language: "cv",
   signature: "letter",
 };
 
