@@ -205,6 +205,27 @@ class SharesOut(BaseModel):
     renews_at: datetime
 
 
+class ModelUseOut(BaseModel):
+    """What one language model did in the last 24 hours, for everyone together."""
+
+    name: str
+    provider: str
+    questions: int
+    tokens: int
+    # What its free plan allows in that time. Cloudflare counts something else, for all its models
+    # together, so there it's nothing.
+    questions_a_day: int | None
+    tokens_a_day: int | None
+    # How long an answer usually takes.
+    seconds: float | None
+    # When it takes questions again, if it's resting.
+    back_at: datetime | None
+
+
+class ModelsOut(BaseModel):
+    models: list[ModelUseOut]
+
+
 class DemoOut(BaseModel):
     """What it takes to look around in the demo."""
 

@@ -2,6 +2,7 @@
 
 export const meKey = ["me"] as const;
 export const sharesKey = ["shares"] as const;
+export const modelsKey = ["models"] as const;
 export const emailSettingsKey = ["email-settings"] as const;
 export const emailSwitchesKey = (token: string) => ["email-switches", token] as const;
 export const profileKey = ["profile"] as const;

@@ -504,6 +504,9 @@ about counts as a failure too. The script is in `web/e2e`.
 Both providers are asked for JSON that follows a schema, and the answer is checked against
 it again. Every call is logged in `model_calls` with its status, tokens and time, never its
 text. When a provider says how long to wait, the router leaves that model alone until then.
+Settings shows what each model did for everyone in the last 24 hours, how much of its free plan
+that is, and until when a full one rests (`llm/use.py`).
+
 Decision 3 explains the choice of models, decision 4 what they do for the scores, and decision 6
 who writes letters and who corrects them.
 
@@ -535,5 +538,5 @@ rounds of cleaning, it couldn't load more code or send anything away.
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
 | M6 (live) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
 | M7 (live) | The daily round, emails and alerts, last days to apply, next steps on Today, and word to the owner when something keeps failing |
-| M8 (live) | Insights, the demo, someone's own data, limits, error reports, evals in CI and the first page |
+| M8 (live) | Insights, the demo, someone's own data, saved searches, adding an employer, limits, error reports, evals in CI and the first page |
 | M9 | What the first testers find, a short video, and the code in public |

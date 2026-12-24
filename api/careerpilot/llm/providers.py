@@ -38,11 +38,19 @@ class Model:
     answer_limit: int | None = None
     # The room it takes to think before it answers. With less, there's no use in asking.
     needs: int = 0
+    # What the free plan allows in 24 hours, where that's counted for each model.
+    questions_a_day: int | None = None
+    tokens_a_day: int | None = None
+
+    @property
+    def short_name(self) -> str:
+        """Without the maker: "gpt-oss-120b"."""
+        return self.name.rsplit("/", 1)[-1]
 
     @property
     def label(self) -> str:
         """As shown to people: "gpt-oss-120b on Groq"."""
-        return f"{self.name.rsplit('/', 1)[-1]} on {PROVIDER_NAMES[self.provider]}"
+        return f"{self.short_name} on {PROVIDER_NAMES[self.provider]}"
 
 
 # Groq's free plan takes 8,000 tokens a minute per model. We leave some room because our
@@ -50,15 +58,18 @@ class Model:
 _GROQ_LIMIT = 7_800
 _QUICK_THINKING = {"reasoning_effort": "low"}
 
-GROQ_GPT_OSS_120B = Model(
-    "groq", "openai/gpt-oss-120b", _GROQ_LIMIT, {**_QUICK_THINKING, "include_reasoning": False}
-)
-GROQ_GPT_OSS_20B = Model(
-    "groq", "openai/gpt-oss-20b", _GROQ_LIMIT, {**_QUICK_THINKING, "include_reasoning": False}
-)
-GROQ_QWEN = Model(
-    "groq", "qwen/qwen3.8-27b", _GROQ_LIMIT, {"reasoning_effort": "none"}, answer_limit=1_000
-)
+
+def _on_groq(name: str, options: dict[str, Any], answer_limit: int | None = None) -> Model:
+    return Model(
+        "groq", name, _GROQ_LIMIT, options, answer_limit,
+        questions_a_day=100, tokens_a_day=200_000,
+    )  # fmt: skip
+
+
+_SILENT_THINKING = {**_QUICK_THINKING, "include_reasoning": False}
+GROQ_GPT_OSS_120B = _on_groq("openai/gpt-oss-120b", _SILENT_THINKING)
+GROQ_GPT_OSS_20B = _on_groq("openai/gpt-oss-20b", _SILENT_THINKING)
+GROQ_QWEN = _on_groq("qwen/qwen3.8-27b", {"reasoning_effort": "none"}, answer_limit=1_000)
 CLOUDFLARE_GPT_OSS_120B = Model("cloudflare", "@cf/openai/gpt-oss-120b", None, _QUICK_THINKING)
 # Gemma thinks out loud unless it's told not to, and then runs out of room for the answer.
 CLOUDFLARE_GEMMA = Model(

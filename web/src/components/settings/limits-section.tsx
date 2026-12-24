@@ -5,8 +5,8 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { timeLabel } from "@/lib/agent";
-import type { Share } from "@/lib/api/client";
-import { useShares } from "@/lib/api/shares";
+import type { ModelUse, Share } from "@/lib/api/client";
+import { useModels, useShares } from "@/lib/api/shares";
 import { cn } from "@/lib/cn";
 
 /** What each of them is called, in the order they're shown. */
@@ -37,6 +37,7 @@ export function LimitsSection({ inDemo }: { inDemo: boolean }) {
         }
       />
       <Shares />
+      {inDemo ? null : <Models />}
     </Card>
   );
 }
@@ -79,5 +80,54 @@ function Shares() {
         All of it is back at {timeLabel(new Date(data.renews_at))}.
       </p>
     </>
+  );
+}
+
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+/** How much of the free plans is used. Without it the card is still complete, so when it doesn't
+ * load, nothing is said. */
+function Models() {
+  const { data } = useModels();
+  if (!data) return null;
+  return (
+    <div className="mt-6 border-t border-line pt-5">
+      <h3 className="text-sm font-medium text-fg">The models, in the last 24 hours</h3>
+      <table className="mt-3 w-full text-left text-xs text-fg-muted">
+        <thead>
+          <tr className="align-baseline [&>th]:pb-2 [&>th]:font-normal">
+            <th scope="col">Model</th>
+            <th scope="col">Questions</th>
+            <th scope="col">Tokens</th>
+            <th scope="col" className="text-right">
+              Usual time
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line border-t border-line">
+          {data.models.map((model) => (
+            <ModelRow key={`${model.provider} ${model.name}`} model={model} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ModelRow({ model }: { model: ModelUse }) {
+  const { name, provider, questions, questions_a_day, tokens, tokens_a_day, seconds, back_at } = model;
+  return (
+    <tr className="align-baseline [&>td]:py-2.5 [&>td]:pr-4 [&>td]:tabular-nums">
+      <th scope="row" className="py-2.5 pr-4 font-normal">
+        <span className="font-mono text-fg">{name}</span>
+        <span className="block">
+          {provider}
+          {back_at ? `, full until ${timeLabel(new Date(back_at))}` : ""}
+        </span>
+      </th>
+      <td>{questions_a_day ? `${questions} of ${questions_a_day}` : questions}</td>
+      <td>{tokens_a_day ? `${compact.format(tokens)} of ${compact.format(tokens_a_day)}` : compact.format(tokens)}</td>
+      <td className="pr-0! text-right">{seconds === null ? "" : `${seconds} s`}</td>
+    </tr>
   );
 }

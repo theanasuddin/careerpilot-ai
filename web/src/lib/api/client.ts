@@ -50,6 +50,8 @@ export type Scoring = Schemas["ScoringOut"];
 export type ScoringInput = Schemas["ScoringIn"];
 /** Something everyone gets so much of per day. */
 export type Share = Schemas["ShareOut"];
+/** What one language model did in the last 24 hours, for everyone together. */
+export type ModelUse = Schemas["ModelUseOut"];
 /** Which emails someone gets, and when. */
 export type EmailSettings = Schemas["EmailSettingsOut"];
 export type EmailSettingsInput = Schemas["EmailSettingsIn"];

@@ -562,6 +562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description How much each model did in the last 24 hours, for everyone together.
+         */
+        get: operations["list_models_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/searches": {
         parameters: {
             query?: never;
@@ -2957,6 +2977,33 @@ export interface components {
             profile: components["schemas"]["ProfileOut"];
             preferences: components["schemas"]["PreferencesOut"];
             scoring: components["schemas"]["ScoringOut"];
+        };
+        /**
+         * ModelUseOut
+         * @description What one language model did in the last 24 hours, for everyone together.
+         */
+        ModelUseOut: {
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /** Questions */
+            questions: number;
+            /** Tokens */
+            tokens: number;
+            /** Questions A Day */
+            questions_a_day: number | null;
+            /** Tokens A Day */
+            tokens_a_day: number | null;
+            /** Seconds */
+            seconds: number | null;
+            /** Back At */
+            back_at: string | null;
+        };
+        /** ModelsOut */
+        ModelsOut: {
+            /** Models */
+            models: components["schemas"]["ModelUseOut"][];
         };
         /**
          * NextStep
@@ -5666,6 +5713,53 @@ export interface operations {
             };
             /** @description The job board couldn't be read */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_models_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

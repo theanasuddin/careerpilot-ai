@@ -19,6 +19,7 @@ from careerpilot.api import (
     insights,
     internal,
     jobs,
+    language_models,
     matches,
     me,
     numbers,
@@ -84,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(documents.router)
     app.include_router(jobs.router)
     app.include_router(companies.router)
+    app.include_router(language_models.router)
     app.include_router(searches.router)
     app.include_router(matches.router)
     app.include_router(ratings.router)
