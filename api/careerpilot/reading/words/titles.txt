@@ -1,0 +1,26 @@
+# Words in the names of jobs, degrees, schools and skills. People write them with a capital, so
+# they look like names, and the check has to know them.
+academic academy accountant accounting administration administrative administrator advanced
+adviser advisor analysis analyst analytics applications applied apprentice architect architecture
+artificial assistant associate automation bachelor business campaign certificate certification
+certified chemistry collaboration college commerce communication communications community
+compliance computer computing consultant consulting content controller coordinator creative
+creativity customer customers database degree department deployment designer developer development
+digital diploma director doctoral documentation economics editor education electrical electronics
+embedded energy engineer engineering enterprise environment environmental executive experience
+facilitation faculty finance financial founder freelance freelancer frontend fundamentals graduate
+graphic hardware information infrastructure innovation installation institute instructor
+integration intelligence interface international internship journalist junior knowledge laboratory
+language languages leader leadership learning lecturer librarian linguistics logistics machine
+maintenance management manager manufacturing marketing master mathematics mechanical member mentor
+mentoring microbiology mobile modeling modelling negotiation network networking networks nursing
+officer operations operator optimisation optimization organisation organization partner
+performance philosophy physics planner planning platform presentation presentations president
+principal procurement product production professional professor program programme programmer
+programming project projects psychology quality receptionist recruiter recruitment reliability
+reporting representative research researcher robotics salesperson scholarship school science
+sciences scientist secondary secretary security senior service services software solution
+solutions specialist statistics storytelling strategy student studies supervisor support
+sustainability system systems teacher teaching teamwork technical technician technologies
+technology telecommunications testing thesis trainee trainer training translation translator
+university visualisation visualization volunteer writing

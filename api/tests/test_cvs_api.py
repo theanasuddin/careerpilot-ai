@@ -29,6 +29,7 @@ from tests.agent_helpers import Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.letter_helpers import BUSY, Letters, code
+from tests.matching_helpers import SKILLS
 from tests.tailor_helpers import tailored
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
@@ -460,6 +461,43 @@ async def test_what_people_notice(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) ->
         await session.commit()
     # There's no CV to look at yet.
     assert await noticed() == {}
+
+
+async def test_putting_a_typo_right(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
+    async with app.state.sessionmaker() as session:
+        summary = "I build data pipelines, and I recieved a prize for one of them."
+        await session.execute(update(Profile).values(headline="Data enginer", summary=summary))
+        job = await session.scalar(select(ProfileItem).where(ProfileItem.title == "Data Engineer"))
+        job.highlights = [LINE, "Recieved 2,000 orders a day, and recieved a prize"]
+        skill = ProfileSkill(user_id=user_id, position=20, slug="pyhton", name="Pyhton")
+        session.add(skill)
+        await session.commit()
+        before = await session.scalar(select(Profile.updated_at))
+
+    async def typos() -> dict[str, list[str]]:
+        found = await cvs.done("GET", "/profile/cv/noticed")
+        return {each["word"]: each["meant"] for each in found["notices"] if each["word"]}
+
+    async def correct(word: str, meant: str) -> httpx.Response:
+        return await cvs.ask("POST", "/profile/cv/noticed/correct", word=word, meant=meant)
+
+    all_of_them = {"enginer": ["engineer"], "recieved": ["received"], "Pyhton": ["Python"]}
+    assert await typos() == all_of_them
+    # What we wouldn't take it for is an edit, and there's a form for that.
+    assert code(await correct("recieved", "sent")) == (404, "not_found")
+
+    now = (await correct("recieved", "received")).json()
+    assert now["summary"] == summary.replace("recieved", "received")
+    points = next(each for each in now["items"] if each["title"] == "Data Engineer")["highlights"]
+    assert points == [LINE, "Received 2,000 orders a day, and received a prize"]
+    assert await typos() == {"enginer": ["engineer"], "Pyhton": ["Python"]}
+    assert code(await correct("recieved", "received")) == (404, "not_found")
+    # The right one was among their skills already.
+    skills = [skill["name"] for skill in (await correct("Pyhton", "Python")).json()["skills"]]
+    assert len(skills) == len(SKILLS) and skills.count("Python") == 1
+    # Their matches can be different now.
+    async with app.state.sessionmaker() as session:
+        assert await session.scalar(select(Profile.updated_at)) > before
 
 
 # The check with real models, on a made-up person

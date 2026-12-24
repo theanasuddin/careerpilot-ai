@@ -5,12 +5,13 @@ import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 import { applicationName, charsLabel, checkedSentences, countChars, countWords, isOpen, letterName, nextOpen, openLabel, placedLines } from "./letters";
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
-  return { text, doubts: [], vouched: false, habits: [], kept: false, ad: [], profile: [], ...changes };
+  return { text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
 }
 
 const fine = sentence("I live in Tampere.");
 const doubt = sentence("I led nine people.", { doubts: ["Your profile doesn't mention nine."] });
 const habit = sentence("I'm thrilled.", { habits: ["Say what interests you."] });
+const typo = sentence("It recieved orders.", { typos: [{ word: "recieved", meant: ["received"], what: "It looks like a typo." }] });
 const LINES: WrittenText["lines"] = [
   { kind: "greeting", gap: false, sentences: [sentence("Dear Tulva team,")] },
   { kind: "text", gap: true, sentences: [fine, doubt] },
@@ -23,8 +24,10 @@ describe("what's left to settle", () => {
     expect([fine, doubt, habit].map(isOpen)).toEqual([false, true, true]);
     expect(isOpen({ ...doubt, vouched: true })).toBe(false);
     expect(isOpen({ ...habit, kept: true })).toBe(false);
-    // True, and still something about how it sounds.
+    // True, and still something about how it sounds or how it's written.
     expect(isOpen({ ...doubt, vouched: true, habits: habit.habits })).toBe(true);
+    expect(isOpen({ ...doubt, vouched: true, typos: typo.typos })).toBe(true);
+    expect(isOpen({ ...typo, kept: true })).toBe(false);
   });
 
   it("goes from one to the next, and round to the start", () => {
@@ -36,11 +39,16 @@ describe("what's left to settle", () => {
   });
 
   it("is said in one sentence", () => {
-    const say = (in_doubt: number, could_be_plainer: number) => openLabel({ in_doubt, could_be_plainer });
+    const say = (in_doubt: number, could_be_plainer: number, misspelt = 0) =>
+      openLabel({ in_doubt, could_be_plainer, misspelt });
     expect(say(2, 1)).toBe("2 sentences say more than your profile or the ad, and 1 sounds like a machine wrote it.");
     expect(say(1, 2)).toBe("1 sentence says more than your profile or the ad, and 2 sound like a machine wrote them.");
     expect(say(1, 0)).toBe("1 sentence says more than your profile or the ad.");
     expect(say(0, 1)).toBe("1 sentence sounds like a machine wrote it.");
+    expect(say(0, 0, 2)).toBe("2 sentences have a typo.");
+    expect(say(2, 1, 1)).toBe(
+      "2 sentences say more than your profile or the ad, 1 sounds like a machine wrote it, and 1 has a typo.",
+    );
   });
 });
 

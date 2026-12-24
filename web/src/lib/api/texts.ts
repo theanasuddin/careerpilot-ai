@@ -162,6 +162,11 @@ export function useText(applicationId: string, id: string) {
         call(getApi().POST("/texts/{text_id}/sentences", { params, body })),
       ...change,
     }),
+    correct: useMutation({
+      mutationFn: (body: { sentence: string; word: string; meant: string }) =>
+        call(getApi().POST("/texts/{text_id}/sentences/correct", { params, body })),
+      ...change,
+    }),
     sayAgain: useMutation({
       mutationFn: (body: { sentence: string; wish: string | null }) =>
         call(getApi().POST("/texts/{text_id}/sentences/again", { params, body })),

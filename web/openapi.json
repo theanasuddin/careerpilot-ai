@@ -5237,6 +5237,105 @@
         }
       }
     },
+    "/texts/{text_id}/sentences/correct": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Correct Sentence",
+        "description": "Put a typo in a sentence right.",
+        "operationId": "correct_sentence_texts__text_id__sentences_correct_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentenceTypoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/texts/{text_id}/sentences/again": {
       "post": {
         "tags": [
@@ -6530,6 +6629,83 @@
           },
           "422": {
             "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/profile/cv/noticed/correct": {
+      "post": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Correct Typo",
+        "description": "Put a typo right, everywhere it stands on the profile.",
+        "operationId": "correct_typo_profile_cv_noticed_correct_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullProfileOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9131,6 +9307,13 @@
             "type": "array",
             "title": "Habits"
           },
+          "typos": {
+            "items": {
+              "$ref": "#/components/schemas/TypoOut"
+            },
+            "type": "array",
+            "title": "Typos"
+          },
           "kept": {
             "type": "boolean",
             "title": "Kept"
@@ -9156,6 +9339,7 @@
           "doubts",
           "vouched",
           "habits",
+          "typos",
           "kept",
           "ad",
           "profile"
@@ -14053,6 +14237,24 @@
           "left": {
             "type": "boolean",
             "title": "Left"
+          },
+          "word": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word"
+          },
+          "meant": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Meant"
           }
         },
         "type": "object",
@@ -14062,7 +14264,9 @@
           "why",
           "where",
           "do",
-          "left"
+          "left",
+          "word",
+          "meant"
         ],
         "title": "NoticeOut",
         "description": "Something that people would miss in a CV, or stumble over."
@@ -16117,6 +16321,35 @@
         "title": "Search",
         "description": "What someone looks for on the Jobs page."
       },
+      "SentenceTypoIn": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Word"
+          },
+          "meant": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Meant"
+          },
+          "sentence": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Sentence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "meant",
+          "sentence"
+        ],
+        "title": "SentenceTypoIn"
+      },
       "ShareOut": {
         "properties": {
           "what": {
@@ -16667,6 +16900,10 @@
             "type": "integer",
             "title": "Could Be Plainer"
           },
+          "misspelt": {
+            "type": "integer",
+            "title": "Misspelt"
+          },
           "advice": {
             "items": {
               "type": "string"
@@ -16760,6 +16997,7 @@
           "chars",
           "in_doubt",
           "could_be_plainer",
+          "misspelt",
           "advice",
           "steps",
           "made_by",
@@ -16846,6 +17084,56 @@
           "small_caps"
         ],
         "title": "TypefaceOut"
+      },
+      "TypoIn": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Word"
+          },
+          "meant": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Meant"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "meant"
+        ],
+        "title": "TypoIn",
+        "description": "A typo, and which of the words in `meant` it should be."
+      },
+      "TypoOut": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "meant": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Meant"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "meant",
+          "what"
+        ],
+        "title": "TypoOut",
+        "description": "A word that looks wrong, and what was probably meant, the likeliest first."
       },
       "ValidationError": {
         "properties": {

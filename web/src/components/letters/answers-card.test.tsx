@@ -10,7 +10,7 @@ const action = () => ({ mutate: vi.fn<(...call: Call) => void>(), reset: vi.fn()
 const add = action();
 const write = action();
 const actions = {
-  edit: action(), decide: action(), sayAgain: action(), goBack: action(), approve: action(), remove: action(),
+  edit: action(), decide: action(), correct: action(), sayAgain: action(), goBack: action(), approve: action(), remove: action(),
 };
 let texts: WrittenTexts;
 const inDemo = vi.fn(() => false);
@@ -25,7 +25,7 @@ vi.mock("@/lib/api/texts", () => ({
 const question = (changes: Partial<WrittenText> = {}): WrittenText => ({
   id: "a", kind: "answer", question: "Why us?", max_chars: null, only_you: null, asks: null, earlier: null,
   own_words: null, short: false, status: "draft", body: "", lines: [], words: 0, chars: 0, in_doubt: 0,
-  could_be_plainer: 0, advice: [], steps: [], made_by: null, problem: null, retry_at: null, has_previous: false,
+  could_be_plainer: 0, misspelt: 0, advice: [], steps: [], made_by: null, problem: null, retry_at: null, has_previous: false,
   approved_at: null, updated_at: "2026-12-22T10:00:00Z", ...changes,
 });
 

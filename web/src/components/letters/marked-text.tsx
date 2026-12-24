@@ -2,14 +2,20 @@
 
 import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
+import { Misspelt, WAVY } from "@/components/ui/misspelt";
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { couldBePlainer, isInDoubt, placedLines } from "@/lib/letters";
+import { couldBePlainer, countOpen, isInDoubt, isMisspelt, isOpen, placedLines } from "@/lib/letters";
 
 const MARKS = {
   doubt: "underline decoration-hue decoration-2 underline-offset-[0.3em]",
   plainer: "underline decoration-fg-muted decoration-dotted decoration-2 underline-offset-[0.3em]",
 };
+
+function Words({ sentence }: { sentence: CheckedSentence }) {
+  if (!isMisspelt(sentence)) return sentence.text;
+  return <Misspelt text={sentence.text} words={sentence.typos.map(({ word }) => word)} />;
+}
 
 function Sentence({
   sentence,
@@ -45,15 +51,15 @@ function Sentence({
         mark && MARKS[mark],
       )}
     >
-      {sentence.text}
-      {mark ? <span className="sr-only"> (needs a look)</span> : null}
+      <Words sentence={sentence} />
+      {isOpen(sentence) ? <span className="sr-only"> (needs a look)</span> : null}
     </span>
   );
 }
 
 /** What the lines under some sentences mean. */
 export function Legend({ text }: { text: WrittenText }) {
-  if (!text.in_doubt && !text.could_be_plainer) return null;
+  if (!countOpen(text)) return null;
   return (
     <ul className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-fg-muted">
       {text.in_doubt ? (
@@ -64,6 +70,11 @@ export function Legend({ text }: { text: WrittenText }) {
       {text.could_be_plainer ? (
         <li>
           <span className={cn(MARKS.plainer, "text-fg")}>Dotted</span> sounds like a machine wrote it
+        </li>
+      ) : null}
+      {text.misspelt ? (
+        <li>
+          <span className={cn(WAVY, "text-fg")}>Wavy</span> looks like a typo
         </li>
       ) : null}
     </ul>
@@ -85,7 +96,8 @@ export function MarkedText({
   /** The place of the sentence with its panel open. */
   open?: number | null;
   panelId?: string;
-  /** Left out, the text is only there to read. */
+  /** Left out, the text is only there to read. What only the person can know rests on nothing, so
+   * there a sentence opens when it needs a look. */
   onOpen?: (place: number | null) => void;
   /** The panel. */
   children?: ReactNode;
@@ -107,7 +119,7 @@ export function MarkedText({
                 {line.sentences.map((sentence, offset) => (
                   <Fragment key={offset}>
                     {offset ? " " : null}
-                    {line.kind === "text" && onOpen ? (
+                    {line.kind === "text" && onOpen && (!text.only_you || isOpen(sentence)) ? (
                       <Sentence
                         sentence={sentence}
                         open={open === places[offset]}
@@ -115,7 +127,7 @@ export function MarkedText({
                         onToggle={() => onOpen(open === places[offset] ? null : places[offset]!)}
                       />
                     ) : (
-                      sentence.text
+                      <Words sentence={sentence} />
                     )}
                   </Fragment>
                 ))}

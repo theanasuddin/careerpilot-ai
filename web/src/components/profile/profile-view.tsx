@@ -9,7 +9,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
-import type { FullProfile } from "@/lib/api/client";
+import type { FullProfile, Notice } from "@/lib/api/client";
 import { useNotices } from "@/lib/api/noticed";
 import { useProfile, useProfileReplacements, useSaveItems } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
@@ -80,14 +80,15 @@ function Sections({ profile }: { profile: FullProfile }) {
   );
   const isEmpty = !profile.items.length && !profile.skills.length;
 
-  /** To a place that the check of the CV names, such as "about-phone" or "experience-2-points". */
-  function show(where: string) {
+  /** To a place that the check of the CV names, such as "about-phone" or "experience-2-points", and
+   * to the word there that it's about. */
+  function show({ where, word }: Notice) {
     const [section, which = "", field] = where.split("-");
     const place = document.getElementById(where);
-    if (field) lists.current.get(section)?.open(Number(which), field as ItemField);
+    if (field) lists.current.get(section)?.open(Number(which), field as ItemField, word);
     else if (section === "languages") languages.current?.add(which);
-    else if (which) goTo(place);
-    else goTo(place?.querySelector("button"), place);
+    else if (which) goTo(place, { word });
+    else goTo(place?.querySelector("button"), { section: place });
   }
 
   return (

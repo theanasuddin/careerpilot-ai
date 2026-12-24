@@ -11,8 +11,13 @@ export function couldBePlainer({ habits, kept }: Pick<CheckedSentence, "habits" 
   return habits.length > 0 && !kept;
 }
 
+/** A word in it looks like a typo, and the person hasn't kept the sentence. */
+export function isMisspelt({ typos, kept }: Pick<CheckedSentence, "typos" | "kept">): boolean {
+  return typos.length > 0 && !kept;
+}
+
 export function isOpen(sentence: CheckedSentence): boolean {
-  return isInDoubt(sentence) || couldBePlainer(sentence);
+  return isInDoubt(sentence) || couldBePlainer(sentence) || isMisspelt(sentence);
 }
 
 /** The sentences that were checked, in order. The greeting and the end aren't among them. */
@@ -26,13 +31,28 @@ export function nextOpen(sentences: CheckedSentence[], from = 0): number | null 
   return open.find((place) => place >= from) ?? open[0] ?? null;
 }
 
-/** "2 sentences say more than your profile or the ad, and 1 sounds like a machine wrote it." */
-export function openLabel({ in_doubt: doubt, could_be_plainer: plainer }: Pick<WrittenText, "in_doubt" | "could_be_plainer">): string {
-  const sentences = (count: number) => (count === 1 ? "1 sentence" : `${count} sentences`);
-  const said = doubt ? `${sentences(doubt)} ${doubt === 1 ? "says" : "say"} more than your profile or the ad` : "";
-  if (!plainer) return `${said}.`;
-  const sounds = `${plainer === 1 ? "sounds" : "sound"} like a machine wrote ${plainer === 1 ? "it" : "them"}`;
-  return said ? `${said}, and ${plainer} ${sounds}.` : `${sentences(plainer)} ${sounds}.`;
+type OpenCounts = Pick<WrittenText, "in_doubt" | "could_be_plainer" | "misspelt">;
+
+/** How many things there are to settle. */
+export function countOpen({ in_doubt, could_be_plainer, misspelt }: OpenCounts): number {
+  return in_doubt + could_be_plainer + misspelt;
+}
+
+/** "2 sentences say more than your profile or the ad, 1 sounds like a machine wrote it, and 1 has a
+ * typo." */
+export function openLabel({ in_doubt, could_be_plainer, misspelt }: OpenCounts): string {
+  const said = [
+    { count: in_doubt, one: "says more than your profile or the ad", more: "say more than your profile or the ad" },
+    { count: could_be_plainer, one: "sounds like a machine wrote it", more: "sound like a machine wrote them" },
+    { count: misspelt, one: "has a typo", more: "have a typo" },
+  ]
+    .filter(({ count }) => count)
+    .map(({ count, one, more }, index) => {
+      const sentences = index ? "" : count === 1 ? " sentence" : " sentences";
+      return `${count}${sentences} ${count === 1 ? one : more}`;
+    });
+  const last = said.pop() ?? "";
+  return said.length ? `${said.join(", ")}, and ${last}.` : `${last}.`;
 }
 
 /** What someone's letter is called as a file: "Mira Lind, cover letter, Tulva". */

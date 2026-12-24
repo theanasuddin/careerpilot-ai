@@ -155,7 +155,7 @@ function Entry({
 }
 
 /** For what's elsewhere on the page and leads to a field of an entry. */
-export type ItemsHandle = { open: (index: number, field: ItemField) => void };
+export type ItemsHandle = { open: (index: number, field: ItemField, word?: string | null) => void };
 
 /**
  * One list on the profile, such as all jobs. Entries are edited in place, one at a time.
@@ -209,12 +209,12 @@ export function ItemsSection({
   }
 
   useImperativeHandle(ref, () => ({
-    open(index, field) {
+    open(index, field, word) {
       if (!items[index]) return;
       // The changes in another one would be gone.
       const isHeld = editing !== index && form.current?.hasChanges;
       if (editing !== index && !isHeld) edit(index);
-      setStartAt({ field: isHeld ? "save" : field });
+      setStartAt({ field: isHeld ? "save" : field, word });
     },
   }));
 

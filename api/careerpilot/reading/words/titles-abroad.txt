@@ -1,0 +1,19 @@
+# What stands in titles and names of schools in other languages, one letter away from the English
+# word. In small letters a text tells which language it's in, but "Profesor Asociado" can't.
+administracion administrador administratie administratieve administratif administrativne adviseur
+amministrative amministratore analisis analist analytiker architecte architetture arhitect
+artificiale artificiel asistente assistante assistent assistente automaation certificat colegio
+collegio commercie consulent consultante consultent controleur coordinador coordinatore
+coordonator creatief creatieve departament developpeur deweloper digitaal digitale dijital
+directeur diretor docteur documentacion educacion edytor enginyer entreprise executie executif
+finanse finanze fondateur fundamentales graduale informatique infrastrutture innovaatio institut
+instituto instrutor integraatio integracion inteligence intelligente internacional internasional
+internationaal journaliste jurnalist langage langages ledning leider leiding licenciatura macchine
+majster manajer markering marketingu maschine mester mobiele mobilne mondeling nettverk netwerk
+officier offiser oficer operador operater optimizacion organisaatio organizacion plattform
+polytechnique presentacion presentacions produccion produit produktion profesional profesor
+professeur professionel professionnel professore professori professzor profissional programm
+programma programmeur proiect projecte recruter responsable scholl scienze servizi servizio sistem
+sisteme solucion soluciones specialiste specijalist spesialist spezialist studien supervisore
+suport systeem systeme technicien technologie tehnician tekster universidad universidade
+universita universite universiteit universitet univerzita univerzity visualizacion

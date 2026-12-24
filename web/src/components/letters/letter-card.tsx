@@ -50,7 +50,7 @@ function Letters({
   /** The form is a lot shorter than a letter, so what they see would be further down the page. */
   function startNew() {
     flushSync(() => setMode("new"));
-    goTo(card.current?.querySelector("textarea"), card.current);
+    goTo(card.current?.querySelector("textarea"), { section: card.current });
   }
 
   const heading = (

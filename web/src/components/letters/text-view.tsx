@@ -15,7 +15,7 @@ import { messageOf } from "@/lib/api/errors";
 import { useText } from "@/lib/api/texts";
 import { momentLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
-import { charsLabel, checkedSentences, nextOpen, openLabel } from "@/lib/letters";
+import { charsLabel, checkedSentences, countOpen, nextOpen, openLabel } from "@/lib/letters";
 
 import { Legend, MarkedText } from "./marked-text";
 import { SentencePanel } from "./sentence-panel";
@@ -73,7 +73,7 @@ export function TextView({
   const [undo, setUndo] = useState<{ said: string; back: () => void } | null>(null);
   const sentences = checkedSentences(text);
   const sentence = open === null ? undefined : sentences[open];
-  const toSettle = text.in_doubt + text.could_be_plainer;
+  const toSettle = countOpen(text);
 
   useOnLeave(() => setUndo(null));
   useEffect(() => {
@@ -98,6 +98,19 @@ export function TextView({
           if (decision !== "reopen") setOpen(nextOpen(checkedSentences(changed), open ?? 0));
           if (decision === "remove") offerUndo("That sentence is out.");
           else setUndo(null);
+        },
+      },
+    );
+  }
+
+  function correct(word: string, meant: string) {
+    if (!sentence) return;
+    actions.correct.mutate(
+      { sentence: sentence.text, word, meant },
+      {
+        onSuccess: (changed) => {
+          setOpen(nextOpen(checkedSentences(changed), open ?? 0));
+          offerUndo(`\u201c${word}\u201d is now \u201c${meant}\u201d.`);
         },
       },
     );
@@ -189,7 +202,7 @@ export function TextView({
             </p>
           )}
 
-          <MarkedText text={text} open={open} panelId={panelId} onOpen={text.only_you ? undefined : setOpen}>
+          <MarkedText text={text} open={open} panelId={panelId} onOpen={setOpen}>
             {sentence ? (
               <SentencePanel
                 // What's typed in it is about this sentence.
@@ -198,7 +211,9 @@ export function TextView({
                 sentence={sentence}
                 actions={actions}
                 onDecide={decide}
-                onSayAgain={sayAgain}
+                onCorrect={correct}
+                // No model gets to write what only they can know.
+                onSayAgain={text.only_you ? undefined : sayAgain}
                 onClose={() => setOpen(null)}
               />
             ) : null}

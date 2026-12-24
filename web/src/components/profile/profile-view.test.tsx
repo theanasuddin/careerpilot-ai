@@ -7,7 +7,7 @@ import type { FullProfile, Notice } from "@/lib/api/client";
 import { NoticedLink } from "./noticed-link";
 import { ProfileView } from "./profile-view";
 
-const api = { GET: vi.fn(), PUT: vi.fn() };
+const api = { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() };
 vi.mock("@/lib/api/client", () => ({ getApi: () => api }));
 
 const job = (title: string, highlights: string[] = []): FullProfile["items"][number] => ({
@@ -20,7 +20,7 @@ const PROFILE: FullProfile = {
   skills: [{ slug: "python", name: "Python", group: "Programming languages" }], languages: [{ code: "en", level: "c1" }],
 };
 const found = (key: string, where: string, more: Partial<Notice> = {}): Notice => ({
-  key, what: `About ${key}`, why: "Because.", where, do: "Add it", left: false, ...more,
+  key, what: `About ${key}`, why: "Because.", where, do: "Add it", left: false, word: null, meant: [], ...more,
 });
 const says = (data: unknown) => ({ data, response: new Response() });
 
@@ -149,5 +149,53 @@ describe("the way to what a finding is about", () => {
     press("Add it: About empty");
     expect(field("Job title").value).toBe("Trainee");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("a typo", () => {
+  const POINT = "Built the API that recieved every order.";
+  const typo = found("recieved", "experience-1-points", {
+    do: "Go there", word: "recieved", meant: ["received"],
+    why: `It's under Data engineer at Kuura: \u201c${POINT}\u201d`,
+  });
+
+  beforeEach(() => {
+    notices = [typo, found("phone", "about-phone")];
+    profile = { ...PROFILE, items: [job("Trainee"), job("Data engineer", [POINT])] };
+  });
+
+  it("is selected in its field, for someone who'd rather look first", async () => {
+    await open();
+    press("Go there: About recieved");
+    const points = field("What you did");
+    expect(document.activeElement).toBe(points);
+    expect(points.value.slice(points.selectionStart ?? 0, points.selectionEnd ?? 0)).toBe("recieved");
+  });
+
+  it("goes with one press, from an open form too", async () => {
+    api.POST.mockImplementation(() => {
+      notices = notices.slice(1);
+      profile = { ...PROFILE, items: [job("Trainee"), job("Data engineer", [POINT.replace("recieved", "received")])] };
+      return Promise.resolve(says(profile));
+    });
+    await open();
+    press("Go there: About recieved");
+    press("Change to \u201creceived\u201d: About recieved");
+    expect(await card().findByText("\u201crecieved\u201d is now \u201creceived\u201d.")).toBeTruthy();
+    expect(headings()).toEqual(["About phone"]);
+    expect(document.activeElement?.textContent).toBe("What people notice");
+    expect(field("What you did").value).toBe("Built the API that received every order.");
+    const body = { word: "recieved", meant: "received" };
+    expect(api.POST).toHaveBeenCalledExactlyOnceWith("/profile/cv/noticed/correct", { body });
+  });
+
+  it("is back on the list when that didn't work", async () => {
+    const error = { error: { code: "not_found", message: "That word isn't on your profile any more." } };
+    api.POST.mockResolvedValue({ error, response: new Response(null, { status: 404 }) });
+    await open();
+    press("Change to \u201creceived\u201d: About recieved");
+    expect(await card().findByText("That word isn't on your profile any more.")).toBeTruthy();
+    await waitFor(() => expect(headings()).toEqual(["About recieved", "About phone"]));
+    expect(card().queryByText(/is now/)).toBeNull();
   });
 });

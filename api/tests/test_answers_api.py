@@ -128,6 +128,14 @@ async def test_what_only_the_person_knows(form: Letters) -> None:
     application = await form.done("GET", f"/applications/{form.application}")
     assert [event["kind"] for event in application["events"]] == ["answer", "stage"]
 
+    # A typo shows all the same, and there's still nothing to approve once it's gone.
+    body = "I'd like to recieve 5,000 euros a month."
+    text = await form.done("PUT", f"/texts/{text['id']}", body=body)
+    assert (text["misspelt"], text["status"]) == (1, "approved")
+    text = (await form.correct(text, body, "recieve", "receive")).json()
+    assert (text["misspelt"], text["status"]) == (0, "approved")
+    assert text["body"] == "I'd like to receive 5,000 euros a month."
+
 
 async def test_an_answer_from_another_form(form: Letters, ids: dict[Opening, int]) -> None:
     for question, body in ((SALARY, "4,800 euros a month."), ("Why Acme?", "The pipelines.")):

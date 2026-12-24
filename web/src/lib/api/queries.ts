@@ -136,7 +136,7 @@ export function useProfileReplacements(): number {
   return data;
 }
 
-function profileChanged(queryClient: QueryClient, profile: FullProfile) {
+export function profileChanged(queryClient: QueryClient, profile: FullProfile) {
   queryClient.setQueryData(profileKey, profile);
   void queryClient.invalidateQueries({ queryKey: meKey });
   scoresChanged(queryClient);

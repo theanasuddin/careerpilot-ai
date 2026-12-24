@@ -4,6 +4,7 @@ Nothing of this is stored. It's worked out again whenever someone looks, so a se
 fine as soon as the profile says what it says.
 """
 
+import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -28,6 +29,7 @@ from careerpilot.letters.style import (
 from careerpilot.letters.text import LineKind, lines_of, words_in
 from careerpilot.llm.grounding import Line
 from careerpilot.reading.skills import find_skills
+from careerpilot.reading.spelling import Typo, is_english, typos_in
 
 # How many lines to show under a sentence, from each side.
 MOST_LINES = 2
@@ -50,6 +52,8 @@ class Sentence:
     vouched: bool = False
     # What sounds like a machine. The person can keep it as it is.
     habits: tuple[Habit, ...] = ()
+    # Keeping it settles these as well.
+    typos: tuple[Typo, ...] = ()
     kept: bool = False
     rests_on: RestsOn = RestsOn()
 
@@ -60,6 +64,10 @@ class Sentence:
     @property
     def could_be_plainer(self) -> bool:
         return bool(self.habits) and not self.kept
+
+    @property
+    def is_misspelt(self) -> bool:
+        return bool(self.typos) and not self.kept
 
 
 @dataclass(frozen=True)
@@ -88,6 +96,10 @@ class Review:
     def could_be_plainer(self) -> int:
         return sum(sentence.could_be_plainer for sentence in self.sentences)
 
+    @property
+    def misspelt(self) -> int:
+        return sum(sentence.is_misspelt for sentence in self.sentences)
+
 
 def review(
     text: str,
@@ -103,6 +115,7 @@ def review(
     # A form may ask which tools someone hasn't used. A letter tells one gap, if any.
     told_a_gap = False
     in_a_form = any(line.where == ASKED for line in grounds.whole_ad)
+    typos = _Typos(text, grounds)
     for line in lines_of(text):
         if line.kind != "text":
             plain = tuple(Sentence(text) for text in line.sentences)
@@ -137,6 +150,7 @@ def review(
                     doubts=claims.doubts,
                     vouched=sentence in vouched,
                     habits=tuple(habits),
+                    typos=typos.of(sentence),
                     kept=sentence in kept,
                     rests_on=RestsOn(
                         lines_behind(sentence, [*basis.ad, *claims.ad], grounds.theirs),
@@ -148,13 +162,30 @@ def review(
     return Review(tuple(lines), words_in(text))
 
 
-def unchecked(text: str) -> Review:
-    """For what only the person can know. There's nothing to hold it to."""
+def unchecked(text: str, grounds: Grounds) -> Review:
+    """For what only the person can know. There's nothing to hold it to, but for its typos."""
+    typos = _Typos(text, grounds)
     lines = [
-        ReviewedLine(line.kind, line.gap, tuple(Sentence(each) for each in line.sentences))
+        ReviewedLine(
+            line.kind,
+            line.gap,
+            tuple(Sentence(each, typos=typos.of(each)) for each in line.sentences),
+        )
         for line in lines_of(text)
     ]
     return Review(tuple(lines), words_in(text))
+
+
+class _Typos:
+    """The typos in each sentence of a text, when that's in English."""
+
+    def __init__(self, text: str, grounds: Grounds) -> None:
+        names = [grounds.company, *(name for entry in grounds.entries for name in entry.known_as)]
+        self._known = frozenset(re.findall("[a-z]+", " ".join(names).lower()))
+        self._english = is_english(text)
+
+    def of(self, sentence: str) -> tuple[Typo, ...]:
+        return tuple(typos_in(sentence, self._known)) if self._english else ()
 
 
 def lines_behind(sentence: str, named: Iterable[Line], every: Sequence[Line]) -> tuple[Line, ...]:

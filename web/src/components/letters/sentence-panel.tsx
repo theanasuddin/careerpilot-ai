@@ -9,11 +9,12 @@ import { Input } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
 import type { CheckedSentence, SentenceDecision } from "@/lib/api/client";
 import type { TextActions } from "@/lib/api/texts";
-import { couldBePlainer, isInDoubt } from "@/lib/letters";
+import { couldBePlainer, isInDoubt, isMisspelt, isOpen } from "@/lib/letters";
 
 function titleOf(sentence: CheckedSentence): string {
   if (isInDoubt(sentence)) return "Is this true?";
   if (couldBePlainer(sentence)) return "This could sound more like you";
+  if (isMisspelt(sentence)) return "Check the spelling";
   return "What this rests on";
 }
 
@@ -21,28 +22,34 @@ function titleOf(sentence: CheckedSentence): string {
 export function SentencePanel({
   id,
   sentence,
-  actions: { decide, sayAgain },
+  actions: { decide, correct, sayAgain },
   onDecide,
+  onCorrect,
   onSayAgain,
   onClose,
 }: {
   id: string;
   sentence: CheckedSentence;
-  actions: Pick<TextActions, "decide" | "sayAgain">;
+  actions: Pick<TextActions, "decide" | "correct" | "sayAgain">;
   onDecide: (decision: SentenceDecision) => void;
-  onSayAgain: (wish: string | null) => void;
+  onCorrect: (word: string, meant: string) => void;
+  /** Left out for a sentence that isn't up to a model. */
+  onSayAgain?: (wish: string | null) => void;
   onClose: () => void;
 }) {
   const [wish, setWish] = useState("");
   const doubt = isInDoubt(sentence);
   const plainer = couldBePlainer(sentence);
+  const misspelt = isMisspelt(sentence);
   const settled = sentence.vouched || sentence.kept;
-  const busy = decide.isPending || sayAgain.isPending;
+  const busy = decide.isPending || correct.isPending || sayAgain.isPending;
   const sources = sentence.ad.length + sentence.profile.length;
+  // A word that's there twice gets corrected in both places.
+  const typos = sentence.typos.filter(({ word }, index, all) => all.findIndex((each) => each.word === word) === index);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!busy) onSayAgain(wish.trim() || null);
+    if (!busy) onSayAgain?.(wish.trim() || null);
   }
 
   return (
@@ -57,6 +64,7 @@ export function SentencePanel({
           {doubt || sentence.vouched ? sentence.doubts.map((text) => <p key={text} className="text-fg-muted">{text}</p>) : null}
           {sentence.vouched ? <p className="text-fg">You said it&apos;s true.</p> : null}
           {plainer || sentence.kept ? sentence.habits.map((text) => <p key={text} className="text-fg-muted">{text}</p>) : null}
+          {sentence.kept ? typos.map(({ what }) => <p key={what} className="text-fg-muted">{what}</p>) : null}
           {sentence.kept ? <p className="text-fg">You kept it as it is.</p> : null}
         </div>
         <button
@@ -69,12 +77,33 @@ export function SentencePanel({
         </button>
       </div>
 
+      {misspelt ? (
+        <ul className="space-y-2">
+          {typos.map(({ word, what, meant }) => (
+            <li key={word} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-fg-muted">
+              {what}
+              {meant.map((right) => (
+                <Button
+                  key={right}
+                  size="sm"
+                  variant={doubt || plainer ? "secondary" : "primary"}
+                  disabled={busy}
+                  onClick={() => onCorrect(word, right)}
+                >
+                  Change to &ldquo;{right}&rdquo;
+                </Button>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {sources ? (
         <dl className="space-y-3 border-l border-line pl-3">
           <SourceLines from={doubt ? "Closest in the ad" : "In the ad"} lines={sentence.ad} />
           <SourceLines from={doubt ? "Closest on your profile" : "On your profile"} lines={sentence.profile} />
         </dl>
-      ) : sentence.doubts.length || plainer ? null : (
+      ) : sentence.doubts.length || plainer || misspelt ? null : (
         <p className="text-fg-muted">Nothing in the ad or on your profile is close to this, and it claims nothing that needs it.</p>
       )}
 
@@ -84,7 +113,7 @@ export function SentencePanel({
             <Check aria-hidden="true" />
             Yes, it&apos;s true
           </Button>
-        ) : plainer ? (
+        ) : plainer || misspelt ? (
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => onDecide("keep")}>
             <Check aria-hidden="true" />
             Keep it like this
@@ -94,31 +123,38 @@ export function SentencePanel({
             Take that back
           </Button>
         ) : null}
-        <Button size="sm" variant={doubt || plainer ? "secondary" : "ghost"} disabled={busy} onClick={() => onDecide("remove")}>
+        <Button
+          size="sm"
+          variant={isOpen(sentence) ? "secondary" : "ghost"}
+          disabled={busy}
+          onClick={() => onDecide("remove")}
+        >
           <Trash2 aria-hidden="true" />
           Take it out
         </Button>
       </div>
 
-      <form onSubmit={submit} className="flex flex-wrap gap-2 sm:flex-nowrap">
-        <Input
-          aria-label="What to change"
-          placeholder={doubt ? "What's true instead?" : "Shorter, or with a number"}
-          value={wish}
-          maxLength={300}
-          onChange={(event) => setWish(event.target.value)}
-          className="h-8 py-1!"
-        />
-        <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-          {sayAgain.isPending ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <RotateCw aria-hidden="true" />
-          )}
-          Write it again
-        </Button>
-      </form>
-      <Problem error={decide.error ?? sayAgain.error} />
+      {onSayAgain ? (
+        <form onSubmit={submit} className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Input
+            aria-label="What to change"
+            placeholder={doubt ? "What's true instead?" : "Shorter, or with a number"}
+            value={wish}
+            maxLength={300}
+            onChange={(event) => setWish(event.target.value)}
+            className="h-8 py-1!"
+          />
+          <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+            {sayAgain.isPending ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <RotateCw aria-hidden="true" />
+            )}
+            Write it again
+          </Button>
+        </form>
+      ) : null}
+      <Problem error={decide.error ?? correct.error ?? sayAgain.error} />
     </section>
   );
 }

@@ -201,6 +201,37 @@ async def test_an_edit_keeps_what_was_decided(letters: Letters) -> None:
     assert code(await letters.ask("PUT", path, body="  ")) == (422, "invalid_input")
 
 
+async def test_putting_a_typo_right(letters: Letters) -> None:
+    wrong = "I led nine poeple there, and nine poeple liked it."
+    letter = await letters.own(LETTER.replace(FIRST, f"{FIRST} {wrong}"))
+    assert (letter["in_doubt"], letter["misspelt"]) == (1, 1)
+    [typo, _] = sentence(letter, wrong)["typos"]
+    assert typo == {
+        "word": "poeple", "meant": ["people"], "what": "\u201cpoeple\u201d looks like a typo.",
+    }  # fmt: skip
+    await letters.decide(letter, wrong, "vouch")
+    await letters.done("POST", f"/texts/{letter['id']}/approve")
+
+    now = (await letters.correct(letter, wrong, "poeple", "people")).json()
+
+    right = wrong.replace("poeple", "people")
+    assert f"{FIRST} {right} {SECOND}" in now["body"]
+    # It's as true as it was, and they get to see it once more before it goes out.
+    assert (now["in_doubt"], now["misspelt"], sentence(now, right)["vouched"]) == (0, 0, True)
+    assert (now["status"], now["has_previous"]) == ("draft", True)
+    gone = await letters.correct(letter, wrong, "poeple", "people")
+    assert code(gone) == (409, "changed")
+    assert code(await letters.correct(letter, right, "poeple", "people")) == (409, "changed")
+
+
+async def test_a_word_that_only_looks_like_a_typo(letters: Letters) -> None:
+    odd = "My team calls the report the seperate one."
+    letter = await letters.own(LETTER.replace(FIRST, f"{FIRST} {odd}"))
+    assert letter["misspelt"] == 1
+    letter = await letters.decide(letter, odd, "keep")
+    assert letter["misspelt"] == 0 and sentence(letter, odd)["typos"]
+
+
 async def test_an_approved_letter_that_changes(letters: Letters) -> None:
     assert await letters.standing() is None
     letter = await letters.own(LETTER)

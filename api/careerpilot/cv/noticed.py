@@ -13,8 +13,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from careerpilot.cv.changes import key_of
 from careerpilot.cv.document import MONTHS
+from careerpilot.cv.entries import Entry, entries
+from careerpilot.cv.typos import misspelt
 from careerpilot.db.models import Profile, ProfileItem
 from careerpilot.letters.style import worn_out
 from careerpilot.letters.text import words_in
@@ -35,6 +36,8 @@ SOME_POINTS = 4
 A_GAP = 12
 # So many of a kind get a sentence each. More than that share one.
 ONE_BY_ONE = 2
+# The others come up once these are out of the way.
+MANY_TYPOS = 10
 
 
 @dataclass(frozen=True)
@@ -47,39 +50,19 @@ class Notice:
     # the profile page, and "design" is the page for that. And what the button there says.
     where: str
     do: str
-
-
-@dataclass(frozen=True)
-class _Entry:
-    item: ProfileItem
-    # Its place among those of its kind on the profile page.
-    place: int
-
-    @property
-    def key(self) -> str:
-        return key_of(self.item)
-
-    @property
-    def points(self) -> list[str]:
-        return self.item.highlights
-
-    @property
-    def name(self) -> str:
-        """ "Data engineer at Kuura" """
-        where = self.item.organization if self.item.kind != "project" else None
-        return f"{self.item.title} at {where}" if where else self.item.title
-
-    def at(self, field: str) -> str:
-        return f"{self.item.kind}-{self.place}-{field}"
+    # For a typo: the word as it's written, and what they may have meant.
+    word: str | None = None
+    meant: tuple[str, ...] = ()
 
 
 def notices(profile: Profile, parts: ProfileParts, design: Design, today: date) -> list[Notice]:
     """What to look at, with what matters most first."""
-    jobs = _entries(parts, "experience")
-    studies = _entries(parts, "education")
-    projects = _entries(parts, "project")
+    jobs = entries(parts, "experience")
+    studies = entries(parts, "education")
+    projects = entries(parts, "project")
     found = [
         *_first_things(profile),
+        *_typos(profile, parts),
         *_nothing_under(jobs, today),
         *_skills_and_languages(profile, parts),
         *_without_dates([*jobs, *studies]),
@@ -94,11 +77,6 @@ def notices(profile: Profile, parts: ProfileParts, design: Design, today: date) 
         *_more_about_them(profile),
     ]
     return list({notice.key: notice for notice in found}.values())
-
-
-def _entries(parts: ProfileParts, kind: ItemKind) -> list[_Entry]:
-    items = [item for item in parts.items if item.kind == kind]
-    return [_Entry(item, place) for place, item in enumerate(items)]
 
 
 # The top of it
@@ -122,6 +100,14 @@ def _first_things(profile: Profile) -> Iterator[Notice]:
             "headline", "Nothing under your name says what you do.",
             "One line is enough, such as \u201cData engineer, Python and Spark\u201d.",
             "about-headline", "Add it",
+        )  # fmt: skip
+
+
+def _typos(profile: Profile, parts: ProfileParts) -> Iterator[Notice]:
+    for each in misspelt(profile, parts)[:MANY_TYPOS]:
+        yield Notice(
+            f"typo:{each.key}", each.what, each.why, each.where, "Go there",
+            word=each.word, meant=each.meant,
         )  # fmt: skip
 
 
@@ -183,7 +169,7 @@ def _in_finland(profile: Profile) -> bool:
 # Jobs, studies and projects
 
 
-def _nothing_under(jobs: Sequence[_Entry], today: date) -> Iterator[Notice]:
+def _nothing_under(jobs: Sequence[Entry], today: date) -> Iterator[Notice]:
     why = "Two or three points are enough: what you did, with what, and what came of it."
     empty = [job for job in jobs if not job.points and _is_recent(job.item, today)]
     if len(empty) > ONE_BY_ONE:
@@ -197,7 +183,7 @@ def _nothing_under(jobs: Sequence[_Entry], today: date) -> Iterator[Notice]:
         yield Notice(f"empty:{job.key}", what, why, job.at("points"), "Add it")
 
 
-def _unexplained(projects: Sequence[_Entry]) -> Iterator[Notice]:
+def _unexplained(projects: Sequence[Entry]) -> Iterator[Notice]:
     empty = [project for project in projects if not project.points]
     for project in empty[:ONE_BY_ONE]:
         yield Notice(
@@ -207,7 +193,7 @@ def _unexplained(projects: Sequence[_Entry]) -> Iterator[Notice]:
         )  # fmt: skip
 
 
-def _without_dates(entries: Sequence[_Entry]) -> Iterator[Notice]:
+def _without_dates(entries: Sequence[Entry]) -> Iterator[Notice]:
     undated = [entry for entry in entries if not (entry.item.start_date or entry.item.end_date)]
     for entry in undated[:ONE_BY_ONE]:
         yield Notice(
@@ -217,7 +203,7 @@ def _without_dates(entries: Sequence[_Entry]) -> Iterator[Notice]:
         )  # fmt: skip
 
 
-def _only_years(jobs: Sequence[_Entry], today: date) -> Iterator[Notice]:
+def _only_years(jobs: Sequence[Entry], today: date) -> Iterator[Notice]:
     """ "2023 to 2024" can be two months or two years."""
     for job in jobs:
         start, end = job.item.start_date or "", job.item.end_date or ""
@@ -244,7 +230,7 @@ _DUTIES = re.compile(
 )
 
 
-def _weak_points(entries: Sequence[_Entry]) -> Iterator[Notice]:
+def _weak_points(entries: Sequence[Entry]) -> Iterator[Notice]:
     points = [(entry, point) for entry in entries for point in entry.points]
     duties = [(entry, match[1]) for entry, point in points if (match := _DUTIES.match(point))]
     if duties:
@@ -296,7 +282,7 @@ def _says_how_much(point: str) -> bool:
     return any(not _YEAR.fullmatch(each) for each in numbers_in(_IN_A_NAME.sub("", point)))
 
 
-def _too_much(entries: Sequence[_Entry], parts: ProfileParts, design: Design) -> Iterator[Notice]:
+def _too_much(entries: Sequence[Entry], parts: ProfileParts, design: Design) -> Iterator[Notice]:
     long = [
         (entry, words)
         for entry in entries
@@ -362,7 +348,7 @@ def _gaps(items: Sequence[ProfileItem], today: date) -> Iterator[Notice]:
         free_from = max(free_from, end)
 
 
-def _out_of_order(entries: Sequence[_Entry], what: str) -> Iterator[Notice]:
+def _out_of_order(entries: Sequence[Entry], what: str) -> Iterator[Notice]:
     """The newest comes first. Two that ran side by side can stand either way."""
     spans = [_span(entry.item) for entry in entries]
     dated = [span for span in spans if span]

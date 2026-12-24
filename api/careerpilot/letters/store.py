@@ -131,7 +131,7 @@ async def read_grounds(session: AsyncSession, application: Application) -> Groun
 def look_over(text: ApplicationText, grounds: Grounds) -> Review:
     """Both checks, with what the person has decided so far."""
     if text.question and only_they_know(text.question):
-        return unchecked(text.body)
+        return unchecked(text.body, grounds)
     return review(
         text.body,
         grounds.with_question(text.question).with_own_words(text.own_words),
@@ -525,6 +525,30 @@ def decide(text: ApplicationText, sentence: str, decision: Decision) -> None:
     text.kept = [*others["kept"], sentence] if decision == "keep" else others["kept"]
     if decision == "reopen":
         text.status, text.approved_at = "draft", None
+
+
+async def correct(
+    session: AsyncSession,
+    application: Application,
+    text: ApplicationText,
+    sentence: str,
+    *,
+    word: str,
+    meant: str,
+) -> None:
+    """Put a typo in a sentence right. Whatever they said about the sentence still counts."""
+    right = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", lambda _: meant, sentence)
+    if right == sentence or sentence not in text.body:
+        raise NoSuchSentence
+
+    def moved(sentences: list[str]) -> list[str]:
+        return [right if each == sentence else each for each in sentences]
+
+    vouched, kept, basis = moved(text.vouched), moved(text.kept), text.rests_on.get(sentence)
+    await save_edit(session, application, text, text.body.replace(sentence, right, 1))
+    text.vouched, text.kept = vouched, kept
+    if basis:
+        text.rests_on = text.rests_on | {right: basis}
 
 
 async def approve(

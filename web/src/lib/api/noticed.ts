@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi, type Notices } from "./client";
 import { call } from "./errors";
 import { noticesKey } from "./keys";
+import { profileChanged } from "./queries";
 
 /** What people would miss in someone's CV, or stumble over. */
 export function useNotices() {
@@ -28,5 +29,23 @@ export function useLeaveNotice() {
       );
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: noticesKey }),
+  });
+}
+
+/** Put a typo right, everywhere it stands on the profile. */
+export function useCorrectTypo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: "notices" },
+    mutationFn: (body: { word: string; meant: string }) =>
+      call(getApi().POST("/profile/cv/noticed/correct", { body })),
+    onMutate: async ({ word }) => {
+      await queryClient.cancelQueries({ queryKey: noticesKey });
+      queryClient.setQueryData<Notices>(noticesKey, (found) =>
+        found ? { notices: found.notices.filter((notice) => notice.word !== word) } : found,
+      );
+    },
+    onSuccess: (profile) => profileChanged(queryClient, profile),
+    onError: () => queryClient.invalidateQueries({ queryKey: noticesKey }),
   });
 }

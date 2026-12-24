@@ -120,6 +120,10 @@ class Letters:
         path = f"/texts/{letter['id']}/sentences"
         return await self.done("POST", path, sentence=sentence, decision=decision)
 
+    async def correct(self, text: Any, sentence: str, word: str, meant: str) -> httpx.Response:
+        path = f"/texts/{text['id']}/sentences/correct"
+        return await self.ask("POST", path, sentence=sentence, word=word, meant=meant)
+
 
 def draft(*paragraphs: Sequence[str]) -> httpx.Response:
     """A model's letter with these paragraphs, or its answer to a question in a form."""

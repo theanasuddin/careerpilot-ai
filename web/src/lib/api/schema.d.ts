@@ -1051,6 +1051,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/texts/{text_id}/sentences/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Sentence
+         * @description Put a typo in a sentence right.
+         */
+        post: operations["correct_sentence_texts__text_id__sentences_correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/texts/{text_id}/sentences/again": {
         parameters: {
             query?: never;
@@ -1280,6 +1300,26 @@ export interface paths {
          */
         put: operations["leave_notice_profile_cv_noticed_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/cv/noticed/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Typo
+         * @description Put a typo right, everywhere it stands on the profile.
+         */
+        post: operations["correct_typo_profile_cv_noticed_correct_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1949,6 +1989,8 @@ export interface components {
             vouched: boolean;
             /** Habits */
             habits: string[];
+            /** Typos */
+            typos: components["schemas"]["TypoOut"][];
             /** Kept */
             kept: boolean;
             /** Ad */
@@ -3433,6 +3475,10 @@ export interface components {
             do: string;
             /** Left */
             left: boolean;
+            /** Word */
+            word: string | null;
+            /** Meant */
+            meant: string[];
         };
         /** NoticesOut */
         NoticesOut: {
@@ -4084,6 +4130,15 @@ export interface components {
             /** Sort */
             sort?: ("fit" | "new" | "search") | null;
         };
+        /** SentenceTypoIn */
+        SentenceTypoIn: {
+            /** Word */
+            word: string;
+            /** Meant */
+            meant: string;
+            /** Sentence */
+            sentence: string;
+        };
         /**
          * ShareOut
          * @description Something everyone gets so much of per day.
@@ -4244,6 +4299,8 @@ export interface components {
             in_doubt: number;
             /** Could Be Plainer */
             could_be_plainer: number;
+            /** Misspelt */
+            misspelt: number;
             /** Advice */
             advice: string[];
             /** Steps */
@@ -4288,6 +4345,28 @@ export interface components {
             size: number;
             /** Small Caps */
             small_caps: boolean;
+        };
+        /**
+         * TypoIn
+         * @description A typo, and which of the words in `meant` it should be.
+         */
+        TypoIn: {
+            /** Word */
+            word: string;
+            /** Meant */
+            meant: string;
+        };
+        /**
+         * TypoOut
+         * @description A word that looks wrong, and what was probably meant, the likeliest first.
+         */
+        TypoOut: {
+            /** Word */
+            word: string;
+            /** Meant */
+            meant: string[];
+            /** What */
+            what: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -8199,6 +8278,77 @@ export interface operations {
             };
         };
     };
+    correct_sentence_texts__text_id__sentences_correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentenceTypoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     say_again_texts__text_id__sentences_again_post: {
         parameters: {
             query?: never;
@@ -9140,6 +9290,66 @@ export interface operations {
             };
             /** @description The demo doesn't do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    correct_typo_profile_cv_noticed_correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

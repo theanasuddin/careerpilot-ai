@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from careerpilot.api.files import A_FILE, FileFormat, file_of, set_in_type
 from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
+from careerpilot.api.profile import full_profile
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
     CvChangeOut,
@@ -21,19 +22,23 @@ from careerpilot.api.schemas import (
     CvOut,
     CvWordingIn,
     DiffPartOut,
+    FullProfileOut,
     NoticeLeftIn,
     NoticeOut,
     NoticesOut,
     SourceLineOut,
+    TypoIn,
     WritingStepOut,
 )
 from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
+from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
 from careerpilot.cv import store
 from careerpilot.cv.changes import TEXTS, Change, diff
 from careerpilot.cv.noticed import notices
+from careerpilot.cv.typos import correct
 from careerpilot.db import repositories
 from careerpilot.db.models import Application, Preferences
 from careerpilot.db.usage import DAILY_LIMITS, left_today
@@ -216,6 +221,17 @@ async def leave_notice(body: NoticeLeftIn, user: CurrentUserDep, session: Sessio
     if body.left:
         keys = [*keys, body.key][-MOST_LEFT:]
     await repositories.save_quietly(session, theirs, {"cv_left_as_is": keys})
+
+
+@router.post("/profile/cv/noticed/correct", responses=NONE)
+async def correct_typo(body: TypoIn, user: CurrentUserDep, session: SessionDep) -> FullProfileOut:
+    """Put a typo right, everywhere it stands on the profile."""
+    profile = await repositories.get_or_create_profile(session, user.id, user.email)
+    parts = await read_parts(session, user.id)
+    if not await correct(session, profile, parts, body.word, body.meant):
+        raise ApiError(404, "not_found", "That word isn't on your profile any more.")
+    await session.commit()
+    return await full_profile(session, user)
 
 
 # On paper

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from careerpilot.cv.noticed import Notice, notices
+from careerpilot.cv.noticed import MANY_TYPOS, Notice, notices
 from careerpilot.db.models import Profile, ProfileItem
 from careerpilot.profile.store import ProfileParts
 from careerpilot.reading.skills import catalog
@@ -31,7 +31,8 @@ BEFORE = item(
 MASTERS = item("education", "MSc Computer Science", "2020", "2022", organization="Tartu")
 PLACES = re.compile(
     r"about-(?:full_name|phone|headline|city|links|summary)|skills|languages(?:-fi)?|experience|"
-    r"education|(?:experience|education|project)-\d-(?:points|start_date)|design"
+    r"education|design|"
+    r"(?:experience|education|project)-\d-(?:points|start_date|title|organization)"
 )
 
 
@@ -231,6 +232,23 @@ def test_more_skills_than_anyone_reads() -> None:
     [notice] = found(many).values()
     assert (notice.what, notice.where) == ("It names 64 skills.", "design")
     assert found(many, replace(CLASSIC, most_skills=30)) == {}
+
+
+def test_typos_come_right_after_what_is_missing() -> None:
+    keys = found(phone=None, headline="Backend develper", links=[])
+    assert list(keys) == ["phone", "typo:develper", "links"]
+    typo = keys["typo:develper"]
+    assert (typo.word, typo.meant) == ("develper", ("developer",))
+    assert typo.what == "\u201cdevelper\u201d looks like a typo."
+    assert typo.why == "It's in the line under your name: \u201cBackend develper\u201d"
+    assert (typo.where, typo.do) == ("about-headline", "Go there")
+    # The next ones show once these are gone.
+    wrong = (
+        "recieved seperate managment developement documentaion succesful begginers tought sytem"
+        " enviroment occured untill"
+    )
+    many = " ".join(f"It said {word}, and I put that right in the text." for word in wrong.split())
+    assert sum(key.startswith("typo:") for key in found(summary=many)) == MANY_TYPOS
 
 
 def test_a_project_without_a_word() -> None:

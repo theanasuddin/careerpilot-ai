@@ -481,6 +481,24 @@ def test_the_person_has_the_last_word() -> None:
     assert settled.sentences[0].doubts == found.sentences[0].doubts
 
 
+def test_typos() -> None:
+    [typo] = [
+        typo
+        for sentence in review(LETTER.replace("morning", "mornign"), grounds()).sentences
+        for typo in sentence.typos
+    ]
+    assert (typo.word, typo.meant) == ("mornign", ("morning",))
+    found = review("Every night I recieve numbers from sales.", grounds())
+    assert (found.misspelt, found.in_doubt) == (1, 0)
+    [settled] = review(found.sentences[0].text, grounds(), kept=[found.sentences[0].text]).sentences
+    assert settled.typos and not settled.is_misspelt
+    # The name of an employer is right, whatever it looks like.
+    text = "At Kuura I run the pipelines, and I heard of {} from a friend."
+    assert review(text.format("the Recieve"), grounds(company="Recieve Oy")).misspelt == 0
+    # Each language has words that look like typos of English ones.
+    assert review("Ich habe bei Kuura die Berichte gebaut und getestet.", grounds()).misspelt == 0
+
+
 def test_a_letter_can_be_too_long() -> None:
     [advice] = advice_on(review("I run pipelines. " * 101, grounds()), letter=True)
     assert advice.startswith("It has 303 words.")

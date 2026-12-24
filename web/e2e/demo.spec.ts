@@ -100,8 +100,12 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await list.getByRole("button", { name: `Add it: ${missing}` }).click();
     await expect(page.getByRole("textbox", { name: /^Phone/ })).toBeFocused();
     await page.keyboard.type("+358 40 555 0101");
+    const headline = page.getByRole("textbox", { name: "Headline" });
+    await headline.fill("Backend develper");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(list.getByText(missing)).toBeHidden();
+    await list.getByRole("button", { name: /^Change to “developer”/ }).click();
+    await expect(headline).toHaveValue("Backend developer");
   });
 
   await test.step("a card on the board", async () => {

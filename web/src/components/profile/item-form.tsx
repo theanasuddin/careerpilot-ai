@@ -2,10 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { applyServerErrors } from "@/components/forms/apply-server-errors";
+import { useStoredValues } from "@/components/forms/use-stored-values";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
 import { CheckNote } from "@/components/ui/check-note";
@@ -36,8 +37,9 @@ const FIELDS = [
 
 export type ItemField = (typeof FIELDS)[number];
 
-/** The field that something else led to, or "save" when this one has to be finished first. */
-export type ItemStart = { field: ItemField | "save" };
+/** The field that something else led to, or "save" when this one has to be finished first. And the
+ * word in it that it's about. */
+export type ItemStart = { field: ItemField | "save"; word?: string | null };
 export type ItemFormHandle = { hasChanges: boolean };
 
 /** One job, degree or project, with its own save and cancel buttons. */
@@ -68,23 +70,27 @@ export function ItemForm({
   const id = useId();
   const save = useRef<HTMLButtonElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const stored = useMemo(() => (item ? toItemValues(item) : EMPTY_ITEM), [item]);
   const {
     register,
     control,
     handleSubmit,
+    reset,
     setError,
     setFocus,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ItemValues>({
     resolver: zodResolver(itemSchema),
-    defaultValues: item ? toItemValues(item) : EMPTY_ITEM,
+    defaultValues: stored,
   });
   const isCurrent = useWatch({ control, name: "is_current" });
+  useStoredValues(reset, stored);
   useUnsavedWarning(isDirty);
   useImperativeHandle(ref, () => ({ hasChanges: isDirty }), [isDirty]);
   useEffect(() => {
     if (!startAt) setFocus("title");
-    else goTo(startAt.field === "save" ? save.current : document.getElementById(`${id}-${startAt.field}`));
+    else if (startAt.field === "save") goTo(save.current);
+    else goTo(document.getElementById(`${id}-${startAt.field}`), { word: startAt.word });
   }, [id, setFocus, startAt]);
 
   async function submit(values: ItemValues) {

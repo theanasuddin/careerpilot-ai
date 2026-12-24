@@ -1,0 +1,202 @@
+# Words of our field that no dictionary in SCOWL's everyday sizes has. Written by hand: add
+# one here when the check doubts a word that's right.
+
+# Software
+addon addons admin admins aiops allowlist allowlists alphanumerics antimalware architected
+architecting argparse args async atomicity authorizer authorizers autocomplete autocompletion
+autofill autofilled autosave autosaved autoscale autoscaled autoscaler autoscalers autoscaling
+backend backends backfill backfilled backfilling backfills backlinks backport backported
+backporting backports benchmarked benchmarking benchmarks blocklist blocklists boilerplate
+booleans bootloader bootloaders breakpoint brownfield bugfix bugfixes bundler bundlers cacheable
+callables callback callbacks callee callees casted cgroup cgroups changelog changelogs chatops
+cheatsheet cheatsheets chunker chunkers clickable codebase codebases codec codecs codings commonjs
+compat composability composable composables config configs configurability const containerd
+containerisation containerise containerised containerising containerization containerize
+containerized containerizing coroutine coroutines cron crontab crossfunctional ctor cybersecurity
+datacenter datacenters datacentre datacentres datastore datastores debounce debounced debouncing
+debuggers dedupe deduped deduping deduplicate deduplicated deduplicating deduplication denylist
+deserialise deserialised deserialization deserialize deserialized devops devsecops diffed diffing
+discoverability dockerise dockerised dockerising dockerize dockerized dockerizing dotfile dotfiles
+downstreams dropdown dropdowns encodings endpoint endpoints enum enums executables extensibility
+failover failovers falsey falsy finalizer finalizers finops formatter formatters frontend
+frontends fullstack geocode geocoded geocoder geocoding geodata geofence geofences geofencing
+geolocation geospatial geotagged geotagging gitops globals globbing greenfield homelab hotfix
+hotfixes hyperscale hyperscaler hyperscalers hypervisor hypervisors idempotency idempotent ident
+impls initialiser initialisers initializer initializers inlined inlining interactivity
+internationalisation internationalization interoperability issuer iterables kbuild keystore
+knowledgebase kwargs lambdas lexer lexers lifecycle lifecycles linewise linted linter linters
+linting liveness localisation localization login logins lossless lossy macos malware matchers
+memoisation memoised memoization memoize memoized memoizes memoizing microcontroller
+microcontrollers microcopy microfrontend microfrontends microservice microservices middleware
+middlewares minification minified minifier minifiers minify mixin mixins mockup mockups
+modularisation modularise modularised modularization modularize modularized modulo monolith
+monoliths monorepo monorepos multicast multicloud multicore multitenancy multitenant multithread
+multithreaded multithreading namespace namespaced namespaces namespacing natively navbar netcode
+ngram ngrams nullable observability offline oncall online onsite optimiser optimisers optimizer
+optimizers orchestrator orchestrators overengineered overengineering parallelisation parallelise
+parallelised parallelization parallelize parallelized parallelizing param parameterise
+parameterised parameterize parameterized parametrize parametrized params paren parens parsers
+passkey passkeys passthrough passwordless pentest pentester pentesting pentests performant
+phishing pipelined plugin plugins pointwise pooler poolers postprocess postprocessed
+postprocessing precache precached precaches precaching prefetch prefetched prefetches prefetching
+prefill prefilled prefilling prefills preload preloaded preloading prepend prepended prepending
+prepends preprocess preprocessed preprocessing preprocessor preprocessors prerender prerendered
+prerenderer prerendering prerenders printf productionise productionised productionising
+productionize productionized productionizing profiler profilers proto protos queryable ransomware
+readme readmes realtime rearchitect rearchitected rearchitecting rebase rebased rebasing
+recompiles recursing refactor refactored refactoring refactors regex regexes regexp reindex
+reindexed reindexing renderer renderers replatform replatformed replatforming replicability repo
+repos rerender rerendered rerendering rerenders responsiveness resync resynced reusability
+reusable rewriter rewriters rollback rollbacks rollout rollouts routers routings runbook runbooks
+runtime runtimes sandboxed sandboxing scaffolded scalability scalable schemaless schemas scraper
+scrapers scripter semver serde serialiser serialisers serializer serializers serverless shader
+shaders sharded sharding shards sidebar sidebars signup signups smartphone smartphones smartwatch
+smartwatches stateful stateless stderr stdin stdio stdout strace struct structs styler subclassed
+subclassing subnet subnets subnetting subtask subtasks superset sysadmin sysadmins systemd
+tappable telemetry templated templating testability testbed testbeds testbench testbenches
+testsuite testsuites themable themeable theming thenable thenables thunk thunks timeseries
+tokenise tokenised tokeniser tokenisers toolchain toolchains toolkits toolset toolsets tooltip
+tooltips touchscreen touchscreens traceability tracer tracers transpile transpiled transpiler
+transpiles transpiling triage triaged triaging truthy tuple tuples typeahead typechecking typings
+undeploy unicast unittest unittests unopinionated untrusted upsert upserts upstreams uptime
+usecase usecases viewport viewports virtualisation virtualise virtualised virtualization
+virtualize virtualized webhook webhooks webpage webpages website websites websocket websockets
+whitelist whitelisted whitelisting wifi workaround workarounds xarray xml yaml
+
+# The names of tools, which people write in small letters too
+airflow ansible arduino atlan automattic axios bigquery bitbucket bluetooth carrd cassandra
+cloudflare colab dagster databricks debian directus django docker dribbble dynamodb elasticsearch
+enscape entra fastapi figma firebase fiverr fluentd github gitlab golang gradle grafana graphql
+grpc hadoop heroku hoppscotch html instana invision ios iphone iphones istio javascript jenkins
+jira jquery json kafka keras keycloak kibana kinesis knime kotlin kubectl kubernetes linkerd linux
+logstash looker marketo mathematica matlab matplotlib minetest minimatch moleculer mongo mongodb
+mosquitto mysql netlify nextjs nginx nodejs numpy oauth openapi opensearch opentelemetry packt
+pardot phaser postgres postgresql postgrest powershell procfile prometheus protobuf pydantic
+pygments pytest pytorch rabbitmq reactjs redis redshift sagemaker scipy seaborn seldon selectize
+selenium sensu simulink sklearn smartling speedtest sqlite storyblok storybook supabase svelte
+synopsys tableau tailwind templ tensorflow terraform thanos threadx toastr toml ubuntu undertale
+unix upptime vendure vercel verilog vite vitess vitest vuejs webpack wwise yargs
+
+# Data, models and research
+agentic analyte analytes annotator annotators autoencoder autoencoders autoregressive backprop
+backpropagation backtest backtested backtesting backtests basemap basemaps bigram bigrams
+bioinformatician bioinformatics biomarker biomarkers biomaterial biomaterials bioprocess
+bioprocessing biosensor biosensors biostatistics chatbot chatbots cheminformatics chunked
+classifiers clickstream clickstreams coauthor coauthored coauthoring coauthors confounder
+confounders convolutional copilot copilots counterfactuals crowdsource crowdsourced crowdsourcing
+cryo cryogenic cryogenics cryostat cryostats dashboarding datafication dataframe dataframes
+datalake datalakes datamart datamarts dataops datapoint datapoints dataset datasets datasource
+datasources denoise denoised denoising denormalise denormalised denormalization denormalize
+denormalized discriminative downsample downsampled downsampling elementwise embeddings ensembled
+ensembling eval evals explainability finetune finetuned finetuning generative genomics
+geoinformatics geomatics grayscale greyscale guardrail guardrails heatmap heatmaps holdout
+holdouts hydrogel hydrogels hyperparameter hyperparameters hyperspectral imager imagers
+inferencing informatics inpainting interpretability keypoint keypoints lakehouse lakehouses
+lemmatisation lemmatise lemmatised lemmatization lemmatize lemmatized lemmatizer lidar lidars
+llmops logit logits markov metadata metagenomics metastore minibatch minibatches minimax mlops
+multimodal multipole nanofabrication nanomaterials neuroimaging neuroscience nowcast nowcasting
+odometry oversample oversampled pairwise perceptron perceptrons photogrammetry photonic photonics
+pointclouds precompute precomputed precomputing preprint preprints pretrain pretrained pretraining
+proteomics quantisation quantization quantize quantized qubit qubits regressor regressors
+regularisation regularization relu reproducibility rerank reranked reranker rerankers reranking
+resample resampled resampling rescoping rescore rescored rescoring rowwise softmax spectrogram
+spectrograms stepwise stopwords subword summarisation summariser summarization summarizer
+supercomputing superconducting superpixel superpixels tokenisation tokenization tokenize tokenized
+tokenizer tokenizers tokenizing transcriptomics transmon transmons trigram trigrams underfit
+underfitting undersampled undersampling unsupervised upsample upsampled upsampling upscale
+upscaled upscaling vectorisation vectorise vectorised vectorization vectorize vectorized
+vectorizer vectorizing voxel voxels
+
+# Machines, buildings and energy
+actuator actuators additively blockchain blockchains carsharing chiplet chiplets chipset chipsets
+cleanroom cleanrooms colocated colocation contactor contactors cycler cyclers decarbonisation
+decarbonization derating electrification fishbone gasification infeed interposer manufacturable
+mechatronic mechatronics microgrid microgrids micromobility nearshore nearshoring netlist netlists
+offshoring onshoring outfeed palletizer palletizers phasor phasors rebar reshoring ridesharing
+robotics scaler scalers silicons subsea switchgear tapeout telehealth telematics telemedicine
+teleoperated teleoperation teleradiology waterjet wearable wearables wirebonding
+
+# Business, design and working together
+accrual accruals actionable actioned actioning activation activations actuals adaptability adtech
+advocacy airfare airfares algorithmic analytics anonymisation anonymise anonymised anonymization
+anonymize anonymized approver approvers auditability auditable authentication automagically
+automatable automations autonomously backup backups baselined baselines battlecard battlecards
+bayesian behaviors behaviours benchmark bespoke billable biller billers biotech bitrate bitrates
+blocker blockers blogpost blogposts boardroom bootcamp bootcamps briefings browser browsers
+buzzword buzzwords capex capstone capstones centric certification certifications checklist
+checklists checkpoints classifier cleanup cleanups clickthrough coachability coachable coder
+coders codify cofound cofounded cofounder cofounders cofounding cohesive cohort cohorts collab
+collaboratively collabs comms competencies competency compostable concepting conferencing
+constructively consultancies consultative containment coordinators copywriter copywriters
+copywriting corporates counterparties counterparty coworker coworkers coworking craftsmanship
+credibly crypto cryptocurrencies cryptocurrency cryptographic curate curated curating cyber
+decryption deliverable deliverables demo demonstrable demos deploy deployable deployed deploying
+deployment deployments deploys deprecation deprioritise deprioritised deprioritize deprioritized
+designee designees detections diem digitalisation digitalise digitalised digitalising
+digitalization digitalize digitalized digitalizing downtime dropshipping ebook ebooks ecommerce
+edtech einvoice einvoices einvoicing elearning emoji emojis empathetic enablement enabler enablers
+encrypt energised energized entrepreneur entrepreneurial entrepreneurs entrepreneurship ereceipt
+ergonomics escalations esignature esport esports ethnicity evangelise evangelising evangelize exec
+execs eximia exploratory extracurriculars facilitation facilitator facilitators facto filesystem
+filesystems filings financials fintech firewall firewalls flighting foundational freelanced
+freelancer freelancers freemium frontline funder funders fundraise fundraised fundraiser
+fundraisers fundraising gamedev gameplay gamers gamification gamified gamify generalist
+generalists globalised globalized governance hackathon hackathons hackspace hackspaces handoff
+handoffs handover handovers hashtag hashtags headcount headquartered healthtech helpdesk helpdesks
+heuristics holistic howto howtos hyper ideation immersive impactful inbound inbox indie influencer
+influencers infographic infographics infra ingestion innovate innovated innovating innovator
+innovators insightful instructional instrumentation insurtech integrator integrators intercompany
+interdepartmental interdisciplinary interpersonal intranet intranets intro intros iterated
+iterates iterating iteratively joiner joiners jurisdictional jurisdictions kanban kickstart laptop
+laptops latencies latency laude lawyering leaderboard leaderboards leant learner learners
+learnings liaise liaised liaising livestream livestreaming livestreams logistical logistics logos
+macro macros magna makerspace makerspaces manufacturability marketer marketers martech materially
+matrixed meaningfully measurably medtech meetup meetups mentee mentees mentorship merch messaging
+methodologies metrics mhealth micro mindfulness mindset mindsets mitigation modus monetisation
+monetise monetised monetising monetization monetize monetized monetizing moodboard moodboards
+multichannel multicultural multidisciplinary multilingual multiplier multitask negotiables
+networker networkers offboard offboarded offboarding offsite offsites omnichannel onboard
+onboarded onboarding onboards operandi operationalise operationalised operationalising
+operationalization operationalize operationalized operationalizing opex optimisations
+optimizations organically outage outages outreach outsource outsourced outsourcer outsourcing
+overarching paradigms paywall paywalls personalisation personalization personas placements
+platformer platformers playbook playbooks podcast podcaster podcasters podcasting podcasts
+policymakers postings postmortem postmortems postsales practicum practicums predictive preorder
+preordered preorders presale presales preseed priori prioritisation prioritise prioritised
+prioritising prioritization prioritize prioritized prioritizing proactive proactively
+productisation productise productised productively productization productize productized
+professionalism profitability programmatic programmatically proofreader proptech prototyped
+prototyping providers quantified quantifying reactivation rebrand rebranded rebranding recommender
+recommenders recruiter recruiters referral referrals regulator regulators regulatory relaunch
+relaunched relaunches relocations remarketing remediate remediated remediating remediation
+remediations renewables reprioritise reprioritised reprioritize reprioritized reproducible
+reseller resellers reshape reshaped reshaping residency reskill reskilling resonate resonates
+resourcing responder responders restock restocked restocking retargeting retrain retrained
+retraining retro retros roadmap roadmapping roadmaps sandbox scaleup scaleups scam scams
+schedulers schema schooler schoolers seamless seamlessly secops sellable setup setups siloed
+skillset skillsets smes solutioning solver solvers spec specs stakeholder stakeholders standup
+standups startup startups stochastic stockout stockouts storyboarding storytelling strat
+strategically strategise strategised strategising strategist strategists strategize strategized
+strategizing subsystems summa sunsetted sunsetting sustainability sustainably swimlane swimlanes
+systemic takeaway takeaways tasker taskers technologist technologists templates terminations
+tiering timebox timeboxed timeboxing timeline timelines timeliness timesheet timesheets timezones
+touchpoint touchpoints traceable tracker trackers tradeoff tradeoffs trajectory transactional
+transformational triager troubleshoot troubleshooting typography unblocker unblockers uncapped
+underperformance underpin underpins underrepresented underserved unmatched unmet upcoming upcycle
+upcycled upcycling upsell upselling upsells upskill upskilled upskilling upsold usability
+validations validator validators variability variances versioned versioning videographer
+videography visualisation visualisations visualization visualizations vlog vlogger vloggers
+vlogging vlogs walkthrough walkthroughs webinar webinars wellbeing wellness whitepaper whitepapers
+whitespace wireframe wireframed wireframes wireframing workflow workflows workloads worklog
+worklogs workspace workspaces workstream workstreams
+
+# Studies, other jobs and free time
+actuarial alumna alumni alumnus animator astrophysics babysitter babysitting barista baristas
+biodiversity biomass biotechnology bouldering caregiver caregivers cartographic childcare
+chromatography cinematography conscript conscription copyediting coursework cum dietitian doctoral
+econometric econometrics ethnographic ethnography floorball forklift forklifts geothermal
+housekeeping hydrology hydropower internship internships lithography macroeconomics meteorological
+microeconomics microscopy multiplayer nutritionist orienteering paralegal paramedic pedagogical
+photovoltaic physiotherapist physiotherapy polytechnics postdoc postdocs postdoctoral predoctoral
+preschool radiographer reservist robotic seismology singleplayer snowboarding spectroscopy tourism
+traineeship traineeships trainings triathlon trilingual valedictorian

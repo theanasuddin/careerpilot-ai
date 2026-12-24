@@ -982,13 +982,32 @@ Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 SentenceText = Annotated[str, StringConstraints(min_length=1, max_length=2000)]
 
 
+class TypoOut(BaseModel):
+    """A word that looks wrong, and what was probably meant, the likeliest first."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    word: str
+    meant: list[str]
+    # The same in a sentence: "“recieved” looks like a typo."
+    what: str
+
+
+class TypoIn(BaseModel):
+    """A typo, and which of the words in `meant` it should be."""
+
+    word: str = Field(min_length=1, max_length=200)
+    meant: str = Field(min_length=1, max_length=200)
+
+
 class CheckedSentenceOut(BaseModel):
     text: str
     # What it claims that nothing backs up, in plain words. The person can vouch for it.
     doubts: list[str]
     vouched: bool
-    # What sounds like a machine wrote it. The person can keep it.
+    # What sounds like a machine wrote it, and typos. The person can keep it.
     habits: list[str]
+    typos: list[TypoOut]
     kept: bool
     # The lines it rests on, copied from the ad and the profile.
     ad: list[SourceLineOut]
@@ -1053,9 +1072,11 @@ class TextOut(BaseModel):
     lines: list[TextLineOut]
     words: int
     chars: int
-    # How many sentences have an open question about what they claim, and about how they sound.
+    # How many sentences have an open question about what they claim, about how they sound, and
+    # about a typo.
     in_doubt: int
     could_be_plainer: int
+    misspelt: int
     # About the whole of it: "It has 340 words. ..."
     advice: list[str]
     # How it was written. Empty when the person wrote it.
@@ -1111,6 +1132,10 @@ class DecisionIn(BaseModel):
 
     sentence: SentenceText
     decision: Decision
+
+
+class SentenceTypoIn(TypoIn):
+    sentence: SentenceText
 
 
 class SayAgainIn(BaseModel):
@@ -1238,6 +1263,9 @@ class NoticeOut(BaseModel):
     do: str
     # They said that it's fine the way it is.
     left: bool
+    # For a typo: the word the way it's written there, and what they may have meant.
+    word: str | None
+    meant: list[str]
 
 
 class NoticesOut(BaseModel):

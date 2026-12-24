@@ -6,11 +6,13 @@ import { useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { Misspelt } from "@/components/ui/misspelt";
 import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countOf } from "@/lib/agent";
 import type { Notice } from "@/lib/api/client";
-import { useLeaveNotice, useNotices } from "@/lib/api/noticed";
+import { useCorrectTypo, useLeaveNotice, useNotices } from "@/lib/api/noticed";
+import { cn } from "@/lib/cn";
 
 /** So many at first. What matters most is among them. */
 const SHOWN = 3;
@@ -36,26 +38,56 @@ function Guide({ to, children }: { to: keyof typeof GUIDES; children: string }) 
 }
 
 function Found({
-  notice: { what, why, where, do: label },
+  notice,
   onGo,
   onLeave,
+  onCorrect,
 }: {
   notice: Notice;
-  onGo: (where: string) => void;
+  onGo: (notice: Notice) => void;
   onLeave: () => void;
+  onCorrect: (meant: string) => void;
 }) {
-  const go = { size: "sm", variant: "secondary", "aria-label": `${label}: ${what}`, children: label } as const;
+  const { what, why, where, do: label, word, meant } = notice;
+  const go = {
+    size: "sm",
+    variant: meant.length ? "ghost" : "secondary",
+    "aria-label": `${label}: ${what}`,
+    children: label,
+  } as const;
   return (
     <li className="space-y-3 py-4 first:pt-0 last:pb-0 [overflow-wrap:anywhere]">
       <div className="space-y-1">
         <h3 className="text-sm font-medium leading-snug text-fg">{what}</h3>
-        <p className="text-xs leading-relaxed text-fg-muted">{why}</p>
+        <p className="text-xs leading-relaxed text-fg-muted">
+          {word ? <Misspelt text={why} words={[word]} from={why.indexOf("\u201c")} /> : why}
+        </p>
       </div>
-      <div className="flex flex-wrap items-center gap-1">
-        {where === "design" ? <ButtonLink href="/documents/design#cv" {...go} /> : <Button onClick={() => onGo(where)} {...go} />}
-        <Button size="sm" variant="ghost" onClick={onLeave} aria-label={`Leave it as it is: ${what}`}>
-          Leave it as it is
-        </Button>
+      <div className="space-y-1">
+        {meant.length ? (
+          <div className="flex flex-wrap gap-1">
+            {meant.map((right) => {
+              const change = `Change to \u201c${right}\u201d`;
+              return (
+                <Button
+                  key={right}
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onCorrect(right)}
+                  aria-label={`${change}: ${what}`}
+                >
+                  {change}
+                </Button>
+              );
+            })}
+          </div>
+        ) : null}
+        <div className={cn("flex flex-wrap items-center gap-1", meant.length > 0 && "-ml-3")}>
+          {where === "design" ? <ButtonLink href="/documents/design#cv" {...go} /> : <Button onClick={() => onGo(notice)} {...go} />}
+          <Button size="sm" variant="ghost" onClick={onLeave} aria-label={`Leave it as it is: ${what}`}>
+            Leave it as it is
+          </Button>
+        </div>
       </div>
     </li>
   );
@@ -63,11 +95,14 @@ function Found({
 
 /** What someone who reads their CV would miss, or stumble over. Each of them leads to the place on
  * this page where that can change. */
-export function NoticedCard({ onGo }: { onGo: (where: string) => void }) {
+export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
   const { data, error, refetch } = useNotices();
   const leave = useLeaveNotice();
+  const correct = useCorrectTypo();
   const [all, setAll] = useState(false);
   const [said, setSaid] = useState("");
+  // The word that was put right last, for everyone to see.
+  const [righted, setRighted] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
   if (!data && !error) return <Skeleton className="h-80 rounded-xl" />;
@@ -78,7 +113,19 @@ export function NoticedCard({ onGo }: { onGo: (where: string) => void }) {
   function settle({ key }: Notice, as: boolean) {
     leave.mutate({ key, left: as });
     setSaid(as ? "Left as it is." : "Back on the list.");
+    setRighted(null);
     // Its button is gone, and the keyboard shouldn't have to start over.
+    title.current?.focus();
+  }
+
+  function putRight({ word }: Notice, meant: string) {
+    if (!word) return;
+    setSaid("");
+    setRighted(null);
+    correct.mutate(
+      { word, meant },
+      { onSuccess: () => setRighted(`\u201c${word}\u201d is now \u201c${meant}\u201d.`) },
+    );
     title.current?.focus();
   }
 
@@ -111,10 +158,20 @@ export function NoticedCard({ onGo }: { onGo: (where: string) => void }) {
         </div>
       ) : (
         <div className="space-y-4">
+          <p role="status" className={righted ? "flex items-center gap-1.5 text-sm text-fg" : "sr-only"}>
+            {righted ? <Check className="size-4 shrink-0 text-success" aria-hidden="true" /> : null}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{righted ?? said}</span>
+          </p>
           {open.length ? (
             <ul className="divide-y divide-line">
               {(all ? open : open.slice(0, SHOWN)).map((notice) => (
-                <Found key={notice.key} notice={notice} onGo={onGo} onLeave={() => settle(notice, true)} />
+                <Found
+                  key={notice.key}
+                  notice={notice}
+                  onGo={onGo}
+                  onLeave={() => settle(notice, true)}
+                  onCorrect={(meant) => putRight(notice, meant)}
+                />
               ))}
             </ul>
           ) : (
@@ -134,7 +191,7 @@ export function NoticedCard({ onGo }: { onGo: (where: string) => void }) {
               {all ? "Show fewer" : `Show the other ${others}`}
             </Button>
           ) : null}
-          <Problem error={leave.error} />
+          <Problem error={leave.error ?? correct.error} />
           {left.length ? (
             <details className="group border-t border-line pt-4 text-xs">
               <summary className="w-fit cursor-pointer text-fg-muted hover:text-fg">
@@ -163,9 +220,6 @@ export function NoticedCard({ onGo }: { onGo: (where: string) => void }) {
           </p>
         </div>
       )}
-      <p role="status" className="sr-only">
-        {said}
-      </p>
     </Card>
   );
 }

@@ -322,7 +322,8 @@ Writing goes like this (`letters/write.py`):
    model, and there's no third. A new sentence is kept when it has fewer problems than the old one. One
    that nothing backs up can also go.
 5. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
-   the way they want it.
+   the way they want it. Typos in what they wrote themselves are marked too (`reading/spelling.py`,
+   decision 12), with a button for the right word.
 
 `letters/store.py` keeps it all, for the web app and the agent. The writing runs in a task of
 its own and stores every step, so the page can be closed. The letter from before stays until the new
@@ -338,7 +339,7 @@ An answer is written, checked and approved like a letter, in the same table. It 
 
 - `letters/questions.py` knows what only the person can answer: salary, start date, work permit,
   place, how they found the job, and questions about themselves. No model sees those. What the
-  person types is the answer, without a check.
+  person types is the answer, without a check for anything but typos.
 - The question counts as the employer's words, so an answer may take them up.
 - When a form has room for 500 characters, the model is asked for 70 words, and sentences at the end
   go until it fits.
@@ -381,7 +382,9 @@ as a CV.
 
 `GET /profile/cv/noticed` says what a recruiter would miss in the CV, or stumble over
 (`cv/noticed.py`). Only rules look at it, and each finding names the field on the profile page where it
-can change. Decision 11 has the reasons and the guides they follow.
+can change. Decision 11 has the reasons and the guides they follow. Typos are among the findings
+(`cv/typos.py`), and `POST /profile/cv/noticed/correct` puts one right everywhere it stands. Decision 12
+says how word lists find them.
 
 ## How documents get set
 

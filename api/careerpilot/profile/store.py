@@ -60,7 +60,7 @@ async def replace_items(
         ProfileItem(user_id=user_id, kind=kind, position=position, **item.model_dump())
         for position, item in enumerate(items)
     )
-    await _touch(session, user_id)
+    await touch(session, user_id)
 
 
 async def replace_skills(session: AsyncSession, user_id: uuid.UUID, names: list[str]) -> None:
@@ -69,7 +69,7 @@ async def replace_skills(session: AsyncSession, user_id: uuid.UUID, names: list[
         ProfileSkill(user_id=user_id, slug=slug, name=name, position=position)
         for position, (slug, name) in enumerate(tidy_skills(names)[:MAX_SKILLS])
     )
-    await _touch(session, user_id)
+    await touch(session, user_id)
 
 
 async def replace_languages(
@@ -81,10 +81,11 @@ async def replace_languages(
         ProfileLanguage(user_id=user_id, code=code, level=level, position=position)
         for position, (code, level) in enumerate(levels.items())
     )
-    await _touch(session, user_id)
+    await touch(session, user_id)
 
 
-async def _touch(session: AsyncSession, user_id: uuid.UUID) -> None:
+async def touch(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Something about them changed, so what's worked out from it is out of date."""
     await session.execute(
         update(Profile)
         .where(Profile.user_id == user_id)

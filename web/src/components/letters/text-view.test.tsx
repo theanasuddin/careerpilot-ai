@@ -9,7 +9,7 @@ import { TextView } from "./text-view";
 type Call = [body: unknown, options?: { onSuccess?: (letter: WrittenText) => void }];
 const action = () => ({ mutate: vi.fn<(...call: Call) => void>(), reset: vi.fn(), isPending: false, error: null });
 const actions = {
-  edit: action(), decide: action(), sayAgain: action(), goBack: action(), approve: action(), remove: action(),
+  edit: action(), decide: action(), correct: action(), sayAgain: action(), goBack: action(), approve: action(), remove: action(),
 };
 vi.mock("@/lib/api/texts", () => ({
   useText: () => actions,
@@ -26,12 +26,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
-  return { text, doubts: [], vouched: false, habits: [], kept: false, ad: [], profile: [], ...changes };
+  return { text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
 }
 
 const TRUE = sentence("I built pipelines.", { profile: [{ text: "Built pipelines", where: "Kuura" }] });
 const LED = sentence("I led nine people.", { doubts: ["Your profile doesn't mention nine."] });
 const THRILLED = sentence("I'm thrilled.", { habits: ["Say what interests you."] });
+const RECIEVED = sentence("It recieved orders.", {
+  typos: [{ word: "recieved", meant: ["received"], what: "\u201crecieved\u201d looks like a typo." }],
+});
 
 function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}): WrittenText {
   return {
@@ -40,6 +43,7 @@ function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
     lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11,
     in_doubt: sentences.filter(({ doubts, vouched }) => doubts.length && !vouched).length,
     could_be_plainer: sentences.filter(({ habits, kept }) => habits.length && !kept).length,
+    misspelt: sentences.filter(({ typos, kept }) => typos.length && !kept).length,
     advice: [], steps: [], made_by: "gpt-oss-120b on Groq", problem: null, retry_at: null, has_previous: false,
     approved_at: null, updated_at: "2026-12-22T10:00:00Z", ...changes,
   };
@@ -92,6 +96,55 @@ describe("TextView", () => {
     press(LED.text);
     expect(within(panel()!).getByText("You said it's true.")).toBeTruthy();
     expect(within(panel()!).queryByText(/claims nothing that needs it/)).toBeNull();
+  });
+
+  it("puts a typo right, and takes that back", () => {
+    const draft = letter([TRUE, RECIEVED]);
+    const { rerender } = render(view(draft));
+    expect(screen.getByText("1 sentence has a typo.")).toBeTruthy();
+    expect(screen.getByText("recieved").className).toContain("decoration-wavy");
+    press("Look at it");
+    expect(within(panel()!).getByText("Check the spelling")).toBeTruthy();
+    expect(within(panel()!).getByText(/recieved\u201d looks like a typo/)).toBeTruthy();
+
+    press("Change to \u201creceived\u201d");
+    expect(actions.correct.mutate.mock.lastCall?.[0]).toEqual({ sentence: RECIEVED.text, word: "recieved", meant: "received" });
+    const right = letter([TRUE, sentence("It received orders.")]);
+    answers("correct", right);
+    rerender(view(right));
+    expect(panel()).toBeNull();
+    expect(screen.getByText("\u201crecieved\u201d is now \u201creceived\u201d.")).toBeTruthy();
+    press("Undo");
+    expect(actions.edit.mutate.mock.lastCall?.[0]).toBe(draft.body);
+  });
+
+  it("offers one correction for a word that's there twice", () => {
+    render(view(letter([{ ...RECIEVED, text: "It recieved what I recieved.", typos: [...RECIEVED.typos, ...RECIEVED.typos] }])));
+    expect(screen.getAllByText("recieved")).toHaveLength(2);
+    press("Look at it");
+    expect(screen.getAllByRole("button", { name: /Change to/ })).toHaveLength(1);
+  });
+
+  it("asks whether it's true first, and lets someone keep a word", () => {
+    const { rerender } = render(view(letter([{ ...RECIEVED, doubts: LED.doubts }])));
+    press("Go through them");
+    expect(within(panel()!).getByText("Is this true?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Change to/ })).toBeTruthy();
+    press("Yes, it's true");
+    const vouched = letter([{ ...RECIEVED, doubts: LED.doubts, vouched: true }]);
+    answers("decide", vouched);
+    rerender(view(vouched));
+    expect(within(panel()!).getByText("Check the spelling")).toBeTruthy();
+
+    press("Keep it like this");
+    expect(actions.decide.mutate.mock.lastCall?.[0]).toEqual({ sentence: RECIEVED.text, decision: "keep" });
+    const kept = letter([{ ...RECIEVED, kept: true }]);
+    answers("decide", kept);
+    rerender(view(kept));
+    expect(panel()).toBeNull();
+    expect(screen.queryByText("Wavy")).toBeNull();
+    press(RECIEVED.text);
+    expect(within(panel()!).getByText("You kept it as it is.")).toBeTruthy();
   });
 
   it("takes a removed sentence back, and an approval with it", () => {
@@ -155,5 +208,17 @@ describe("TextView", () => {
     expect(screen.getByText("Yours, 11 characters.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "5,000 euros a month." })).toBeNull();
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+  });
+
+  it("still shows a typo in it, and leaves the writing to them", () => {
+    render(view(answer([sentence("From March."), RECIEVED], {
+      only_you: "Only you know when you can start.", made_by: null, max_chars: null,
+      status: "approved", approved_at: "2026-12-22T10:00:00Z",
+    })));
+    expect(screen.queryByRole("button", { name: "From March." })).toBeNull();
+    press("Look at it");
+    expect(screen.getByRole("button", { name: /Change to/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Write it again" })).toBeNull();
+    expect(screen.queryByText(/claims nothing that needs it/)).toBeNull();
   });
 });

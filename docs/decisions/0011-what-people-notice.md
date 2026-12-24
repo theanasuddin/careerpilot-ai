@@ -27,6 +27,7 @@ Most of it is what guides for the job market in Finland tell people:
 | The newest first, with month and year | TEK. The order is in all four guides |
 | A word about every long gap | Aalto |
 | How well someone speaks each language, and always how much Finnish | Aalto, Turku |
+| No typos (decision 12) | Aalto, Metropolia |
 
 The numbers behind it are ours. A gap counts from a year on, a job needs points when it ended less than
 ten years ago, and more than 40 skills, eight points under one job or 45 words in one point are too

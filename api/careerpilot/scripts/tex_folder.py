@@ -8,29 +8,23 @@ or Ubuntu (x86-64) when a style or a new typeface needs something that isn't the
 """
 
 import gzip
-import hashlib
-import io
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
-import zipfile
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
-import httpx
-
+from careerpilot.scripts.packages import UBUNTU, fetch, files_in
 from careerpilot.typeset import engine
 from careerpilot.typeset.design import STYLES, TYPEFACES, TypefaceName
 from careerpilot.typeset.tex import HEAD, preamble
 from careerpilot.typeset.words import EVERY_SIGN, latex
 
 CONDA = "https://conda.anaconda.org/conda-forge/linux-64"
-UBUNTU = "https://archive.ubuntu.com/ubuntu/pool/universe"
 # Where each part comes from, and the SHA-256 it has to have.
 SOURCES = {
     f"{CONDA}/texlive-core-20260301-hd7d9674_5.conda": (
@@ -166,7 +160,7 @@ def main() -> None:
     for folder in (large, build):
         folder.mkdir(parents=True, exist_ok=True)
     for address, digest in SOURCES.items():
-        _unpack(_fetch(address, digest, work), large)
+        _unpack(fetch(address, digest, work), large)
     env = {
         "TEXMFCNF": str(build),
         "TEXDIR": str(large),
@@ -206,62 +200,18 @@ def main() -> None:
     print(f"{len(used)} files and the program, {size / 1e6:.1f} MB in {folder}")
 
 
-def _fetch(address: str, digest: str, work: Path) -> Path:
-    file = work / address.rpartition("/")[2]
-    if not file.exists():
-        print("Downloading", file.name)
-        with httpx.stream("GET", address, timeout=600, follow_redirects=True) as answer:
-            answer.raise_for_status()
-            with file.open("wb") as out:
-                for piece in answer.iter_bytes():
-                    out.write(piece)
-    with file.open("rb") as stored:
-        found = hashlib.file_digest(stored, "sha256").hexdigest()
-    if found != digest:
-        raise SystemExit(f"{file.name} isn't the file we know: its SHA-256 is {found}")
-    return file
-
-
 def _unpack(package: Path, into: Path) -> None:
     done = into / f".{package.name}"
     if done.exists():
         return
     print("Unpacking", package.name)
-    with _archive(package) as files:
+    with files_in(package) as files:
         for file in files:
             wanted = not any(part in file.name for part in NOT_NEEDED)
             outside = file.issym() and file.linkname.startswith("/")
             if file.name.removeprefix("./") in LICENCES or (wanted and not outside):
                 files.extract(file, into, filter="tar")
     done.touch()
-
-
-def _archive(package: Path, conda_part: str = "pkg-") -> tarfile.TarFile:
-    """The files in a package. A .conda is a zip with two archives in it, and a .deb has its
-    parts one after another, each with 60 bytes that say what it is."""
-    if package.suffix == ".conda":
-        with zipfile.ZipFile(package) as parts:
-            name = next(name for name in parts.namelist() if name.startswith(conda_part))
-            return _opened(name, parts.read(name))
-    at, size = 8, package.stat().st_size
-    with package.open("rb") as stored:
-        while at < size:
-            stored.seek(at)
-            head = stored.read(60)
-            length = int(head[48:58])
-            if head.startswith(b"data.tar."):
-                return _opened(head[:16].decode().strip(), stored.read(length))
-            at += 60 + length + length % 2
-    raise SystemExit(f"There's no data.tar in {package.name}")
-
-
-def _opened(name: str, data: bytes) -> tarfile.TarFile:
-    if name.endswith(".zst"):
-        import zstandard  # pyright: ignore[reportMissingImports]
-
-        unpacked = zstandard.ZstdDecompressor().stream_reader(io.BytesIO(data))
-        return tarfile.open(fileobj=unpacked, mode="r|")
-    return tarfile.open(fileobj=io.BytesIO(data), mode="r|*")
 
 
 def _maps(large: Path) -> list[str]:
@@ -328,7 +278,7 @@ def _copy_licences(folder: Path, large: Path, work: Path) -> None:
     for name, called in SYSTEM_LICENCES.items():
         shutil.copyfile(name, folder / called)
     for package in work.glob("*.conda"):
-        with _archive(package, "info-") as files:
+        with files_in(package, "info-") as files:
             for file in files:
                 text = files.extractfile(file) if "/licenses/" in file.name else None
                 if text:

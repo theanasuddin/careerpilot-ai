@@ -20,10 +20,12 @@ from careerpilot.api.schemas import (
     LetterIn,
     QuestionIn,
     SayAgainIn,
+    SentenceTypoIn,
     SourceLineOut,
     TextLineOut,
     TextOut,
     TextsOut,
+    TypoOut,
     WritingStepOut,
 )
 from careerpilot.applications import board
@@ -55,6 +57,7 @@ def _sentence(sentence: Sentence) -> CheckedSentenceOut:
         doubts=list(sentence.doubts),
         vouched=sentence.vouched,
         habits=[str(habit) for habit in sentence.habits],
+        typos=[TypoOut.model_validate(typo) for typo in sentence.typos],
         kept=sentence.kept,
         ad=_lines(sentence.rests_on.ad),
         profile=_lines(sentence.rests_on.profile),
@@ -95,6 +98,7 @@ def _out(
         chars=len(text.body),
         in_doubt=found.in_doubt,
         could_be_plainer=found.could_be_plainer,
+        misspelt=found.misspelt,
         advice=advice_on(found, letter=text.kind == "letter"),
         steps=[WritingStepOut(**step) for step in text.steps],
         made_by=text.made_by,
@@ -294,6 +298,19 @@ async def decide_on_sentence(
     with in_plain_words():
         text, application = await store.find(session, user.id, text_id, to_change=True)
         store.decide(text, body.sentence, body.decision)
+    return await _now(session, text, application)
+
+
+@router.post("/texts/{text_id}/sentences/correct", responses={**NONE, **NOT_NOW})
+async def correct_sentence(
+    text_id: uuid.UUID, body: SentenceTypoIn, user: CurrentUserDep, session: SessionDep
+) -> TextOut:
+    """Put a typo in a sentence right."""
+    with in_plain_words():
+        text, application = await store.find(session, user.id, text_id, to_change=True)
+        await store.correct(
+            session, application, text, body.sentence, word=body.word, meant=body.meant
+        )
     return await _now(session, text, application)
 
 
