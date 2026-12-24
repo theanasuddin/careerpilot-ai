@@ -12,10 +12,10 @@ from careerpilot.api.problems import Responses
 from careerpilot.core.errors import ApiError
 from careerpilot.db.usage import DAILY_LIMITS, use_one
 from careerpilot.documents.extract import MIME_TYPES
-from careerpilot.typeset.design import Design
+from careerpilot.typeset.design import Design, Squeeze
 from careerpilot.typeset.engine import LatexFailed
 from careerpilot.typeset.fit import Fitted, fit
-from careerpilot.typeset.paper import Paper
+from careerpilot.typeset.paper import CvPaper, Paper
 from careerpilot.typeset.store import read_choices
 
 log = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ async def file_of(
         # It takes a moment to load, and few requests need it.
         from careerpilot.typeset.word import as_word
 
-        data = as_word(paper, design)
+        data = as_word(paper, design, await _how_close(session, user_id, paper, design))
     else:
         fitted = await set_in_type(session, user_id, paper, design)
         data = fitted.printed.pdf if format == "pdf" else fitted.tex.encode()
@@ -54,6 +54,19 @@ async def file_of(
         media_type=kind,
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"},
     )
+
+
+async def _how_close(
+    session: AsyncSession, user_id: uuid.UUID, paper: Paper, design: Design
+) -> Squeeze | None:
+    """Only Word knows how many pages its file takes. So when there's a number to keep to, the file
+    is set as close as the PDF has to be. It works without that, too."""
+    if not design.pages and isinstance(paper, CvPaper):
+        return None
+    try:
+        return (await set_in_type(session, user_id, paper, design)).squeeze
+    except ApiError:
+        return None
 
 
 async def set_in_type(

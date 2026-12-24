@@ -9,7 +9,7 @@ import { CheckNote } from "@/components/ui/check-note";
 import { Switch } from "@/components/ui/switch";
 import type { CvPart, Design, DesignPage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { movePart, PAPERS, PART_NAMES, partsOf } from "@/lib/design";
+import { inPages, movePart, PAGE_COUNTS, PAPERS, PART_NAMES, partsOf } from "@/lib/design";
 
 import { ChoiceRow } from "./choice-row";
 import type { Set } from "./type-cards";
@@ -24,7 +24,7 @@ export function PageCards({
   page: DesignPage;
   design: Design;
   set: Set;
-  /** It should fit on one page, and it doesn't. */
+  /** It takes more pages than they want. */
   tooLong: boolean;
 }) {
   return (
@@ -32,20 +32,22 @@ export function PageCards({
       <Card aria-labelledby="cv-title">
         <CardHeader id="cv-title" title="Your CV" />
         <div className="space-y-5">
-          <Switch
-            label="Keep it to one page"
+          <ChoiceRow
+            name="pages"
+            label="How many pages"
             hint={
-              tooLong ? (
+              tooLong && design.pages ? (
                 <CheckNote>
-                  It&apos;s too long for that, even in the smallest type that&apos;s easy to read. Leave out what
-                  you can spare.
+                  It&apos;s too long for {inPages(design.pages)}, even in the smallest type that&apos;s easy to
+                  read. Leave out what you can spare.
                 </CheckNote>
               ) : (
-                "Smaller type and less space do that when it's a little too long."
+                "Pick a limit, and smaller type and less space make it fit."
               )
             }
-            checked={design.one_page}
-            onChange={(event) => set("one_page", event.target.checked)}
+            options={PAGE_COUNTS}
+            value={design.pages ? `${design.pages}` : "any"}
+            onChange={(value) => set("pages", value === "any" ? null : Number(value))}
           />
           <Switch
             label="Sort the skills by kind"

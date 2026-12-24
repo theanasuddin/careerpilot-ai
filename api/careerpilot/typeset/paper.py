@@ -143,6 +143,16 @@ def takes_a_line_each(section: CvSection) -> bool:
     return section.kind in ("certificate", "publication") and not said
 
 
+def takes_two_lines(section: CvSection) -> bool:
+    """Jobs and studies, with where it was below what it was. The rest says that beside it."""
+    return section.kind in ("experience", "education")
+
+
+def sentence(point: str) -> str:
+    """A point that another one can follow in the same line."""
+    return point if re.search(r"[.!?\u2026][\"'\u201d\u2019)]*$", point) else f"{point}."
+
+
 def paragraphs(text: str) -> list[list[str]]:
     found = [
         [line.strip() for line in paragraph.splitlines() if line.strip()]

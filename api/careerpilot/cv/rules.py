@@ -94,8 +94,11 @@ def suggest(
     profile: Profile,
     parts: ProfileParts,
     settled: Iterable[Change] = (),
+    *,
+    pages: int | None = None,
 ) -> list[Change]:
-    """`settled` is what the person has decided already. It stays that way."""
+    """`settled` is what the person has decided already. It stays that way. `pages` is how many
+    their CV may have, when they've said so."""
     asked = Asked(found)
     if not asked.weights:
         return []
@@ -105,7 +108,7 @@ def suggest(
         *_skills_first(asked, person, parts),
         *_points_first(asked, cv),
         *_projects_first(asked, cv),
-        *_leave_out(asked, cv),
+        *_leave_out(asked, cv, pages),
     ]
     taken = {place_of(change) for change in settled}
     return [change for change in changes if place_of(change) not in taken]
@@ -219,9 +222,11 @@ def _projects_first(asked: Asked, cv: Cv) -> Iterable[Change]:
     )
 
 
-def _leave_out(asked: Asked, cv: Cv) -> Iterable[Change]:
+def _leave_out(asked: Asked, cv: Cv, wanted: int | None) -> Iterable[Change]:
     """When it runs long, what says nothing about this job can go."""
-    pages = cv.pages
+    long = f"your CV runs to {cv.pages:g} pages"
+    if wanted:
+        long = f"your CV is long for {'one page' if wanted == 1 else f'{wanted} pages'}"
     sections = {section.kind: section.entries for section in cv.sections}
     can_go = [
         entry
@@ -231,7 +236,7 @@ def _leave_out(asked: Asked, cv: Cv) -> Iterable[Change]:
     ]
     left = replace(cv)
     for entry in can_go[:MAX_LEFT_OUT]:
-        if left.pages <= MAX_PAGES:
+        if left.pages <= (wanted or MAX_PAGES):
             return
         left = without(left, entry.key)
         yield Change(
@@ -240,7 +245,7 @@ def _leave_out(asked: Asked, cv: Cv) -> Iterable[Change]:
             before=(entry.title,),
             after=(),
             entry=entry.key,
-            why=f"It has nothing this ad asks for, and your CV runs to {pages:g} pages.",
+            why=f"It has nothing this ad asks for, and {long}.",
         )
 
 

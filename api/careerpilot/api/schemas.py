@@ -46,6 +46,7 @@ from careerpilot.profile.shapes import (
     WebAddress,
 )
 from careerpilot.reading.language_names import LanguageCode
+from careerpilot.typeset.advice import Advice
 from careerpilot.typeset.design import (
     Choices,
     ColourName,
@@ -1251,10 +1252,12 @@ class PreviewOut(BaseModel):
     pages: list[str]
     # Of the text, in points.
     size: float
-    # Set a little tighter than they chose, so that it takes a page less.
+    # Set closer than they chose, so that it takes fewer pages.
     tighter: bool
-    # Whether it takes one page, if that's what they want.
+    # Whether it takes no more pages than they want.
     fits: bool
+    # How many pages would suit this CV better, when they haven't said how many they want.
+    advice: Advice | None
     # There's next to nothing on the last page.
     nearly_empty: bool
     # Characters that the typefaces don't have.

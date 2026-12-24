@@ -25,15 +25,24 @@ own CV reader go over each of them, and it has to find the name, the links, ever
 languages.
 
 People change what matters to them: the typeface, the colour, the size of the text, spacing, margins,
-headings, lines, the order of the parts, and whether it has to fit on one page. Only what they change is
+headings, lines, the order of the parts, and how many pages a CV may take. Only what they change is
 stored, and the rest comes from the style. One design counts for everything they send, so a letter goes
 with its CV.
 
 The preview is the PDF itself, as pictures. Nothing imitates it in HTML, so it can't look different from
 the file.
 
-A document gets a little less space or slightly smaller type when that saves a page, down to a limit
-that's still easy to read. The page says when it did that.
+A CV takes as many pages as it needs, unless someone sets a limit of one, two or three. Then the type
+gets smaller and closer, the margins get narrower, and at last the skills run on in one paragraph. It
+stops at a size that's still easy to read, and when that isn't enough, the page says so. A last page
+with only a few lines on it is saved without asking, and a letter always tries for one page.
+
+The design page suggests how many pages would suit someone, says why, and has a button for it. We
+suggest one page to people whose own CV had one, who have worked for less than five years, or whose CV
+is only a little longer than a page. Whoever has more than two gets the advice to stay at two. That's
+what [Job Market Finland](https://tyomarkkinatori.fi/en/personal-customers/search-for-work/tips-for-finding-a-job),
+[Aalto University](https://www.aalto.fi/en/student-guide/writing-a-cv) and the
+[University of Turku](https://sites.utu.fi/rekry/en/cv/) tell people.
 
 Word files follow the design as closely as Word can, because some forms ask for one. The LaTeX can be
 downloaded as well. It's one file, and it works on Overleaf.

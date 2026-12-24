@@ -42,8 +42,8 @@ and nothing is ever sent for you.
 </picture>
 
 LaTeX sets your CV and your letters, in one of five styles. You can change the typeface, the colour,
-the spacing and the order of the parts, and a preview of your own CV follows every choice. Download
-them as a PDF, for Word, or as LaTeX to change by hand.
+the spacing, the order of the parts and the number of pages, and a preview of your own CV follows every
+choice. Download them as a PDF, for Word, or as LaTeX to change by hand.
 
 A board keeps track of your applications, from saved to offer. The Insights page shows what the jobs
 within your reach ask for, which skill would bring you more of them, and how long employers take to

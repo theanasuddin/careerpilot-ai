@@ -82,10 +82,10 @@ export function Pages({
   return (
     <>
       <div className="max-lg:hidden">
-        <HairlineFrame />
+        <HairlineFrame short />
       </div>
       <div className="group relative rounded-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-hue">
-        <div className="max-h-[40dvh] overflow-y-auto overscroll-contain rounded-sm lg:max-h-[max(28rem,calc(100dvh-18rem))]">
+        <div className="max-h-[40dvh] overflow-y-auto overscroll-contain rounded-sm [scrollbar-width:thin] lg:max-h-[max(28rem,calc(100dvh-18rem))]">
           {/* In here, so the arrow keys can move the pages. Their edge would cut off its outline. */}
           <button
             type="button"

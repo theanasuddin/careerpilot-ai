@@ -80,6 +80,14 @@ export const PAPERS: Option<Design["paper"]>[] = [
   { value: "letter", label: "US Letter" },
 ];
 
+/** How many pages a CV may have. */
+export const PAGE_COUNTS: Option<`${number}` | "any">[] = [
+  { value: "any", label: "As needed" },
+  { value: "1", label: "1" },
+  { value: "2", label: "2" },
+  { value: "3", label: "3" },
+];
+
 /** The headings of the CV. */
 export const PART_NAMES: Record<CvPart, string> = {
   skills: "Skills",
@@ -188,17 +196,41 @@ export function standingOf({ pages, size }: Pick<DesignPreview, "pages" | "size"
   return `${countOf(pages.length, "page")}, text at ${points(size)}`;
 }
 
+/** "one page" */
+export function inPages(count: number): string {
+  return count === 1 ? "one page" : `${["no", "one", "two", "three"][count] ?? count} pages`;
+}
+
+/** How many pages we'd suggest, and why. */
+export function suggestion({ pages, why }: NonNullable<DesignPreview["advice"]>): string {
+  if (!pages) {
+    return "That's long. The advice in Finland is two pages at most, so leave out what's old or has little to do with the jobs you want.";
+  }
+  const reasons: Record<typeof why, string> = {
+    uploaded: "The CV you uploaded had one, too.",
+    early: "That's usual for people who have worked for less than five years.",
+    nearly: "Yours is a little longer, and slightly smaller type makes up for that.",
+    long: "The advice in Finland is two at most.",
+  };
+  return `We suggest ${inPages(pages)}. ${reasons[why]}`;
+}
+
 /** What someone should know about how their document came out. */
-export function notesOn(page: DesignPage, design: Design, preview: DesignPreview): string[] {
-  const { size, tighter, nearly_empty: nearlyEmpty, left_out: leftOut } = preview;
-  const smaller = size < sizeOf(page, design);
+export function notesOn(page: DesignPage, design: Design, preview: DesignPreview, show: Shown): string[] {
+  const { size, tighter, fits, advice, nearly_empty: nearlyEmpty, left_out: leftOut } = preview;
   const notes = [];
-  if (tighter) {
+  if (tighter && fits) {
+    const smaller = size < sizeOf(page, design);
     notes.push(
-      `${smaller ? `The text is set at ${points(size)}` : "There's a little less space between the lines"} so that it doesn't take another page.`,
+      `${smaller ? `The text is set at ${points(size)}` : "There's a little less space between the lines"} so that it fits on ${inPages(preview.pages.length)}.`,
     );
   }
-  if (nearlyEmpty) {
+  // For a CV, the choice of pages says it.
+  if (!fits && show === "letter") {
+    notes.push("This letter is too long for one page, even in the smallest type that's easy to read.");
+  }
+  // A suggestion says how to save it.
+  if (nearlyEmpty && fits && !advice) {
     notes.push("There's next to nothing on the last page. A smaller size or tighter spacing could save it.");
   }
   if (leftOut.length) {

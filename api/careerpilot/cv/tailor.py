@@ -212,7 +212,12 @@ class Tailor:
         sides = self._sides
         await self._steps.begin("read", "Reading the ad and your CV")
         self.changes = suggest(
-            sides.found, sides.person, sides.profile, sides.parts, self._settled.values()
+            sides.found,
+            sides.person,
+            sides.profile,
+            sides.parts,
+            self._settled.values(),
+            pages=sides.pages,
         )
         await self._steps.done("Read the ad and your CV", self._what_there_is())
         await self._steps.begin("draft", f"Writing {listing([*self._texts, 'clearer lines'])}")

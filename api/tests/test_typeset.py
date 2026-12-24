@@ -13,9 +13,11 @@ from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from pydantic import ValidationError
 
 from careerpilot.cv.document import CvText
+from careerpilot.db.models import ProfileItem
 from careerpilot.documents.draft import draft_from_rules
 from careerpilot.documents.extract import extract
 from careerpilot.typeset import engine
+from careerpilot.typeset.advice import Advice, advise, years_of_work
 from careerpilot.typeset.design import (
     COLOURS,
     PARTS,
@@ -24,12 +26,13 @@ from careerpilot.typeset.design import (
     Choices,
     Design,
     Part,
+    Squeeze,
     StyleName,
     TypefaceName,
 )
-from careerpilot.typeset.engine import FOLDER
+from careerpilot.typeset.engine import FOLDER, run
 from careerpilot.typeset.example import example_cv, example_letter
-from careerpilot.typeset.fit import fit
+from careerpilot.typeset.fit import STEPS, fit
 from careerpilot.typeset.pages import WIDTH, pictures
 from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper
 from careerpilot.typeset.tex import HEAD, as_tex, left_out
@@ -48,8 +51,8 @@ def says(text: str, paper: LetterPaper = LETTER) -> LetterPaper:
 
 
 def longer(times: int) -> CvPaper:
-    """The same CV with more jobs on it. Three times make a page and a few lines, five make a page
-    and a half."""
+    """The same CV with more jobs on it. Three times make a page and a few lines, seven make two
+    pages, and eight make two and a few lines."""
     jobs, *others = CV.cv.sections
     more = replace(jobs, entries=jobs.entries * times)
     return replace(CV, cv=replace(CV.cv, sections=(more, *others)))
@@ -223,6 +226,42 @@ async def test_a_cv_with_next_to_nothing_on_it() -> None:
 # Pages
 
 
+@pytest.mark.parametrize(
+    ("length", "uploaded", "years", "expected"),
+    [
+        # It's fine the way it is.
+        (0.7, 1, 1.0, None),
+        (1.5, 2, 9.0, None),
+        (1.9, 1, 1.0, None),
+        (2.0, None, 20.0, None),
+        # One page, and why.
+        (1.6, 1, 9.0, Advice(1, "uploaded")),
+        (1.6, 2, 3.0, Advice(1, "early")),
+        (1.2, None, 9.0, Advice(1, "nearly")),
+        # Too long, and whether two are possible.
+        (2.6, 1, 3.0, Advice(2, "long")),
+        (4.5, 4, 25.0, Advice(None, "long")),
+    ],
+)
+def test_how_many_pages_suit_someone(
+    length: float, uploaded: int | None, years: float, expected: Advice | None
+) -> None:
+    assert advise(length, uploaded, years) == expected
+
+
+def test_years_in_any_kind_of_job() -> None:
+    def job(start: str, end: str | None, kind: str = "experience") -> ProfileItem:
+        return ProfileItem(kind=kind, title="Baker", start_date=start, end_date=end)
+
+    items = [
+        job("2020-01", "2021-12"),
+        job("2021-07", "2022-06"),
+        job("2010-01", "2019-12", "volunteering"),
+    ]
+    assert years_of_work(items, TODAY) == 2.5
+    assert years_of_work([], TODAY) == 0
+
+
 async def test_a_few_lines_do_not_get_a_page_of_their_own() -> None:
     roomy = replace(STYLES["timeline"], size=4)
     found = await fit(CV, roomy)
@@ -231,16 +270,44 @@ async def test_a_few_lines_do_not_get_a_page_of_their_own() -> None:
     assert found.squeeze.size == 0
 
 
-async def test_one_page_when_they_ask_for_it() -> None:
-    long = longer(3)
-    assert (await fit(long, STYLES["classic"])).printed.pages == 2
-    one = await fit(long, replace(STYLES["classic"], one_page=True))
-    assert (one.printed.pages, one.tighter, one.fits) == (1, True, True)
+@pytest.mark.parametrize("style", STYLES)
+async def test_as_few_pages_as_they_want(style: StyleName) -> None:
+    for times, most in ((3, 1), (8, 2)):
+        long, design = longer(times), STYLES[style]
+        needed = await fit(long, design)
+        assert needed.fits and needed.length > most - (style == "compact")
+        found = await fit(long, replace(design, pages=most))
+        assert (found.printed.pages <= most, found.fits) == (True, True)
+        assert found.length == needed.length
+        # Nothing is missing, however close it all stands.
+        text = read(found.printed.pdf)
+        for section in long.cv.sections:
+            for entry in section.entries:
+                assert entry.title in text and entry.when in text
+                assert all(line.text.replace("'", "\u2019") in text for line in entry.lines)
+    # More than it needs doesn't stretch it.
+    found = await fit(CV, replace(STYLES[style], pages=3))
+    assert (found.printed.pages, found.tighter, found.fits) == (1, False, True)
 
 
 async def test_what_does_not_fit_stays_the_way_they_want_it() -> None:
-    found = await fit(longer(5), replace(STYLES["classic"], one_page=True))
+    found = await fit(longer(7), replace(STYLES["classic"], pages=1))
     assert (found.printed.pages, found.tighter, found.fits) == (2, False, False)
+
+
+@pytest.mark.parametrize("style", STYLES)
+async def test_the_closest_can_still_be_read(style: StyleName) -> None:
+    """By the software that employers put CVs through, and in the order it's meant."""
+    closest = STEPS[-1]
+    assert closest.together
+    file = extract((await run(as_tex(CV, STYLES[style], closest))).pdf)
+    text = re.sub(r"\s+", " ", file.text)
+    assert "Programming: Python, SQL, Java, TypeScript. Web and mobile: FastAPI" in text
+    assert "Bus times on a map: Shows where the buses" in text
+    assert "Leaflet. Reads their positions" in text
+    draft = draft_from_rules(file.text.split("\n"), file.links, "en")
+    assert set(CV.cv.skills) <= set(draft.skills)
+    assert [(each.code, each.level) for each in draft.languages] == [("en", "c1"), ("fi", "a2")]
 
 
 async def test_later_pages_say_whose_they_are() -> None:
@@ -316,8 +383,8 @@ async def test_many_at_once() -> None:
 # Word
 
 
-def word(paper: Paper, design: Design) -> Any:
-    return Document(BytesIO(as_word(paper, design)))
+def word(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> Any:
+    return Document(BytesIO(as_word(paper, design, squeeze)))
 
 
 def test_a_word_file_follows_the_design() -> None:
@@ -342,6 +409,30 @@ def test_the_same_parts_in_word() -> None:
     texts = [each.text for each in file.paragraphs]
     assert "Software Developer, Saunavuoro Oy, Tampere\tAug 2024 \u2013 Present" in texts
     assert "Languages: English (C1), Finnish (A2)" in texts
+
+
+def test_a_word_file_is_as_close_as_the_pdf() -> None:
+    [project] = [section for section in CV.cv.sections if section.kind == "project"]
+    linked = replace(project.entries[0], url="https://code.example.com/mira/bus-times")
+    sections = [
+        replace(section, entries=(linked,)) if section.kind == "project" else section
+        for section in CV.cv.sections
+    ]
+    cv = replace(CV, cv=replace(CV.cv, sections=tuple(sections)))
+    title = "Bus times on a map, code.example.com/mira/bus-times"
+    file = word(cv, STYLES["classic"])
+    texts = [each.text for each in file.paragraphs]
+    assert f"{title}\t2024" in texts and "Tampere University, Tampere" in texts
+    assert "Programming: Python, SQL, Java, TypeScript" in texts
+
+    close = word(cv, STYLES["classic"], STEPS[-1])
+    texts = [each.text for each in close.paragraphs]
+    said = " ".join(line.text for line in linked.lines)
+    assert f"{title} (2024): {said}" in texts and "Tampere University, Tampere" in texts
+    [skills] = [text for text in texts if text.startswith("Programming: ")]
+    assert "TypeScript. Web and mobile: FastAPI" in skills
+    assert close.styles["Normal"].font.size.pt == file.styles["Normal"].font.size.pt - 1.5
+    assert close.sections[0].left_margin < file.sections[0].left_margin
 
 
 def test_a_letter_in_word() -> None:

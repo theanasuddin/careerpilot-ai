@@ -13,7 +13,7 @@ export function ChoiceRow<T extends string>({
   const id = useId();
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 flex-1 basis-40 space-y-1">
         <p id={id} className="text-sm font-medium text-fg">
           {label}
         </p>

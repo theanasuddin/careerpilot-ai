@@ -11,7 +11,8 @@
   {\color{accent}\bfseries\cvheading{#1}\strut\par}\nobreak
   {\color{faint}\hrule height .4pt}\nobreak %?lines
   \cvskip{3.5pt}}
-\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\textit{#1:} #2\par}\cvskip{1pt}}
+\renewcommand{\cvkind}[1]{\textit{#1:}}
+\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\cvkind{#1} #2\par}\cvskip{1pt}}
 \newcommand{\cventry}[4]{%
   \cvrow{\textbf{#1}\IfBlankF{#2}{, #2}\IfBlankF{#3}{, #3}}{\cvquiet{#4}}\nobreak}
 \newcommand{\cvpoint}[1]{%

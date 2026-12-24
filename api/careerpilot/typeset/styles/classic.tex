@@ -11,7 +11,7 @@
   {\color{accent}\cvfont{1.05}\bfseries\cvheading{#1}\strut\par}\nobreak
   {\color{accent}\hrule height .5pt}\nobreak %?lines
   \cvskip{3.5pt}}
-\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\textbf{#1:} #2\par}}
+\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\cvkind{#1} #2\par}}
 \newcommand{\cventry}[4]{%
   \cvrow{\textbf{#1}}{#4}\nobreak
   \IfBlankF{#2#3}{\cvrow{\textit{#2}}{\textit{#3}}\nobreak}}

@@ -216,6 +216,12 @@ def test_a_long_cv_can_do_without_what_says_nothing_about_the_job() -> None:
     assert out and {each.before[0] for each in out} <= {MAP.title, *(talk.title for talk in talks)}
     assert out[0].before == ("Choir 5",)
     assert out[0].why == "It has nothing this ad asks for, and your CV runs to 2.5 pages."
+    # On fewer pages, every line has to say something. With enough of them, all can stay.
+    for pages, expected in ((1, "your CV is long for one page."), (3, None)):
+        found = suggest(both.found, both.person, both.profile, both.parts, pages=pages)
+        assert next((each.why for each in found if each.kind == "left_out"), None) == (
+            expected and f"It has nothing this ad asks for, and {expected}"
+        )
     # Someone who has cut it already isn't asked again.
     settled = [change("left_out", talk.title, entry=key_of(talk)) for talk in talks]
     again = suggest(both.found, both.person, both.profile, both.parts, settled)

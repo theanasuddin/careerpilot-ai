@@ -74,11 +74,13 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
     design = body.choices.design()
     fitted = await set_in_type(session, user.id, paper, design)
     printed = fitted.printed
+    asks = body.show == "cv" and not example and design.pages is None and printed.pages > 1
     return PreviewOut(
         pages=[b64encode(page).decode() for page in await pictures(printed.pdf)],
         size=measures(design, fitted.squeeze).size,
         tighter=fitted.tighter,
         fits=fitted.fits,
+        advice=await store.advice_on(session, user.id, fitted.length) if asks else None,
         nearly_empty=printed.pages > 1 and printed.last_page < NEARLY_EMPTY,
         left_out=left_out(paper),
         title=paper.title,

@@ -14,7 +14,7 @@
   \leavevmode\usebox0%
   {\color{faint}\raisebox{.3em}{\vrule height .4pt width \dimexpr\linewidth-\wd0}}% %?lines
   \par}\nobreak\cvskip{2.5pt}}
-\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\textbf{#1:} #2\par}}
+\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\cvkind{#1} #2\par}}
 \newcommand{\cventry}[4]{%
   \cvrow{\textbf{#1}\IfBlankF{#2}{, #2}\IfBlankF{#3}{, #3}}{\cvquiet{#4}}\nobreak}
 \newcommand{\cvpoint}[1]{%

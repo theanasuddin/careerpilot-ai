@@ -26,6 +26,8 @@ PARTS: tuple[Part, ...] = (
 )  # fmt: skip
 # Half points around the size that suits the typeface.
 SMALLEST, LARGEST = -4, 4
+# Someone with more than this knows what they're doing, and takes as many as it needs.
+MOST_PAGES = 3
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,8 @@ class Design:
     justified: bool
     # Whether the skills stand in a line for each kind, or all in one list.
     skills_by_kind: bool
-    one_page: bool
+    # A CV has at most so many. None is as many as it needs.
+    pages: int | None
     paper: Paper
     signature: bool
     # None leaves it to the CV: students begin with their studies.
@@ -101,7 +104,7 @@ _USUAL = Design(
     lines=True,
     justified=False,
     skills_by_kind=True,
-    one_page=False,
+    pages=None,
     paper="a4",
     signature=False,
 )
@@ -120,13 +123,15 @@ STYLES: dict[StyleName, Design] = {
 
 @dataclass(frozen=True)
 class Squeeze:
-    """How much smaller things are set than someone chose, to save a page."""
+    """How much closer things are set than someone chose, to save a page."""
 
     # In points. The others are shares of what it was.
     size: float = 0
     leading: float = 1
     air: float = 1
     margins: float = 1
+    # The skills run on from one kind to the next, and so does what's said about small things.
+    together: bool = False
 
 
 @dataclass(frozen=True)
@@ -164,7 +169,7 @@ _LEADING: dict[Spacing, float] = {"tight": 0.96, "normal": 1.0, "airy": 1.05}
 _AIR: dict[Spacing, float] = {"tight": 0.7, "normal": 1.0, "airy": 1.35}
 _MARGINS: dict[Margins, float] = {"narrow": 0.75, "normal": 1.0, "wide": 1.3}
 # Saving a page never goes beyond these.
-_LEAST_LEADING, _LEAST_AIR, _LEAST_MARGINS = 0.93, 0.45, 0.7
+_LEAST_LEADING, _LEAST_AIR, _LEAST_MARGINS = 0.92, 0.4, 0.6
 
 
 def measures(design: Design, squeeze: Squeeze | None = None) -> Measures:
@@ -202,7 +207,7 @@ class Choices(BaseModel):
     lines: bool | None = None
     justified: bool | None = None
     skills_by_kind: bool | None = None
-    one_page: bool | None = None
+    pages: Annotated[int, Field(ge=1, le=MOST_PAGES)] | None = None
     paper: Paper | None = None
     signature: bool | None = None
     order: Annotated[tuple[Part, ...] | None, AfterValidator(_each_once)] = None

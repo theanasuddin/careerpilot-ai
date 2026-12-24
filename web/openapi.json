@@ -7843,6 +7843,37 @@
   },
   "components": {
     "schemas": {
+      "Advice": {
+        "properties": {
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "why": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "early",
+              "nearly",
+              "long"
+            ],
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "why"
+        ],
+        "title": "Advice"
+      },
       "AgentAnswerOut": {
         "properties": {
           "text": {
@@ -8795,16 +8826,18 @@
             ],
             "title": "Skills By Kind"
           },
-          "one_page": {
+          "pages": {
             "anyOf": [
               {
-                "type": "boolean"
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 1.0
               },
               {
                 "type": "null"
               }
             ],
-            "title": "One Page"
+            "title": "Pages"
           },
           "paper": {
             "anyOf": [
@@ -9716,9 +9749,16 @@
             "type": "boolean",
             "title": "Skills By Kind"
           },
-          "one_page": {
-            "type": "boolean",
-            "title": "One Page"
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
           },
           "paper": {
             "type": "string",
@@ -9770,7 +9810,7 @@
           "lines",
           "justified",
           "skills_by_kind",
-          "one_page",
+          "pages",
           "paper",
           "signature"
         ],
@@ -13777,6 +13817,16 @@
             "type": "boolean",
             "title": "Fits"
           },
+          "advice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Advice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "nearly_empty": {
             "type": "boolean",
             "title": "Nearly Empty"
@@ -13815,6 +13865,7 @@
           "size",
           "tighter",
           "fits",
+          "advice",
           "nearly_empty",
           "left_out",
           "title",

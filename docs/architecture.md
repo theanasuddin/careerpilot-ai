@@ -359,8 +359,8 @@ Someone who asks for suggestions gets them like this (`cv/tailor.py`):
 
 1. `rules.py` compares the profile with what the ad asks for. The skills it names go first, and
    those that the person has and didn't list join them. In each job the point that answers the ad
-   best goes on top, and so does the best project. When the CV runs past two pages, projects and
-   certificates that have nothing to do with the ad can go.
+   best goes on top, and so does the best project. When the CV runs past two pages, or past the
+   number the person chose, projects and certificates that have nothing to do with the ad can go.
 2. A model writes a headline, a summary and up to five lines in other words. A line only counts when
    it brings a skill or a word the ad looks for.
 3. The two checks from the letters look at every text. A line of the CV is held to what stands under
@@ -402,13 +402,16 @@ flowchart LR
   column of their preferences, so exports, deletion and copies of the demo take it along.
 - `POST /design/preview` sets the person's own CV or letter with choices that aren't saved yet, and
   returns each page as a picture. Somebody without a CV sees the made-up person's.
-- Fitting (`typeset/fit.py`) goes through eight steps, each with less space or half a point less. A
-  letter always tries for one page, and a CV when they ask for it. A last page that's nearly empty is
-  saved without asking.
+- Fitting (`typeset/fit.py`) has eight steps, each a little closer than the one before: less space,
+  narrower margins, smaller type, and in the last three the skills run on in one paragraph. A CV gets
+  the first one that takes no more pages than the person wants, and a letter always tries for one page.
+  A last page that's nearly empty is saved without asking, if the first four steps can do it.
+- `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
+  pages the one they uploaded had, and how long they've worked.
 - pdfTeX comes with the API, because Vercel's servers have no TeX. It gets 20 seconds, an empty folder
   and none of our keys, and it can't start other programs.
-- 300 previews and PDFs a day are plenty for a person, and too few to keep a server busy. Word files
-  don't count.
+- 300 previews and PDFs a day are plenty for a person, and too few to keep a server busy. A Word file
+  is set as close as the PDF had to be, and it can be downloaded even after that.
 
 ## The daily round
 

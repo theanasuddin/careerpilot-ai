@@ -1,4 +1,4 @@
-"""What someone chose, and what they have to put on paper."""
+"""What someone chose, what they have to put on paper, and how much of it."""
 
 import uuid
 
@@ -9,8 +9,16 @@ from careerpilot.applications import board
 from careerpilot.cv import store as cvs
 from careerpilot.cv.document import compose
 from careerpilot.db import repositories
-from careerpilot.db.models import Application, ApplicationText, Job, Preferences, Profile
+from careerpilot.db.models import (
+    Application,
+    ApplicationText,
+    Document,
+    Job,
+    Preferences,
+    Profile,
+)
 from careerpilot.profile.store import read_parts
+from careerpilot.typeset.advice import Advice, advise, years_of_work
 from careerpilot.typeset.design import Choices
 from careerpilot.typeset.paper import CvPaper, LetterPaper, sender_of
 
@@ -39,6 +47,19 @@ async def cv_for(session: AsyncSession, application: Application) -> CvPaper:
     job = await session.get_one(Job, application.job_id)
     profile = await session.get_one(Profile, application.user_id)
     return CvPaper(cv, sender_of(profile), company=job.company_name)
+
+
+async def advice_on(session: AsyncSession, user_id: uuid.UUID, length: float) -> Advice | None:
+    """For a CV that takes so many pages in the design they chose."""
+    uploaded = (
+        select(Document.pages)
+        .where(Document.user_id == user_id, Document.applied_at.is_not(None))
+        .order_by(Document.applied_at.desc())
+        .limit(1)
+    )
+    items = (await read_parts(session, user_id)).items
+    today = await board.today_for(session, user_id)
+    return advise(length, await session.scalar(uploaded), years_of_work(items, today))
 
 
 async def letter_for(

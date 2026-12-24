@@ -2,14 +2,17 @@
 
 import base64
 import uuid
+from datetime import UTC, datetime
+from io import BytesIO
 from typing import Any
 
+import docx
 import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.db.models import DailyUsage, Preferences, Profile
+from careerpilot.db.models import DailyUsage, Document, Preferences, Profile, ProfileItem
 from careerpilot.db.usage import DAILY_LIMITS
 from careerpilot.documents.extract import extract
 from careerpilot.typeset import fit
@@ -89,8 +92,8 @@ async def test_a_preview_of_their_own(desk: Desk) -> None:
     [page] = seen.pop("pages")
     assert base64.b64decode(page).startswith(b"\x89PNG")
     assert seen == {
-        "size": 11, "tighter": False, "fits": True, "nearly_empty": False, "left_out": [],
-        "title": "Test Person, CV", "application": None, "example": False,
+        "size": 11, "tighter": False, "fits": True, "advice": None, "nearly_empty": False,
+        "left_out": [], "title": "Test Person, CV", "application": None, "example": False,
     }  # fmt: skip
     # Looking doesn't save anything.
     assert (await desk.done("GET", "/design"))["choices"]["style"] == "classic"
@@ -112,6 +115,59 @@ async def test_a_preview_of_their_own(desk: Desk) -> None:
     assert (seen["example"], seen["left_out"]) == (False, ["\U0001f680"])
     assert seen["application"] == desk.application
     assert (await desk.preview("letter", application=desk.application))["example"] is False
+
+
+async def test_how_many_pages(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
+    async def add(*rows: ProfileItem | Document) -> None:
+        async with app.state.sessionmaker() as session:
+            session.add_all(rows)
+            await session.commit()
+
+    points = [f"Built part {part} of it." for part in range(5)]
+    await add(
+        *(
+            ProfileItem(
+                user_id=user_id,
+                kind="experience",
+                position=place,
+                title=f"Developer {place}",
+                start_date="2024-01",
+                is_current=True,
+                highlights=points,
+            )
+            for place in range(1, 9)
+        )
+    )
+    long = await desk.preview()
+    # They've worked for long enough to fill two pages.
+    assert (len(long["pages"]), long["fits"], long["advice"]) == (2, True, None)
+    # But the CV they made themselves says more about them than any rule.
+    await add(
+        Document(
+            user_id=user_id,
+            file_name="cv.pdf",
+            mime_type="application/pdf",
+            size_bytes=9,
+            sha256="a" * 64,
+            storage_path="cv.pdf",
+            pages=1,
+            plain_text="CV",
+            status="ready",
+            applied_at=datetime.now(UTC),
+        )
+    )
+    assert (await desk.preview())["advice"] == {"pages": 1, "why": "uploaded"}
+
+    # Once they say how many they want, there's nothing left to suggest.
+    short = await desk.preview(choices={"pages": 1})
+    assert (len(short["pages"]), short["tighter"], short["advice"]) == (1, True, None)
+    assert short["size"] < long["size"]
+    assert (await desk.preview(choices={"pages": 2}))["advice"] is None
+    await desk.choose(pages=1)
+    file = await desk.ask("GET", "/profile/cv/word")
+    normal: Any = docx.Document(BytesIO(file.content)).styles["Normal"]
+    assert normal.font.size.pt == short["size"]
+    assert code(await desk.ask("PUT", "/design", pages=0)) == (422, "invalid_input")
 
 
 async def test_somebody_with_an_empty_profile(

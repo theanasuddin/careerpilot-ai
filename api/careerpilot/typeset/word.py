@@ -19,8 +19,8 @@ from docx.shared import Cm, Pt, RGBColor
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
-from careerpilot.cv.document import CvEntry, CvSection
-from careerpilot.typeset.design import COLOURS, TYPEFACES, Design, StyleName, measures
+from careerpilot.cv.document import CvEntry, CvSection, CvText
+from careerpilot.typeset.design import COLOURS, TYPEFACES, Design, Squeeze, StyleName, measures
 from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
@@ -31,7 +31,9 @@ from careerpilot.typeset.paper import (
     bare,
     paragraphs,
     parts_of,
+    sentence,
     takes_a_line_each,
+    takes_two_lines,
 )
 
 _SIZES = {"a4": (Cm(21), Cm(29.7)), "letter": (Cm(21.59), Cm(27.94))}
@@ -43,8 +45,8 @@ _IN_LINES: set[StyleName] = {"classic", "pilot"}
 _IN_ONE_LINE: set[StyleName] = {"plain", "compact"}
 
 
-def as_word(paper: Paper, design: Design) -> bytes:
-    writer = _Writer(paper, design)
+def as_word(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> bytes:
+    writer = _Writer(paper, design, squeeze or Squeeze())
     writer.top()
     if isinstance(paper, CvPaper):
         writer.cv(paper)
@@ -54,8 +56,9 @@ def as_word(paper: Paper, design: Design) -> bytes:
 
 
 class _Writer:
-    def __init__(self, paper: Paper, design: Design) -> None:
-        self._paper, self._design, self._page = paper, design, measures(design)
+    def __init__(self, paper: Paper, design: Design, squeeze: Squeeze) -> None:
+        self._paper, self._design, self._page = paper, design, measures(design, squeeze)
+        self._together = squeeze.together
         self._quiet = _BLACK if design.style == "classic" else _QUIET
         # The library's own template is an American one with its name in it.
         self._word: WordFile = Document()
@@ -155,57 +158,78 @@ class _Writer:
         for part in parts_of(paper.cv, self._design):
             if isinstance(part, Skills):
                 self._word.add_heading("Skills", 1)
-                for line in part.lines:
-                    self._skills(line)
+                self._skills(part.lines)
             elif isinstance(part, Languages):
                 self._word.add_heading("Languages", 1)
                 self._word.add_paragraph(", ".join(part.names))
             else:
                 self._section(part)
 
-    def _skills(self, line: Line) -> None:
+    def _skills(self, lines: tuple[Line, ...]) -> None:
         paragraph = self._word.add_paragraph()
-        if line.kind:
-            paragraph.add_run(f"{line.kind}: ").bold = True
-        paragraph.add_run(", ".join(line.names))
+        for index, line in enumerate(lines):
+            if index and self._together:
+                paragraph.add_run(". ")
+            elif index:
+                paragraph = self._word.add_paragraph()
+            if line.kind:
+                paragraph.add_run(f"{line.kind}: ").bold = True
+            paragraph.add_run(", ".join(line.names))
 
     def _section(self, section: CvSection) -> None:
         self._word.add_heading(section.heading, 1)
         for entry in section.entries:
             if takes_a_line_each(section):
                 self._title(entry, entry.place)
+            elif takes_two_lines(section) and self._design.style not in _IN_ONE_LINE:
+                self._entry([self._title(entry), *self._place(entry)], entry.lines)
+            elif self._together and not takes_two_lines(section):
+                said = " ".join(sentence(line.text) for line in entry.lines)
+                self._entry([self._title(entry, entry.place, entry.url, said)], ())
             else:
-                self._entry(entry)
+                self._entry([self._title(entry, entry.place, entry.url)], entry.lines)
 
-    def _entry(self, entry: CvEntry) -> None:
-        one_line = self._design.style in _IN_ONE_LINE
-        under = [self._title(entry, entry.place if one_line else "")]
-        place = "" if one_line else entry.place
-        if place or entry.url:
-            where = self._word.add_paragraph()
-            if place:
-                run = where.add_run(place)
-                run.italic, run.font.color.rgb = self._design.style == "classic", self._quiet
-            if entry.url:
-                if place:
-                    self._small(where, "  |  ")
-                _make_link(where, self._small(where, bare(entry.url)), entry.url)
-            under.append(where)
-        under += [self._word.add_paragraph(line.text, style="List Bullet") for line in entry.lines]
+    def _entry(self, top: list[Paragraph], lines: tuple[CvText, ...]) -> None:
+        points = [self._word.add_paragraph(line.text, style="List Bullet") for line in lines]
+        paragraphs = top + points
         # The title of a job doesn't stay behind on the page before it.
-        for paragraph in under[:-1][:2]:
+        for paragraph in paragraphs[:-1][:2]:
             paragraph.paragraph_format.keep_with_next = True
-        under[-1].paragraph_format.space_after = self._air(6)
+        paragraphs[-1].paragraph_format.space_after = self._air(6)
 
-    def _title(self, entry: CvEntry, place: str) -> Paragraph:
+    def _title(
+        self, entry: CvEntry, place: str = "", url: str | None = None, said: str = ""
+    ) -> Paragraph:
         top = self._word.add_paragraph()
         top.paragraph_format.tab_stops.add_tab_stop(self._width, WD_TAB_ALIGNMENT.RIGHT)
         top.add_run(entry.title).bold = True
         if place:
             top.add_run(f", {place}")
-        if entry.when:
+        if url:
+            top.add_run(", ")
+            _make_link(top, top.add_run(bare(url)), url)
+        # What takes more than a line can't have its dates at the right edge.
+        if said and entry.when:
+            top.add_run(f" ({entry.when})").font.color.rgb = self._quiet
+        elif entry.when:
             top.add_run(f"\t{entry.when}").font.color.rgb = self._quiet
+        if said:
+            top.add_run(f": {said}")
         return top
+
+    def _place(self, entry: CvEntry) -> list[Paragraph]:
+        """The line below the title, if there's something to put in it."""
+        if not entry.place and not entry.url:
+            return []
+        where = self._word.add_paragraph()
+        if entry.place:
+            run = where.add_run(entry.place)
+            run.italic, run.font.color.rgb = self._design.style == "classic", self._quiet
+        if entry.url:
+            if entry.place:
+                self._small(where, "  |  ")
+            _make_link(where, self._small(where, bare(entry.url)), entry.url)
+        return [where]
 
     # A letter
 

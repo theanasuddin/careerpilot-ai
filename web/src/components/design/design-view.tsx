@@ -20,11 +20,12 @@ import { choose, designHref, designOf, notesOn, SHOWN, standingOf, type Shown } 
 import { PageCards } from "./page-cards";
 import { PageRoom, Pages, PreviewStatus, TakeAlong } from "./preview";
 import { StylePicker } from "./style-picker";
+import { Suggestion } from "./suggestion";
 import { TypeCards } from "./type-cards";
 
 /** What only one of the two has. The preview turns to that one when it changes. */
 const ONLY_IN: Partial<Record<keyof Design, Shown>> = {
-  one_page: "cv",
+  pages: "cv",
   skills_by_kind: "cv",
   order: "cv",
   signature: "letter",
@@ -133,7 +134,8 @@ function Designer({ page, application }: { page: DesignPage; application: string
             {data ? (
               <div className="space-y-3 text-sm leading-relaxed text-fg-muted max-lg:my-6">
                 <TakeAlong preview={data} show={show} />
-                {done ? notesOn(page, design, done).map((note) => <p key={note}>{note}</p>) : null}
+                {done?.advice ? <Suggestion advice={done.advice} onTake={(pages) => set("pages", pages)} /> : null}
+                {done ? notesOn(page, design, done, show).map((note) => <p key={note}>{note}</p>) : null}
               </div>
             ) : null}
           </div>

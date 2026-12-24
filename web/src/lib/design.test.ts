@@ -11,6 +11,7 @@ import {
   partsOf,
   sizeOf,
   standingOf,
+  suggestion,
   withoutChanges,
 } from "./design";
 import { DESIGN_PAGE as page, PREVIEW } from "./design.fixture";
@@ -34,11 +35,11 @@ describe("choices", () => {
   });
 
   it("about the look can be undone without losing what's about the CV", () => {
-    const choices = { style: "classic" as const, size: 1, typeface: "charter" as const, colour: "red" as const, one_page: true };
+    const choices = { style: "classic" as const, size: 1, typeface: "charter" as const, colour: "red" as const, pages: 1 };
     expect(changedLook(styles, choices)).toBe("the typeface, the colour and the text size");
     const plain = withoutChanges(choices);
     expect(changedLook(styles, plain)).toBe("");
-    expect(designOf(styles, plain)).toMatchObject({ size: 0, one_page: true });
+    expect(designOf(styles, plain)).toMatchObject({ size: 0, pages: 1 });
   });
 });
 
@@ -74,24 +75,45 @@ describe("a design", () => {
   });
 });
 
+describe("a suggestion", () => {
+  it("says how many pages, and why", () => {
+    expect(suggestion({ pages: 1, why: "uploaded" })).toBe("We suggest one page. The CV you uploaded had one, too.");
+    expect(suggestion({ pages: 2, why: "long" })).toBe("We suggest two pages. The advice in Finland is two at most.");
+  });
+
+  it("has no number when only leaving something out would help", () => {
+    expect(suggestion({ pages: null, why: "long" })).toMatch(/^That's long\. .* so leave out what's old/);
+  });
+});
+
 describe("notes on how it came out", () => {
   const classic = designOf(styles, page.choices);
 
   it("say nothing when all is well", () => {
-    expect(notesOn(page, classic, PREVIEW)).toEqual([]);
+    expect(notesOn(page, classic, PREVIEW, "cv")).toEqual([]);
   });
 
   it("say what was done to save a page", () => {
-    const smaller = notesOn(page, classic, { ...PREVIEW, tighter: true, size: 10 });
-    expect(smaller).toEqual(["The text is set at 10 pt so that it doesn't take another page."]);
-    const closer = notesOn(page, classic, { ...PREVIEW, tighter: true });
-    expect(closer).toEqual(["There's a little less space between the lines so that it doesn't take another page."]);
+    const smaller = notesOn(page, classic, { ...PREVIEW, tighter: true, size: 10 }, "cv");
+    expect(smaller).toEqual(["The text is set at 10 pt so that it fits on one page."]);
+    const closer = notesOn(page, classic, { ...PREVIEW, tighter: true }, "cv");
+    expect(closer).toEqual(["There's a little less space between the lines so that it fits on one page."]);
+  });
+
+  it("say when a letter is too long, where a CV has the choice of pages for that", () => {
+    const tooLong = { ...PREVIEW, pages: ["AAAA", "BBBB"], tighter: true, fits: false };
+    expect(notesOn(page, classic, tooLong, "cv")).toEqual([]);
+    expect(notesOn(page, classic, tooLong, "letter")).toEqual([expect.stringMatching(/too long for one page/)]);
   });
 
   it("say what's left out, and when a page is wasted", () => {
-    const notes = notesOn(page, classic, { ...PREVIEW, left_out: ["🚀", "✨"], nearly_empty: true });
+    const notes = notesOn(page, classic, { ...PREVIEW, left_out: ["🚀", "✨"], nearly_empty: true }, "cv");
     expect(notes).toHaveLength(2);
+    expect(notes[0]).toMatch(/^There's next to nothing on the last page\./);
     expect(notes[1]).toBe("The PDF leaves out 🚀 ✨ because LaTeX's typefaces don't have them.");
+    // A suggestion says how to save that page.
+    const advice = { pages: 1, why: "uploaded" as const };
+    expect(notesOn(page, classic, { ...PREVIEW, nearly_empty: true, advice }, "cv")).toEqual([]);
   });
 });
 

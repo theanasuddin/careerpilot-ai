@@ -63,11 +63,11 @@ describe("DesignView", () => {
   });
 
   it("says what isn't the style's own, and undoes it", async () => {
-    await show({}, { colour: "red", one_page: true });
+    await show({}, { colour: "red", pages: 1 });
     expect(screen.getByText("You changed the colour. That stays when you pick another style.")).toBeTruthy();
     fireEvent.click(button("Undo that"));
     expect(radio("Black").checked).toBe(true);
-    expect(toggle("Keep it to one page").checked).toBe(true);
+    expect(radio("1").checked).toBe(true);
     expect(screen.queryByRole("button", { name: "Undo that" })).toBeNull();
   });
 
@@ -110,10 +110,24 @@ describe("DesignView", () => {
     expect(screen.getByRole("link", { name: "Go to this letter" }).getAttribute("href")).toBe("/applications/b");
   });
 
-  it("says when a CV is too long for one page", async () => {
-    await show({ fits: false, pages: ["AAAA", "BBBB"] }, { one_page: true });
-    expect(screen.getByText(/^It's too long for that/)).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Page 2 of the CV" })).toBeTruthy();
+  it("suggests how many pages would suit them, and leaves it to them", async () => {
+    await show({ pages: ["AAAA", "BBBB"], advice: { pages: 1, why: "uploaded" } });
+    expect(radio("As needed").checked).toBe(true);
+    expect(screen.getByText(/^We suggest one page\./)).toBeTruthy();
+    api.POST.mockResolvedValue(says({ ...PREVIEW, size: 9.5, tighter: true }));
+    fireEvent.click(button("Make it one page"));
+    expect(radio("1").checked).toBe(true);
+    await waitFor(() => expect(kept().pages).toBe(1));
+    expect(await screen.findByText("1 page, text at 9.5 pt")).toBeTruthy();
+    expect(screen.queryByText(/^We suggest/)).toBeNull();
+    fireEvent.click(radio("As needed"));
+    await waitFor(() => expect(kept().pages).toBeNull());
+  });
+
+  it("says when a CV is too long for the pages they want", async () => {
+    await show({ fits: false, pages: ["AAAA", "BBBB", "CCCC"] }, { pages: 2 });
+    expect(screen.getByText(/^It's too long for two pages, even/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Page 3 of the CV" })).toBeTruthy();
   });
 
   it("says that the made-up person is made up", async () => {

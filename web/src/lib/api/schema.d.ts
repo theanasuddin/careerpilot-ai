@@ -1567,6 +1567,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Advice */
+        Advice: {
+            /** Pages */
+            pages: number | null;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "uploaded" | "early" | "nearly" | "long";
+        };
         /** AgentAnswerOut */
         AgentAnswerOut: {
             /** Text */
@@ -1873,8 +1883,8 @@ export interface components {
             justified?: boolean | null;
             /** Skills By Kind */
             skills_by_kind?: boolean | null;
-            /** One Page */
-            one_page?: boolean | null;
+            /** Pages */
+            pages?: number | null;
             /** Paper */
             paper?: ("a4" | "letter") | null;
             /** Signature */
@@ -2198,8 +2208,8 @@ export interface components {
             justified: boolean;
             /** Skills By Kind */
             skills_by_kind: boolean;
-            /** One Page */
-            one_page: boolean;
+            /** Pages */
+            pages: number | null;
             /**
              * Paper
              * @enum {string}
@@ -3409,6 +3419,7 @@ export interface components {
             tighter: boolean;
             /** Fits */
             fits: boolean;
+            advice: components["schemas"]["Advice"] | null;
             /** Nearly Empty */
             nearly_empty: boolean;
             /** Left Out */

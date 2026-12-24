@@ -1,5 +1,5 @@
-"""Makes a document fit its pages. When a few lines go over to a new page, or someone wants a
-single one, it's set a little tighter than they chose, as far as it still looks good."""
+"""Makes a document fit its pages. When someone wants fewer pages than it takes, or a few lines go
+over to one of their own, it's set closer than they chose, as far as it's still easy to read."""
 
 from dataclasses import dataclass, replace
 
@@ -8,23 +8,24 @@ from careerpilot.typeset.engine import Printed, run
 from careerpilot.typeset.paper import LetterPaper, Paper
 from careerpilot.typeset.tex import as_tex
 
-# Each is a little tighter than the one before.
+# Each is a little closer than the one before.
 STEPS = (
     Squeeze(),
     Squeeze(air=0.85),
     Squeeze(air=0.7, leading=0.985),
     Squeeze(air=0.7, leading=0.97, margins=0.9),
     Squeeze(air=0.7, leading=0.97, margins=0.9, size=0.5),
-    Squeeze(air=0.65, leading=0.96, margins=0.85, size=0.75),
-    Squeeze(air=0.6, leading=0.955, margins=0.8, size=1),
-    Squeeze(air=0.55, leading=0.95, margins=0.75, size=1.5),
+    Squeeze(air=0.6, leading=0.96, margins=0.75, size=0.5),
+    Squeeze(air=0.55, leading=0.955, margins=0.65, size=0.5, together=True),
+    Squeeze(air=0.5, leading=0.95, margins=0.65, size=1, together=True),
+    Squeeze(air=0.45, leading=0.94, margins=0.65, size=1.5, together=True),
 )
 # Nobody notices the first ones, so these are fine without asking.
 _UNASKED = 5
 # A last page with less than this on it isn't worth a page.
 NEARLY_EMPTY = 0.25
-# What's longer than this many pages doesn't fit on one, however tight it is.
-_HOPELESS = 1.5
+# The last step gets about this many pages on one.
+_CLOSEST = 2
 
 
 @dataclass(frozen=True)
@@ -32,8 +33,10 @@ class Fitted:
     tex: str
     printed: Printed
     squeeze: Squeeze
-    # Whether it takes one page, if that's what they want.
-    fits: bool
+    # How many pages it takes the way they chose, such as 1.6.
+    length: float
+    # Whether it takes no more pages than they want.
+    fits: bool = True
 
     @property
     def tighter(self) -> bool:
@@ -43,25 +46,22 @@ class Fitted:
 
 async def fit(paper: Paper, design: Design) -> Fitted:
     # A letter that goes on overleaf doesn't get read to the end.
-    one_page = design.one_page or isinstance(paper, LetterPaper)
+    most = 1 if isinstance(paper, LetterPaper) else design.pages
     chosen = await _set(paper, design, STEPS[0])
     pages, last_page = chosen.printed.pages, chosen.printed.last_page
-    if pages == 1:
-        return chosen
-    if one_page and pages - 1 + last_page < _HOPELESS:
-        found = await _tighter(paper, design, 1, len(STEPS))
-    else:
-        found = None
-    if not found and last_page < NEARLY_EMPTY:
-        found = await _tighter(paper, design, pages - 1, _UNASKED)
+    found = None
+    if most and most < pages and chosen.length < most * _CLOSEST:
+        found = await _closer(paper, design, most, len(STEPS))
+    if not found and pages > 1 and last_page < NEARLY_EMPTY:
+        found = await _closer(paper, design, pages - 1, _UNASKED)
     found = found or chosen
     if (pages := found.printed.pages) > 1:
         # Now that it's known, "page 2 of 3" can stand at the foot.
         found = replace(found, printed=await run(found.tex, pages))
-    return replace(found, fits=not one_page or pages == 1)
+    return replace(found, length=chosen.length, fits=not most or pages <= most)
 
 
-async def _tighter(paper: Paper, design: Design, pages: int, steps: int) -> Fitted | None:
+async def _closer(paper: Paper, design: Design, pages: int, steps: int) -> Fitted | None:
     """The first step that takes so few pages, in as few tries as possible."""
     found = None
     low, high = 1, steps
@@ -77,4 +77,5 @@ async def _tighter(paper: Paper, design: Design, pages: int, steps: int) -> Fitt
 
 async def _set(paper: Paper, design: Design, squeeze: Squeeze) -> Fitted:
     tex = as_tex(paper, design, squeeze)
-    return Fitted(tex, await run(tex), squeeze, fits=True)
+    printed = await run(tex)
+    return Fitted(tex, printed, squeeze, length=printed.pages - 1 + printed.last_page)

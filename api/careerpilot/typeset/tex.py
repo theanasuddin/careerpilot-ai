@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import cache
 from pathlib import Path
 
@@ -21,7 +21,9 @@ from careerpilot.typeset.paper import (
     paragraphs,
     parts_of,
     roles_in,
+    sentence,
     takes_a_line_each,
+    takes_two_lines,
 )
 from careerpilot.typeset.words import latex, link, unprintable
 
@@ -52,7 +54,9 @@ def as_tex(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> str:
             rf"\cvfoot{{{f'{name}, page' if name else 'Page'}}}",
             r"\begin{document}",
             _header(paper.sender, paper.headline),
-            _cv(paper, design) if isinstance(paper, CvPaper) else _letter(paper, design),
+            _letter(paper, design)
+            if isinstance(paper, LetterPaper)
+            else _cv(paper, design, together=squeeze is not None and squeeze.together),
             r"\end{document}",
             "",
         ]
@@ -156,30 +160,44 @@ def _side_by_side(ways: list[str]) -> str:
     return r" \cvbar ".join(kept)
 
 
-def _cv(paper: CvPaper, design: Design) -> str:
+def _cv(paper: CvPaper, design: Design, *, together: bool) -> str:
     body: list[str] = []
     if summary := _paragraphs(paragraphs(paper.cv.summary.text)):
         texts = [rf"\cvtext{{{paragraph}}}" for paragraph in summary]
         body.append("\n".join([r"\cvsection{Summary}", *texts]))
-    body += [_part(part) for part in parts_of(paper.cv, design)]
+    body += [_part(part, together) for part in parts_of(paper.cv, design)]
     return "\n\n".join(body) + "\n"
 
 
-def _part(part: Skills | CvSection | Languages) -> str:
+def _part(part: Skills | CvSection | Languages, together: bool) -> str:
     if isinstance(part, Languages):
-        return "\\cvsection{Languages}\n" + rf"\cvtext{{{_together(part.names)}}}"
-    if isinstance(part, Skills):
-        return "\n".join([r"\cvsection{Skills}", *map(_skills, part.lines)])
-    write = _short if takes_a_line_each(part) else _entry
-    return "\n".join([rf"\cvsection{{{latex(part.heading)}}}", *map(write, part.entries)])
+        heading, lines = "Languages", [rf"\cvtext{{{_listed(part.names)}}}"]
+    elif isinstance(part, Skills):
+        heading = "Skills"
+        lines = [_run_on(part)] if together else [_skills(line) for line in part.lines]
+    else:
+        heading = latex(part.heading)
+        if takes_a_line_each(part):
+            lines = [_short(entry) for entry in part.entries]
+        elif takes_two_lines(part):
+            lines = [_entry(entry) for entry in part.entries]
+        else:
+            lines = [_small(entry, together) for entry in part.entries]
+    return "\n".join([rf"\cvsection{{{heading}}}", *lines])
 
 
 def _skills(line: Line) -> str:
-    names = _together(line.names)
+    names = _listed(line.names)
     return rf"\cvskills{{{latex(line.kind)}}}{{{names}}}" if line.kind else rf"\cvtext{{{names}}}"
 
 
-def _together(names: Iterable[str]) -> str:
+def _run_on(skills: Skills) -> str:
+    kinds = (rf"\cvkind{{{latex(line.kind)}}} " if line.kind else "" for line in skills.lines)
+    names = (_listed(line.names) for line in skills.lines)
+    return rf"{{\cvragged\cvtext{{{'. '.join(map(''.join, zip(kinds, names, strict=True)))}}}}}"
+
+
+def _listed(names: Iterable[str]) -> str:
     """Names with commas between them. "Data modelling" isn't cut in two by the end of a line."""
     return ", ".join(latex(name).replace(" ", "~") for name in names)
 
@@ -189,11 +207,27 @@ def _short(entry: CvEntry) -> str:
 
 
 def _entry(entry: CvEntry) -> str:
-    where, place = latex(entry.organization), latex(entry.location)
+    where = latex(entry.organization)
     if entry.url:
         address = link(entry.url, bare(entry.url))
         where = rf"{where} \cvbar {address}" if where else address
-    top = rf"\cventry{{{latex(entry.title)}}}{{{where}}}{{{place}}}{{{latex(entry.when)}}}"
+    return _with_points(entry, latex(entry.title), where, latex(entry.location))
+
+
+def _small(entry: CvEntry, together: bool) -> str:
+    """What isn't a job or a school says where it was beside its name."""
+    more = [latex(entry.place)] if entry.place else []
+    if entry.url:
+        more.append(link(entry.url, bare(entry.url)))
+    rest = "".join(f", {each}" for each in more)
+    if together and entry.lines:
+        rest += f": {' '.join(latex(sentence(line.text)) for line in entry.lines)}"
+        entry = replace(entry, lines=())
+    return _with_points(entry, latex(entry.title) + (rf"\textmd{{{rest}}}" if rest else ""))
+
+
+def _with_points(entry: CvEntry, title: str, where: str = "", place: str = "") -> str:
+    top = rf"\cventry{{{title}}}{{{where}}}{{{place}}}{{{latex(entry.when)}}}"
     points = [rf"\cvpoint{{{latex(line.text)}}}" for line in entry.lines]
     return "\n".join([top, *points, r"\cvend"])
 
