@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { DragEvent } from "react";
 
 import { ClosingChip } from "@/components/jobs/job-card";
+import { Dotted } from "@/components/ui/dotted";
 import type { Application } from "@/lib/api/client";
 import { appliedLabel, dayLabel, daysUntil, papersLabel, type Outcome, type Stage } from "@/lib/applications";
 import { cn } from "@/lib/cn";
@@ -96,12 +97,13 @@ export function ApplicationCard({
         </div>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <p className="min-w-0 text-xs leading-relaxed text-fg-muted">
-          <span className="text-fg">{job.company.name}</span>
-          <span aria-hidden="true"> · </span>
-          {placeLabel(job)}
-          {job.made_up ? <span className="block">Made up for the demo</span> : null}
-        </p>
+        <div className="min-w-0 text-xs leading-relaxed text-fg-muted">
+          <Dotted>
+            <span className="text-fg">{job.company.name}</span>
+            {placeLabel(job)}
+          </Dotted>
+          {job.made_up ? <p>Made up for the demo</p> : null}
+        </div>
         {job.match ? <Score match={job.match} /> : null}
       </div>
       {next ? <NextLine next={next} /> : null}

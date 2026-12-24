@@ -190,7 +190,7 @@ export function SortMenu<T extends string>({
   const chosen = options.find((option) => option.value === value);
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-muted transition-colors hover:text-fg data-[state=open]:text-fg">
+      <DropdownMenu.Trigger className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-fg-muted transition-colors hover:text-fg data-[state=open]:text-fg">
         <ArrowUpDown className="size-3.5" aria-hidden="true" />
         <span className="sr-only">Order: </span>
         {chosen?.label}

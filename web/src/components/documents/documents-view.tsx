@@ -8,6 +8,7 @@ import { useState } from "react";
 import { DemoOr } from "@/components/demo/demo-or";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { Dotted } from "@/components/ui/dotted";
 import { LoadError } from "@/components/ui/load-error";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { PageHeader } from "@/components/ui/page-header";
@@ -48,11 +49,10 @@ function DocumentRow({ document }: { document: DocumentSummary }) {
             {document.file_name}
           </Link>
         </h3>
-        <p className="text-sm text-fg-muted">
+        <Dotted className="text-sm text-fg-muted">
           <span className={cn("font-medium", TONES[tone])}>{label}</span>
-          <span aria-hidden="true"> · </span>
           {facts.join(", ")}
-        </p>
+        </Dotted>
         <Problem error={download.error} />
       </div>
       <DropdownMenu.Root modal={false}>

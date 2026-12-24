@@ -9,6 +9,7 @@ import { JobChips } from "@/components/jobs/job-card";
 import { RequirementsCard } from "@/components/jobs/requirements-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dotted } from "@/components/ui/dotted";
 import { FieldError } from "@/components/ui/field";
 import { Kbd } from "@/components/ui/kbd";
 import { LoadError } from "@/components/ui/load-error";
@@ -66,11 +67,10 @@ function PlainJob({ job }: { job: Job }) {
           >
             {job.title}
           </h2>
-          <p className="text-fg-muted">
+          <Dotted className="text-fg-muted">
             <span className="font-medium text-fg">{job.company.name}</span>
-            <span aria-hidden="true"> · </span>
             {placeLabel(job)}
-          </p>
+          </Dotted>
         </div>
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <JobChips job={job} />

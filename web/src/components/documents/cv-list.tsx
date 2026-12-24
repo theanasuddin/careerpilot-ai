@@ -4,6 +4,7 @@ import { FileUser } from "lucide-react";
 import Link from "next/link";
 
 import { NoticedLink } from "@/components/profile/noticed-link";
+import { Dotted } from "@/components/ui/dotted";
 import { useApplications } from "@/lib/api/applications";
 import type { Application, CvStanding } from "@/lib/api/client";
 import { useDownloadCv } from "@/lib/api/cvs";
@@ -65,11 +66,10 @@ export function CvList() {
                   {job.title}
                 </Link>
               </h3>
-              <p className="text-sm text-fg-muted">
+              <Dotted className="text-sm text-fg-muted">
                 {job.company.name}
-                <span aria-hidden="true"> · </span>
                 <Standing cv={cv} />
-              </p>
+              </Dotted>
             </div>
           </li>
         ))}

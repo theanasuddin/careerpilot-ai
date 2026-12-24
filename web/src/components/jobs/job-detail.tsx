@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { Dotted } from "@/components/ui/dotted";
 import { LoadError } from "@/components/ui/load-error";
 import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -75,7 +76,7 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
     <header className="space-y-4">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-fg [overflow-wrap:anywhere]">{job.title}</h1>
-        <p className="text-fg-muted">
+        <Dotted className="text-fg-muted">
           {job.company.website ? (
             <a
               href={job.company.website}
@@ -88,9 +89,8 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
           ) : (
             <span className="font-medium text-fg">{job.company.name}</span>
           )}
-          <span aria-hidden="true"> · </span>
           {placeLabel(job)}
-        </p>
+        </Dotted>
       </div>
       <div className="flex flex-wrap gap-1.5 empty:hidden">
         <JobChips job={job} />

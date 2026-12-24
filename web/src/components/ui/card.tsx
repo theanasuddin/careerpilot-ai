@@ -18,6 +18,7 @@ export function CardHeader({
   action,
   id,
   alone,
+  stacks,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -25,9 +26,17 @@ export function CardHeader({
   id?: string;
   /** Nothing follows it in the card, so it needs no space below. */
   alone?: boolean;
+  /** The words and the button are both long, so on a phone the button goes below. */
+  stacks?: boolean;
 }) {
   return (
-    <header className={cn("flex items-start justify-between gap-4", !alone && "mb-5")}>
+    <header
+      className={cn(
+        "flex items-start justify-between gap-4",
+        stacks && "max-sm:flex-col max-sm:gap-3",
+        !alone && "mb-5",
+      )}
+    >
       <div className="space-y-1">
         <h2 id={id} className="text-lg font-semibold leading-tight text-fg">
           {title}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Fragment, useMemo, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Dotted } from "@/components/ui/dotted";
 import { Problem } from "@/components/ui/problem";
 import type { CvChange, CvDocument, CvEntry, CvForJob, CvText, CvWording, Profile } from "@/lib/api/client";
 import { useLeaveOut, useWriteByHand } from "@/lib/api/cvs";
@@ -214,15 +215,14 @@ function Entry({ entry }: { entry: CvEntry }) {
           {when ? <p className="text-sm text-fg-muted">{when}</p> : null}
         </div>
         {place || url ? (
-          <p className="text-sm text-fg-muted">
+          <Dotted className="text-sm text-fg-muted">
             {place}
-            {place && url ? <span aria-hidden="true"> · </span> : null}
             {url ? (
               <a href={url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:text-fg hover:underline">
                 {bareLink(url)}
               </a>
             ) : null}
-          </p>
+          </Dotted>
         ) : null}
         {change?.state === "open" ? null : (
           <RowTool
@@ -345,14 +345,7 @@ export function CvSheet({
             </p>
           )}
           <Wording kind="headline" text={headline} label="Edit the headline" className="text-base" />
-          <p className="pt-1 text-sm text-fg-muted">
-            {contactLine(profile).map((way, index) => (
-              <Fragment key={`${way}-${index}`}>
-                {index ? <span aria-hidden="true"> · </span> : null}
-                <span className="inline-block">{way}</span>
-              </Fragment>
-            ))}
-          </p>
+          <Dotted className="pt-1 text-sm text-fg-muted">{contactLine(profile)}</Dotted>
         </header>
         <Wording kind="summary" text={summary} label="Edit the summary" />
         {skills.length ? <Skills cv={cv.cv} leftOut={cv.skills_left_out} /> : null}

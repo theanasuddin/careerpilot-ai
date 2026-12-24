@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 
 import { ScoreMark } from "@/components/jobs/score";
 import { Button } from "@/components/ui/button";
+import { Dotted } from "@/components/ui/dotted";
 import { Field, Input } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
 import { useReplyToAgent } from "@/lib/api/agent";
@@ -56,11 +57,10 @@ function ProposedJob({
             {job.title}
           </label>
         )}
-        <p className="text-sm text-fg-muted">
+        <Dotted className="text-sm text-fg-muted">
           <span className={cn("transition-colors", ticked && "text-fg")}>{job.company.name}</span>
-          <span aria-hidden="true"> · </span>
           {placeLabel(job)}
-        </p>
+        </Dotted>
         <p className={cn("text-sm leading-relaxed", update && ticked ? "text-fg" : "text-fg-muted")}>{note}</p>
         <Link
           href={application ? `/applications/${application.id}` : `/jobs/${job.id}`}

@@ -202,7 +202,7 @@ function Choice({
       aria-pressed={chosen}
       disabled={feedback.isPending}
       onClick={() => feedback.mutate(chosen ? null : { verdict, reasons: [] })}
-      className={cn("flex-1", chosen && "bg-hue/10 ring-hue/60")}
+      className={cn("flex-1 whitespace-nowrap", chosen && "bg-hue/10 ring-hue/60")}
     >
       <Icon className={cn(chosen && "fill-current")} aria-hidden="true" />
       {children}
@@ -215,7 +215,7 @@ export function FeedbackPanel({ job }: { job: Job }) {
   const feedback = useFeedback(job.id);
   return (
     <Card aria-label="Your verdict" className="space-y-3">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Choice verdict="good" job={job} feedback={feedback}>
           {LABELS.good}
         </Choice>

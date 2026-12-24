@@ -3,6 +3,7 @@
 import { PenLine } from "lucide-react";
 import Link from "next/link";
 
+import { Dotted } from "@/components/ui/dotted";
 import { useApplications } from "@/lib/api/applications";
 import type { Application, LetterStanding } from "@/lib/api/client";
 import { postedPhrase } from "@/lib/jobs";
@@ -46,11 +47,10 @@ export function LetterList() {
                     {job.title}
                   </Link>
                 </h3>
-                <p className="text-sm text-fg-muted">
+                <Dotted className="text-sm text-fg-muted">
                   {job.company.name}
-                  <span aria-hidden="true"> · </span>
                   <Standing letter={letter} />
-                </p>
+                </Dotted>
               </div>
             </li>
           ))}

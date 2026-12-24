@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import Link from "next/link";
 
 import { Chip } from "@/components/ui/chip";
+import { Dotted } from "@/components/ui/dotted";
 import { Problem } from "@/components/ui/problem";
 import type { JobSkill, JobSummary } from "@/lib/api/client";
 import { useFeedback, useSaveJob } from "@/lib/api/queries";
@@ -102,11 +103,10 @@ export function JobCard({
               {job.title}
             </Link>
           </h3>
-          <p className="text-sm text-fg-muted">
+          <Dotted className="text-sm text-fg-muted">
             <span className="text-fg">{job.company.name}</span>
-            <span aria-hidden="true"> · </span>
             {placeLabel(job)}
-          </p>
+          </Dotted>
         </div>
         {job.match ? <ScoreMark match={job.match} /> : null}
       </div>

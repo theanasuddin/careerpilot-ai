@@ -12,6 +12,7 @@ import { SendIt } from "@/components/jobs/send-it";
 import { AnswersCard } from "@/components/letters/answers-card";
 import { LetterCard } from "@/components/letters/letter-card";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { Dotted } from "@/components/ui/dotted";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
@@ -55,11 +56,10 @@ function Header({ application }: { application: ApplicationDetail }) {
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0 space-y-2">
           <h1 className="text-3xl font-bold tracking-tight text-fg [overflow-wrap:anywhere]">{job.title}</h1>
-          <p className="text-fg-muted">
+          <Dotted className="text-fg-muted">
             <span className="font-medium text-fg">{job.company.name}</span>
-            <span aria-hidden="true"> · </span>
             {placeLabel(job)}
-          </p>
+          </Dotted>
         </div>
         {job.match ? <ScoreMark match={job.match} className="mt-1.5" /> : null}
       </div>

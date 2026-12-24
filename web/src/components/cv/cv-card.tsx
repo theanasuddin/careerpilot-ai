@@ -60,6 +60,7 @@ export function CvCard({ application }: { application: ApplicationDetail }) {
           </ButtonLink>
         }
         alone={!ready}
+        stacks={!ready}
       />
       {ready ? (
         <CvExports

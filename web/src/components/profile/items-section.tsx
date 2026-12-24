@@ -7,6 +7,7 @@ import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
+import { Dotted } from "@/components/ui/dotted";
 import { FieldError } from "@/components/ui/field";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import type { LineRange, ProfileItemInput } from "@/lib/api/client";
@@ -106,7 +107,6 @@ function Entry({
 }) {
   const dates = dateRange(item);
   const check = whatToCheck(kind, item.unsure);
-  const where = [item.organization, item.location].filter(Boolean).join(" \u00b7 ");
 
   return (
     <>
@@ -114,7 +114,12 @@ function Entry({
         <div className="min-w-0 space-y-0.5">
           {dates ? <p className="font-mono text-xs text-fg-muted">{dates}</p> : null}
           <h3 className="font-semibold leading-snug text-fg [overflow-wrap:anywhere]">{item.title}</h3>
-          {where ? <p className="text-sm text-fg-muted">{where}</p> : null}
+          {item.organization || item.location ? (
+            <Dotted className="text-sm text-fg-muted">
+              {item.organization}
+              {item.location}
+            </Dotted>
+          ) : null}
         </div>
         <div className="-mr-1 -mt-1 flex shrink-0">{actions}</div>
       </div>
