@@ -235,8 +235,8 @@ class _Writer:
     def cv(self, paper: CvPaper) -> None:
         if summary := paragraphs(paper.cv.summary.text):
             self._word.add_heading("Summary", 1)
-            for lines in summary:
-                self._text(lines)
+            for index, lines in enumerate(summary):
+                self._text(lines).paragraph_format.space_before = self._air(3 if index else 0)
         for part in parts_of(paper.cv, self._design):
             if isinstance(part, Languages):
                 self._word.add_heading("Languages", 1)

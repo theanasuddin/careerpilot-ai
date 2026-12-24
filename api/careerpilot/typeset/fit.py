@@ -26,6 +26,9 @@ _UNASKED = 5
 NEARLY_EMPTY = 0.25
 # The last step gets about this many pages on one.
 _CLOSEST = 2
+# A letter that fills less of its page than this doesn't cling to the top of it. It gets more room.
+_SHORT = 0.6
+_ROOMY = Squeeze(air=1.6, leading=1.06)
 
 
 @dataclass(frozen=True)
@@ -41,7 +44,7 @@ class Fitted:
     @property
     def tighter(self) -> bool:
         """Than they chose."""
-        return self.squeeze != STEPS[0]
+        return self.squeeze in STEPS[1:]
 
 
 async def fit(paper: Paper, design: Design, room: float = 1) -> Fitted:
@@ -51,7 +54,9 @@ async def fit(paper: Paper, design: Design, room: float = 1) -> Fitted:
     chosen = await _set(paper, design, STEPS[0])
     pages, last_page = chosen.printed.pages, chosen.printed.last_page
     found = None
-    if most and most * room < chosen.length < most * _CLOSEST:
+    if isinstance(paper, LetterPaper) and chosen.length < _SHORT and design.spacing != "tight":
+        found = await _set(paper, design, _ROOMY)
+    elif most and most * room < chosen.length < most * _CLOSEST:
         found = await _closer(paper, design, most, len(STEPS), room)
     if not found and pages > 1 and last_page < NEARLY_EMPTY:
         found = await _closer(paper, design, pages - 1, _UNASKED)

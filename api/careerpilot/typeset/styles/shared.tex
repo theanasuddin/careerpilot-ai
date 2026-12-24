@@ -16,9 +16,11 @@
 \newcommand{\cvapart}[1]{\par\removelastskip\pagebreak[2]\vskip\cvair\dimexpr#1\relax plus 2pt\relax}
 \newcommand{\cvtext}[1]{\strut#1\par}
 \newcommand{\cvkind}[1]{\textbf{#1:}} % of skills
-% A right edge that isn't straight, with the same space between all words
+% A right edge that isn't straight, with the same space between all words. The last line gets a
+% few words if it can.
 \newcommand{\cvragged}{%
-  \rightskip=0pt plus 5em\relax\def\cvspaces{\spaceskip=\fontdimen2\font\relax}\cvspaces}
+  \rightskip=0pt plus 5em\relax \parfillskip=0pt plus .6\hsize\relax
+  \def\cvspaces{\spaceskip=\fontdimen2\font\relax}\cvspaces}
 \newcommand{\cvspaces}{}
 
 % From the second page on, a quiet line at the foot says whose page it is

@@ -136,10 +136,31 @@ async def test_words_that_need_care() -> None:
     )
 
 
+def test_words_that_stay_together() -> None:
+    assert latex("I cut it from 9 hours to 40 seconds.") == ("I~cut it from 9~hours to 40~seconds.")
+    assert latex("What I do in a week (a small one)") == "What I~do in a~week (a~small~one)"
+    # Only pairs, so that a row of them can still end a line, and no long word.
+    assert latex("a a a a or 3 4 5 of this") == "a~a a~a or 3 4 5~of~this"
+    assert "~" not in latex("I antidisestablishmentarianistically")
+    assert latex("Python") == "Python" and latex("Node.js 22") == "Node.js~22"
+
+
+@pytest.mark.parametrize("style", STYLES)
+async def test_no_word_is_left_alone_on_a_line(style: StyleName) -> None:
+    said = "Rebuilt the pages where people pay for the sauna and the laundry room they share, with "
+    jobs, *others = CV.cv.sections
+    points = tuple(CvText(f"{said}{'more ' * more}than one test") for more in range(1, 12))
+    entry = replace(jobs.entries[0], lines=points)
+    cv = replace(CV.cv, sections=(replace(jobs, entries=(entry,)), *others))
+    file = extract((await fit(replace(CV, cv=cv), STYLES[style])).printed.pdf)
+    lines = [line.strip() for line in file.text.splitlines()]
+    assert sum(line.endswith("one test") for line in lines) == len(points)
+
+
 def test_characters_no_typeface_has() -> None:
     assert unprintable("Caf\u00e9, \u0106iri\u0107, 5 \u2264 6") == []
     assert unprintable("Hi \U0001f600 \u4f60\u597d \u4f60") == ["\U0001f600", "\u4f60", "\u597d"]
-    assert latex("Hi \U0001f600!") == "Hi !"
+    assert latex("Hi \U0001f600!") == "Hi~!"
     assert left_out(says("Thanks \U0001f64f")) == ["\U0001f64f"]
     assert left_out(CV) == left_out(LETTER) == []
 
@@ -340,6 +361,16 @@ async def test_a_letter_makes_do_with_one_page() -> None:
     long = "\n\n".join([LETTER.text.rpartition("\n\nBest")[0], *["I like wind. " * 40] * 4])
     found = await fit(says(long), replace(STYLES["plain"], size=4, spacing="airy"))
     assert (found.printed.pages, found.tighter, found.fits) == (1, True, True)
+
+
+async def test_a_short_letter_gets_more_room() -> None:
+    usual = await run(as_tex(LETTER, STYLES["pilot"]))
+    found = await fit(LETTER, STYLES["pilot"])
+    assert usual.last_page < 0.6 and usual.last_page < found.printed.last_page < 0.8
+    assert (found.tighter, found.fits, found.squeeze.size) == (False, True, 0)
+    # Unless they want everything close.
+    tight = await fit(LETTER, replace(STYLES["pilot"], spacing="tight"))
+    assert tight.squeeze == Squeeze()
 
 
 async def test_room_for_a_signature() -> None:

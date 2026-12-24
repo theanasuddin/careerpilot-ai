@@ -53,11 +53,16 @@ _PAIRS = re.compile(r"(?<=-)(?=-)|(?<=,)(?=,)|(?<=<)(?=<)|(?<=>)(?=>)")
 # They only matter to a screen: joiners, marks of direction, variants of emoji.
 _UNSEEN = re.compile("[\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]")
 _LONG_WORD = re.compile(r"\S{30,}")
+# "I", "a" and numbers stay with the next word, so that no line ends in one: "40 seconds". And a
+# short word at the end doesn't stand in a line of its own.
+_WITH_THE_NEXT = re.compile(r"(?<![^\s(])([IAa]|\d[\d.,]*) ([^\W\d_]\S{0,20})(?!\S)")
+_LAST = re.compile(r" (\S{1,8})$")
 
 
 def latex(text: str) -> str:
     """Text for a paragraph, in one line. What no typeface has is left out."""
     text = curly(re.sub(r"[ \t\r\n\f\v]+", " ", _plain(text)).strip(" "))
+    text = _LAST.sub("\u00a0\\1", _WITH_THE_NEXT.sub("\\1\u00a0\\2", text))
     words = re.split(r"( )", text)
     return "".join(_with_breaks(word) if _LONG_WORD.match(word) else _word(word) for word in words)
 

@@ -123,7 +123,8 @@ STYLES: dict[StyleName, Design] = {
 
 @dataclass(frozen=True)
 class Squeeze:
-    """How much closer things are set than someone chose, to save a page."""
+    """How much closer things are set than someone chose, to save a page. A short letter gets a
+    little more room instead."""
 
     # In points. The others are shares of what it was.
     size: float = 0

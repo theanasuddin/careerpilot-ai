@@ -165,7 +165,7 @@ def _cv(paper: CvPaper, design: Design, *, together: bool) -> str:
     body: list[str] = []
     if summary := _paragraphs(paragraphs(paper.cv.summary.text)):
         texts = [rf"\cvtext{{{paragraph}}}" for paragraph in summary]
-        body.append("\n".join([r"\cvsection{Summary}", *texts]))
+        body.append("\\cvsection{Summary}\n" + "\n\\cvskip{3pt}\n".join(texts))
     body += [_part(part, together) for part in parts_of(paper.cv, design)]
     return "\n\n".join(body) + "\n"
 
