@@ -30,7 +30,7 @@ type Stage = {
 declare const stage: Stage;
 
 /** How much faster the agent's steps come than they did. The words under them say so. */
-const FASTER = 2;
+const FASTER = 3;
 
 /** Runs in the page: a hand to follow, the clock of the animations, and the agent's steps. */
 function stagehand(faster: number) {
