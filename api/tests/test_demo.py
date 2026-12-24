@@ -1,5 +1,6 @@
 """The demo: a story that always ends today, and a copy of it for whoever opens it."""
 
+import asyncio
 import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable
@@ -382,6 +383,24 @@ async def test_when_the_house_is_full(
     third = await visit()
     assert code(await first.ask("GET", "/me")) == (401, "demo_over")
     assert await second.done("GET", "/me") and await third.done("GET", "/me")
+
+
+async def test_arriving_at_the_same_time(
+    app: FastAPI, client: httpx.AsyncClient, visit: Visit, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(visitors, "ROOM", 3)
+    for _ in range(3):
+        await visit()
+    async with app.state.sessionmaker() as session:
+        await session.execute(
+            update(DemoVisitor).values(created_at=DemoVisitor.created_at - AT_LEAST)
+        )
+        await session.commit()
+    # Each of them takes the room of another old copy.
+    answers = await asyncio.gather(*(client.post("/demo") for _ in range(3)))
+    assert [answer.status_code for answer in answers] == [200, 200, 200]
+    async with app.state.sessionmaker() as session:
+        assert await session.scalar(select(func.count()).select_from(DemoVisitor)) == 3
 
 
 async def test_opening_it(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:

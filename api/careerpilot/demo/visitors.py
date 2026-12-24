@@ -131,24 +131,30 @@ async def _make_room(session: AsyncSession, now: datetime) -> None:
     there = await session.scalar(select(func.count()).select_from(DemoVisitor)) or 0
     if there < ROOM:
         return
-    oldest = (
-        select(DemoVisitor.user_id)
-        .where(DemoVisitor.created_at <= now - AT_LEAST)
-        .order_by(DemoVisitor.created_at)
-        .limit(there - ROOM + 1)
-    )
-    if not await _delete(session, DemoVisitor.user_id.in_(oldest)):
+    old = DemoVisitor.created_at <= now - AT_LEAST
+    if not await _delete(session, old, at_most=there - ROOM + 1):
         raise Full
 
 
-async def _delete(session: AsyncSession, which: ColumnElement[bool]) -> int:
-    gone = await session.scalars(
+async def _delete(
+    session: AsyncSession, which: ColumnElement[bool], at_most: int | None = None
+) -> int:
+    """Delete copies, the oldest first. When several people arrive at once, each of them makes
+    room with another copy, because those that somebody is deleting already are skipped."""
+    found = await session.scalars(
+        select(DemoVisitor.user_id)
+        .where(which)
+        .order_by(DemoVisitor.created_at)
+        .limit(at_most)
+        .with_for_update(skip_locked=True)
+    )
+    visitors = found.all()
+    await session.execute(
         delete(Profile)
-        .where(Profile.user_id.in_(select(DemoVisitor.user_id).where(which)))
-        .returning(Profile.user_id)
+        .where(Profile.user_id.in_(visitors))
         .execution_options(synchronize_session=False)
     )
-    return len(gone.all())
+    return len(visitors)
 
 
 def _hashed(token: str) -> str:
