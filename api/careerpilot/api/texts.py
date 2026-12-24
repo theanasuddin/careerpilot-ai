@@ -33,6 +33,7 @@ from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
+from careerpilot.cv.wording import language_of
 from careerpilot.db.models import Application, ApplicationText
 from careerpilot.db.usage import DAILY_LIMITS, left_today
 from careerpilot.letters import store
@@ -88,6 +89,7 @@ def _out(
         short=text.short,
         status=text.status,  # type: ignore[arg-type]
         body=text.body,
+        language=language_of(text.body),
         lines=[
             TextLineOut(
                 kind=line.kind, gap=line.gap, sentences=[_sentence(each) for each in line.sentences]

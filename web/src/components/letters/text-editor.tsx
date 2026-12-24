@@ -18,6 +18,7 @@ const LONGEST = 8000;
 export function TextEditor({
   kind,
   text = "",
+  language,
   maxChars = null,
   button,
   hint,
@@ -28,6 +29,8 @@ export function TextEditor({
 }: {
   kind: WrittenText["kind"];
   text?: string;
+  /** What it's in, for the browser's spell checker. */
+  language?: string;
   /** What the form has room for. */
   maxChars?: number | null;
   button: string;
@@ -49,6 +52,7 @@ export function TextEditor({
     <form onSubmit={submit} className="space-y-3">
       <Textarea
         aria-label={kind === "letter" ? "Cover letter" : "Your answer"}
+        lang={language}
         autoFocus
         value={draft}
         maxLength={LONGEST}

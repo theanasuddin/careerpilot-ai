@@ -40,7 +40,7 @@ function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
   return {
     id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, earlier: null,
     own_words: null, short: false, status: "draft", body: "The letter.",
-    lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11, checked: true,
+    lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11, checked: true, language: "en",
     in_doubt: sentences.filter(({ doubts, vouched }) => doubts.length && !vouched).length,
     could_be_plainer: sentences.filter(({ habits, kept }) => habits.length && !kept).length,
     misspelt: sentences.filter(({ typos, kept }) => typos.length && !kept).length,
@@ -211,11 +211,13 @@ describe("TextView", () => {
   });
 
   it("leaves a letter in another language to them", () => {
-    render(view(letter([sentence("Rakensin saman saunavuoroille.")], { checked: false, made_by: null })));
+    const said = "Rakensin saman saunavuoroille.";
+    render(view(letter([sentence(said)], { language: "fi", checked: false, made_by: null })));
+    expect(screen.getByText(said).lang).toBe("fi");
     expect(screen.getByText(/^The checks only know English/)).toBeTruthy();
     expect(screen.queryByText(/^Every sentence rests on/)).toBeNull();
     // There's nothing to show about a sentence.
-    expect(screen.queryByRole("button", { name: "Rakensin saman saunavuoroille." })).toBeNull();
+    expect(screen.queryByRole("button", { name: said })).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve" }).disabled).toBe(false);
   });
 

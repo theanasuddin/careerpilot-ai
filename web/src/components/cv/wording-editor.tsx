@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
 import type { CvWording } from "@/lib/api/client";
 
+import { usePlace } from "./place";
+
 const LABELS: Record<CvWording["kind"], string> = {
   headline: "Headline",
   summary: "Summary",
@@ -32,6 +34,7 @@ export function WordingEditor({
   onSave: (text: string) => void;
   onCancel: () => void;
 }) {
+  const { written } = usePlace();
   const [draft, setDraft] = useState(text);
   useUnsavedWarning(draft !== text);
 
@@ -61,6 +64,7 @@ export function WordingEditor({
     >
       <Textarea
         aria-label={LABELS[kind]}
+        lang={written}
         autoFocus
         rows={kind === "summary" ? 4 : 1}
         value={draft}

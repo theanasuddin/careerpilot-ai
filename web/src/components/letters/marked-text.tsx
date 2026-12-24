@@ -115,7 +115,7 @@ export function MarkedText({
           const places = line.sentences.map((_, offset) => first + offset);
           return (
             <Fragment key={index}>
-              <p className={cn(line.gap && "mt-4")}>
+              <p lang={text.language} className={cn(line.gap && "mt-4")}>
                 {line.sentences.map((sentence, offset) => (
                   <Fragment key={offset}>
                     {offset ? " " : null}

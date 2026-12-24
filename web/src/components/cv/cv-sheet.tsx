@@ -71,7 +71,7 @@ function Wording({
   label: string;
   className?: string;
 }) {
-  const { applicationId, locked } = usePlace();
+  const { applicationId, written, locked } = usePlace();
   const write = useWriteByHand(applicationId);
   const change = useChange(id);
   const [editing, setEditing] = useState(false);
@@ -104,7 +104,7 @@ function Wording({
     return (
       <Spot className="py-1">
         <Suggestion change={change} onEdit={() => setEditing(true)}>
-          <p className={className}>
+          <p lang={written} className={className}>
             <DiffText change={change} />
           </p>
         </Suggestion>
@@ -124,13 +124,15 @@ function Wording({
   return (
     <Spot className={ROW}>
       {text ? (
-        <div className={cn("space-y-2", className)}>
+        <div lang={written} className={cn("space-y-2", className)}>
           {paragraphsOf(text).map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
           ))}
         </div>
       ) : (
-        <p className={cn("text-fg-muted line-through", className)}>{own}</p>
+        <p lang={written} className={cn("text-fg-muted line-through", className)}>
+          {own}
+        </p>
       )}
       {change ? <Settled change={change} /> : null}
       {text ? <RowTool label={label} icon={Pencil} onClick={() => setEditing(true)} /> : null}
@@ -183,7 +185,7 @@ function Lines({ entry }: { entry: CvEntry }) {
 
 /** A job, a project or a degree. */
 function Entry({ entry }: { entry: CvEntry }) {
-  const { applicationId } = usePlace();
+  const { applicationId, written } = usePlace();
   const leaveOut = useLeaveOut(applicationId);
   const change = useChange(entry.left_out);
   const { title, place, when, url } = entry;
@@ -191,7 +193,9 @@ function Entry({ entry }: { entry: CvEntry }) {
   if (change?.state === "accepted") {
     return (
       <Spot>
-        <p className="text-fg-muted line-through">{[title, place].filter(Boolean).join(", ")}</p>
+        <p lang={written} className="text-fg-muted line-through">
+          {[title, place].filter(Boolean).join(", ")}
+        </p>
         <Settled change={change} />
       </Spot>
     );
@@ -211,7 +215,9 @@ function Entry({ entry }: { entry: CvEntry }) {
       ) : null}
       <Spot className={ROW}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h4 className="font-semibold text-fg">{title}</h4>
+          <h4 lang={written} className="font-semibold text-fg">
+            {title}
+          </h4>
           {when ? <p className="text-sm text-fg-muted">{when}</p> : null}
         </div>
         {place || url ? (
@@ -240,10 +246,12 @@ function Entry({ entry }: { entry: CvEntry }) {
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ title, language, children }: { title: string; language: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h3 className="border-b border-line pb-1 text-base font-semibold text-fg">{title}</h3>
+      <h3 lang={language} className="border-b border-line pb-1 text-base font-semibold text-fg">
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -265,7 +273,7 @@ function Skills({ cv, leftOut }: { cv: CvDocument; leftOut: number }) {
     </p>
   );
   return (
-    <Part title={cv.skills_heading}>
+    <Part title={cv.skills_heading} language={cv.language}>
       <Spot>
         {open ? (
           <Suggestion change={change}>
@@ -294,10 +302,10 @@ function Skills({ cv, leftOut }: { cv: CvDocument; leftOut: number }) {
   );
 }
 
-function ProfileSection({ section }: { section: Section }) {
+function ProfileSection({ section, language }: { section: Section; language: string }) {
   const keys = keysOf(section.entries.map(({ key }) => key));
   return (
-    <Part title={section.heading}>
+    <Part title={section.heading} language={language}>
       <OrderNote id={section.order} what="project" />
       <div className="space-y-5">
         {section.entries.map((entry, index) => (
@@ -322,10 +330,16 @@ export function CvSheet({
 }) {
   const last = useLastSpot();
   const place = useMemo(
-    () => ({ applicationId, changes: changesById(cv), locked: cv.status === "writing", last }),
+    () => ({
+      applicationId,
+      written: cv.cv.written,
+      changes: changesById(cv),
+      locked: cv.status === "writing",
+      last,
+    }),
     [applicationId, cv, last],
   );
-  const { headline, summary, skills, sections, languages } = cv.cv;
+  const { headline, summary, skills, sections, languages, language } = cv.cv;
   return (
     <PlaceContext value={place}>
       <article
@@ -350,12 +364,14 @@ export function CvSheet({
         <Wording kind="summary" text={summary} label="Edit the summary" />
         {skills.length ? <Skills cv={cv.cv} leftOut={cv.skills_left_out} /> : null}
         {sections.map((section) => (
-          <ProfileSection key={section.kind} section={section} />
+          <ProfileSection key={section.kind} section={section} language={language} />
         ))}
         {languages.length ? (
-          <Part title={cv.cv.languages_heading}>
+          <Part title={cv.cv.languages_heading} language={language}>
             {/* Finnish and Swedish write them small. */}
-            <p className="first-letter:uppercase">{languages.join(", ")}</p>
+            <p lang={language} className="first-letter:uppercase">
+              {languages.join(", ")}
+            </p>
           </Part>
         ) : null}
       </article>

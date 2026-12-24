@@ -318,4 +318,5 @@ async def test_a_cv_in_finnish(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> 
     for path in ("/profile/cv/pdf", f"{mine}/pdf"):
         text = await desk.text_of(path)
         assert "Arbetslivserfarenhet" in text and "Siirsin raportit" in text
-    assert (await desk.done("GET", mine))["cv"]["skills_heading"] == "Kompetenser"
+    cv = (await desk.done("GET", mine))["cv"]
+    assert (cv["skills_heading"], cv["language"], cv["written"]) == ("Kompetenser", "sv", "fi")

@@ -166,6 +166,7 @@ export function TextView({
         <TextEditor
           kind={text.kind}
           text={text.body}
+          language={text.language}
           maxChars={text.max_chars}
           button="Save"
           hint={text.approved_at && !text.only_you ? "After a change it needs your approval again." : undefined}

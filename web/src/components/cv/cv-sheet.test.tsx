@@ -57,7 +57,7 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
         { kind: "project", heading: "Projects", order: null, entries: [{ ...entry, key: "hsl", title: "Tram delays", left_out: at("left_out")?.id ?? null }] },
       ],
       languages: ["Finnish (native)"],
-      skills_heading: "Skills", languages_heading: "Languages",
+      skills_heading: "Skills", languages_heading: "Languages", written: "en", language: "en",
     },
     changes, open: changes.filter(({ state }) => state === "open").length,
     accepted: changes.filter(({ state }) => state === "accepted").length,
@@ -145,11 +145,15 @@ describe("CvSheet", () => {
     expect(screen.getAllByRole("button", { name: "Use this order" })).toHaveLength(2);
   });
 
-  it("has its headings in the language of the CV", () => {
+  it("has its headings in the language they chose, and says which is which", () => {
     const shown = cv();
-    render(sheet({ ...shown, cv: { ...shown.cv, skills_heading: "Taidot", languages_heading: "Kielitaito" } }));
-    expect(screen.getByRole("heading", { name: "Taidot" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Kielitaito" })).toBeTruthy();
+    const swedish = { skills_heading: "Kompetenser", languages_heading: "Språkkunskaper" };
+    render(sheet({ ...shown, cv: { ...shown.cv, ...swedish, written: "fi", language: "sv" } }));
+    // What reads the page out needs another voice for each.
+    for (const name of ["Kompetenser", "Språkkunskaper"]) {
+      expect(screen.getByRole("heading", { name }).lang).toBe("sv");
+    }
+    expect(screen.getByText(LINE).closest<HTMLElement>("[lang]")?.lang).toBe("fi");
     expect(screen.queryByRole("heading", { name: "Skills" })).toBeNull();
   });
 

@@ -1070,6 +1070,8 @@ class TextOut(BaseModel):
     short: bool
     status: Literal["writing", "draft", "approved", "failed"]
     body: str
+    # What it's written in, for whoever has the page read to them.
+    language: PaperLanguage
     lines: list[TextLineOut]
     words: int
     chars: int
@@ -1225,9 +1227,12 @@ class CvDocumentOut(BaseModel):
     sections: list[CvSectionOut]
     # "English (C1)"
     languages: list[str]
-    # What stands above these two on paper, in the language of the CV.
+    # What stands above these two on paper.
     skills_heading: str
     languages_heading: str
+    # What the person wrote it in, and what our own words on it are in, such as the headings.
+    written: PaperLanguage
+    language: PaperLanguage
 
 
 class CvOut(BaseModel):

@@ -9962,6 +9962,26 @@
           "languages_heading": {
             "type": "string",
             "title": "Languages Heading"
+          },
+          "written": {
+            "type": "string",
+            "enum": [
+              "en",
+              "fi",
+              "sv",
+              "de"
+            ],
+            "title": "Written"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "fi",
+              "sv",
+              "de"
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -9973,7 +9993,9 @@
           "sections",
           "languages",
           "skills_heading",
-          "languages_heading"
+          "languages_heading",
+          "written",
+          "language"
         ],
         "title": "CvDocumentOut",
         "description": "Someone's profile as a CV. Their name and how to reach them come from the profile."
@@ -16937,6 +16959,16 @@
             "type": "string",
             "title": "Body"
           },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "fi",
+              "sv",
+              "de"
+            ],
+            "title": "Language"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TextLineOut"
@@ -17056,6 +17088,7 @@
           "short",
           "status",
           "body",
+          "language",
           "lines",
           "words",
           "chars",

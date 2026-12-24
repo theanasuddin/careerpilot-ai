@@ -240,7 +240,8 @@ async def test_a_letter_in_german(letters: Letters) -> None:
         "Viele Grüße,\nMira Lind"
     )
     letter = await letters.own(said)
-    assert (letter["checked"], letter["in_doubt"], letter["could_be_plainer"]) == (False, 0, 0)
+    assert (letter["language"], letter["checked"]) == ("de", False)
+    assert (letter["in_doubt"], letter["could_be_plainer"]) == (0, 0)
     assert not any("about this job" in advice for advice in letter["advice"])
     approved = await letters.done("POST", f"/texts/{letter['id']}/approve")
     assert approved["status"] == "approved"

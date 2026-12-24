@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 
 type Place = {
   applicationId: string;
+  /** What they wrote their CV in, so that it's read out in that language. */
+  written: string;
   changes: Map<string, CvChange>;
   /** While someone looks for changes, nothing on it can be decided. */
   locked: boolean;

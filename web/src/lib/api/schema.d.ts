@@ -2162,6 +2162,16 @@ export interface components {
             skills_heading: string;
             /** Languages Heading */
             languages_heading: string;
+            /**
+             * Written
+             * @enum {string}
+             */
+            written: "en" | "fi" | "sv" | "de";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "fi" | "sv" | "de";
         };
         /** CvEntryIn */
         CvEntryIn: {
@@ -4304,6 +4314,11 @@ export interface components {
             status: "writing" | "draft" | "approved" | "failed";
             /** Body */
             body: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "fi" | "sv" | "de";
             /** Lines */
             lines: components["schemas"]["TextLineOut"][];
             /** Words */
