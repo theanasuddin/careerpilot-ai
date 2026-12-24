@@ -44,6 +44,7 @@ it("tells Sentry what broke and on which kind of page, and nothing about the per
   expect(event).toEqual({
     event_id: "1",
     request: { url: "https://careerpilot.example/applications/:id/cv" },
+    user: { geo: {} },
     exception: {
       values: [
         { type: "SyntaxError", value: "Unexpected '…'" },

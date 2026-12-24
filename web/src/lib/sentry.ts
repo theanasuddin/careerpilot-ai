@@ -50,6 +50,8 @@ export function onlyWhatHelps(event: ErrorEvent): ErrorEvent {
       values: event.exception?.values?.map((each) => ({ ...each, value: withoutQuotes(each.value ?? "") })),
     },
     request: event.request?.url ? { url: pageOf(event.request.url) } : undefined,
+    // Sentry looks up which town the browser is in, unless it's told a place.
+    user: { geo: {} },
   };
 }
 
