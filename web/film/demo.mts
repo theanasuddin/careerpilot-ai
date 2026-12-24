@@ -14,9 +14,8 @@ import { join } from "node:path";
 import { chromium, type Locator, type Page } from "@playwright/test";
 
 import { Camera, STAGE, type Line } from "./camera.mts";
-import { BACK, draw, END, FRAME, line, STRIP, TITLE } from "./cards.mts";
+import { BACK, draw, END, FRAME, line, SITE, STRIP, TITLE } from "./cards.mts";
 
-const SITE = process.env.WEB_URL ?? "https://careerpilot-web-chi.vercel.app";
 const file = process.argv[2] ?? "careerpilot.mp4";
 const folder = mkdtempSync(join(tmpdir(), "film-"));
 const raw = join(folder, "raw.mkv");
@@ -32,7 +31,7 @@ const browser = await chromium.launch({
   },
 });
 const context = await browser.newContext({
-  baseURL: SITE,
+  baseURL: process.env.WEB_URL ?? `https://${SITE}`,
   viewport: { width: STAGE.width, height: STAGE.height },
   deviceScaleFactor: STAGE.scale,
   colorScheme: "dark",
@@ -130,8 +129,10 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.off(() => heading(/^Find new/).waitFor());
   await camera.say("It searches, reads the ads, and shows every step.");
   const yes = page.getByRole("button", { name: /^Save / });
-  while (!(await yes.isVisible())) await camera.hold(0.2);
+  const facts = page.getByText(/\d tokens?, /).filter({ visible: true }).first();
+  while (!(await yes.or(facts).first().isVisible())) await camera.hold(0.2);
   await camera.hold(1);
+  if (await facts.isVisible()) throw new Error("This run saved nothing, so there's no question to show.");
   await camera.say("It asks before it changes anything.");
   await camera.scrollTo(yes, 540);
   await camera.look(yes, 1.3);

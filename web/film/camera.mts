@@ -139,6 +139,7 @@ export class Camera {
       last.to = this.seconds;
     }
     this.lines.push({ text, from: this.seconds, to: Infinity });
+    console.log(`${this.seconds.toFixed(1).padStart(5)} s  ${text}`);
   }
 
   /** Does something that nobody has to see, such as waiting for a page. */

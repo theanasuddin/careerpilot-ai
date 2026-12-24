@@ -4,6 +4,11 @@ name: Film
 # subtitles. Start it by hand once the app looks different: Actions > Film > Run workflow.
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Only a draft, which jerks but is done in three minutes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +36,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-inter fonts-jetbrains-mono
       - run: pnpm film careerpilot.mp4
+        env:
+          DRAFT: ${{ inputs.draft && '1' || '' }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
