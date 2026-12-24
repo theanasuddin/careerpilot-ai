@@ -287,6 +287,19 @@ class EmailSwitches(BaseModel):
     alerts: bool
 
 
+Pixels = Annotated[int, Field(ge=1, le=20_000)]
+
+
+class MessageIn(BaseModel):
+    """What's wrong or missing, and where they were when they noticed."""
+
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=3000)]
+    # The page of the web app: "/jobs/1416".
+    page: Annotated[str, StringConstraints(pattern=r"^/\S*$", max_length=500)]
+    # How wide and how high their window is.
+    window: tuple[Pixels, Pixels] | None = None
+
+
 class ProfileItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -412,9 +412,9 @@ asked for, 85 unless they change it. The same question to a model decides.
 
 ## Emails
 
-There are three kinds: the daily one, an alert, and one to whoever looks after the app. `page.py` turns
-the same description into HTML and plain text, with tables and inline styles, because mail programs
-don't agree on much else. It looks like the app, in both themes.
+There are four kinds: the daily one, an alert, one to whoever looks after the app when something keeps
+failing, and feedback. `page.py` turns the same description into HTML and plain text, with tables and
+inline styles, because mail programs don't agree on much else. It looks like the app, in both themes.
 
 An email is stored in `emails` before it's sent, under a key such as `daily:<person>:<day>`, so nobody
 gets one twice. A task of its own hands it to the mail server and tries again when that's down. After
@@ -425,6 +425,12 @@ The daily email is written with the round. It has the picks, what's planned for 
 saved jobs that close within three days, and the next steps. Without a pick, a step for today or a
 last day to apply that's close, there's none. People choose the hour and the score in Settings. The
 link that stops the emails carries a token of their own and opens a page with a button.
+
+People send feedback from their menu, with Ctrl+K or on a page that broke. It goes to `OWNER_EMAIL` with
+the page they were on, their browser and the size of its window, and an answer to that email reaches
+them (`api/messages.py`, `emails/message.py`). In the demo there's nobody to answer to, so it isn't
+offered there. In the code it's called a message, because feedback already is what people say about a
+job's score.
 
 ## Insights
 

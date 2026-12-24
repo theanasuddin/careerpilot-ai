@@ -23,7 +23,7 @@ Share = Literal[
     "suggest_cv",
     "try_email",
 ]
-Action = Literal[Share, "change_in_demo"]
+Action = Literal[Share, "send_message", "change_in_demo"]
 SHARES: tuple[Share, ...] = get_args(Share)
 
 DAILY_LIMITS: dict[Action, int] = {
@@ -41,6 +41,7 @@ DAILY_LIMITS: dict[Action, int] = {
     # Up to two questions each.
     "suggest_cv": 8,
     "try_email": 3,
+    "send_message": 10,
     # Nobody changes this much by hand in a day. A script might, and the free database is small.
     "change_in_demo": 500,
 }

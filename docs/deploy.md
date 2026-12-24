@@ -70,7 +70,7 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `CLOUDFLARE_ACCOUNT_ID` | the account ID on that same page |
    | `SMTP_USERNAME` | the address of CareerPilot's Gmail account, the one from section 1 |
    | `SMTP_PASSWORD` | its app password. Use the one Supabase has, or make another at myaccount.google.com/apppasswords. Spaces in it don't matter |
-   | `OWNER_EMAIL` | where to write when something in the background keeps failing |
+   | `OWNER_EMAIL` | where people's feedback goes, and where to write when something in the background keeps failing |
 
    The first three of the last six belong to the models. Without them CVs are read by rules
    only, ads in other languages stay as they are, and scores don't compare the meaning of

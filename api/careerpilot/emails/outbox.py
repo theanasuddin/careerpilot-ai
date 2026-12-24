@@ -17,7 +17,9 @@ from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import enqueue
 
 SEND_EMAIL = "send_email"
-Kind = Literal["daily", "alert", "owner"]
+Kind = Literal["daily", "alert", "owner", "message"]
+# These go to whoever looks after the app, whatever people's settings say.
+TO_THE_OWNER = ("owner", "message")
 # Before anything else that nobody waits for.
 PRIORITY = 8
 # This morning's jobs are no news in the evening.
@@ -58,13 +60,15 @@ async def send_stored(session: AsyncSession, settings: Settings, email_id: uuid.
     email = await session.get(Email, email_id)
     if email is None or email.status != "ready":
         return
-    wants = await session.get(Preferences, email.user_id) if email.user_id else None
+    ours = email.kind in TO_THE_OWNER
+    # Nobody but the person themselves may get the link that stops their emails.
+    wants = None if ours else await session.get(Preferences, email.user_id)
     to = await _address(session, settings, email)
-    if to is None or not _still_wanted(email, wants):
+    if to is None or not (ours or _still_wanted(email, wants)):
         await session.delete(email)
         await session.commit()
         return
-    if email.created_at < datetime.now(UTC) - GOOD_FOR:
+    if email.kind != "message" and email.created_at < datetime.now(UTC) - GOOD_FOR:
         email.status, email.error = "failed", "By the time we could send it, it was old news."
         await session.commit()
         return
@@ -113,6 +117,7 @@ async def _deliver(
         html=email.html,
         key=str(email.id),
         off_url=off_url(settings, wants) if wants else None,
+        reply_to=await _their_address(session, email) if email.kind == "message" else None,
     )
     this = update(Email).where(Email.id == email.id)
     # A mail server can take a few seconds, and we don't hold a connection that long.
@@ -157,12 +162,16 @@ def off_url(settings: Settings, wants: Preferences) -> str:
 
 
 async def _address(session: AsyncSession, settings: Settings, email: Email) -> str | None:
-    if email.user_id is None:
+    if email.kind in TO_THE_OWNER:
         return settings.owner_email
+    return await _their_address(session, email)
+
+
+async def _their_address(session: AsyncSession, email: Email) -> str | None:
     return await session.scalar(select(Profile.email).where(Profile.user_id == email.user_id))
 
 
 def _still_wanted(email: Email, wants: Preferences | None) -> bool:
     if wants is None:
-        return email.kind == "owner"
+        return False
     return wants.digest_enabled if email.kind == "daily" else wants.alerts_enabled

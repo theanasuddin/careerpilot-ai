@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { buttonClasses } from "./button-classes";
 
-/** In place of a page that broke, whatever the reason. */
-export function PageError({ error }: { error: unknown }) {
+/** In place of a page that broke, whatever the reason. What else to do about it goes inside. */
+export function PageError({ error, children }: { error: unknown; children?: ReactNode }) {
   // As if nobody had caught it, so that whoever listens for errors hears about this one too.
   useEffect(() => window.reportError(error), [error]);
 
@@ -17,9 +17,12 @@ export function PageError({ error }: { error: unknown }) {
           That&apos;s our mistake. Everything you saved is still there, and loading the page again often helps.
         </p>
       </div>
-      <button type="button" className={buttonClasses("secondary")} onClick={() => window.location.reload()}>
-        Load it again
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={buttonClasses("secondary")} onClick={() => window.location.reload()}>
+          Load it again
+        </button>
+        {children}
+      </div>
     </div>
   );
 }

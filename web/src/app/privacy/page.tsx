@@ -20,7 +20,7 @@ const KEPT = [
   "The jobs you want, the searches you keep, the jobs you saved, rated or added, and how well each opening fits you.",
   "Your applications, with their letters, answers, notes and dates.",
   "What you asked the agent, what it did and what it answered.",
-  "The emails we sent you.",
+  "The emails we sent you, and the feedback you sent us, with the page you were on and your browser.",
   "How often a language model worked for you and which one it was, without what it was asked.",
 ];
 
@@ -41,7 +41,7 @@ const HELPERS = [
     place: "Worldwide",
     does: "Runs the other models, and drops the text once it has answered.",
   },
-  { name: "Gmail", place: "Worldwide", does: "Sends our emails, and holds a copy of each one." },
+  { name: "Gmail", place: "Worldwide", does: "Sends our emails and brings us your feedback, and holds a copy of each one." },
 ];
 
 const SENTRY = {
@@ -154,7 +154,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             Two things stay: the number of calls to language models, which no longer says whose they
-            were, and our own copy of the emails we sent you. Tell us, and we delete those too.
+            were, and our own copy of the emails that went between us. Tell us, and we delete those
+            too.
           </p>
           <p>A copy of the demo is deleted when you leave it, or after a day.</p>
         </Part>

@@ -56,6 +56,8 @@ class Page:
     heading: str
     date: str
     summary: str
+    # What someone wrote, in their own words and lines.
+    said: str = ""
     jobs: tuple[JobCard, ...] = ()
     button: Link | None = None
     # Those without any items are left out.
@@ -96,7 +98,10 @@ _OUTLOOK = (
 
 
 def as_html(page: Page) -> str:
-    parts = [_top(page), *(_job(job, 20 if job is page.jobs[0] else 12) for job in page.jobs)]
+    parts = [_top(page)]
+    if page.said:
+        parts.append(_said(page.said))
+    parts += [_job(job, 20 if job is page.jobs[0] else 12) for job in page.jobs]
     button = [_button(page.button)] if page.button else []
     lists = [_list(each) for each in page.lists if each.items]
     # It's about the jobs, and without any it's about the list.
@@ -169,6 +174,19 @@ def _top(page: Page) -> str:
             ),
             _row(f'<p {_text(15, "muted")}margin:0;">{escape(page.summary)}</p>', 6),
         ]
+    )
+
+
+def _said(words: str) -> str:
+    return _row(
+        f"""\
+<table role="presentation" class="surface line" width="100%" cellpadding="0" cellspacing="0" \
+border="0" style="background-color:{_SURFACE};border:1px solid {_LINE};border-radius:12px;">
+<tr><td class="inside" style="padding:18px 20px;">
+<div {_text(15)}overflow-wrap:anywhere;">{escape(words).replace("\n", "<br>")}</div>
+</td></tr>
+</table>""",
+        20,
     )
 
 
@@ -283,6 +301,8 @@ def _foot(page: Page) -> str:
 
 def as_plain(page: Page) -> str:
     parts = [f"{page.heading}\n{page.date}", page.summary]
+    if page.said:
+        parts.append(page.said)
     parts += [
         "\n".join(
             filter(

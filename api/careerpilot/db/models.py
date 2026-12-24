@@ -903,7 +903,7 @@ class ScoutedJob(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
-EMAIL_KINDS = ("daily", "alert", "owner")
+EMAIL_KINDS = ("daily", "alert", "owner", "message")
 EMAIL_STATUSES = ("ready", "sent", "failed")
 
 
@@ -920,7 +920,7 @@ class Email(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
-    # Null for one to whoever looks after the app.
+    # Who gets it, or who wrote it when it's a message to us. Null for a report on what fails.
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE")
     )

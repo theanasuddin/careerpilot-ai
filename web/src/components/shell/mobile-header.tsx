@@ -50,7 +50,7 @@ export function MobileHeader() {
                   <ThemeMenu />
                 </div>
                 <div className="border-t border-line pt-3">
-                  <UserMenu />
+                  <UserMenu onNavigate={close} />
                 </div>
               </div>
             </Dialog.Content>

@@ -13,6 +13,7 @@ import {
   LoaderCircle,
   LogOut,
   Mail,
+  MessageSquareText,
   Scale,
   Search,
   SlidersHorizontal,
@@ -23,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
+import { useMessageDialog } from "@/components/messages/message-context";
 import { ThemeIcon } from "@/components/theme/theme-icon";
 import { useThemePreference } from "@/components/theme/use-theme-preference";
 import { Kbd } from "@/components/ui/kbd";
@@ -150,6 +152,7 @@ function Palette({ close }: { close: () => void }) {
   const router = useRouter();
   const [theme, setTheme] = useThemePreference();
   const inDemo = useInDemo();
+  const { setOpen: setMessageOpen } = useMessageDialog();
   const { data: kept } = useSearches();
   const [typed, setTyped] = useState("");
   const words = typed.trim();
@@ -278,6 +281,16 @@ function Palette({ close }: { close: () => void }) {
             >
               <ThumbsUp aria-hidden="true" />
               Rate 40 jobs
+            </Item>
+          )}
+          {inDemo ? null : (
+            <Item
+              value="Send feedback"
+              keywords={["bug", "problem", "broken", "wrong", "idea", "report", "help", "contact", "support"]}
+              onSelect={() => run(() => setMessageOpen(true))}
+            >
+              <MessageSquareText aria-hidden="true" />
+              Send feedback
             </Item>
           )}
         </Command.Group>

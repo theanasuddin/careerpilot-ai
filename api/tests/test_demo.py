@@ -448,6 +448,7 @@ async def test_what_the_demo_does_not_do(visit: Visit) -> None:
         ("POST", f"/jobs/{harbours['job']['id']}/explanation", {}),
         ("POST", "/ratings", {}),
         ("POST", "/emails/try", {}),
+        ("POST", "/messages", {"message": "Hello", "page": "/today"}),
         ("POST", f"{application}/letter", {}),
         ("POST", f"{application}/cv", {}),
         ("POST", f"{text}/draft", {}),

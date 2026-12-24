@@ -40,7 +40,12 @@ async def last_email(session: AsyncSession, user_id: uuid.UUID) -> Email | None:
     """The last one that went out, or that we couldn't send."""
     return await session.scalar(
         select(Email)
-        .where(Email.user_id == user_id, or_(Email.status == "sent", Email.error.is_not(None)))
+        .where(
+            Email.user_id == user_id,
+            # That one is from them.
+            Email.kind != "message",
+            or_(Email.status == "sent", Email.error.is_not(None)),
+        )
         .order_by(Email.created_at.desc())
         .limit(1)
     )

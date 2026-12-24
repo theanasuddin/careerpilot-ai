@@ -1,10 +1,11 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, LogOut, Settings } from "lucide-react";
+import { ChevronDown, LogOut, MessageSquareText, Settings } from "lucide-react";
 import Link from "next/link";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
+import { useMessageDialog } from "@/components/messages/message-context";
 import { Skeleton } from "@/components/ui/skeleton";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { useMe } from "@/lib/api/queries";
@@ -17,9 +18,10 @@ function initials(name: string | null | undefined, email: string | null | undefi
   return letters.toUpperCase();
 }
 
-export function UserMenu() {
+export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
   const { data: me, isPending } = useMe();
   const inDemo = useInDemo();
+  const { setOpen: setMessageOpen } = useMessageDialog();
 
   if (isPending) {
     return (
@@ -53,12 +55,24 @@ export function UserMenu() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content side="top" align="start" sideOffset={8} className={menuContentClasses}>
-          <DropdownMenu.Item asChild className={menuItemClasses}>
+          <DropdownMenu.Item asChild className={menuItemClasses} onSelect={onNavigate}>
             <Link href="/settings">
               <Settings className="size-4" aria-hidden="true" />
               Settings
             </Link>
           </DropdownMenu.Item>
+          {inDemo ? null : (
+            <DropdownMenu.Item
+              className={menuItemClasses}
+              onSelect={() => {
+                onNavigate?.();
+                setMessageOpen(true);
+              }}
+            >
+              <MessageSquareText className="size-4" aria-hidden="true" />
+              Send feedback
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item className={menuItemClasses} onSelect={() => void (inDemo ? leaveDemo() : signOut())}>
             <LogOut className="size-4" aria-hidden="true" />

@@ -9,6 +9,7 @@ from contextlib import closing, suppress
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
+from typing import cast
 from urllib.parse import urlsplit
 
 import certifi
@@ -21,6 +22,8 @@ SENDER = "CareerPilot"
 # The only thing that can go wrong for one person alone.
 REFUSED_ADDRESS = "The mail server refused the address."
 SECONDS = 20.0
+# On the way, some programs put a ">" before a line that starts like this, and Python is one.
+_FROM = re.compile("^From ", re.MULTILINE)
 # A stand-in on the same computer needs no password and no encryption.
 _THIS_COMPUTER = ("localhost", "127.0.0.1")
 
@@ -42,6 +45,7 @@ def as_message(
     html: str,
     key: str,
     off_url: str | None = None,
+    reply_to: str | None = None,
 ) -> EmailMessage:
     """`key` is the same each time an email is tried, so that mail programs show it once even
     when we didn't hear that it had arrived."""
@@ -49,6 +53,8 @@ def as_message(
     message = EmailMessage()
     message["From"] = formataddr((SENDER, account))
     message["To"] = to
+    if reply_to:
+        message["Reply-To"] = reply_to
     message["Subject"] = subject
     message["Date"] = format_datetime(datetime.now(UTC))
     message["Message-ID"] = f"<{key}@{account.partition('@')[2] or 'localhost'}>"
@@ -58,6 +64,8 @@ def as_message(
         message["List-Unsubscribe"] = f"<{off_url}>"
     message.set_content(plain, cte="quoted-printable")
     message.add_alternative(html, subtype="html", cte="quoted-printable")
+    for part in message.iter_parts():
+        part.set_payload(_FROM.sub("=46rom ", cast(str, part.get_payload())))
     return message
 
 

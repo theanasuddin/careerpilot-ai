@@ -129,13 +129,13 @@ def test_an_email_with_little_in_it() -> None:
 # How it goes out
 
 
-def message(settings: Settings) -> Any:
+def message(settings: Settings, page: Page = PAGE) -> Any:
     return as_message(
         settings,
         to="mira@example.com",
-        subject=PAGE.subject,
-        plain=as_plain(PAGE),
-        html=as_html(PAGE),
+        subject=page.subject,
+        plain=as_plain(page),
+        html=as_html(page),
         key="1234",
         off_url=f"{WEB}/emails/off?token=1",
     )
@@ -154,6 +154,16 @@ async def test_what_arrives(settings: Settings, mail: MailServer) -> None:
     assert got["Message-ID"] == "<1234@example.com>"
     assert got["List-Unsubscribe"] == f"<{WEB}/emails/off?token=1>"
     assert part(got, "plain") == as_plain(PAGE) and part(got, "html") == as_html(PAGE)
+
+
+async def test_lines_that_start_with_from(settings: Settings, mail: MailServer) -> None:
+    ours = mail.settings(settings)
+    said = "From Monday on it asks for Finnish.\nFrom where?"
+    page = replace(PAGE, said=said)
+    await send(ours, message(ours, page))
+
+    [got] = mail.got
+    assert said in part(got, "plain") and as_html(page) == part(got, "html")
 
 
 @pytest.mark.parametrize(
