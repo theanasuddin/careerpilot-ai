@@ -114,7 +114,11 @@ def review(
         for index, sentence in enumerate(line.sentences):
             claims = check_claims(sentence, grounds, side)
             side = claims.side
-            habits = habits_in(sentence, ad=[ad.text for ad in grounds.whole_ad])
+            habits = habits_in(
+                sentence,
+                ad=[line.text for line in grounds.whole_ad],
+                own=[line.text for line in grounds.whole_profile],
+            )
             if index in in_a_row:
                 habits.append(SAME_START_HABIT)
             if says_again(sentence, earlier):

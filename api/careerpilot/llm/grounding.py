@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence, Set
 from dataclasses import dataclass
 from functools import lru_cache
 
+from careerpilot.reading.dates import NamedDay, days_in
 from careerpilot.reading.degrees import degrees_in
 from careerpilot.reading.requirements import title_skills
 from careerpilot.reading.skills import find_skills, with_implied
@@ -74,7 +75,12 @@ def basis_of(
             left.pop(word, None)
     if (found := _AI.search(sentence)) and not known_skills & _KINDS_OF_AI:
         look_up(found[0], [line for line in own if _has_ai(line)])
-    for number in _numbers(sentence):
+    without_days = sentence
+    for day in _days(sentence):
+        said = sentence[day.start : day.end].rstrip(".")
+        look_up(said, [line for line in own if any(map(day.same_as, days_in(str(line))))])
+        without_days = without_days.replace(said, "")
+    for number in _numbers(without_days):
         look_up(number, [line for line in own if number in _numbers(str(line))])
     ours, theirs = all_words(own), all_words(other)
     for stem, word in left.items():
@@ -107,8 +113,20 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _MONTH = re.compile(r"(?<=\b(?:19|20)\d\d)-(?:0[1-9]|1[0-2])\b")
 
 
+def _days(sentence: str) -> list[NamedDay]:
+    """The days in an English sentence. "Of these, 3 may suit you" and "Python 3.12." have none."""
+    return [day for day in days_in(sentence) if _IS_A_DAY.search(sentence, day.start, day.end)]
+
+
+_IS_A_DAY = re.compile(r"[A-Z]|20\d\d")
+
+
+def without_months(text: str) -> str:
+    return _MONTH.sub("", text)
+
+
 def _numbers(text: str) -> list[str]:
-    return _NUMBER.findall(_MONTH.sub("", text))
+    return _NUMBER.findall(without_months(text))
 
 
 @lru_cache(maxsize=4096)
@@ -168,7 +186,8 @@ _NAME = re.compile(
 _COMMON_NAMES = frozenset(
     fold(
         """
-        i im ive id ill monday tuesday wednesday thursday friday saturday sunday january february
+        i im ive id ill monday tuesday wednesday thursday friday saturday sunday mondays tuesdays
+        wednesdays thursdays fridays saturdays sundays january february
         march april may june july august september october november december christmas english
         finnish swedish norwegian danish estonian german french spanish italian dutch polish russian
         bengali bangla hindi urdu arabic chinese finland sweden norway denmark estonia germany
@@ -220,5 +239,6 @@ PLAIN = stems_of(
     application applications app apps service services feature features solution solutions tool
     tools technology technologies technical code data engineer engineers engineering developer
     developers program programming language languages profile line lines
+    didn doesn don isn wasn weren aren haven hasn hadn couldn wouldn shouldn mustn needn
     """
 ).keys()

@@ -9,7 +9,7 @@ only that nothing backs it, so the person has the last word.
 
 import math
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Self
@@ -24,9 +24,12 @@ from careerpilot.llm.grounding import (
     skills_in,
     stems_of,
     unknown_names,
+    without_months,
 )
 from careerpilot.llm.plain import has_link
-from careerpilot.matching.evidence import years_label
+from careerpilot.matching.evidence import level_name, years_label
+from careerpilot.reading.degrees import Degree, degrees_in
+from careerpilot.reading.language_names import LANGUAGE_NAMES
 from careerpilot.reading.skills import find_skills, is_a_kind_of_work
 from careerpilot.sources.text import fold
 
@@ -44,6 +47,7 @@ class Entry:
     known_as: tuple[str, ...]
     lines: tuple[Line, ...]
     years: float = 0.0
+    title: str = ""
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,8 @@ class Grounds:
     # Lines of the ad that ask for something the profile doesn't show.
     missing: tuple[Line, ...] = ()
     skills: frozenset[str] = frozenset()
+    # The languages they speak, by code, with the level of each.
+    languages: Mapping[str, str] = field(default_factory=dict)
     entries: tuple[Entry, ...] = ()
     years: float = 0.0
     company: str = ""
@@ -220,7 +226,8 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
         return
     text = _check_years(text, grounds, found)
     # "From 2 s to 300 ms" is faster, so that word needs no line of its own.
-    shown = _check_strength(text, grounds, here, found)
+    shown = _check_strength(text, grounds, here, found) | _check_languages(text, grounds, found)
+    _check_degree(text, grounds, found)
     for match in _WHEN.finditer(text):
         if not any(match[0].lower() in str(line).lower() for line in own):
             found.doubts.append(f"Your profile doesn't say this was \u201c{match[0]}\u201d.")
@@ -274,15 +281,69 @@ def _amounting_to(grounds: Grounds) -> frozenset[str]:
 def _check_years(text: str, grounds: Grounds, found: _Found) -> str:
     """Years are added up from the dates on the profile. Returns the text without them."""
     for clause in re.split(r"[,;]", text):
-        at = next((entry for entry in _entries_named(clause, grounds.entries) if entry.years), None)
-        most = at.years if at else grounds.years
+        most, where = _years_behind(clause, grounds)
         for match in _YEARS.finditer(clause):
             # Up to the next half year.
             if _years_of(match) > max(math.ceil(most * 2 - 0.1) / 2, 1):
                 total = years_label(most) if most < 1 else f"about {years_label(most)}"
-                where = f"at {at.known_as[0]}" if at else "of related work"
                 found.doubts.append(f"Your profile has {total} {where}.")
     return _YEARS.sub("years", text)
+
+
+def _years_behind(clause: str, grounds: Grounds) -> tuple[float, str]:
+    """The years on the profile that a clause is about: those at an employer, those as a nurse,
+    or all the years of related work."""
+    for entry in _entries_named(clause, grounds.entries):
+        if entry.years:
+            return entry.years, f"at {entry.known_as[0]}"
+    said = f" {fold(clause)} "
+    titled = [entry for entry in grounds.entries if entry.years and entry.title]
+    for entry in sorted(titled, key=lambda entry: -len(entry.title)):
+        title = f" {fold(entry.title)} "
+        if title in said:
+            # A senior data engineer is a data engineer too.
+            years = sum(each.years for each in titled if title in f" {fold(each.title)} ")
+            name = " ".join(word if word.isupper() else word.lower() for word in title.split())
+            return years, f"as {'an' if name[0] in 'aeio' else 'a'} {name}"
+    return grounds.years, "of related work"
+
+
+def _check_languages(text: str, grounds: Grounds, found: _Found) -> frozenset[str]:
+    """ "My Swedish is fluent", when the profile has it at A2. Returns the stems of what holds."""
+    shown: set[str] = set()
+    groups: list[list[re.Match[str]]] = []
+    for name in _LANGUAGE.finditer(text) if grounds.languages else ():
+        if groups and _LISTED.fullmatch(text, groups[-1][-1].end(), name.start()):
+            groups[-1].append(name)
+        else:
+            groups.append([name])
+    for claim in _LEVEL.finditer(text) if groups else ():
+        close = min(
+            groups,
+            key=lambda group: max(claim.start() - group[-1].end(), group[0].start() - claim.end()),
+        )
+        level = claim["code"].lower() if claim["code"] else "native" if claim["native"] else "c1"
+        too_much = [
+            f"{name[0]} at {level_name(have)}"
+            for name in close
+            if (have := grounds.languages.get(_LANGUAGE_CODES[name[0]]))
+            and _LEVELS.index(have) < _LEVELS.index(level)
+        ]
+        # "It isn't fluent yet" is modest.
+        if too_much and not _NOT_QUITE.search(text, max(0, claim.start() - 25), claim.start()):
+            found.doubts.append(f"Your profile has {_list(too_much)}.")
+        shown.update(stems_of(claim[0]))
+    return frozenset(shown)
+
+
+def _check_degree(text: str, grounds: Grounds, found: _Found) -> None:
+    claimed: list[Degree] = [degree for degree in degrees_in(text) if degree in _A_DEGREE]
+    known = {degree for line in grounds.mine for degree in degrees_in(str(line))} if claimed else ()
+    found.doubts += [
+        f"Your profile doesn't have {_A_DEGREE[degree]}."
+        for degree in claimed
+        if degree not in known
+    ]
 
 
 def _check_place(text: str, grounds: Grounds, here: Sequence[Entry], found: _Found) -> None:
@@ -337,6 +398,9 @@ def _check_promises(text: str, grounds: Grounds, found: _Found) -> None:
     promised = _PROMISE.search(text)
     if promised and not any(_PROMISE.search(line.text) for line in grounds.own):
         found.doubts.append(f"Only you can promise this (\u201c{promised[0]}\u201d).")
+    papers = _PAPERS.search(text)
+    if papers and not any(_PAPERS.search(line.text) for line in grounds.mine):
+        found.doubts.append(f"Only you can know this (\u201c{papers[0]}\u201d).")
 
 
 # The employer, and neither
@@ -367,9 +431,34 @@ def _of_either(text: str, grounds: Grounds, found: _Found) -> None:
 _PROMISE = re.compile(
     r"\b(?:relocat\w+|commut\w+|(?:ready|willing|prepared|free) to (?:move|travel|start|work)|"
     r"available (?:from|immediately|now|right away|full[- ]time)|"
+    r"(?:can|could|able to|ready to|free to|happy to) start (?:in|on|from|by|as|next|any ?time|"
+    r"tomorrow)|"
     r"start (?:right away|immediately|at once)|notice period|work permit|residence permit|visa)\b",
     re.IGNORECASE,
 )
+# What an ad asks for and a profile seldom says.
+_PAPERS = re.compile(
+    r"\b(?:right to work|(?:allowed|eligible|authori[sz]ed|permitted) to work|"
+    r"work authori[sz]ation|citizen(?:ship)?|driv(?:ing|er['\u2019]?s) licen[cs]e|"
+    r"security clearance)\b",
+    re.IGNORECASE,
+)
+_LEVELS = ("a1", "a2", "b1", "b2", "c1", "c2", "native")
+_LANGUAGE_CODES: dict[str, str] = {name: code for code, name in LANGUAGE_NAMES.items()}
+_LANGUAGE = re.compile(rf"\b(?:{'|'.join(map(re.escape, _LANGUAGE_CODES))})\b")
+# "Finnish, Swedish and English"
+_LISTED = re.compile(r"\s*(?:,|and|or|&|,\s*(?:and|or))\s*")
+_LEVEL = re.compile(
+    r"\b(?:(?P<code>[ABC][12])|(?P<native>native\w*|mother tongue|first language|bilingual)|"
+    r"fluen(?:t|tly|cy)|proficien(?:t|tly|cy)|perfect(?:ly)?|excellent)\b",
+    re.IGNORECASE,
+)
+_NOT_QUITE = re.compile(
+    r"\b(?:not|\w+n['\u2019]t|never|far from|almost|nearly|becoming|yet|until)\b", re.IGNORECASE
+)
+_A_DEGREE: dict[Degree, str] = {
+    "bachelor": "a bachelor's degree", "master": "a master's degree", "doctor": "a doctorate",
+}  # fmt: skip
 # "New to", "still learning" and "haven't used".
 NOT_YET = re.compile(
     r"\b(?:(?:haven't|hadn't|don't|didn't|have not|had not|do not|did not|have never|never|no|"
@@ -382,7 +471,8 @@ NOT_YET = re.compile(
 _WHEN = re.compile(
     r"\b(?:(?:last|this|earlier this|the past|the previous) "
     r"(?:year|spring|summer|autumn|fall|winter|month|week)|"
-    r"(?:a|one|two|three|four|five|\d+) (?:years?|months?|weeks?) ago)\b",
+    r"(?:a|one|two|three|four|five|\d+) (?:years?|months?|weeks?) ago|"
+    r"(?:every|each) (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",
     re.IGNORECASE,
 )
 _NUMBER_WORDS = {
@@ -398,11 +488,11 @@ _YEARS = re.compile(
     r"|(a year and a half)|a decade)\b",
     re.IGNORECASE,
 )
-# "Forty reports" counts something. "Two things" doesn't.
+# "Forty reports" counts something. "Two things" and "one in five" don't.
 _COUNTED = re.compile(
-    rf"\b({_ANY_NUMBER})\s+(?:[\w-]+\s+){{0,2}}?(?:months?|weeks?|people|developers|engineers|"
-    r"analysts|colleagues|teams?|clients?|customers?|users?|students|projects?|services?|reports?|"
-    r"dashboards?|pipelines?|systems?|models?|tables?|sources?|apps?|times|percent)\b",
+    rf"\b(?<!\bone in )({_ANY_NUMBER})\s+(?:[\w-]+\s+){{0,2}}?(?:month|week|team|client|"
+    r"customer|user|project|service|report|people|percent|(?!(?:thing|reason|way|part|side|point|"
+    r"step|word|line|kind|sort|idea|question|other|place|minute)s)\w{3,}s)\b",
     re.IGNORECASE,
 )
 
@@ -415,12 +505,13 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             r"led|lead|leads|leading|headed|heading|manag(?:e|es|ed|ing|er)|supervis\w+|"
             # Package management is no one's boss.
             r"(?:team|people|project|product|line|program(?:me)?|senior) management|"
-            r"directed|chief|captain\w*|in charge",
+            r"directed|chief|captain\w*|in charge|(?:report\w*|answer\w*) to me|under me",
             "Your profile doesn't say you led or managed this",
         ),
         (
             r"mentor\w*|coach\w*|tutor\w*|(?:taught|teach|teaches|teaching)(?! me\b)|onboarded|"
-            r"train(?:ed|ing) (?:\w+ ){0,2}(?:people|colleagues|developers|engineers|users)",
+            r"train(?:ed|ing) (?:\w+ ){0,2}(?:people|staff|colleagues|employees|beginners|users|"
+            r"customers|students|teachers|nurses|trainees|interns|juniors|\w+(?:ist|er|or)s)",
             "Your profile doesn't say you taught or mentored anyone like this",
         ),
         (
@@ -450,7 +541,8 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     )
 )
 _OFTEN = re.compile(
-    r"\b(?:daily|every day|day[- ]to[- ]day|regularly|constantly|routinely|all the time)\b",
+    r"\b(?:daily|nightly|weekly|every (?:single )?(?:day|morning|night|week|month)|"
+    r"day[- ]to[- ]day|regularly|constantly|routinely|all the time)\b",
     re.IGNORECASE,
 )
 # Two lines that share only these aren't about the same work.
@@ -559,8 +651,8 @@ def _as_number(word: str) -> int:
 
 def _numbers_in(text: str) -> set[int]:
     """Digits and number words alike."""
-    words = re.findall(rf"(?<![\w.,])(\d{{1,6}}|{_ANY_NUMBER})(?![\w]|[.,]\d)", text, re.IGNORECASE)
-    return {_as_number(word) for word in words}
+    number = rf"(?<![\w.,])(\d{{1,6}}|{_ANY_NUMBER})(?![\w]|[.,]\d)"
+    return {_as_number(word) for word in re.findall(number, without_months(text), re.IGNORECASE)}
 
 
 def _list(words: Iterable[str]) -> str:

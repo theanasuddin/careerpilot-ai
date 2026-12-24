@@ -327,9 +327,9 @@ FastAPI with a PostgreSQL database. Yours does the same for guest harbours, and 
 on it.
 
 You're looking for someone who finds out why something is slow and fixes it before the season \
-starts. Our search for free times used to take 2 s. I cut it to 300 ms with a better index. I've \
-led a team of five developers. I also moved four services to Docker and set up tests that run on \
-every pull request.
+starts. Our search for free times used to take 2 s. With a better index it takes 300 ms. I've led \
+a team of five developers. I also moved four services to Docker and set up tests that run on every \
+pull request.
 
 Some of your pages need React now and then. I wrote the page where residents change their own \
 bookings in it, so I can help there too.

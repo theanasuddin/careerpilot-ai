@@ -16,6 +16,8 @@ from careerpilot.sources.text import fold
 LONG = 32
 # As many words in a row as an ad and a letter share by accident.
 COPIED = 8
+# When so many of them are on the profile too, they're the person's own.
+THEIR_OWN = 6
 SAME_START = 3
 
 
@@ -259,8 +261,9 @@ _THREE = re.compile(
 _WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)?")
 
 
-def habits_in(sentence: str, *, ad: Iterable[str] = ()) -> list[Habit]:
-    """What to change about one sentence. `ad` has the ad's own lines, to spot copied ones."""
+def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ()) -> list[Habit]:
+    """What to change about one sentence. `ad` has the ad's own lines, to spot copied ones, and
+    `own` has the person's."""
     plain = sentence.replace("\u2019", "'")
     found: list[Habit] = []
     if _DASH.search(plain):
@@ -296,7 +299,7 @@ def habits_in(sentence: str, *, ad: Iterable[str] = ()) -> list[Habit]:
         found.append(Habit(_quoted(match[0]), say))
     if (count := words_in(plain)) > LONG:
         found.append(Habit(None, f"{count} words is long for one sentence. Make it two."))
-    if copied := copied_from(plain, ad):
+    if copied := copied_from(plain, ad, own):
         say = "These words come straight from the ad. Use your own."
         found.append(Habit(_quoted(copied), say))
     return found
@@ -320,7 +323,7 @@ ANOTHER_GAP = Habit(None, "Once is enough for what you haven't done. Cut this on
 MANY_GAPS = Habit(None, "That's a long list of what you haven't done. Name what matters most.")
 
 
-def copied_from(sentence: str, ad: Iterable[str]) -> str | None:
+def copied_from(sentence: str, ad: Iterable[str], own: Iterable[str] = ()) -> str | None:
     """The longest run of words that's also in the ad, when it's too long to be chance. The
     names of tools don't count: everyone writes those the same way."""
     names = [(match.start, match.end) for match in find_skills(sentence)]
@@ -340,7 +343,15 @@ def copied_from(sentence: str, ad: Iterable[str]) -> str | None:
             if own_words >= COPIED - 1 and (best is None or end - start > best[1] - best[0]):
                 best = (start, end)
             end += 1
-    return " ".join(word for word, _ in words[best[0] : best[1]]) if best else None
+    if best is None:
+        return None
+    start, end = best
+    theirs = [f" {fold(line)} " for line in own]
+    if any(
+        _in_any(folded[at : at + THEIR_OWN], theirs) for at in range(start, end - THEIR_OWN + 1)
+    ):
+        return None
+    return " ".join(word for word, _ in words[start:end])
 
 
 def _in_any(words: list[str], lines: list[str]) -> bool:

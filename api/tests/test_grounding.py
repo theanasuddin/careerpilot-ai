@@ -79,3 +79,21 @@ def test_the_employer_does_not_get_the_persons_words() -> None:
 
     assert basis_of(said, [AD[2]], AD, PROFILE).unfounded == ("tunes", "queries", "customers")
     assert not basis_of("They want PostgreSQL with migrations.", [AD[2]], AD, PROFILE).unfounded
+
+
+@pytest.mark.parametrize(
+    ("sentence", "unfounded"),
+    [
+        ("Apply by 31 January.", ()),
+        ("Apply by January 31st, 2027.", ()),
+        ("Apply by the end of January.", ()),
+        # The 6 is there, and the day isn't.
+        ("Apply by 6 January.", ("6 January",)),
+        ("Apply by 31 January 2028.", ("31 January 2028",)),
+        ("Of these jobs, 6 may suit you.", ()),
+        ("They use Python 3.12.", ()),
+    ],
+)
+def test_a_day_has_to_be_the_same_day(sentence: str, unfounded: tuple[str, ...]) -> None:
+    lines = [Line("Hae viimeistään 31.1.2027"), Line("6 years of Python 3.12", "Must have")]
+    assert basis_of(sentence, [], lines, ()).unfounded == unfounded

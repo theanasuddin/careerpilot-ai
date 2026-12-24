@@ -48,8 +48,10 @@ _WISH = re.compile(
     rf"\b(?:(?:i|we)(?: would| will|'d|'ll) (?!{_CLAIMS})\w+|where (?:i|we) (?:can|could|get to)|"
     r"want(?:ed)? to|hop(?:e|ing) to|look(?:ing)? (?:forward|for)|interest(?:s|ed)|appl(?:y|ying)|"
     r"draw(?:s|n)|drew|appeal(?:s|ed)?|curious|glad|happy|ready to|available|"
-    r"able to (?:start|move|travel)|(?:can|could) (?:start|join|talk|meet|send|move|travel|come|"
-    r"call)|next step|caught my|my eye|chose|picked|stood out|"
+    r"able to (?:start|move|travel)|(?:can|could) (?:start|join|talk|meet|sit|send|move|travel|"
+    r"come|call)|next step|caught my|my eye|chose|picked|stood out|"
+    # "It's the kind of puzzle I like"
+    r"(?:kind|sort) of [\w-]+ (?:that )?(?:i|we) (?:like|love|enjoy|want)|"
     # "The part of this job I like most is ..."
     r"(?:i|we) (?:want|like|love|enjoy|prefer)(?: most| best)? (?:is|are))\b",
     re.IGNORECASE,
@@ -58,6 +60,8 @@ _WISH = re.compile(
 _GOES_ON = re.compile(r"\b(?:is|are)$", re.IGNORECASE)
 # "... my Python to help nurses plan". What it would be for claims nothing.
 _WHAT_FOR = re.compile(r"\s(?=to (?!(?:the|a|an|my|our|each|every|all|both|\d+)\b)[a-z]+)")
+# "Finnish is my first language, which should help": what it might do for them claims nothing.
+_MIGHT = re.compile(r",?\s(?=(?:which|and that) (?:should|would|could|might|may)\b)", re.IGNORECASE)
 # What someone can show already exists, so it counts as a claim.
 _SHOWS = re.compile(r"\b(?:show|walk|take|tell) you\b", re.IGNORECASE)
 
@@ -86,7 +90,11 @@ def parts_of(sentence: str, company: str = "") -> list[Part]:
         goes on here."""
         nonlocal wishing
         part = _part(side, plain[start:until], wishing)
-        if parts and parts[-1].wish and side == "person" and not part.wish:
+        claims = side == "person" and not part.wish
+        if claims and (might := _MIGHT.search(part.text)):
+            parts.append(Part(side, part.text[: might.start()]))
+            parts.append(Part(side, part.text[might.end() :], wish=True))
+        elif parts and parts[-1].wish and claims:
             claimed, *what_for = _WHAT_FOR.split(part.text, maxsplit=1)
             parts.append(Part(side, claimed))
             parts.extend(Part(side, text, wish=True) for text in what_for)

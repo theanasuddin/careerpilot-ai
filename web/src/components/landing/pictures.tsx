@@ -136,7 +136,7 @@ export function LetterPicture() {
       className="space-y-4"
     >
       <p>
-        Our search for free times used to take 2 s. I cut it to 300 ms with a better index.{" "}
+        Our search for free times used to take 2 s. With a better index it takes 300 ms.{" "}
         <span className="rounded-sm bg-hue/15 box-decoration-clone underline decoration-hue decoration-2 underline-offset-[0.3em]">
           I&apos;ve led a team of five developers.
         </span>

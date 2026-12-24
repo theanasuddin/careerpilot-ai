@@ -31,7 +31,7 @@ pipeline before anyone sees it.
 What drew me to Tulva is the line about agreeing with finance on what each number means. I \
 haven't used Kafka at work, but I'd like to learn it on your payment events.
 
-I live in Tampere and can start in March. The quality check is easy to show, and so are its tests.
+I live in Tampere and could come any day. The quality check is easy to show, and so are its tests.
 
 Kind regards,
 Mira Lind
@@ -61,6 +61,8 @@ def test_a_text_without_greeting_or_closing_is_all_text() -> None:
         ("It took 1.5 s, e.g. for one order. Then 0.2 s.", 2),
         ("Does it scale? Yes! It does.", 3),
         ("I work with Node.js and .NET at J. Berg Oy. Every day.", 2),
+        ("A crowded room doesn't. I've taught before.", 2),
+        ("It took 300 ms. Ms. Lind said it was No. 1.", 2),
         ("No full stop here", 1),
     ],
 )
@@ -198,7 +200,14 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "Tulva runs card payments in 16 countries, so a wrong number there costs someone money.",
         "In my free time I made a map that shows where the buses of Tampere are.",
         "I have a master's degree in computer science from Tampere University.",
-        "I can start in March and could come to Espoo any day.",
+        "I could come to Espoo any day.",
+        "My English is fluent and my Finnish isn't there yet.",
+        "I'm not fluent in Finnish, but my English is proficient.",
+        "I live in Tampere, which should help with your customers in Finland.",
+        "Payment events are the kind of data I like.",
+        "The pipelines run every night, on Wednesdays too, and one in two fills a report.",
+        "I was a backend developer for two and a half years before that.",
+        "At Kuura Retail I shouldn't have to look at every number.",
         "At Kuura I look after package management in Docker images.",
         "The part of this job I want is the streaming of payment events with Kafka.",
         "At Loimu I made the order search faster with an index.",
@@ -275,6 +284,16 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("At Kuura I look after team management.", "doesn't say you led or managed this"),
         ("Last year I moved the reports to Power BI.", "say this was \u201cLast year\u201d."),
         ("I check the numbers in Python with AI techniques.", "Your profile doesn't mention AI."),
+        ("My Finnish is fluent as well.", "Your profile has Finnish at B1."),
+        ("I speak English and Finnish at C1.", "Your profile has Finnish at B1."),
+        ("English is my first language.", "Your profile has English at C1."),
+        ("I have a PhD in computer science.", "Your profile doesn't have a doctorate."),
+        ("I was a backend developer for five years.", "about 2.5 years as a backend developer."),
+        ("The sales team opens my reports every Monday.", "say this was \u201cevery Monday\u201d."),
+        ("We sold the courier app to three other companies.", "mention three other companies."),
+        ("Two developers report to me.", "say you led or managed this (\u201creport to me\u201d)"),
+        ("I could start in January.", "Only you can promise this (\u201ccould start in\u201d)."),
+        ("I have the right to work in Finland.", "know this (\u201cright to work\u201d)."),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:
@@ -292,6 +311,13 @@ def test_what_the_person_promises_is_theirs_to_promise() -> None:
 def test_a_result_has_to_be_about_the_same_work() -> None:
     assert not check_claims("I cut the order search to 200 ms.", grounds()).doubts
     assert check_claims("I cut the time our reports take.", grounds()).doubts
+
+
+def test_teaching_nurses_is_teaching_people() -> None:
+    line = Line("Trained six new nurses on the ward.", KUURA)
+    taught = replace(grounds(), whole_profile=(*PROFILE, line))
+    assert not check_claims("I trained six new colleagues.", taught).doubts
+    assert check_claims("I trained six new colleagues.", grounds()).doubts
 
 
 def test_what_you_say_about_a_job_counts_for_both_sides() -> None:
@@ -390,6 +416,10 @@ def test_sentences_that_repeat_the_ad() -> None:
     assert habit.what == f"\u201c{ad[4].replace('Work', 'work')}\u201d"
     # Lists of tools look the same everywhere.
     assert habits_in("I know a data platform on AWS, with Snowflake, dbt and Airflow.", ad=ad) == []
+    # What the profile says in the same words is the person's own.
+    own = ["Work with finance and compliance to agree on every number."]
+    said = "I work with finance and compliance to agree what each number means."
+    assert habits_in(said, ad=ad, own=own) == []
 
 
 def test_three_sentences_in_a_row_that_begin_with_i() -> None:

@@ -23,9 +23,10 @@ _CLOSING = re.compile(
     re.I,
 )
 MAX_CLOSING_LINES = 5
-# A full stop after these doesn't end a sentence.
+# A full stop after these doesn't end a sentence, and neither does the one in "J. Lind".
 _ABBREVIATED = re.compile(
-    r"(?:\b(?:e\.g|i\.e|etc|approx|incl|vs|no|dr|mr|mrs|ms|prof|st|b\.sc|m\.sc|ph\.d)|\b[A-Z])\.$",
+    # With their capitals, because "It takes 300 ms." is a whole sentence.
+    r"\b(?:e\.g|i\.e|etc|approx|incl|vs|b\.sc|m\.sc|ph\.d|(?-i:Dr|Mr|Mrs|Ms|Prof|St|No|[A-Z]))\.$",
     re.I,
 )
 _QUOTE = r"\"'\u201c\u201d\u2018\u2019"

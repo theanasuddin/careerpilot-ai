@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any, Literal
 
 import httpx
@@ -235,8 +235,10 @@ async def test_when_all_are_busy_we_know_when_to_come_back(
     now = datetime.now(UTC)
     assert busy.value.configured
     assert busy.value.retry_at is not None
-    assert timedelta(minutes=14) < busy.value.retry_at - now < timedelta(minutes=16)
-    # Cloudflare's daily allowance starts again at midnight UTC.
+    # Groq says when, and Cloudflare's daily allowance starts again at midnight UTC.
+    midnight = datetime.combine(now + timedelta(days=1), time(), UTC)
+    soonest = min(now + timedelta(minutes=15), midnight)
+    assert abs(busy.value.retry_at - soonest) < timedelta(minutes=1)
     cloudflare = (
         await session.scalars(select(ModelCall).where(ModelCall.provider == "cloudflare"))
     ).one()

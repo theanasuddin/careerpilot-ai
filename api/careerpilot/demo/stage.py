@@ -51,7 +51,7 @@ DEMO_DAY = "demo_day"
 ZONE = ZoneInfo("Europe/Helsinki")
 # Raise this when the code below makes something else of the same story, or when the agent
 # would answer in another way now.
-STAGE_VERSION = 4
+STAGE_VERSION = 5
 # Before the boards, because someone who opens the demo after midnight would see yesterday's.
 PRIORITY = 4
 # Her round begins before everyone else's, so nobody waits for hers.

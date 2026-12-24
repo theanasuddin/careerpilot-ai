@@ -44,8 +44,9 @@ AD = (
 )
 
 
-def _entry(name: str, known_as: tuple[str, ...], years: float = 0.0) -> Entry:
-    return Entry(name, known_as, tuple(line for line in PROFILE if line.where == name), years)
+def _entry(name: str, known_as: tuple[str, ...], years: float = 0.0, title: str = "") -> Entry:
+    lines = tuple(line for line in PROFILE if line.where == name)
+    return Entry(name, known_as, lines, years, title)
 
 
 def grounds(*own_words: str, company: str = "Tulva Payments Oy") -> Grounds:
@@ -56,9 +57,10 @@ def grounds(*own_words: str, company: str = "Tulva Payments Oy") -> Grounds:
         whole_profile=PROFILE,
         own=tuple(Line(text, "Said about this job") for text in own_words),
         skills=skills_in(SKILLS),
+        languages={"fi": "b1", "en": "c1"},
         entries=(
-            _entry(KUURA, ("Kuura Retail", "Kuura"), 2.8),
-            _entry(LOIMU, ("Loimu",), 2.7),
+            _entry(KUURA, ("Kuura Retail", "Kuura"), 2.8, "Data engineer"),
+            _entry(LOIMU, ("Loimu",), 2.7, "Backend developer"),
             _entry(MAP, (MAP,)),
         ),
         years=5.0,

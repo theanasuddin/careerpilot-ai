@@ -95,6 +95,7 @@ def grounds_of(
         whole_profile=tuple(known),
         missing=tuple(line for line in ad if line.where == MUST and line.text in missing),
         skills=person.skills,
+        languages=person.languages,
         entries=tuple(_entry(item, today or date.today()) for item in parts.items),
         years=person.years,
         company=job.company_name,
@@ -174,4 +175,5 @@ def _entry(item: ProfileItem, today: date) -> Entry:
         known_as=tuple(names),
         lines=tuple(Line(text) for text in lines),
         years=(end - start) / 12,
+        title=item.title,
     )
