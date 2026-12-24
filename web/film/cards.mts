@@ -1,17 +1,18 @@
 /** What's in the film besides the app: a title, the words under the picture, and where to find it. */
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 export const SITE = "careerpilot-fi.vercel.app";
 export const FRAME = { width: 1920, height: 1080 };
 /** The strip under the picture. */
 export const STRIP = 96;
+export const FONTS = { sans: "Inter", mono: "JetBrains Mono" };
 
 const MARK = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/>
   <path d="M24 8 18.2 18.2 8 24 13.8 13.8Z" fill="#ff2d2d"/><circle cx="16" cy="16" r="1.6" fill="#fff"/></svg>`;
 
 const STYLE = `
   * { box-sizing: border-box; margin: 0 }
-  body { color: #fff; font: 34px/1.4 system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+  body { color: #fff; font: 34px/1.4 ${FONTS.sans}, sans-serif; -webkit-font-smoothing: antialiased }
   .card { position: relative; display: grid; place-content: center; justify-items: center; height: 1080px; text-align: center;
     background: radial-gradient(900px 620px at 50% 42%, #ff2d2d1f, transparent 70%), #0f0f0f }
   .card svg { width: 132px }
@@ -39,6 +40,18 @@ export const END = `<div class="card">${HAIRLINES}${MARK}<h1 style="margin-top:3
 export const BACK = `<div class="strip back">${SITE}</div>`;
 
 export const line = (text: string) => `<div class="strip"><b></b>${text}</div>`;
+
+/** The fonts that this computer doesn't have. A browser takes another one and says nothing. */
+export function missing(page: Page): Promise<string[]> {
+  return page.evaluate((fonts) => {
+    const pen = document.createElement("canvas").getContext("2d")!;
+    const width = (font: string) => {
+      pen.font = `40px ${font}`;
+      return pen.measureText("Mild weather in Tampere, 24 December").width;
+    };
+    return fonts.filter((font) => width(`"${font}", serif`) === width("serif"));
+  }, Object.values(FONTS));
+}
 
 export async function draw(browser: Browser, cards: Record<string, string>, folder: string): Promise<void> {
   const page = await browser.newPage({ viewport: FRAME });

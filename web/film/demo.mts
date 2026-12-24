@@ -4,7 +4,8 @@
  *
  *   WEB_URL=http://localhost:3000 pnpm film careerpilot.mp4
  *
- * It needs ffmpeg and takes about eight minutes. With DRAFT=1 it's done in one, and it jerks.
+ * It needs ffmpeg and the fonts Inter and JetBrains Mono, and takes about eight minutes. With
+ * DRAFT=1 it's done in one, and it jerks.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { join } from "node:path";
 import { chromium, type Locator, type Page } from "@playwright/test";
 
 import { Camera, STAGE, type Line } from "./camera.mts";
-import { BACK, draw, END, FRAME, line, SITE, STRIP, TITLE } from "./cards.mts";
+import { BACK, draw, END, FONTS, FRAME, line, missing, SITE, STRIP, TITLE } from "./cards.mts";
 
 const file = process.argv[2] ?? "careerpilot.mp4";
 const folder = mkdtempSync(join(tmpdir(), "film-"));
@@ -23,12 +24,8 @@ const raw = join(folder, "raw.mkv");
 const chrome = process.env.CHROME_PATH;
 const browser = await chromium.launch({
   ...(chrome ? { executablePath: chrome } : { channel: "chrome" }),
-  env: {
-    ...process.env,
-    // Or the empty date fields say mm/dd/yyyy.
-    LANGUAGE: "en_GB",
-    FONTCONFIG_FILE: join(import.meta.dirname, "fonts.conf"),
-  },
+  // Or the empty date fields say mm/dd/yyyy.
+  env: { ...process.env, LANGUAGE: "en_GB" },
 });
 const context = await browser.newContext({
   baseURL: process.env.WEB_URL ?? `https://${SITE}`,
@@ -38,8 +35,16 @@ const context = await browser.newContext({
   locale: "en-GB",
   timezoneId: "Europe/Helsinki",
 });
+// The app takes the system's own fonts, and on Linux those can be any.
+await context.addInitScript(({ sans, mono }) => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`:root { --font-sans: ${sans}, sans-serif; --font-mono: "${mono}", monospace }`);
+  document.adoptedStyleSheets = [sheet];
+}, FONTS);
 const page = await context.newPage();
 page.setDefaultTimeout(20_000);
+const [font] = await missing(page);
+if (font) throw new Error(`Install the font ${font} first, or the film won't look like the app.`);
 const camera = await Camera.on(page, raw);
 try {
   await walkThrough(page, camera);
