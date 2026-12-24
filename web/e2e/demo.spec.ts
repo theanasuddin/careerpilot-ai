@@ -135,3 +135,12 @@ test("a link from an email waits for its button", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in\?error=invite_expired$/);
   await expect(page.getByText("Type the email address it went to")).toBeVisible();
 });
+
+test("the film plays", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Watch the film" }).click();
+  const second = () => page.locator("video").evaluate((film: HTMLVideoElement) => film.currentTime);
+  await expect.poll(second).toBeGreaterThan(0.5);
+  await page.getByRole("region", { name: "What it shows" }).getByRole("button").last().click();
+  await expect.poll(second).toBeGreaterThan(60);
+});

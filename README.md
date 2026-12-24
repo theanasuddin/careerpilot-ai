@@ -1,18 +1,16 @@
 # CareerPilot
 
-CareerPilot looks for the jobs worth applying to. It reads the job boards of 47 employers in Finland and
-the rest of Europe every four hours, scores each opening against your CV, and tells you why it fits or
-doesn't. When one looks right, it helps you write the application. It's made for software, data and AI
-roles.
+CareerPilot looks for the jobs worth applying to. It reads the job boards of close to 50 employers in
+Finland and the rest of Europe every four hours, scores each opening against your CV, and tells you why
+it fits or doesn't. When one looks right, it helps you write the application. It's made for software,
+data and AI roles.
 
 [Try the demo](https://careerpilot-fi.vercel.app/demo) without an account. You get a copy of a
-made-up person's job search over the real jobs, and it's yours for a day. The app itself is by
-invitation, because it runs on free plans only.
+made-up person's job search over the real jobs, and it's yours for a day. If you'd rather watch,
+[the film](https://careerpilot-fi.vercel.app/film) takes 100 seconds. The app itself is by invitation,
+because it runs on free plans only.
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
-  <img src="docs/images/letter-dark.png" alt="A cover letter in CareerPilot. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
-</picture>
+[![A still from the film: the jobs that CareerPilot picked today, each with its score and why it fits.](web/src/app/film/opengraph-image.jpg)](https://careerpilot-fi.vercel.app/film)
 
 ## What it does
 
@@ -37,6 +35,11 @@ your CV. Rules hold every sentence to the ad and your profile. A skill you don't
 nowhere or "led" where you helped gets a mark, and so does a phrase that sounds like a machine. You
 settle what's marked, approve the text, and download it for Word or as a PDF. Your salary request and
 your start date stay yours to answer, and nothing is ever sent for you.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
+  <img src="docs/images/letter-dark.png" alt="A cover letter in CareerPilot. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
+</picture>
 
 A board keeps track of your applications, from saved to offer. The Insights page shows what the jobs
 within your reach ask for, which skill would bring you more of them, and how long employers take to

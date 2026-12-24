@@ -29,8 +29,8 @@ sends signed-out visitors to `/sign-in`. It is a convenience: the API checks the
 every request whatever the proxy decides.
 
 `/` is for people who don't know the app yet. It says what the app does and what it never does, shows
-one match as an example, counts the open jobs (`/numbers`) and has a button for the demo. Whoever is
-signed in goes on to `/today`.
+one match as an example, counts the open jobs (`/numbers`) and has a button for the demo and one for the
+film (`/film`). Whoever is signed in goes on to `/today`.
 
 Sign-in links land on `/auth/confirm`, which handles both Supabase link styles: a
 `token_hash` (from our email templates, works in any browser) and a `code` (GitHub
@@ -522,7 +522,9 @@ about counts as a failure too. The script is in `web/e2e`.
 The video of the demo is made by a script as well (`web/film`). It walks through the live demo in a
 browser and takes one picture after the other. In between it stops the page's clock, so the film runs
 smoothly on a slow machine too. Someone starts it by hand on GitHub (`film.yml`) when the app looks
-different from the last one.
+different from the last one. Then `pnpm film:publish` gets the new one ready for the site: a smaller
+copy that older phones play too, the still that stands there before it starts, and the picture with a
+button that the README and shared links show. The words below the film come from its subtitles.
 
 ## Models
 

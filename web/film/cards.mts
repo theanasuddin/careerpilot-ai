@@ -6,6 +6,13 @@ export const FRAME = { width: 1920, height: 1080 };
 /** The strip under the picture. */
 export const STRIP = 96;
 export const FONTS = { sans: "Inter", mono: "JetBrains Mono" };
+/** Browsers take a film of this size for one with the colours of HD television (BT.709). Left to
+ * itself, ffmpeg stores them in the older way, and our red turns orange. */
+export const COLORS = {
+  // Without the flags it rounds down, and black turns a little green.
+  filter: "scale=out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int",
+  tags: ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1"],
+};
 
 const MARK = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/>
   <path d="M24 8 18.2 18.2 8 24 13.8 13.8Z" fill="#ff2d2d"/><circle cx="16" cy="16" r="1.6" fill="#fff"/></svg>`;
@@ -35,6 +42,15 @@ export const END = `<div class="card">${HAIRLINES}${MARK}<h1 style="margin-top:3
   <p style="margin-top:22px;font-size:46px;color:#fff">${SITE}/demo</p>
   <p style="margin-top:56px;font-size:30px">Built by Anas Uddin with Next.js, FastAPI, Postgres and open models</p>
   <p style="margin-top:8px;font-size:30px">Source code: github.com/theanasuddin/careerpilot-ai</p></div>`;
+
+/** A still of the film with a button to play it. */
+export const cover = (still: string) => `<style>${STYLE}
+  .card { height: 840px } .frame { inset: 60px 160px }
+  .frame i:nth-child(-n+2) { left: -100px; right: -100px } .frame i:nth-child(n+3) { top: -60px; bottom: -60px }
+  img { width: 1280px; border-radius: 14px; box-shadow: 0 0 0 1px #262626 }
+  .play { position: absolute; inset: 0; margin: auto; width: 132px !important; filter: drop-shadow(0 8px 28px #000c) }</style>
+  <div class="card"><img src="${still}">${HAIRLINES}<svg class="play" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#d41f1f"/>
+  <path d="M19.5 15.6v16.8L33.4 24Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`;
 
 /** The part of the frame that stays the same from the first scene to the last. */
 export const BACK = `<div class="strip back">${SITE}</div>`;

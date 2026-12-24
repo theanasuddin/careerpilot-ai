@@ -1,3 +1,4 @@
+import { Play } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -57,13 +58,14 @@ export default function LandingPage() {
             <div className="space-y-3 pt-2">
               <div className="flex flex-wrap items-start gap-3">
                 <OpenDemo>Try the demo</OpenDemo>
-                <ButtonLink href="#how-it-works" variant="secondary">
-                  How it works
+                <ButtonLink href="/film" variant="secondary">
+                  <Play aria-hidden="true" />
+                  Watch the film
                 </ButtonLink>
               </div>
               <p className="max-w-prose text-sm text-fg-muted">
-                You need no account for it. You look around as Mira, a made-up developer, and the
-                open jobs are real.
+                The demo needs no account. You look around as Mira, a made-up developer, and the open
+                jobs are real. The film shows you the same in 100 seconds.
               </p>
             </div>
           </div>

@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { chromium, type Locator, type Page } from "@playwright/test";
 
 import { Camera, STAGE, type Line } from "./camera.mts";
-import { BACK, draw, END, FONTS, FRAME, line, missing, SITE, STRIP, TITLE } from "./cards.mts";
+import { BACK, COLORS, draw, END, FONTS, FRAME, line, missing, SITE, STRIP, TITLE } from "./cards.mts";
 
 const file = process.argv[2] ?? "careerpilot.mp4";
 const folder = mkdtempSync(join(tmpdir(), "film-"));
@@ -215,13 +215,14 @@ async function cut(lines: Line[], seconds: number): Promise<void> {
         `[v${index}][${name}]overlay=0:${top}:eof_action=pass[v${index + 1}]`,
       ];
     }),
+    `[v${layers.length}]${COLORS.filter}[whole]`,
   ];
   const speed = process.env.DRAFT ? "ultrafast" : "slow";
-  const codec = ["-c:v", "libx264", "-preset", speed, "-tune", "animation", "-crf", "22", "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart"];
+  const codec = ["-c:v", "libx264", "-preset", speed, "-tune", "animation", "-crf", "22", "-pix_fmt", "yuv420p", ...COLORS.tags, "-r", "30", "-movflags", "+faststart"];
   execFileSync(
     "ffmpeg",
     ["-v", "error", "-y", "-i", raw, ...inputs, "-filter_complex", filters.join(";")]
-      .concat(["-map", `[v${layers.length}]`, "-t", String(whole), ...codec, file]),
+      .concat(["-map", "[whole]", "-t", String(whole), ...codec, file]),
     { stdio: "inherit" },
   );
 
