@@ -44,14 +44,15 @@ class Fitted:
         return self.squeeze != STEPS[0]
 
 
-async def fit(paper: Paper, design: Design) -> Fitted:
+async def fit(paper: Paper, design: Design, room: float = 1) -> Fitted:
+    """The room is the share of its pages that it may take, if there's a number to keep to."""
     # A letter that goes on overleaf doesn't get read to the end.
     most = 1 if isinstance(paper, LetterPaper) else design.pages
     chosen = await _set(paper, design, STEPS[0])
     pages, last_page = chosen.printed.pages, chosen.printed.last_page
     found = None
-    if most and most < pages and chosen.length < most * _CLOSEST:
-        found = await _closer(paper, design, most, len(STEPS))
+    if most and most * room < chosen.length < most * _CLOSEST:
+        found = await _closer(paper, design, most, len(STEPS), room)
     if not found and pages > 1 and last_page < NEARLY_EMPTY:
         found = await _closer(paper, design, pages - 1, _UNASKED)
     found = found or chosen
@@ -61,17 +62,22 @@ async def fit(paper: Paper, design: Design) -> Fitted:
     return replace(found, length=chosen.length, fits=not most or pages <= most)
 
 
-async def _closer(paper: Paper, design: Design, pages: int, steps: int) -> Fitted | None:
+async def _closer(
+    paper: Paper, design: Design, pages: int, steps: int, room: float = 1
+) -> Fitted | None:
     """The first step that takes so few pages, in as few tries as possible."""
-    found = None
+    found = tried = None
     low, high = 1, steps
     while low < high:
         middle = (low + high) // 2
         tried = await _set(paper, design, STEPS[middle])
-        if tried.printed.pages <= pages:
+        if tried.length <= pages * room:
             found, high = tried, middle
         else:
             low = middle + 1
+    if not found and tried and tried.length <= pages:
+        # The last one tried is the closest. It fits, only with less to spare.
+        return tried
     return found
 
 

@@ -57,7 +57,7 @@ _LONG_WORD = re.compile(r"\S{30,}")
 
 def latex(text: str) -> str:
     """Text for a paragraph, in one line. What no typeface has is left out."""
-    text = _curly(re.sub(r"[ \t\r\n\f\v]+", " ", _plain(text)).strip(" "))
+    text = curly(re.sub(r"[ \t\r\n\f\v]+", " ", _plain(text)).strip(" "))
     words = re.split(r"( )", text)
     return "".join(_with_breaks(word) if _LONG_WORD.match(word) else _word(word) for word in words)
 
@@ -75,7 +75,7 @@ def _plain(text: str) -> str:
     return unicodedata.normalize("NFC", _UNSEEN.sub("", text))
 
 
-def _curly(text: str) -> str:
+def curly(text: str) -> str:
     """Quotation marks the way books have them."""
     text = re.sub(r'(^|[\s(\[/\u2013\u2014-])"', "\\1\u201c", text)
     return text.replace('"', "\u201d")

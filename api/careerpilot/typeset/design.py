@@ -186,6 +186,13 @@ def measures(design: Design, squeeze: Squeeze | None = None) -> Measures:
     )
 
 
+def headings_of(design: Design) -> Headings:
+    """Not every typeface has small capitals. Capitals come closest."""
+    if design.headings == "small_caps" and not TYPEFACES[design.typeface].small_caps:
+        return "capitals"
+    return design.headings
+
+
 def _each_once(order: tuple[Part, ...] | None) -> tuple[Part, ...] | None:
     if order is not None and sorted(order) != sorted(PARTS):
         raise ValueError("Name every part of the CV once")

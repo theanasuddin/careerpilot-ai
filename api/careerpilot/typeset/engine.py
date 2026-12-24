@@ -19,11 +19,11 @@ from careerpilot.typeset.tex import HEAD
 FOLDER = Path(__file__).with_name("tex")
 # A page takes a tenth of a second.
 SECONDS = 20
-# Told to LaTeX from outside, so the files people download don't have it: at the end, say how
-# much of the last page is used.
+# Told to LaTeX from outside, so the files people download don't have it: at the end, say which
+# page it's on and how much of that is used.
 _HOW_FULL = (
     r"\AddToHook{enddocument}{\par\immediate\write16{"
-    r"[used \number\pagetotal\space of \number\textheight]}}"
+    r"[page \number\value{page}, used \number\pagetotal\space of \number\textheight]}}"
 )
 # "Page 2 of 3". By itself LaTeX learns the 3 from the first of two runs.
 _HOW_MANY = r"\expandafter\def\csname @abspage@last\endcsname{%d}"
@@ -49,6 +49,9 @@ async def run(tex: str, pages: int | None = None) -> Printed:
 def _run(tex: str, pages: int | None) -> Printed:
     program, env = _program()
     command = [program, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape"]
+    # Nobody clicks from the PDF to the source. To prepare for that, it looks up the path of the
+    # folder it's in, and gives up when another document's folder disappears beside it meanwhile.
+    command.append("-synctex=0")
     if env:
         # Our own program has the beginning of every document loaded already.
         command.append("-fmt=careerpilot")
@@ -73,14 +76,14 @@ def _run(tex: str, pages: int | None) -> Printed:
             raise LatexFailed(_what_went_wrong(said))
         pdf = Path(folder, "document.pdf").read_bytes()
     made = re.search(r"\((\d+) pages?,", said)
-    used = re.search(r"\[used (-?\d+) of (\d+)\]", said)
-    if not made or not used:
+    end = re.search(r"\[page (\d+), used (-?\d+) of (\d+)\]", said)
+    if not made or not end:
         raise LatexFailed(said[-500:])
-    pages, last_page = int(made[1]), int(used[1]) / int(used[2])
-    if last_page > 1:
-        # The end of the text was still on its way to another page.
-        last_page = last_page - 1 if pages > 1 else 1
-    return Printed(pdf, pages, last_page)
+    pages, last_page = int(made[1]), int(end[2]) / int(end[3])
+    if pages > int(end[1]):
+        # What was too much for the page went on to another one.
+        last_page -= 1
+    return Printed(pdf, pages, min(max(last_page, 0), 1))
 
 
 @cache

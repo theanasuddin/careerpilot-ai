@@ -5,11 +5,13 @@ import re
 from dataclasses import replace
 from datetime import date
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import pytest
 from docx import Document
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
+from docx.oxml.ns import qn
 from pydantic import ValidationError
 
 from careerpilot.cv.document import CvText
@@ -290,6 +292,20 @@ async def test_as_few_pages_as_they_want(style: StyleName) -> None:
     assert (found.printed.pages, found.tighter, found.fits) == (1, False, True)
 
 
+async def test_room_to_spare() -> None:
+    """For Word, whose typefaces are wider."""
+    long, design = longer(3), replace(STYLES["classic"], pages=1)
+    tight, loose = await fit(long, design), await fit(long, design, 0.85)
+    assert tight.printed.last_page > 0.85 >= loose.printed.last_page
+    assert STEPS.index(loose.squeeze) > STEPS.index(tight.squeeze)
+    # When even the closest leaves less than that, it has to do.
+    closest = await fit(long, design, 0.5)
+    assert closest.squeeze == STEPS[-1] and closest.fits
+    # It changes nothing for what's short, or has no number of pages to keep to.
+    assert not (await fit(CV, design, 0.92)).tighter
+    assert (await fit(long, STYLES["classic"], 0.5)).squeeze == Squeeze()
+
+
 async def test_what_does_not_fit_stays_the_way_they_want_it() -> None:
     found = await fit(longer(7), replace(STYLES["classic"], pages=1))
     assert (found.printed.pages, found.tighter, found.fits) == (2, False, False)
@@ -361,7 +377,16 @@ async def test_a_document_that_never_ends(monkeypatch: pytest.MonkeyPatch) -> No
         await engine.run(starting(r"\loop\iftrue\repeat"))
 
 
-async def test_it_learns_no_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_how_full_the_last_page_is() -> None:
+    page, end = r"\vbox to \textheight{\vfil}", r"\end{document}"
+    # Space at the end needs no other page.
+    full = await engine.run(starting(rf"{page}\newpage{page}\vskip 20pt{end}"))
+    assert (full.pages, full.last_page) == (2, 1)
+    over = await engine.run(starting(rf"{page}\penalty0\vbox to 80pt{{\vfil}}{end}"))
+    assert over.pages == 2 and 0.05 < over.last_page < 0.2
+
+
+async def test_what_the_program_may_know(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GROQ_API_KEY", "a-secret")
     seen: dict[str, Any] = {}
     real = engine.subprocess.run
@@ -373,6 +398,9 @@ async def test_it_learns_no_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(engine.subprocess, "run", watched)
     await engine.run(as_tex(CV, STYLES["classic"]))
     assert "a-secret" not in str(seen["env"]) and "-no-shell-escape" in seen["command"]
+    # With this, it would look at what else is in the folder that all documents are made in, and
+    # stop when one of them is done and gone.
+    assert "-synctex=0" in seen["command"]
 
 
 async def test_many_at_once() -> None:
@@ -422,17 +450,65 @@ def test_a_word_file_is_as_close_as_the_pdf() -> None:
     title = "Bus times on a map, code.example.com/mira/bus-times"
     file = word(cv, STYLES["classic"])
     texts = [each.text for each in file.paragraphs]
-    assert f"{title}\t2024" in texts and "Tampere University, Tampere" in texts
+    assert f"{title}\t2024" in texts and "Tampere University\tTampere" in texts
     assert "Programming: Python, SQL, Java, TypeScript" in texts
 
     close = word(cv, STYLES["classic"], STEPS[-1])
     texts = [each.text for each in close.paragraphs]
-    said = " ".join(line.text for line in linked.lines)
-    assert f"{title} (2024): {said}" in texts and "Tampere University, Tampere" in texts
+    said = " ".join(line.text for line in linked.lines).replace("'", "\u2019")
+    assert f"{title} (2024): {said}" in texts and "Tampere University\tTampere" in texts
     [skills] = [text for text in texts if text.startswith("Programming: ")]
     assert "TypeScript. Web and mobile: FastAPI" in skills
     assert close.styles["Normal"].font.size.pt == file.styles["Normal"].font.size.pt - 1.5
     assert close.sections[0].left_margin < file.sections[0].left_margin
+
+
+@pytest.mark.parametrize("style", STYLES)
+def test_word_has_the_spaces_of_the_style(style: StyleName) -> None:
+    """Those that its LaTeX has, so that a file is about as long as the PDF."""
+    tex = (Path(engine.__file__).with_name("styles") / f"{style}.tex").read_text()
+    file = word(CV, STYLES[style])
+    heading, point = file.styles["Heading 1"], file.styles["List Bullet"]
+    [before] = re.findall(r"\\cvapart\{([\d.]+)pt\}", tex)
+    assert heading.paragraph_format.space_before.pt == float(before)
+    [name] = re.findall(r"\\cvfont\{([\d.]+)\}(?:\\bfseries)?(?:\\textls\[-15\]\{)?#1", tex)[:1]
+    size = file.styles["Normal"].font.size.pt
+    assert abs(file.paragraphs[0].runs[0].font.size.pt - float(name) * size) <= 0.25
+    # Two points in a row have their space, too.
+    assert point.paragraph_format.space_before.pt > 0
+    assert not point.element.findall(f".//{qn('w:contextualSpacing')}")
+
+
+def test_what_is_strict_in_a_word_file() -> None:
+    """Word can refuse a file when these aren't in their order."""
+    design = replace(STYLES["classic"], typeface="inter")
+    heading = word(CV, design).styles["Heading 1"].element
+    order = [each.tag.partition("}")[2] for each in heading.pPr]
+    assert order.index("pBdr") < order.index("spacing") < order.index("outlineLvl")
+    order = [each.tag.partition("}")[2] for each in heading.rPr]
+    assert order.index("color") < order.index("spacing") < order.index("sz")
+    # Inter has no small capitals, so these are capitals, as in the PDF.
+    assert heading.rPr.find(qn("w:caps")) is not None
+    assert as_tex(CV, design).count(r"\MakeUppercase") == 1
+
+
+def test_ways_to_reach_someone_in_word() -> None:
+    links = ("https://www.linkedin.com/in/mira-lind-example", "https://github.com/mira-example")
+    many = replace(CV.sender, phone="+358 40 555 0100", links=links)
+    top = [each.text for each in word(replace(CV, sender=many), STYLES["classic"]).paragraphs[:5]]
+    assert top[2:] == [
+        "Tampere, Finland  |  +358 40 555 0100  |  mira@example.com",
+        "linkedin.com/in/mira-lind-example  |  github.com/mira-example",
+        "Summary",
+    ]
+    unknown = replace(CV.sender, name="", place="", phone="", email="", links=())
+    texts = [each.text for each in word(replace(CV, sender=unknown), STYLES["pilot"]).paragraphs]
+    assert texts[:2] == ["Backend developer", "Summary"]
+
+
+def test_quotation_marks_in_word() -> None:
+    texts = [each.text for each in word(says('I\'d say "yes".'), STYLES["plain"]).paragraphs]
+    assert texts[-1] == "I\u2019d say \u201cyes\u201d."
 
 
 def test_a_letter_in_word() -> None:

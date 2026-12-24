@@ -412,8 +412,11 @@ flowchart LR
   ask for it after every change, and show it when it's there.
 - pdfTeX comes with the API, because Vercel's servers have no TeX. It gets 20 seconds, an empty folder
   and none of our keys, and it can't start other programs.
+- Only Word knows how many pages its file takes. When someone wants a certain number, LaTeX looks for the
+  step that leaves a little room on them, because Word's typefaces are wider. `typeset/word.py` has the
+  sizes and spaces of every style, and a test compares them with the LaTeX.
 - 300 previews and PDFs a day are plenty for a person, and too few to keep a server busy. A Word file
-  is set as close as the PDF had to be, and it can be downloaded even after that.
+  can be downloaded even after that.
 
 ## The daily round
 

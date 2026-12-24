@@ -1,14 +1,20 @@
 """A CV or a letter as one LaTeX file, which anyone can also compile and change by hand."""
 
 import json
-import re
 from collections.abc import Iterable
 from dataclasses import asdict, replace
 from functools import cache
 from pathlib import Path
 
 from careerpilot.cv.document import CvEntry, CvSection
-from careerpilot.typeset.design import COLOURS, TYPEFACES, Design, Squeeze, measures
+from careerpilot.typeset.design import (
+    COLOURS,
+    TYPEFACES,
+    Design,
+    Squeeze,
+    headings_of,
+    measures,
+)
 from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
@@ -77,12 +83,11 @@ def preamble(design: Design, squeeze: Squeeze | None = None) -> str:
 def _settings(design: Design, squeeze: Squeeze | None) -> str:
     face, page = TYPEFACES[design.typeface], measures(design, squeeze)
     quiet, faint = ("000000", "000000") if design.style == "classic" else ("595959", "B3B3B3")
-    small_caps = design.headings == "small_caps" and face.small_caps
     heading = {
         "written": "#1",
         "small_caps": r"\scshape #1",
         "capitals": r"\cvfont{.88}\textls[70]{\MakeUppercase{#1}}",
-    }[design.headings if small_caps or design.headings != "small_caps" else "capitals"]
+    }[headings_of(design)]
     return "\n".join(
         [
             rf"\geometry{{{design.paper}paper, hmargin={page.sides:.2f}cm, "
@@ -138,11 +143,7 @@ def _read(name: str) -> str:
 
 
 def _header(sender: Sender, headline: str) -> str:
-    ways = [latex(sender.place)]
-    if sender.phone:
-        ways.append(link(f"tel:{re.sub(r'[^\d+]', '', sender.phone)}", sender.phone))
-    if sender.email:
-        ways.append(link(f"mailto:{sender.email}", sender.email))
+    ways = [link(address, text) if address else latex(text) for text, address in sender.ways]
     links = [link(address, bare(address)) for address in sender.links]
     roles = r" \cvbar ".join(latex(role) for role in roles_in(headline))
     return "\n  ".join(

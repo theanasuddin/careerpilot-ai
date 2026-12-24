@@ -44,8 +44,10 @@ what [Job Market Finland](https://tyomarkkinatori.fi/en/personal-customers/searc
 [Aalto University](https://www.aalto.fi/en/student-guide/writing-a-cv) and the
 [University of Turku](https://sites.utu.fi/rekry/en/cv/) tell people.
 
-Word files follow the design as closely as Word can, because some forms ask for one. The LaTeX can be
-downloaded as well. It's one file, and it works on Overleaf.
+Word files follow the design as closely as Word can, because some forms ask for one. They keep to the
+number of pages as well: they get the step that leaves 8% of the pages free in LaTeX, which was enough
+for 250 made-up CVs and letters in all styles and ten of the typefaces. The LaTeX can be downloaded,
+too. It's one file, and it works on Overleaf.
 
 ## Options we turned down
 

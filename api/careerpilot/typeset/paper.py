@@ -31,6 +31,16 @@ class Sender:
     email: str
     links: tuple[str, ...]
 
+    @property
+    def ways(self) -> list[tuple[str, str]]:
+        """All but the links, each with the address behind it. A place has none."""
+        ways = [
+            (self.place, ""),
+            (self.phone, f"tel:{re.sub(r'[^\d+]', '', self.phone)}"),
+            (self.email, f"mailto:{self.email}"),
+        ]
+        return [way for way in ways if way[0]]
+
 
 @dataclass(frozen=True)
 class CvPaper:

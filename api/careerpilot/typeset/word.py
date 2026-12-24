@@ -5,8 +5,11 @@ in tables or text boxes, so the systems that employers put CVs through can read 
 Import this where it's needed: python-docx takes a while to load.
 """
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
+from typing import Any, Literal
 
 from docx import Document
 from docx.document import Document as WordFile
@@ -15,12 +18,20 @@ from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.oxml.xmlchemy import BaseOxmlElement
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Emu, Pt, RGBColor
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
 from careerpilot.cv.document import CvEntry, CvSection, CvText
-from careerpilot.typeset.design import COLOURS, TYPEFACES, Design, Squeeze, StyleName, measures
+from careerpilot.typeset.design import (
+    COLOURS,
+    TYPEFACES,
+    Design,
+    Squeeze,
+    StyleName,
+    headings_of,
+    measures,
+)
 from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
@@ -31,18 +42,50 @@ from careerpilot.typeset.paper import (
     bare,
     paragraphs,
     parts_of,
+    roles_in,
     sentence,
     takes_a_line_each,
     takes_two_lines,
 )
+from careerpilot.typeset.words import curly
 
 _SIZES = {"a4": (Cm(21), Cm(29.7)), "letter": (Cm(21.59), Cm(27.94))}
 _BLACK, _QUIET, _FAINT = RGBColor(0, 0, 0), RGBColor(0x59, 0x59, 0x59), RGBColor(0xB3, 0xB3, 0xB3)
-# Where a style has its colour. The timeline has it in its dots, which Word goes without.
-_IN_HEADINGS: set[StyleName] = {"classic", "plain", "compact"}
-_IN_LINES: set[StyleName] = {"classic", "pilot"}
-# These say where a job was in the same line as what it was.
-_IN_ONE_LINE: set[StyleName] = {"plain", "compact"}
+
+
+@dataclass(frozen=True)
+class _Look:
+    """What makes a style. The numbers are the ones in its LaTeX."""
+
+    # The name and the headings, next to the size of the text.
+    name: float
+    heading: float
+    # In points: before and after a heading, before each point of a job, and after the job.
+    before: float
+    after: float
+    point: float
+    apart: float
+    # Where it has its colour. The timeline has it in its dots, which Word goes without.
+    colour: Literal["headings", "lines", "both", "none"]
+    # What the kinds of skills look like, such as "Programming:".
+    kind: Literal["bold", "italic", "quiet"] = "bold"
+    # Whether a job says where it was in the same line as what it was.
+    in_one_line: bool = False
+
+
+_LOOKS: dict[StyleName, _Look] = {
+    "classic": _Look(1.9, 1.05, 10, 3.5, 1, 5, "both"),
+    "pilot": _Look(2.3, 1.14, 13, 4, 1.5, 6, "lines"),
+    "plain": _Look(2.5, 1, 15, 3.5, 2, 8, "headings", kind="italic", in_one_line=True),
+    "timeline": _Look(2.2, 1.15, 13, 4, 1.5, 8, "none", kind="quiet"),
+    "compact": _Look(2.05, 1, 9, 2.5, 0.5, 4, "headings", in_one_line=True),
+}
+# Next to the size of the text: the line below the name, the ways to reach someone, headings in
+# capitals and the room between those, the text of a letter, and how far points are from the edge.
+_HEADLINE, _WAYS, _CAPITALS, _APART, _LETTER, _INDENT = 1.2, 0.93, 0.88, 0.07, 1.05, 1.2
+# About how wide a character is in the ways to reach someone, next to the size of the text.
+_CHARACTER = 0.46
+_BAR = "  |  "
 
 
 def as_word(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> bytes:
@@ -58,16 +101,21 @@ def as_word(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> byt
 class _Writer:
     def __init__(self, paper: Paper, design: Design, squeeze: Squeeze) -> None:
         self._paper, self._design, self._page = paper, design, measures(design, squeeze)
-        self._together = squeeze.together
-        self._quiet = _BLACK if design.style == "classic" else _QUIET
-        # The library's own template is an American one with its name in it.
+        self._look, self._together = _LOOKS[design.style], squeeze.together
+        self._classic = design.style == "classic"
+        self._quiet, self._faint = (_BLACK, _BLACK) if self._classic else (_QUIET, _FAINT)
+        # The library's own template is an American one with its name in it, and it leaves out
+        # how large the page is shown.
         self._word: WordFile = Document()
+        for zoom in self._word.settings.element.iter(qn("w:zoom")):
+            zoom.set(qn("w:percent"), "100")
         about, now = self._word.core_properties, datetime.now(UTC)
         about.author = about.last_modified_by = paper.sender.name
         about.title, about.comments = paper.title, ""
         about.created = about.modified = now
         self._set_page()
-        self._set_styles()
+        self._set_text()
+        self._set_headings()
 
     def file(self) -> bytes:
         file = BytesIO()
@@ -80,72 +128,106 @@ class _Writer:
         page.page_width, page.page_height = width, height
         page.left_margin = page.right_margin = side
         page.top_margin = page.bottom_margin = Cm(self._page.ends)
-        self._width = width - 2 * side
+        self._width = Emu(width - 2 * side)
 
-    def _set_styles(self) -> None:
-        design, styles = self._design, self._word.styles
+    def _set_text(self) -> None:
+        styles = self._word.styles
         for language in styles.element.iter(qn("w:lang")):
             language.set(qn("w:val"), "en-GB")
-        normal, face = styles["Normal"], TYPEFACES[design.typeface].word
-        normal.font.name, normal.font.size = face, Pt(self._page.size)  # type: ignore[attr-defined]
-        space = normal.paragraph_format  # type: ignore[attr-defined]
-        space.space_after, space.line_spacing = Pt(0), Pt(self._page.leading)
+        share = _LETTER if isinstance(self._paper, LetterPaper) else 1
+        normal, points = styles["Normal"], styles["List Bullet"]
+        font, space = normal.font, normal.paragraph_format  # type: ignore[attr-defined]
+        font.name, font.size = TYPEFACES[self._design.typeface].word, self._size(share)
+        space.space_after, space.line_spacing = Pt(0), Pt(self._page.leading * share)
         space.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
-        styles["List Bullet"].paragraph_format.space_after = self._air(1.5)  # type: ignore[attr-defined]
+        space = points.paragraph_format  # type: ignore[attr-defined]
+        space.space_before, space.space_after = self._air(self._look.point), Pt(0)
+        self._hang(space, _INDENT)
+        # The template has no space between points.
+        for apart in points.element.findall(f".//{qn('w:contextualSpacing')}"):
+            apart.getparent().remove(apart)
 
-        heading, accent = styles["Heading 1"], RGBColor.from_string(COLOURS[design.colour])
-        font = heading.font  # type: ignore[attr-defined]
-        font.name, font.size, font.bold = face, Pt(round(self._page.size * 1.1 * 2) / 2), True
-        font.small_caps = design.headings == "small_caps"
-        font.all_caps = design.headings == "capitals"
-        font.color.rgb = accent if design.style in _IN_HEADINGS else _BLACK
+    def _set_headings(self) -> None:
+        design, heading = self._design, self._word.styles["Heading 1"]
+        accent, coloured = RGBColor.from_string(COLOURS[design.colour]), self._look.colour
+        font, written = heading.font, headings_of(design)  # type: ignore[attr-defined]
+        font.name, font.bold = TYPEFACES[design.typeface].word, True
+        font.size = self._size(_CAPITALS if written == "capitals" else self._look.heading)
+        font.small_caps, font.all_caps = written == "small_caps", written == "capitals"
+        font.color.rgb = accent if coloured in ("headings", "both") else _BLACK
+        looks = heading.element.get_or_add_rPr()
+        if written == "capitals":
+            _space_out(looks, self._page.size * _APART)
         # The template names a font of its own for headings, and Word takes that one first.
-        fonts = heading.element.get_or_add_rPr().get_or_add_rFonts()
+        fonts = looks.get_or_add_rFonts()
         for name in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
             fonts.attrib.pop(qn(f"w:{name}"), None)
         space = heading.paragraph_format  # type: ignore[attr-defined]
-        space.space_before, space.space_after = self._air(11), self._air(4)
+        space.space_before = self._air(self._look.before)
+        space.space_after = self._air(self._look.after)
         space.keep_with_next = True
         if design.lines:
-            line = accent if design.style in _IN_LINES else _FAINT
+            line = accent if coloured in ("lines", "both") else _FAINT
             _add_line_under(heading.element.get_or_add_pPr(), line)
 
     def _air(self, points: float) -> Pt:
         return Pt(points * self._page.air)
+
+    def _size(self, share: float) -> Pt:
+        """Next to the text's. Word has half points."""
+        return Pt(round(self._page.size * share * 2) / 2)
+
+    def _hang(self, space: Any, share: float) -> None:
+        """All lines but the first begin further in."""
+        space.left_indent = Pt(self._page.size * share)
+        space.first_line_indent = -space.left_indent
 
     # The top, the same on both
 
     def top(self) -> None:
         sender = self._paper.sender
         if sender.name:
-            name = self._centred(self._word.add_paragraph()).add_run(sender.name)
+            name = self._top_line().add_run(sender.name)
             name.bold = self._design.style != "plain"
-            name.font.size = Pt(round(self._page.size * 2.1))
+            name.font.size = self._size(self._look.name)
         if self._paper.headline:
-            headline = self._centred(self._word.add_paragraph()).add_run(self._paper.headline)
-            headline.italic = self._design.style == "plain"
-            headline.font.size = Pt(round(self._page.size * 1.2 * 2) / 2)
-            headline.font.color.rgb = self._quiet
-        contact = self._centred(self._word.add_paragraph())
-        contact.paragraph_format.space_before = self._air(2)
-        ways = [(sender.place, ""), (sender.phone, ""), (sender.email, f"mailto:{sender.email}")]
-        ways += [(bare(address), address) for address in sender.links]
-        for index, (text, address) in enumerate(way for way in ways if way[0]):
-            if index:
-                self._small(contact, "  |  ")
-            run = self._small(contact, text)
-            if address:
-                _make_link(contact, run, address)
+            headline = self._top_line()
+            for index, role in enumerate(roles_in(self._paper.headline)):
+                if index:
+                    self._quietly(headline, _BAR, _HEADLINE, self._faint)
+                run = self._quietly(headline, _neat(role), _HEADLINE)
+                run.italic = self._design.style == "plain" or None
+        ways, links = sender.ways, [(bare(address), address) for address in sender.links]
+        # In one line if it fits, as far as that can be told without the typeface.
+        length = len(_BAR.join(text for text, _ in ways + links))
+        fits = length * self._page.size * _CHARACTER < self._width.pt
+        lines = [each for each in ([ways + links] if fits else [ways, links]) if each]
+        for index, line in enumerate(lines):
+            self._ways(line).paragraph_format.space_before = self._air(0 if index else 2)
 
-    def _centred(self, paragraph: Paragraph) -> Paragraph:
+    def _top_line(self) -> Paragraph:
+        paragraph = self._word.add_paragraph()
         if self._design.name == "centre":
             paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.CENTER
         return paragraph
 
-    def _small(self, paragraph: Paragraph, text: str) -> Run:
+    def _ways(self, ways: Sequence[tuple[str, str]]) -> Paragraph:
+        paragraph = self._top_line()
+        for index, (text, address) in enumerate(ways):
+            if index:
+                self._quietly(paragraph, _BAR, _WAYS, self._faint)
+            run = self._quietly(paragraph, text, _WAYS)
+            if address:
+                _make_link(paragraph, run, address)
+        return paragraph
+
+    def _quietly(
+        self, paragraph: Paragraph, text: str, share: float = 1, colour: RGBColor | None = None
+    ) -> Run:
         run = paragraph.add_run(text)
-        run.font.size = Pt(round(self._page.size * 0.93 * 2) / 2)
-        run.font.color.rgb = self._quiet
+        run.font.color.rgb = colour or self._quiet
+        if share != 1:
+            run.font.size = self._size(share)
         return run
 
     # A CV
@@ -156,32 +238,38 @@ class _Writer:
             for lines in summary:
                 self._text(lines)
         for part in parts_of(paper.cv, self._design):
-            if isinstance(part, Skills):
-                self._word.add_heading("Skills", 1)
-                self._skills(part.lines)
-            elif isinstance(part, Languages):
+            if isinstance(part, Languages):
                 self._word.add_heading("Languages", 1)
                 self._word.add_paragraph(", ".join(part.names))
+            elif isinstance(part, Skills):
+                self._word.add_heading("Skills", 1)
+                self._skills(part.lines)
             else:
                 self._section(part)
 
     def _skills(self, lines: tuple[Line, ...]) -> None:
-        paragraph = self._word.add_paragraph()
-        for index, line in enumerate(lines):
-            if index and self._together:
+        paragraph = None
+        for line in lines:
+            if paragraph and self._together:
                 paragraph.add_run(". ")
-            elif index:
+            else:
                 paragraph = self._word.add_paragraph()
+                if line.kind and not self._together:
+                    self._hang(paragraph.paragraph_format, 1)
             if line.kind:
-                paragraph.add_run(f"{line.kind}: ").bold = True
-            paragraph.add_run(", ".join(line.names))
+                kind, look = paragraph.add_run(f"{line.kind}:"), self._look.kind
+                kind.bold, kind.italic = look == "bold" or None, look == "italic" or None
+                if look == "quiet":
+                    kind.font.color.rgb = self._quiet
+                paragraph.add_run(" ")
+            paragraph.add_run(_neat(", ".join(line.names)))
 
     def _section(self, section: CvSection) -> None:
         self._word.add_heading(section.heading, 1)
         for entry in section.entries:
             if takes_a_line_each(section):
                 self._title(entry, entry.place)
-            elif takes_two_lines(section) and self._design.style not in _IN_ONE_LINE:
+            elif takes_two_lines(section) and not self._look.in_one_line:
                 self._entry([self._title(entry), *self._place(entry)], entry.lines)
             elif self._together and not takes_two_lines(section):
                 said = " ".join(sentence(line.text) for line in entry.lines)
@@ -190,58 +278,67 @@ class _Writer:
                 self._entry([self._title(entry, entry.place, entry.url)], entry.lines)
 
     def _entry(self, top: list[Paragraph], lines: tuple[CvText, ...]) -> None:
-        points = [self._word.add_paragraph(line.text, style="List Bullet") for line in lines]
+        points = [self._word.add_paragraph(_neat(line.text), "List Bullet") for line in lines]
         paragraphs = top + points
         # The title of a job doesn't stay behind on the page before it.
         for paragraph in paragraphs[:-1][:2]:
             paragraph.paragraph_format.keep_with_next = True
-        paragraphs[-1].paragraph_format.space_after = self._air(6)
+        paragraphs[-1].paragraph_format.space_after = self._air(self._look.apart)
+
+    def _row(self) -> Paragraph:
+        """What comes after a tab stands at the right edge."""
+        row = self._word.add_paragraph()
+        row.paragraph_format.tab_stops.add_tab_stop(self._width, WD_TAB_ALIGNMENT.RIGHT)
+        return row
 
     def _title(
         self, entry: CvEntry, place: str = "", url: str | None = None, said: str = ""
     ) -> Paragraph:
-        top = self._word.add_paragraph()
-        top.paragraph_format.tab_stops.add_tab_stop(self._width, WD_TAB_ALIGNMENT.RIGHT)
-        top.add_run(entry.title).bold = True
+        top = self._row()
+        top.add_run(_neat(entry.title)).bold = True
         if place:
-            top.add_run(f", {place}")
+            top.add_run(_neat(f", {place}"))
         if url:
             top.add_run(", ")
             _make_link(top, top.add_run(bare(url)), url)
         # What takes more than a line can't have its dates at the right edge.
-        if said and entry.when:
-            top.add_run(f" ({entry.when})").font.color.rgb = self._quiet
-        elif entry.when:
-            top.add_run(f"\t{entry.when}").font.color.rgb = self._quiet
+        if entry.when:
+            self._quietly(top, f" ({entry.when})" if said else f"\t{entry.when}")
         if said:
-            top.add_run(f": {said}")
+            top.add_run(_neat(f": {said}"))
         return top
 
     def _place(self, entry: CvEntry) -> list[Paragraph]:
         """The line below the title, if there's something to put in it."""
-        if not entry.place and not entry.url:
+        # The classic style has the town at the right edge.
+        place, town = (entry.organization, entry.location) if self._classic else (entry.place, "")
+        if not (place or town or entry.url):
             return []
-        where = self._word.add_paragraph()
-        if entry.place:
-            run = where.add_run(entry.place)
-            run.italic, run.font.color.rgb = self._design.style == "classic", self._quiet
+        where = self._row()
+        if place:
+            self._beside(where, place)
         if entry.url:
-            if entry.place:
-                self._small(where, "  |  ")
-            _make_link(where, self._small(where, bare(entry.url)), entry.url)
+            if place:
+                self._quietly(where, _BAR, _WAYS, self._faint)
+            _make_link(where, self._quietly(where, bare(entry.url), _WAYS), entry.url)
+        if town:
+            self._beside(where, f"\t{town}")
         return [where]
+
+    def _beside(self, paragraph: Paragraph, text: str) -> None:
+        """Where something was, next to what it was."""
+        self._quietly(paragraph, _neat(text)).italic = self._classic or None
 
     # A letter
 
     def letter(self, paper: LetterPaper) -> None:
-        self._word.add_heading(f"Application for {paper.job}", 1)
-        to = self._word.add_paragraph()
-        to.paragraph_format.tab_stops.add_tab_stop(self._width, WD_TAB_ALIGNMENT.RIGHT)
-        to.add_run(paper.company).bold = True
-        to.add_run(f"\t{paper.date}").font.color.rgb = self._quiet
+        self._word.add_heading(_neat(f"Application for {paper.job}"), 1)
+        to = self._row()
+        to.add_run(_neat(paper.company)).bold = True
+        self._quietly(to, f"\t{paper.date}")
         if paper.place:
             to = self._word.add_paragraph()
-            to.add_run(paper.place).font.color.rgb = self._quiet
+            self._beside(to, paper.place)
         to.paragraph_format.space_after = self._air(12)
         *text, end = paper.paragraphs or [[]]
         for lines in text:
@@ -259,8 +356,13 @@ class _Writer:
         for index, line in enumerate(lines):
             if index:
                 paragraph.add_run().add_break(WD_BREAK.LINE)
-            paragraph.add_run(line)
+            paragraph.add_run(_neat(line))
         return paragraph
+
+
+def _neat(text: str) -> str:
+    """With the apostrophes that books have, too. LaTeX's typefaces do that by themselves."""
+    return curly(text).replace("'", "\u2019")
 
 
 def _make_link(paragraph: Paragraph, run: Run, address: str) -> None:
@@ -272,9 +374,18 @@ def _make_link(paragraph: Paragraph, run: Run, address: str) -> None:
     paragraph._p.append(link)
 
 
+def _space_out(looks: Any, points: float) -> None:
+    """More room between the letters. The library can't do this either."""
+    spacing = OxmlElement("w:spacing")
+    spacing.set(qn("w:val"), str(round(points * 20)))
+    # Word is strict about the order. It goes before the size.
+    looks.find(qn("w:sz")).addprevious(spacing)
+
+
 def _add_line_under(properties: BaseOxmlElement, colour: RGBColor) -> None:
     borders, line = OxmlElement("w:pBdr"), OxmlElement("w:bottom")
     for name, value in (("val", "single"), ("sz", "4"), ("space", "1"), ("color", str(colour))):
         line.set(qn(f"w:{name}"), value)
     borders.append(line)
-    properties.append(borders)
+    # This has a place of its own, too.
+    properties.insert_element_before(borders, "w:tabs", "w:spacing", "w:jc", "w:outlineLvl")

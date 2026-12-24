@@ -175,7 +175,7 @@ async def test_an_approved_letter_as_a_word_file(letters: Letters, app: FastAPI)
     assert rest.startswith("Helsinki, Finland\nDear Acme team,\n")
     assert rest.endswith(f"{THIRD} {LAST}\nKind regards,\nTest Person")
     assert [link.url for link in file.links] == [
-        "mailto:test@example.com", "https://www.github.com/test/",
+        "tel:+358401234567", "mailto:test@example.com", "https://www.github.com/test/",
     ]  # fmt: skip
     with zipfile.ZipFile(io.BytesIO(answer.content)) as parts:
         about = parts.read("docProps/core.xml").decode()

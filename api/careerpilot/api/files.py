@@ -21,6 +21,9 @@ from careerpilot.typeset.store import read_choices
 log = logging.getLogger(__name__)
 
 FileFormat = Literal["pdf", "word", "latex"]
+# Word's typefaces are up to a tenth wider and higher than LaTeX's. What leaves this much of its
+# pages free in LaTeX takes no more of them in Word.
+_ROOM_IN_WORD = 0.92
 _KINDS: dict[FileFormat, tuple[str, str]] = {
     "pdf": (MIME_TYPES["pdf"], "pdf"),
     "word": (MIME_TYPES["docx"], "docx"),
@@ -60,17 +63,17 @@ async def _how_close(
     session: AsyncSession, user_id: uuid.UUID, paper: Paper, design: Design
 ) -> Squeeze | None:
     """Only Word knows how many pages its file takes. So when there's a number to keep to, the file
-    is set as close as the PDF has to be. It works without that, too."""
+    is set as close as the PDF has to be, or a little closer. It works without that, too."""
     if not design.pages and isinstance(paper, CvPaper):
         return None
     try:
-        return (await set_in_type(session, user_id, paper, design)).squeeze
+        return (await set_in_type(session, user_id, paper, design, _ROOM_IN_WORD)).squeeze
     except ApiError:
         return None
 
 
 async def set_in_type(
-    session: AsyncSession, user_id: uuid.UUID, paper: Paper, design: Design
+    session: AsyncSession, user_id: uuid.UUID, paper: Paper, design: Design, room: float = 1
 ) -> Fitted:
     """Commits, so that no connection to the database waits for LaTeX."""
     fine = await use_one(session, user_id, "set_document")
@@ -80,7 +83,7 @@ async def set_in_type(
         said = f"That was preview or PDF number {limit} today. Word files still work."
         raise ApiError(429, "daily_limit", said)
     try:
-        return await fit(paper, design)
+        return await fit(paper, design, room)
     except LatexFailed as exc:
         log.exception("LaTeX failed")
         said = "We couldn't make a PDF of this, and we've been told why. The Word file still works."

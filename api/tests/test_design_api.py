@@ -166,7 +166,8 @@ async def test_how_many_pages(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> N
     await desk.choose(pages=1)
     file = await desk.ask("GET", "/profile/cv/word")
     normal: Any = docx.Document(BytesIO(file.content)).styles["Normal"]
-    assert normal.font.size.pt == short["size"]
+    # Word's typefaces are wider, so it can be a little closer still.
+    assert normal.font.size.pt <= short["size"]
     assert code(await desk.ask("PUT", "/design", pages=0)) == (422, "invalid_input")
 
 
