@@ -82,7 +82,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.say(`CareerPilot reads the job boards of ${parseInt(employers)} employers every four hours.`);
   await camera.hold(1);
   await camera.scrollTo(numbers, 300);
-  await camera.hold(1.6);
+  await camera.hold(1.4);
   await camera.scrollTo(heading("Find the jobs worth applying to"), 180);
   await camera.press(page.getByRole("button", { name: "Try the demo" }).first());
   const picks = page.getByRole("region", { name: /^Picked for you/ });
@@ -98,7 +98,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.say("It says why each one fits, and what she's missing for it.");
   const strong = picks.getByRole("listitem").filter({ hasText: "Strong" });
   await camera.look((await strong.count()) ? strong.first() : picks.getByRole("listitem").first(), 1.5);
-  await camera.hold(2);
+  await camera.hold(1.8);
   await camera.look(null);
 
   // Why a job got its score
@@ -108,7 +108,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.off(() => loaded(must));
   await camera.say("Fixed rules score every open job against her profile, not a language model.");
   await camera.look(page.getByRole("region", { name: "How well it fits you" }), 1.45);
-  await camera.hold(2);
+  await camera.hold(1.7);
   await camera.look(null);
   await camera.say("Line by line, it shows what the ad asks for and what she has for it.");
   await camera.scrollTo(must, 130);
@@ -121,7 +121,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.say("She can also give the agent a goal.");
   await camera.press(page.getByRole("region", { name: "Pick a goal" }).getByRole("button").first());
   await camera.off(() => heading(/^Find new/).waitFor());
-  await camera.say("It searches, reads the ads, and shows every step, here at three times the speed.");
+  await camera.say("It searches, reads the ads, and shows every step, here at four times the speed.");
   const yes = page.getByRole("button", { name: /^Save / });
   const facts = page.getByText(/\d tokens?, /).filter({ visible: true }).first();
   while (!(await yes.or(facts).first().isVisible())) await camera.hold(0.2);
@@ -178,7 +178,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.say("She can check what an employer's software will read in them, too.");
   await camera.press(page.getByRole("button", { name: "What software reads" }));
   await camera.off(() => loaded(page.getByText("All of it comes through.")));
-  await camera.hold(2.4);
+  await camera.hold(2.2);
   await camera.press(page.getByRole("button", { name: "Close" }));
 
   // The board
@@ -193,7 +193,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.say("And it works out which skill would bring her the most strong matches.");
   await camera.scrollTo(next, 80);
   await camera.look(next, 1.35);
-  await camera.hold(2.4);
+  await camera.hold(2.2);
   await camera.look(null);
 }
 
