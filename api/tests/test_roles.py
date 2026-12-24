@@ -27,6 +27,11 @@ from careerpilot.reading.roles import KINDS, ROLES, closeness, roles_in
         ("Senior Design Researcher - User Science", ["design"]),
         ("UX Researcher", ["design"]),
         ("AI Research Engineer", ["ml", "research"]),
+        ("Research Scientist, Reinforcement Learning", ["research", "ml"]),
+        ("Integration Developer", ["software"]),
+        ("Technology Consultant", ["solutions"]),
+        ("Software Engineer, Platform (Developer Experience)", ["software", "cloud"]),
+        ("Staff Software Engineer - Platform Team", ["software", "cloud"]),
         ("Senior Data Consultant", ["solutions", "data_engineering"]),
         ("Account Executive, Nordics", ["sales"]),
         # An engineer of something our rules have no word for.
@@ -36,6 +41,7 @@ from careerpilot.reading.roles import KINDS, ROLES, closeness, roles_in
         ("AI-kehittäjä", ["ml"]),
         ("Ohjelmistokehittäjä", ["software"]),
         ("Systemutvecklare", ["software"]),
+        ("Dataingeniør", ["data_engineering"]),
         ("Barista", []),
     ],
 )

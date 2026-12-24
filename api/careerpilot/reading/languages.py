@@ -26,9 +26,10 @@ MAX_CUE_DISTANCE = 60
 # are matched with their case, because Finnish "Suomea" is the country and "suomea" the
 # language, and English "polish" is a verb.
 _NAMES: dict[str, str] = {
-    "en": r"English|[Ee]nglanti|englannin|englantia|englanniksi|[Ee]ngelska|[Ee]ngelsk|"
+    "en": r"English|[Ee]nglanti|englannin|englantia|englanniksi|[Ee]nglannilla|[Ee]ngelska|"
+    r"[Ee]ngelsk|"
     r"Englisch|Engels|anglais|inglés|inglese",
-    "fi": r"Finnish|suomi|suomen|suomea|suomeksi|[Ff]inska|[Ff]insk|Finnisch|Fins",
+    "fi": r"Finnish|suomi|suomen|suomea|suomeksi|suomella|[Ff]inska|[Ff]insk|Finnisch|Fins",
     "sv": r"Swedish|ruotsi|ruotsin|ruotsia|ruotsiksi|[Ss]venska|[Ss]vensk|Schwedisch|Zweeds",
     "da": r"Danish|tanska|tanskan|tanskaa|tanskaksi|[Dd]anska|[Dd]ansk|Dänisch|Deens",
     "no": r"Norwegian|norja|norjan|norjaa|norjaksi|[Nn]orska|[Nn]orsk|Norwegisch|Noors",
@@ -74,10 +75,20 @@ _NAMES: dict[str, str] = {
     OTHER: r"(?:(?:an)?other|a second|(?:one|any) of the|any) (?:(?:major|local|relevant) )?"
     r"(?:[A-Z][A-Za-z]+ )?languages?(?! model|,? (?:such as|like|including|e\.g)| \()",
 }
+# "Suomen" is Finland's, unless it's "Suomen kieli".
+_FINNISH_GENITIVES = {
+    "en": "Englannin", "fi": "Suomen", "sv": "Ruotsin", "da": "Tanskan", "no": "Norjan",
+    "de": "Saksan", "fr": "Ranskan", "es": "Espanjan", "et": "Viron", "ru": "Venäjän",
+}  # fmt: skip
 _CODE_BY_GROUP = {f"l{index}": code for index, code in enumerate(_NAMES)}
 _NAME = re.compile(
     r"(?<![\w-])(?:"
-    + "|".join(f"(?P<l{index}>{names})" for index, names in enumerate(_NAMES.values()))
+    + "|".join(
+        f"(?P<l{index}>{names}"
+        + (rf"|{genitive}(?= kiel)" if (genitive := _FINNISH_GENITIVES.get(code)) else "")
+        + ")"
+        for index, (code, names) in enumerate(_NAMES.items())
+    )
     + r")(?=kenntnisse|sprachig|talende|talande|kielinen|kieliset|\b)"
 )
 
@@ -103,10 +114,10 @@ _AFTER_OK = re.compile(
     r"along\w*|together|though|but|who|you|your|during|daily|"
     r"abilit\w+|knowledge|if|a|an|by|within|across|from|desired|desirable|advantag\w*|"
     r"serving|used|abilities|competenc\w+|mother|both|[A-C][12]\b|"
-    r"kiel\w*|taito\w*|on|ovat|sujuva\w*|katsotaan|plussa\w*|"
+    r"kiel\w*|taito\w*|on|ovat|sujuva\w*|katsotaan|plussa\w*|riittä\w+|"
     r"är|och|eller|i|tal|på|samt|både|språk\w*|som|krävs|meriterande|flytande|"
     r"er|og|både|sprog|skriftligt|mundtligt|"
-    r"und|oder|sowie|sind|ist|auf|sprache|fließend|verhandlungssicher\w*|mindestens|von|"
+    r"und|oder|sowie|sind|ist|auf|sprache|fließend|verhandlungssicher\w*|mindestens|von|für|"
     r"is|zijn|niveau|taal|est|langue"
     r")\b)"
 )
@@ -125,11 +136,13 @@ _WORKS_IN = r"\b(?:we|you|team|everyone|company|office) (?:\w+ )?works? in (?:bo
 _ABILITY = re.compile(
     r"fluen|proficien|\bnative|bilingual|mother tongue|\bspeak|\bspoken|\bwritten|\bverbal|"
     r"\boral\b|languages?\b|\bskills?\b|command of|communicat|\bmaster|conversational|"
+    r"\bis (?:enough|sufficient)\b|"
     r"\b[ABC][12]\b|knowledge of|\blevel\b|working english|business english|"
     rf"{_WORKS_IN}|"
     r"(?:strong|excellent|good|solid|great|perfect|basic|advanced|professional)\s+"
     r"(?:\w+\s+)?[A-Z][a-z]+|"
-    r"sujuva|kielitai|kielen|kommunikoi|puhut|kirjoitat|viesti|\btaito|taidot|taitoja|"
+    r"sujuva|kielitai|kielen|kommunikoi|puhut|kirjoitat|viesti|\btaito|taidot|taitoja|pärjää|"
+    r"\briittää|"
     r"flytande|\btalar\b|\bskriver\b|\btal\b|\bskrift\b|kunskaper|kommunicera|obehindrat|"
     r"språk|flydende|\btaler\b|kommuniker|sprog|mundtlig|skriftlig|"
     r"fließend|kenntnisse|verhandlungssicher|muttersprach|sprach|in wort|"
@@ -140,9 +153,12 @@ _ABILITY = re.compile(
 # including Greek and Hindi".
 _CLEAR_ABILITY = re.compile(
     r"fluen|proficien|\bspeak|\bnative[- ](?:level|speak)|mother tongue|command of|skills in|"
-    r"language skills|communicat\w* (?:[\w-]+ ){0,4}in |working language|"
+    r"language skills|communicat\w* (?:[\w-]+ ){0,4}in |"
+    r"(?:working|only|company|office|official|corporate|common) language|"
+    r"\bis (?:enough|sufficient)\b|"
     rf"{_WORKS_IN}|"
-    r"sujuva|kielitai|kielen tai|kommunikoi|puhut|flytande|kommunicera|behärska|flydende|"
+    r"sujuva|kielitai|kielen tai|kommunikoi|puhut|pärjää|\briittää|flytande|kommunicera|"
+    r"behärska|flydende|"
     r"kommuniker|sproglig|fließend|kenntnisse|verhandlungssicher|vloeiend|maîtrise",
     re.IGNORECASE,
 )
@@ -155,12 +171,14 @@ _PLUS_AFTER = re.compile(
     r"\bplus\b(?! if)|\badvantage|\bbonus\b|\basset\b|\bbeneficial\b|\bhelps?\b|\bhelpful\b|"
     r"\bprefer(?:red|able|ably)?\b(?! if)|\bdesir(?:ed|able)\b|\bnice to have\b|\bappreciated\b|"
     r"\boptional\b|\bmerit\b|\bvalued\b|\bwelcome\b|\buseful\b|"
-    r"\beduksi\b|\betua\b|\bplussa\w*|\betu\b|\bmeriterande\b|\bfördel\b|\bfordel\b|"
+    r"\beduksi\b|\bhyödyksi\b|\betua\b|\bplussa\w*|\betu\b|\bmeriterande\b|\bfördel\b|"
+    r"\bfordel\b|"
     r"von vorteil|wünschenswert|\bun plus\b|\bpré\b",
     re.IGNORECASE,
 )
 _PLUS_BEFORE = re.compile(
-    r"(?:\b(?:preferably|preferable if|ideally|(?:bonus|a plus|advantage)(?: points)? if|"
+    r"(?:\bif you (?:also|already|happen to) (?:speak|know|understand)\b[^.;]{0,30}|"
+    r"\b(?:preferably|preferable if|ideally|(?:bonus|a plus|advantage)(?: points)? if|"
     r"nice to have|mieluiten|gärna|helst|idealerweise)\b[^.;]{0,60}|"
     r"^\W*(?:helpful|nice to have|bonus|preferred|optional|desirable|a plus)\b[^.;:)]{0,30}[:)].*|"
     r"\b(?:plus|advantage|bonus), as (?:is|are)\b[^.;]{0,30}|"
@@ -176,12 +194,17 @@ _NOT_REQUIRED_BEFORE = re.compile(
 )
 _NOT_REQUIRED = re.compile(
     r"\b(?:not|n[o']t|no|isn['\u2019]t|without)\b[^.;,]{0,25}\b(?:requir\w+|need\w*|necessary|"
-    r"mandatory|must|prerequisite|expected)\b|ei (?:ole |)(?:vaadi|edellyt|pakolli|tarvi)\w*|"
+    r"mandatory|must|prerequisite|expected)\b|"
+    # "We speak Finnish at lunch, but you don't need it"
+    r"\b(?:do|does|will|won)(?: not|n?['\u2019]t) (?:need|require|expect) (?:it|that|to)\b|"
+    r"\b(?:manage|get by|do (?:fine|well)) without (?:it|that)\b|"
+    r"ei (?:ole |)(?:vaadi|edellyt|pakolli|tarvi)\w*|"
     r"\binget krav\b|\bikke (?:et )?krav\b|nicht (?:erforderlich|notwendig)",
     re.IGNORECASE,
 )
 _REQUIRED_AFTER = re.compile(
     r"\brequir(?:ed|ement)\b|\bmandatory\b|\bmust\b|\bessential\b|\bnecessary\b|\bneeded\b|"
+    r"\bis (?:enough|sufficient)\b|\bis the only language\b|"
     r"\bkrävs\b|\bkræves\b|\berforderlich\b|\bvaaditaan\b|\bedellytetään\b",
     re.IGNORECASE,
 )
@@ -192,8 +215,14 @@ _REQUIRED_BEFORE = re.compile(
 )
 # "Languages: English" and "Spanish, for working with suppliers" open with the name.
 _OPENS = re.compile(r"^\W*(?:languages?|kielitaito|språk|sprog|sprachen)?\W*$", re.IGNORECASE)
-_CLAUSE_END = re.compile(r";|\.\s|,(?=\s(?:with|as|because)\b)|\band (?=prefer)")
-_SPLIT = re.compile(r"(?<=[.!?;])\s+|(?<=[a-zäöå)][.!?;])(?=[A-ZÄÖÅ])|\s+\|\s+|\n+")
+_CLAUSE_END = re.compile(r";|\.\s|,(?=\s(?:with|as|because|and|so|while)\b)|\band (?=prefer)")
+# "At home in a customer's meeting room, in both Finnish and English"
+_IN = re.compile(r"\bin (?:both |either )?$")
+# "Please apply in English. It's our company language" is one thought.
+_SPLIT = re.compile(
+    r"(?<=[.!?;])\s+(?!It(?:['\u2019]s| is) our \w+ language)|"
+    r"(?<=[a-zäöå)][.!?;])(?=[A-ZÄÖÅ])|\s+\|\s+|\n+"
+)
 
 
 @dataclass(frozen=True)
@@ -236,9 +265,11 @@ def _read_sentence(sentence: str, section: SectionKind) -> list[LanguageNeed]:
     groups = _groups(sentence)
     if not groups:
         return []
-    clear = section in ("must", "nice") or _CLEAR_ABILITY.search(sentence) is not None
+    asked = section in ("must", "nice")
+    clear = asked or _CLEAR_ABILITY.search(sentence) is not None
     about_ability = clear and _ABILITY.search(sentence) is not None
-    opens = _OPENS.match(sentence[: groups[0].start]) is not None
+    start = sentence[: groups[0].start]
+    names_it = asked and (_OPENS.match(start) or _IN.search(start)) is not None
     stated: list[LanguageNeed] = []
     assumed: list[LanguageNeed] = []
     for index, group in enumerate(groups):
@@ -247,7 +278,7 @@ def _read_sentence(sentence: str, section: SectionKind) -> list[LanguageNeed]:
         need = _need(before, after, section) if clear else None
         if need:
             stated += [LanguageNeed(codes, need, _trim(sentence)) for codes in group.options]
-        elif about_ability or (opens and section in ("must", "nice")):
+        elif about_ability or names_it:
             default: Need = "plus" if section == "nice" else "required"
             assumed += [LanguageNeed(codes, default, _trim(sentence)) for codes in group.options]
     # "Finnish is a plus, as some projects are run in Finnish" says it once, not twice.

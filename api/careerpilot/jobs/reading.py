@@ -61,7 +61,7 @@ async def read_ads(
             select(JobRequirements).where(JobRequirements.job_id.in_(ids))
         )
     }
-    rows = [_read(job) for job in jobs]
+    rows = [read_ad(job) for job in jobs]
     foreign: list[Job] = []
     for job, row in zip(jobs, rows, strict=True):
         before = earlier.get(job.id)
@@ -89,7 +89,7 @@ async def read_ads(
     return len(jobs)
 
 
-def _read(job: Job) -> dict[str, Any]:
+def read_ad(job: Job) -> dict[str, Any]:
     try:
         found = read_requirements(job.title, job.description_html, job.language, job.company_name)
         closing = read_closing(parse_blocks(job.description_html), job.listed_at.date())

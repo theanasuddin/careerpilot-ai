@@ -41,10 +41,11 @@ _UNTIL = re.compile(
     r"(?:deadline|closing date)(?: (?:for|to) [\w ]{3,24}?)?(?: is)?|clos(?:e|es|ing)|ends?|"
     r"last (?:day|date) (?:to|for|of) [\w ]{3,24}?(?: is)?|"
     r"päättyy|viimeistään|hakuaika|"
-    r"senast|senest|ansök(?:an|ningar)? sista dag|"
+    r"senast|senest|spätestens|ansök(?:an|ningar)? sista dag|"
     r"sista (?:ansöknings)?dag(?:en)?(?: (?:är|att \w+))?|"
     r"(?:ansøgnings|søknads)frist(?:en)?(?: er)?|bewerbungsfrist(?: ist)?|bis(?: zum)?)"
-    r")\s*:?\s*(?:on\s+|the\s+|den\s+|end of\s+)*(?:" + _WEEKDAY + r",?\s*)?(?:the\s+|den\s+)?$",
+    r")\s*:?\s*(?:on\s+|the\s+|den\s+|am\s+|end of\s+)*(?:" + _WEEKDAY + r",?\s*)?"
+    r"(?:the\s+|den\s+)?$",
     re.IGNORECASE,
 )
 # "Hakuaika 7.1.-31.1.2027", "Application period: 7 January to 31 January"
@@ -53,19 +54,23 @@ _PERIOD = re.compile(
     r"(?:-|\u2013|\u2014|\bto\b|\btill\b)\s*$",
     re.IGNORECASE,
 )
-# Finnish says it after the date.
-_THEN = re.compile(r"^\s*(?:klo\s+[\d.:]+\s*)?(?:mennessä|asti|saakka)\b", re.IGNORECASE)
+# Finnish says it after the date, or in the date itself ("helmikuun loppuun"), and English can:
+# "on 31 January at the latest".
+_THEN = re.compile(
+    r"^\s*(?:klo\s+[\d.:]+\s*)?(?:mennessä|asti|saakka|at the (?:very )?latest)\b", re.IGNORECASE
+)
 _NOT_THEN = re.compile(
     r"^\s*(?:(?:alkaen|lähtien|jälkeen|onwards?)\b|(?:-|\u2013|\u2014|to\b)\s*\d)", re.IGNORECASE
 )
 _ABOUT_APPLYING = re.compile(
     r"\b(?:appl(?:y|ies|ying|ications?)|deadline|closing date|cv|r[ée]sum[ée]|hakemu\w*|"
-    r"hakuai\w*|hae|haku|ansök\w*|sök|ansøg\w*|søk\w*|bewerb\w*)\b",
+    r"hakuai\w*|hae|haku|ansök\w*|sök|ansøg\w*|søk\w*|bew[ei]rb\w*|lebenslauf|"
+    r"(?:send|write to|email) (?:us|me|it|your))\b",
     re.IGNORECASE,
 )
 # "We review applications and get back to you by 15 January"
 _THEIR_PART = re.compile(
-    r"\b(?:we(?:'ll| will)? \w+|review\w*|get back|respon\w+|reply|hear (?:back|from)|contact\w*|"
+    r"\b(?:we(?:'ll| will)? \w+|review\w*|get back|respon\w+|reply|heard? (?:back|from)|contact\w*|"
     r"interview\w*|decision|start\w*|begin\w*|käsittel\w+|vastaa\w*|aloit\w+|alamme|"
     r"haastattel\w+|återkom\w*|intervju\w*)\b",
     re.IGNORECASE,
@@ -73,7 +78,7 @@ _THEIR_PART = re.compile(
 # "31. Januar" is one date.
 _SENTENCE = re.compile(r"(?<=[.!?])(?<!\b\d\.)(?<!\b\d\d\.)(?<!e\.g\.)\s+(?=[A-ZÄÖÅ\u2022])")
 # A quick look first, because few ads name a day.
-_WORTH_A_LOOK = re.compile(r"\d")
+_WORTH_A_LOOK = re.compile(r"\d|\bend of\b|\bloppuun\b", re.IGNORECASE)
 
 
 def read_closing(blocks: Sequence[Block], listed: date) -> Closing | None:
@@ -107,7 +112,12 @@ def _closing(text: str, listed: date) -> Closing | None:
         return None
     for named in days_in(text):
         before, after = text[: named.start], text[named.end :]
-        says_until = _UNTIL.search(before) or _PERIOD.search(before) or _THEN.match(after)
+        says_until = (
+            _UNTIL.search(before)
+            or _PERIOD.search(before)
+            or _THEN.match(after)
+            or text[: named.end].endswith("loppuun")
+        )
         if not says_until or _NOT_THEN.match(after):
             continue
         # "Send your application by" is for the reader, and "we'll get back to you by" isn't.

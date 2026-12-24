@@ -184,11 +184,12 @@ _ALONE: tuple[tuple[str, re.Pattern[str]], ...] = (
     )),
     ("solutions", _any(
         r"(?:pre-?)?sales engineer\w*", r"pre-?sales(?: \w+)*",
-        r"(?:solutions?|customer|field|implementation|integrations?|deployment) "
+        r"(?:solutions?|customer|field|implementation|deployment) "
         r"(?:engineer|architect|consultant|specialist|developer)\w*", r"solutions? sales architect",
+        r"integrations? (?:engineer|architect|consultant|specialist)\w*",
         r"forward[- ]deployed(?: \w+)*", r"implementation \w+",
-        r"(?:(?:technical|software|application|data|bi|cloud|it|analytics|digital|atlassian|sap|"
-        r"business process|\w+ management|senior|experienced|lead) )+consultants?",
+        r"(?:(?:technical|technology|tech|software|application|data|bi|cloud|it|analytics|digital|"
+        r"atlassian|sap|business process|\w+ management|senior|experienced|lead) )+consultants?",
         r"(?:technical platform|data|technology) advisor\w*", r"professional services(?: \w+)*",
         r"gtm,? (?:ai )?engineer\w*", r"ai gtm engineer\w*", r"(?:business )?value engineer\w*",
         r"(?:technical|customer) (?:account manager|success engineer)\w*", r"tekninen konsultti\w*",
@@ -315,7 +316,7 @@ _TOGETHER: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"data engineering(?: \w+)*", r"analytics engineer\w*", r"etl(?: \w+)*",
         r"databricks(?: \w+)*", r"snowflake(?: \w+)*",
         r"data (?:bootcamp|& integrations?(?: \w+)*)",
-        r"data-?(?:insinööri|arkkitehti|ingenjör)\w*", r"tietoalusta\w*",
+        r"data-?(?:insinööri|arkkitehti|ingenjör|ingeniør)\w*", r"tietoalusta\w*",
         r"big data(?: \w+)*", r"data (?:platform|infrastructure)\w*",
     )),
     ("analytics", _any(
@@ -328,7 +329,8 @@ _TOGETHER: tuple[tuple[str, re.Pattern[str]], ...] = (
     )),
     ("mobile", _any(
         r"android(?: \w+)*", r"ios(?: \w+)*", r"mobile(?: \w+)*", r"flutter(?: \w+)*",
-        r"react native(?: \w+)*", r"swift(?: \w+)*", r"kotlin(?: \w+)*",
+        # "Java/Kotlin" is for servers.
+        r"react native(?: \w+)*", r"swift(?: \w+)*", r"(?<!java/)kotlin(?!/java)(?: \w+)*",
     )),
     ("games", _any(
         r"game(?:play)?s? (?:programmer|developer|engineer|director|lead)\w*", r"unity(?: \w+)*",
@@ -348,6 +350,7 @@ _TOGETHER: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"observability)"
         r"(?: \w+){0,2} (?:engineer|architect|specialist|developer|administrator|expert|lead)\w*",
         r"(?:cloud|platform|infrastructure) engineering", r"(?:kubernetes|infrastructure)(?: \w+)*",
+        r"^platform(?: teams?| org\w*)?$",
         r"finops(?: \w+)*", r"pilvi\w*", r"virtuali[sz]ation(?: \w+)*",
     )),
     ("architecture", _any(
@@ -414,15 +417,19 @@ _LAST: tuple[tuple[str, re.Pattern[str]], ...] = (
     )),
 )  # fmt: skip
 
-# A consultant or a solutions engineer works in a field, and the title often names it.
+# A consultant or a solutions engineer works in a field, and the title often names it. So does
+# the title of someone who does research on machine learning.
 _FIELDS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("ml", _any(r"(?:gen ?)?ai", r"ml(?:ops)?", r"llms?", r"machine learning", r"tekoäly\w*")),
+    ("ml", _any(
+        r"(?:gen ?)?ai", r"ml(?:ops)?", r"llms?", r"(?:machine|deep|reinforcement|robot) learning",
+        r"computer vision", r"nlp", r"tekoäly\w*",
+    )),
     ("data_engineering", _any(r"data", r"databricks", r"snowflake")),
     ("analytics", _any(r"analytics", r"(?:power )?bi", r"analyskonsult\w*")),
     ("cloud", _any(r"cloud", r"azure", r"aws", r"kubernetes", r"devops", r"pilvi\w*")),
     ("security", _any(r"(?:cyber)?security", r"tietoturva\w*")),
     ("software", _any(r"software", r"integrations?", r"java", r"\.net", r"ohjelmisto\w*")),
-)
+)  # fmt: skip
 
 # Kinds of software developers.
 _DEVELOPERS = frozenset({"backend", "frontend", "fullstack", "mobile", "embedded", "games"})
@@ -444,6 +451,8 @@ def roles_in(title: str) -> tuple[str, ...]:
         found = _match(part, _ALONE)[:1] or _specific(_match(part, _TOGETHER))
         if found == ("solutions",) and not _SELLS.search(title):
             return tuple(dict.fromkeys([*found, *_match(title, _FIELDS)]))
+        if found == ("research",) and "ml" in _match(title, _FIELDS):
+            return ("research", "ml")
         if found == ("software",):
             # "Software Engineer, Data Platform" says more after the break.
             later = [_specific(_match(other, _TOGETHER)) for other in parts[index + 1 :]]

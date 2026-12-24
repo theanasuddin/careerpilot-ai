@@ -1,9 +1,11 @@
 """Days that a text names: "7 January", "January 6th, 2027", "31.1.2027", "31. tammikuuta"."""
 
+import calendar
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
+from typing import Self
 
 _MONTHS: dict[str, int] = {
     name: number
@@ -44,20 +46,36 @@ _DATES = tuple(
 )
 
 
+# "The end of January", "tammikuun loppuun"
+_MONTHS_END = re.compile(
+    rf"\bend of (?P<month>{'|'.join(sorted(_MONTHS, key=len, reverse=True))})\b\.?{_YEAR}|"
+    r"\b(?P<kuu>\w+kuun) (?:(?P<vuosi>20\d\d) )?lop(?:puun|ussa)\b",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True)
 class NamedDay:
-    """A day in a text, from `start` to `end`. Many leave out the year."""
+    """A day in a text, from `start` to `end`. Many leave out the year. The last day of a month
+    has no number of its own."""
 
     start: int
     end: int
     month: int
-    day: int
+    day: int | None
     year: int | None
+
+    def same_as(self, other: Self) -> bool:
+        """Whether both can be the same day. "The end of January" is the 31st."""
+        if self.year and other.year and self.year != other.year:
+            return False
+        year = self.year or other.year or 2028  # which has a 29 February
+        return (day := self.in_year(year)) is not None and day == other.in_year(year)
 
     def in_year(self, year: int) -> date | None:
         """None for the 31st of February."""
         try:
-            return date(year, self.month, self.day)
+            return date(year, self.month, self.day or calendar.monthrange(year, self.month)[1])
         except ValueError:
             return None
 
@@ -74,3 +92,7 @@ def days_in(text: str) -> Iterator[NamedDay]:
                 int(found["day"]),
                 int(found["year"]) if found["year"] else None,
             )
+    for found in _MONTHS_END.finditer(text):
+        name, year = found["month"] or found["kuu"], found["year"] or found["vuosi"]
+        if month := _MONTHS.get(name.lower()):
+            yield NamedDay(found.start(), found.end(), month, None, int(year) if year else None)

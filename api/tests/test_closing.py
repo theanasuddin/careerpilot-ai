@@ -32,6 +32,8 @@ def closing(html: str, listed: date = LISTED) -> date | None:
         ("The deadline for applications is 2027-01-15.", (2027, 1, 15)),
         ("By 15 January, send us your CV.", (2027, 1, 15)),
         ("Application period: 7 January to 31 January 2027", (2027, 1, 31)),
+        ("Send us a few lines about yourself by the end of January.", (2027, 1, 31)),
+        ("Write to us on 11 January at the latest.", (2027, 1, 11)),
         ("We review applications as they come in, but do apply by 15/01/2027.", (2027, 1, 15)),
         # Finnish
         ("Hakuaika päättyy 31.1.2027 ja aloitamme haastattelut 11.1.2027.", (2027, 1, 31)),
@@ -40,11 +42,14 @@ def closing(html: str, listed: date = LISTED) -> date | None:
         ("Jätä hakemuksesi 10.1. mennessä!", (2027, 1, 10)),
         ("Jätä hakemuksesi viimeistään sunnuntaina 10. tammikuuta 2027.", (2027, 1, 10)),
         ("Hae paikkaa 15.1.2027 klo 16 mennessä.", (2027, 1, 15)),
+        ("Hakuaika jatkuu helmikuun loppuun.", (2027, 2, 28)),
         # Swedish, Danish and German
         ("Skicka din ansökan senast den 10 januari 2027.", (2027, 1, 10)),
         ("Sista ansökningsdag är 2027-01-12.", (2027, 1, 12)),
         ("Ansøgningsfrist: 8. januar 2027", (2027, 1, 8)),
         ("Bitte bewerben Sie sich bis zum 31. Januar 2027.", (2027, 1, 31)),
+        ("Bewirb dich bitte spätestens am 17. Januar 2027.", (2027, 1, 17)),
+        ("Schick uns deinen Lebenslauf bis zum 15. Januar.", (2027, 1, 15)),
     ],
 )  # fmt: skip
 def test_the_last_day_to_apply(text: str, on: tuple[int, int, int]) -> None:

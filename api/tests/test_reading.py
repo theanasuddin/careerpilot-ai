@@ -253,6 +253,25 @@ LANGUAGE_CASES = [
         "nl:plus en:required",
     ),
     ("Fluency in English and either French or Dutch.", "must", "en:required fr|nl:required"),
+    ("English is the only language you need.", "other", "en:required"),
+    ("Good English is enough, while Finnish helps at lunch.", "other", "en:required fi:plus"),
+    ("We speak Finnish at lunch, but you don't need it.", "other", "fi:not_required"),
+    ("If you also speak German, our customers will thank you.", "other", "de:plus"),
+    (
+        "You feel at home in a customer's meeting room, in both Finnish and English",
+        "must",
+        "fi:required en:required",
+    ),
+    ("Meillä pärjää englannilla, mutta suomi on plussaa.", "other", "en:required fi:plus"),
+    ("Hyvä englanti riittää.", "other", "en:required"),
+    ("Englannin kielen osaaminen katsotaan eduksi.", "must", "en:plus"),
+    ("Suomen suurin ohjelmistotalo", "must", ""),
+    (
+        "Please submit your application in English. It's our company language.",
+        "other",
+        "en:required",
+    ),
+    ("Please submit your application in English.", "other", ""),
 ]
 
 
@@ -273,17 +292,39 @@ def test_languages_a_sentence_asks_for(sentence: str, section: str, expected: st
         ("You will need", "must"),
         ("We expect", "must"),
         ("You don't need all of these", None),
+        ("We hope you have", "must"),
+        ("You're someone who", "must"),
+        ("You'll do well if you have", "must"),
+        ("Essential", "must"),
+        ("Core backend experience", "must"),
+        ("Cloud expertise", "must"),
+        ("Languages", "must"),
         ("We'd also love", "nice"),
+        ("Nice-to-haves", "nice"),
+        ("Great if you have", "nice"),
+        ("And if you also know", "nice"),
+        ("Not required, but good to have", "nice"),
+        ("It doesn't hurt if you've tried", "nice"),
+        ("What would make us even happier", "nice"),
         ("Tällä osaamisella onnistut roolissa", "must"),
+        ("Sopisitko joukkoomme?", "must"),
+        ("Näillä eväillä menestyt roolissa", "must"),
+        ("Hvem leder vi efter?", "must"),
+        ("Kehitä osaamistasi", "other"),
+        ("Hyödyllistä osaamista", "nice"),
         ("Känner du igen dig i följande?", "must"),
+        ("Vi tror att du", "must"),
         ("Nice to have", "nice"),
         ("Bonus points if you have", "nice"),
         ("Katsotaan eduksi", "nice"),
         ("What you'll be doing", "duties"),
+        ("Essential duties and responsibilities", "duties"),
         ("The impact you bring to Cognite", "duties"),
         ("Our tech stack", "stack"),
         ("Who we are", "other"),
         ("What we offer", "other"),
+        ("Our candidate experience", "other"),
+        ("Welcome to Eficode!", "other"),
         ("You are not your job title", "other"),
         ("We'd love to hear from you!", "other"),
         ("Valencia", None),
@@ -427,12 +468,19 @@ def test_a_whole_ad() -> None:
         ("fi", "Katsomme eduksi työehtosopimusten tuntemuksen sekä kokemuksen palkanlaskennasta."),
         ("fi", "Aikaisempi työkokemus korkean tietoturvan projekteista nähdään etuna."),
         ("fi", "Plussaa: kokemus terveydenhuollon tai sosiaalihuollon ohjelmistoista."),
+        ("fi", "On hyödyksi, jos olet rakentanut CI/CD-putkia."),
+        ("fi", "Kokemusta myynnin tukemisesta; se on hyödyksi, mutta ei pakollista"),
         ("sv", "Erfarenhet av cloud-teknologier (AWS, Azure, Google Cloud) är ett stort plus"),
         ("sv", "Gärna 2 års erfarenhet inom datafältet, gärna som Data Engineer."),
         ("da", "Det er en fordel, hvis du har et netværk fra salg af lignende løsninger."),
         ("en", "Experience working with CRM systems (e.g. Salesforce or Pipedrive) is a plus"),
         ("en", "Experience with log analytics, developer tools, or observability is a plus"),
         ("en", "Programming skills for data analysis and tooling (e.g. Python; C/C++) a plus."),
+        ("en", "Terraform isn't required, but it's a plus."),
+        ("en", "Experience with dbt, although that's not a must"),
+        ("en", "Knowledge of Kubernetes would be great, since we run everything on it"),
+        ("en", "Kafka (not required but nice to have)"),
+        ("de", "Erfahrung mit Terraform ist von Vorteil."),
     ],
 )
 def test_lines_that_are_only_a_plus(language: str, line: str) -> None:
@@ -459,6 +507,28 @@ def test_lines_that_are_only_a_plus(language: str, line: str) -> None:
             {"git", "devops"},
         ),
         ("Strong SQL, Go and Rust are a plus", {"sql"}, {"go", "rust"}),
+        ("Python for scripts and tools (e.g. pytest; C++ a plus)", {"python"}, {"cpp"}),
+        (
+            "Infrastructure as code (Pulumi preferred, Terraform also acceptable) and Linux",
+            {"infrastructure-as-code", "linux"},
+            {"pulumi", "terraform"},
+        ),
+        (
+            "5+ years with cloud infrastructure (AWS required, additional experience with GCP "
+            "and Azure is a plus)",
+            {"aws"},
+            {"google-cloud", "azure"},
+        ),
+        (
+            "Production experience with AWS (preferably together with GCP), including networking "
+            "and IAM",
+            {"aws", "networking", "identity-and-access-management"},
+            {"google-cloud"},
+        ),
+        ("Strong Linux administration - Ansible preferred", {"linux"}, {"ansible"}),
+        ("Services in Kotlin, and some experience with Rust is a plus", {"kotlin"}, {"rust"}),
+        ("Python every day, though Kotlin doesn't hurt", {"python"}, {"kotlin"}),
+        ("Excel is a must and SQL experience is useful.", {"excel"}, {"sql"}),
     ],
 )
 def test_lines_that_end_with_a_plus(line: str, must: set[str], nice: set[str]) -> None:
@@ -471,6 +541,97 @@ def test_lines_that_end_with_a_plus(line: str, must: set[str], nice: set[str]) -
     }
     assert must <= needs["must"] and needs["must"].isdisjoint(nice)
     assert needs["nice"] == nice
+
+
+def test_a_list_with_labels_an_introduction_and_a_word_after_it() -> None:
+    html = """
+    <h2>What we're looking for</h2>
+    <p>We're looking for a data engineer to join our team in Oulu.</p>
+    <h3>You'll recognize yourself in this:</h3>
+    <ul><li>You've built pipelines that others depend on</li></ul>
+    <p>Tools</p>
+    <ul><li>SQL and Python</li></ul>
+    <p>Experience with Kafka would be great. Coding every day isn't required. Our office has a
+    sauna.</p>
+    """
+    result = read_requirements("Data Engineer", html, "en")
+
+    assert [line.text for line in result.must] == [
+        "You've built pipelines that others depend on",
+        "SQL and Python",
+    ]
+    assert [line.text for line in result.nice] == ["Experience with Kafka would be great."]
+
+
+def test_what_a_finnish_ad_says_before_its_list() -> None:
+    html = """
+    <h2>Millainen ihminen menestyy meillä?</h2>
+    <p>Olemme pieni talo.</p>
+    <p>Sinulla on usean vuoden kokemus Azuresta.</p>
+    <ul><li>Osaat Pythonia</li></ul>
+    """
+    result = read_requirements("Kehittäjä", html, "fi")
+
+    assert [line.text for line in result.must] == [
+        "Sinulla on usean vuoden kokemus Azuresta.",
+        "Osaat Pythonia",
+    ]
+
+
+def test_an_introduction_that_asks_for_something_stays() -> None:
+    html = """
+    <h2>Who you are</h2>
+    <p>We're looking for an analyst with five years of experience in finance.</p>
+    <h3>We hope you have</h3>
+    <ul><li>Strong SQL</li></ul>
+    """
+    result = read_requirements("Data Analyst", html, "en")
+
+    assert [line.text for line in result.must] == [
+        "We're looking for an analyst with five years of experience in finance.",
+        "Strong SQL",
+    ]
+    assert result.years == 5
+
+
+@pytest.mark.parametrize(
+    ("line", "years"),
+    [
+        ("At least three years of professional experience", 3),
+        ("Vähintään kolmen vuoden kokemus ohjelmistokehityksestä", 3),
+        ("Olet tehnyt samankaltaista työtä viisi vuotta", 5),
+        ("Minst fem års erfarenhet av systemutveckling", 5),
+        ("Mindst to års erfaring med datamodellering", 2),
+        ("Mindestens vier Jahre Berufserfahrung", 4),
+        ("0.5-5 years of work experience", None),
+        ("1.5 to 3 years of work experience", 1),
+        ("You grew up with computers", None),
+    ],
+)
+def test_years_in_words(line: str, years: int | None) -> None:
+    html = f"<h2>What you bring</h2><ul><li>{line}</li></ul>"
+    assert read_requirements("Developer", html, "en").years == years
+
+
+@pytest.mark.parametrize(
+    ("sentence", "condition"),
+    [
+        ("You need to be allowed to work in Finland already.", "right_to_work"),
+        ("We'll help you with the move and the visa.", "support"),
+        ("Finnish citizenship, because our customers ask for it", "citizenship"),
+        ("Svenskt medborgarskap", "citizenship"),
+        ("Finnish citizenship is a plus", None),
+    ],
+)
+def test_conditions_among_the_requirements(sentence: str, condition: str | None) -> None:
+    html = f"<h2>What you bring</h2><ul><li>Java</li><li>{sentence}</li></ul>"
+    result = read_requirements("Developer", html, "en")
+    assert [found.kind for found in result.conditions] == ([condition] if condition else [])
+
+
+def test_citizens_that_a_company_serves() -> None:
+    html = "<h2>About us</h2><p>Half of all Finnish citizens use our app every month.</p>"
+    assert read_requirements("Developer", html, "en").conditions == ()
 
 
 def test_a_language_that_is_only_a_plus() -> None:

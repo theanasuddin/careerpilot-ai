@@ -111,7 +111,7 @@ Storybook
 Three.js | ThreeJS
 WebGL | WebGPU
 D3.js | D3 > JavaScript, Data visualisation
-Web accessibility | WCAG | a11y | accessibility standards
+Web accessibility | WCAG | a11y | accessibility standards | saavutettavuus | saavutettavuuden | saavutettavuutta | saavutettavuudesta | saavutettavuusvaatimukset
 Micro frontends | microfrontends | microfrontend | micro frontend
 Progressive web apps | PWA | PWAs
 iOS development | iOS
@@ -193,7 +193,7 @@ Data quality
 Great Expectations > Data quality, Python
 Data visualisation | data visualization | data visualisations | data visualizations
 Big data
-Data analysis | data analytics | data-analytiikka | dataanalys
+Data analysis | data analytics | analytics skills | data-analytiikka | dataanalys
 Data science > Data analysis
 Stream processing | streaming data | real-time data | event streaming
 A/B testing | AB testing | A/B tests | experimentation
@@ -212,7 +212,8 @@ Machine learning | =ML | koneoppiminen | koneoppimisen | maskininlärning
 Deep learning | neural networks > Machine learning
 Generative AI | GenAI | Gen AI | ChatGPT | generatiivinen tekoäly
 Large language models | LLM | LLMs | large language model | kielimallit > Generative AI
-AI agents | AI agent | agentic AI | agentic systems | agentic workflows | agentic workflow | agentic | agentic applications | multi-agent | multi-agent systems | autonomous agents | tekoälyagentit > Large language models
+AI agents | AI agent | agentic AI | agentic systems | agentic workflows | agentic workflow | agentic | agentic applications | multi-agent | multi-agent systems | autonomous agents | tekoälyagentit | tekoälyagentteja | tekoälyagenttien | AI-agentit | AI-agentteja | AI-agenttien | agentit | agentteja | agenttien > Large language models
+Copilot Studio | Microsoft Copilot Studio > AI agents
 RAG | retrieval-augmented generation | retrieval augmented generation > Large language models
 Prompt engineering | prompting | prompt design | context engineering > Large language models
 Model Context Protocol | =MCP > AI agents
@@ -244,7 +245,7 @@ Azure OpenAI | Azure OpenAI Service | Azure AI Foundry | Azure AI | Azure AI ser
 Claude | Anthropic | Anthropic API > Large language models
 !Gemini | =Gemini | Google Gemini > Large language models
 !Mistral | =Mistral | Mistral AI > Large language models
-AI coding assistants | GitHub Copilot | =Copilot | Claude Code | ~Cursor | Codex | AI coding tools | AI-assisted development | AI coding agents | coding agents | AI-assisted coding | AI assisted coding
+AI coding assistants | GitHub Copilot | =Copilot | Claude Code | ~Cursor | Codex | AI coding tools | AI-assisted development | AI coding agents | coding agents | AI-assisted coding | AI assisted coding | AI-assisted engineering | AI-assisted programming | AI-native development | AI-native engineering | AI-first development | AI-augmented development | AI-accelerated development | AI to accelerate development | agentic coding | agentic engineering | agentic development | agentic software development
 Vector databases | vector database | vector search | vector store | vector stores | pgvector | Pinecone | Weaviate | Qdrant | Milvus | FAISS
 Embeddings > Machine learning
 Knowledge graphs | knowledge graph
@@ -285,8 +286,8 @@ Firebase | Firestore > NoSQL
 Cloud Spanner | Google Spanner | =Spanner > Relational databases, Google Cloud
 Supabase > PostgreSQL
 CockroachDB > Relational databases
-NoSQL | non-relational databases
-Relational databases | relational database | RDBMS > SQL
+NoSQL | non-relational database | non-relational databases | document database | document databases | document stores | key-value store | key-value stores | key-value databases
+Relational databases | relational database | relational and | relational or | RDBMS | relaatiotietokanta | relaatiotietokannat | relaatiotietokantojen | relaatiotietokantoja | relaatiotietokannoista | relationsdatabaser > SQL
 InfluxDB | TimescaleDB | time-series databases
 Prisma > SQL
 SQLAlchemy > Python, Relational databases
@@ -326,7 +327,7 @@ Buildkite > CI/CD
 Azure DevOps | Azure Pipelines > CI/CD, Azure
 Argo CD | ArgoCD | Argo > GitOps, Kubernetes
 GitOps
-Git | version control
+Git | version control | source control
 !GitHub | GitHub > Git
 !GitLab | GitLab > Git
 Bitbucket > Git
@@ -334,9 +335,9 @@ Linux | Ubuntu | Debian | Red Hat | RHEL | CentOS | Unix
 Nginx
 Serverless | AWS Lambda | ~Lambda | Azure Functions | Cloud Functions | Cloud Run | serverless architectures
 Microservices | microservice | micro-services | microservice architecture | microservices architecture | mikropalvelut
-Event-driven architecture | event-driven | event-driven systems | event-driven architectures | event sourcing
+Event-driven architecture | event-driven | event bus | event buses | event-driven systems | event-driven architectures | event sourcing
 Distributed systems | distributed system
-Software architecture | solution architecture | solutions architecture | system design | systems design | software design | ohjelmistoarkkitehtuuri
+Software architecture | solution architecture | solutions architecture | system design | systems design | software design | ohjelmistoarkkitehtuuri | ratkaisuarkkitehtuuri | ratkaisuarkkitehtuurit | ratkaisuarkkitehtuureja | Softwarearchitektur | Lösungsarchitektur
 Cloud architecture | cloud-native | cloud native | cloud solutions | pilviarkkitehtuuri
 RabbitMQ | message queues | message queue | message brokers | ActiveMQ
 !NATS | =NATS
@@ -344,7 +345,7 @@ Amazon SQS | ~SQS | ~SNS > AWS
 Amazon EventBridge | EventBridge | AWS EventBridge > AWS
 Amazon Kinesis | Kinesis | AWS Kinesis > AWS, Stream processing
 Google Pub/Sub | Pub/Sub > Google Cloud
-Observability | =APM | monitoring and alerting | application monitoring
+Observability | o11y | =APM | monitoring and alerting | application monitoring
 Prometheus > Observability
 Grafana | =Loki | =Mimir | Grafana Tempo | Grafana Cloud > Observability
 OpenTelemetry | OTel > Observability
@@ -357,7 +358,7 @@ DevOps
 DevSecOps > DevOps
 Platform engineering | internal developer platform | developer platforms
 FinOps
-!Networking | ~networking | computer networking | cloud networking | network engineering | network protocols | networking protocols | networking concepts | networking fundamentals | networking technologies | computer networks | TCP/IP | =DNS | =VPN | =VPNs | load balancing | load balancers | tietoliikenne
+!Networking | ~networking | computer networking | cloud networking | network engineering | network protocols | networking protocols | networking concepts | networking fundamentals | networking basics | network fundamentals | networking technologies | computer networks | tietoverkot | tietoverkkojen | TCP/IP | =DNS | =VPN | =VPNs | load balancing | load balancers | tietoliikenne
 Istio | service mesh > Kubernetes
 !Temporal | ~Temporal | Temporal.io
 OpenStack
@@ -383,7 +384,7 @@ Robot Framework > Test automation
 Postman
 Load testing | performance testing | k6 | JMeter
 Behaviour-driven development | BDD | Cucumber
-Quality assurance | =QA | software testing | ohjelmistotestaus
+Quality assurance | =QA | software testing | quality engineering | test strategy | test strategies | testing strategy | testing strategies | test processes | testing methodologies | ohjelmistotestaus
 
 # Security
 Application security | AppSec | secure coding | secure software development | product security > Cybersecurity
@@ -392,7 +393,7 @@ Cybersecurity | cyber security | information security | infosec | tietoturva | I
 OWASP | OWASP Top 10 > Application security
 Penetration testing | pentesting | penetration tests | ethical hacking > Cybersecurity
 Threat modelling | threat modeling > Cybersecurity
-Identity and access management | =IAM | access management | =RBAC | =SCIM
+Identity and access management | identity and access | =IAM | access management | =RBAC | =SCIM
 HashiCorp Vault | ~Vault | OpenBao
 OAuth | OAuth 2.0 | OAuth2 | OIDC | OpenID Connect
 Single sign-on | =SSO | SAML > Identity and access management
@@ -412,7 +413,7 @@ GDPR | data privacy | data protection
 PCI DSS | PCI-DSS
 
 # Ways of working
-Agile | agile development | agile methodologies | agile methods | ketterä | ketterät menetelmät | agila
+Agile | agile development | agile methodologies | agile methods | ketterä | ketterät menetelmät | ketterien menetelmien | ketteristä menetelmistä | ketterästi | agila | agilt | agilen Methoden
 Scrum > Agile
 Kanban > Agile
 Jira
@@ -422,7 +423,7 @@ Pair programming
 Domain-driven design | DDD
 API design | API development | APIs | API integrations | API integration | rajapinnat
 System integrations | integrations | integration development | integraatiot
-Object-oriented programming | =OOP | object-oriented design
+Object-oriented programming | =OOP | object-oriented | object-oriented design | object-oriented development
 Functional programming
 Algorithms and data structures | data structures | algorithms
 Open source | open-source
@@ -501,7 +502,7 @@ Simulink > MATLAB
 LabVIEW
 !PLC | =PLC | PLC programming
 Quantum computing | Qiskit | Cirq
-GIS | PostGIS | QGIS | ArcGIS
+GIS | PostGIS | QGIS | ArcGIS | paikkatieto | paikkatiedon | paikkatietoa | paikkatiedosta | paikkatietojärjestelmät
 Computer graphics | Vulkan | OpenGL | DirectX | rendering engine
 Blender
 """
