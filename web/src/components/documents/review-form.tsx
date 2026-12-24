@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -10,7 +11,7 @@ import { useFirstProblem } from "@/components/forms/use-first-problem";
 import { useUnsavedWarning } from "@/components/forms/use-unsaved-warning";
 import { AboutFields, firstError } from "@/components/profile/about-fields";
 import { AddSections } from "@/components/profile/add-sections";
-import { ItemsSection } from "@/components/profile/items-section";
+import { ItemsSection, type ItemsHandle } from "@/components/profile/items-section";
 import {
   LanguageRows,
   languageRowsSchema,
@@ -27,22 +28,24 @@ import { TagInput } from "@/components/ui/tag-input";
 import type { DocumentDetail, Draft, FullProfile, LineRange, ReviewedCv } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { useApplyDocument } from "@/lib/api/queries";
+import { toOwnItem, toOwnSection } from "@/lib/own-sections";
 import {
   aboutSchema,
   errorForItem,
-  itemSchema,
-  KIND_ORDER,
+  LIST_ORDER,
   MAX_LANGUAGES,
   MAX_SKILLS,
+  schemaFor,
   toAboutValues,
   toItemValues,
   toProfileInput,
   type AboutValues,
   type EditableItem,
   type ItemKind,
+  type ListKind,
 } from "@/lib/profile";
 
-type ReviewItem = EditableItem & { kind: ItemKind };
+type ReviewItem = EditableItem & { kind: ListKind };
 
 type ReviewValues = {
   profile: AboutValues;
@@ -62,7 +65,10 @@ const reviewSchema = z.object({
 function toReviewValues(draft: Draft): ReviewValues {
   return {
     profile: toAboutValues(draft),
-    items: draft.items,
+    items: [
+      ...draft.items,
+      ...draft.own_sections.map((own) => ({ ...toOwnItem(own), kind: "own" as const, lines: own.spot })),
+    ],
     skills: draft.skills,
     languages: draft.languages.map(({ code, level }) => ({ code, level: level ?? "" })),
   };
@@ -71,7 +77,7 @@ function toReviewValues(draft: Draft): ReviewValues {
 function itemProblems(items: ReviewItem[]): Record<number, string> {
   const problems: Record<number, string> = {};
   items.forEach((item, index) => {
-    const result = itemSchema.safeParse(toItemValues(item));
+    const result = schemaFor(item.kind).safeParse(toItemValues(item));
     if (!result.success) problems[index] = `Edit this entry. ${result.error.issues[0].message}`;
   });
   return problems;
@@ -82,8 +88,9 @@ function toReviewedCv(values: ReviewValues, draft: Draft): ReviewedCv {
   return {
     // A CV without a phone number leaves the one on the profile alone.
     profile: phone || draft.phone ? { ...about, phone } : about,
-    items: values.items.map(
-      ({ kind, title, organization, location, start_date, end_date, is_current, url, highlights }) => ({
+    items: values.items
+      .filter((item): item is EditableItem & { kind: ItemKind } => item.kind !== "own")
+      .map(({ kind, title, organization, location, start_date, end_date, is_current, url, highlights }) => ({
         kind,
         title,
         organization,
@@ -93,8 +100,8 @@ function toReviewedCv(values: ReviewValues, draft: Draft): ReviewedCv {
         is_current,
         url,
         highlights,
-      }),
-    ),
+      })),
+    own_sections: values.items.filter(({ kind }) => kind === "own").map(toOwnSection),
     skills: values.skills,
     languages: toSpokenLanguages(values.languages),
   };
@@ -123,8 +130,10 @@ export function ReviewForm({
   const apply = useApplyDocument(document.id);
   const [problems, setProblems] = useState<Record<number, string>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [editing, setEditing] = useState<ItemKind[]>([]);
-  const [added, setAdded] = useState<ItemKind[]>([]);
+  const [editing, setEditing] = useState<ListKind[]>([]);
+  // A list that loses its last entry stays, so that it can be put back.
+  const [opened, setOpened] = useState<ListKind[]>(() => toReviewValues(draft).items.map(({ kind }) => kind));
+  const lists = useRef(new Map<ListKind, ItemsHandle>());
   const [confirming, setConfirming] = useState<ReviewValues | null>(null);
 
   const original = useMemo(() => toReviewValues(draft), [draft]);
@@ -143,11 +152,11 @@ export function ReviewForm({
   }, [key, reset, subscribe]);
 
   /** The entries of one kind, with their places in the whole list. */
-  function ofKind(kind: ItemKind): { item: ReviewItem; index: number }[] {
+  function ofKind(kind: ListKind): { item: ReviewItem; index: number }[] {
     return items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === kind);
   }
 
-  function replaceKind(kind: ItemKind, next: EditableItem[]) {
+  function replaceKind(kind: ListKind, next: EditableItem[]) {
     const others = items.filter((item) => item.kind !== kind);
     setValue("items", [...others, ...next.map((item) => ({ ...item, kind }))], { shouldDirty: true });
     setProblems({});
@@ -184,12 +193,14 @@ export function ReviewForm({
         const paths = Object.keys(error.fields);
         setMessage(paths.length ? "Some fields need fixing." : error.message);
         for (const path of paths) {
-          if (path.startsWith("items.")) continue;
+          if (/^(?:items|own_sections)\./.test(path)) continue;
           setError(path as "profile.full_name", { type: "server", message: error.fields[path] });
         }
         const wrong: Record<number, string> = {};
-        values.items.forEach((_, index) => {
-          const mine = errorForItem(error, index);
+        const sent = { items: 0, own_sections: 0 };
+        values.items.forEach(({ kind }, index) => {
+          const list = kind === "own" ? "own_sections" : "items";
+          const mine = errorForItem(error, sent[list]++, list);
           const [first] = mine instanceof ApiError ? Object.values(mine.fields) : [];
           if (first) wrong[index] = `Edit this entry. ${first}`;
         });
@@ -208,7 +219,12 @@ export function ReviewForm({
     if (refused) goToProblem();
   }
 
-  const shown = KIND_ORDER.filter((kind) => added.includes(kind) || items.some((item) => item.kind === kind));
+  function add(kind: ListKind, heading?: string) {
+    flushSync(() => setOpened((kinds) => [...kinds, kind]));
+    lists.current.get(kind)?.add(heading);
+  }
+
+  const shown = LIST_ORDER.filter((kind) => opened.includes(kind) || items.some((item) => item.kind === kind));
   const languageErrors = formState.errors.languages;
 
   return (
@@ -224,13 +240,16 @@ export function ReviewForm({
           return (
             <ItemsSection
               key={kind}
+              ref={(list) => {
+                if (list) lists.current.set(kind, list);
+                else lists.current.delete(kind);
+              }}
               kind={kind}
               items={entries.map(({ item }) => item)}
               problems={Object.fromEntries(
                 entries.flatMap(({ index }, place) => (problems[index] ? [[place, problems[index]]] : [])),
               )}
               submitLabel="Done"
-              startWithNew={added.includes(kind) && entries.length === 0}
               onSave={(next) => replaceKind(kind, next)}
               onEditingChange={(open) =>
                 setEditing((kinds) => (open ? [...new Set([...kinds, kind])] : kinds.filter((other) => other !== kind)))
@@ -239,13 +258,7 @@ export function ReviewForm({
             />
           );
         })}
-        <AddSections
-          kinds={KIND_ORDER.filter((kind) => !shown.includes(kind))}
-          onAdd={(kind) => {
-            setAdded((kinds) => [...kinds, kind]);
-            setEditing((kinds) => [...kinds, kind]);
-          }}
-        />
+        <AddSections shown={shown} own={ofKind("own").map(({ item }) => item.title)} onAdd={add} />
 
         <Card aria-labelledby={`${id}-skills`}>
           <CardHeader

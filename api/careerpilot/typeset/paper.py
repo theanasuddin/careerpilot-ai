@@ -10,7 +10,7 @@ from careerpilot.cv.skills import best_of
 from careerpilot.cv.wording import WORDINGS, PaperLanguage, Wording
 from careerpilot.db.models import Profile
 from careerpilot.reading.skills import skill_named
-from careerpilot.typeset.design import Design
+from careerpilot.typeset.design import Design, Part
 from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.points import ending_alike
 
@@ -134,7 +134,15 @@ class Languages:
     names: tuple[str, ...]
 
 
-type CvPart = Summary | Skills | CvSection | Languages
+@dataclass(frozen=True)
+class Own:
+    """What someone added under a heading of their own."""
+
+    heading: str
+    lines: tuple[str, ...]
+
+
+type CvPart = Summary | Skills | CvSection | Languages | Own
 
 
 def sender_of(profile: Profile) -> Sender:
@@ -172,15 +180,15 @@ def parts_of(cv: Cv, design: Design) -> Iterator[CvPart]:
     skills = best_of(cv, design.most_skills)
     by_kind = design.skills_by_kind and bool(skills)
     lines = _by_kind(skills, cv) if by_kind else (Line("", skills),) if skills else ()
-    parts = {
-        "skills": Skills(cv.words.skills, lines) if lines else None,
-        **{section.kind: section for section in ending_alike(cv.sections)},
-        "languages": _spoken(cv) if cv.languages and not by_kind else None,
+    parts: dict[Part, Sequence[CvPart]] = {
+        "skills": [Skills(cv.words.skills, lines)] if lines else [],
+        **{section.kind: [section] for section in ending_alike(cv.sections)},
+        "languages": [_spoken(cv)] if cv.languages and not by_kind else [],
+        "own": [Own(own.heading, own.lines) for own in cv.own_sections],
     }
-    order = design.order or ("skills", *(section.kind for section in cv.sections), "languages")
-    for part in order:
-        if found := parts.get(part):
-            yield found
+    usual: list[Part] = ["skills", *(each.kind for each in cv.sections), "languages", "own"]
+    for part in design.order or usual:
+        yield from parts.get(part, ())
 
 
 def _spoken(cv: Cv) -> Languages:

@@ -43,6 +43,7 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
     const there = at(kind);
     return { text: there && there.state !== "skipped" ? (there.after[0] ?? "") : now, change: there?.id ?? null };
   };
+  const leftOut = (name: string) => changes.find(({ kind, before }) => kind === "left_out" && before[0] === name)?.id ?? null;
   const entry = { place: "", when: "", url: null, order: null, left_out: null, lines: [] };
   return {
     status: "ready",
@@ -54,9 +55,10 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
           kind: "experience", heading: "Work experience", order: null,
           entries: [{ ...entry, key: "job", title: "Data engineer", place: "Kuura Retail", order: at("points")?.id ?? null, lines: [text("line", LINE), { text: "Ran Airflow.", change: null }] }],
         },
-        { kind: "project", heading: "Projects", order: null, entries: [{ ...entry, key: "hsl", title: "Tram delays", left_out: at("left_out")?.id ?? null }] },
+        { kind: "project", heading: "Projects", order: null, entries: [{ ...entry, key: "hsl", title: "Tram delays", left_out: leftOut("Tram delays") }] },
       ],
       languages: ["Finnish (native)"],
+      own_sections: [{ key: "own", heading: "Interests", lines: ["Old radios"], left_out: leftOut("Interests") }],
       skills_heading: "Skills", languages_heading: "Languages", written: "en", language: "en",
     },
     changes, open: changes.filter(({ state }) => state === "open").length,
@@ -133,6 +135,17 @@ describe("CvSheet", () => {
     expect(screen.queryByRole("button", { name: /Tram delays/ })).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "Put it back" })[1]!);
     expect(actions.decide.mutate).toHaveBeenLastCalledWith({ id: "p", state: "skipped" });
+  });
+
+  it("does without a section of their own, and puts it back", () => {
+    const { rerender } = render(sheet(cv()));
+    expect(screen.getByRole("heading", { name: "Interests" })).toBeTruthy();
+    press("Leave Interests out of this CV");
+    expect(actions.leaveOut.mutate.mock.lastCall?.[0]).toEqual({ key: "own", leftOut: true });
+    rerender(sheet(cv([change("own", { kind: "left_out", state: "accepted", before: ["Interests"], after: [], diff: [], by_hand: true })])));
+    expect(screen.queryByText("Old radios")).toBeNull();
+    press("Put it back");
+    expect(actions.decide.mutate).toHaveBeenLastCalledWith({ id: "own", state: "skipped" });
   });
 
   it("explains a new order next to what it moves", () => {

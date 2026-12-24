@@ -55,6 +55,15 @@ class DraftItem(BaseModel):
     unsure: list[str] = []
 
 
+class DraftOwnSection(BaseModel):
+    """Interests, references and the like. Rules find them, and no model gets to see them."""
+
+    heading: str
+    lines: list[str]
+    # Where it stands in the CV.
+    spot: LineRange
+
+
 class DraftLanguage(BaseModel):
     code: LanguageCode
     # Null when the CV names the language but not how well the person speaks it.
@@ -73,6 +82,7 @@ class Draft(BaseModel):
     items: list[DraftItem] = []
     skills: list[str] = []
     languages: list[DraftLanguage] = []
+    own_sections: list[DraftOwnSection] = []
     unsure: list[str] = []
 
 
@@ -285,14 +295,14 @@ def cv_language(text: str) -> str | None:
 
 # Without a model
 
-_NAME = re.compile(r"[^\W\d_][\w'.\u2019-]*(?:\s+[^\W\d_][\w'.\u2019-]*){1,4}")
+NAME = re.compile(r"[^\W\d_][\w'.\u2019-]*(?:\s+[^\W\d_][\w'.\u2019-]*){1,4}")
 
 
 def draft_from_rules(lines: list[str], links: list[Link], language: str | None) -> Draft:
     """What we can read safely without a model: name, place, links, skills and languages."""
     draft = Draft(phone=find_phone(lines), links=personal_links(lines, links))
     first = next((line for line in lines[:HEADER_LINES] if line), "")
-    if _NAME.fullmatch(first) and not find_skills(first):
+    if NAME.fullmatch(first) and not find_skills(first):
         draft.full_name = first
     for line in lines[:HEADER_LINES]:
         spot = place([part.strip() for part in re.split(r"[|\u00b7\u2022]|\s{3,}", line)], [])

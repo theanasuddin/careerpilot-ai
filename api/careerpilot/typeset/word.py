@@ -40,6 +40,7 @@ from careerpilot.typeset.paper import (
     Languages,
     LetterPaper,
     Line,
+    Own,
     Paper,
     Skills,
     Summary,
@@ -246,6 +247,11 @@ class _Writer:
                 self._word.add_paragraph(", ".join(part.names))
             elif isinstance(part, Skills):
                 self._skills(part.lines)
+            elif isinstance(part, Own) and len(part.lines) == 1:
+                self._text(list(part.lines))
+            elif isinstance(part, Own):
+                for line in part.lines:
+                    self._hang(self._word.add_paragraph(_neat(line)).paragraph_format, 1)
             else:
                 self._section(part)
 

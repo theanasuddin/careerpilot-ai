@@ -3,12 +3,14 @@
 import itertools
 import re
 from collections.abc import Callable, Collection, Iterator
+from copy import deepcopy
 from dataclasses import dataclass
 from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.cv.entries import entries
+from careerpilot.cv.wording import own_kind
 from careerpilot.db.models import Profile, ProfileItem
 from careerpilot.jobs.watchlist import WATCHLIST
 from careerpilot.profile.shapes import ItemKind
@@ -131,10 +133,22 @@ def _texts(profile: Profile, parts: ProfileParts) -> Iterator[_Text]:
             for number, point in enumerate(entry.points):
                 put = partial(_put_point, entry.item, number)
                 yield _Text(point, "text", entry.at("points"), f"under {entry.name}", put)
+    for place, own in enumerate(profile.own_sections or ()):
+        if own_kind(own["heading"]) == "references":
+            continue  # names, titles and employers of other people
+        for number, line in enumerate(own["lines"]):
+            put = partial(_put_line, profile, place, number)
+            yield _Text(line, "text", f"own-{place}-points", f"under {own['heading']}", put)
 
 
 def _put_point(item: ProfileItem, number: int, text: str) -> None:
     item.highlights = [*item.highlights[:number], text, *item.highlights[number + 1 :]]
+
+
+def _put_line(profile: Profile, place: int, number: int, text: str) -> None:
+    own = deepcopy(profile.own_sections)
+    own[place]["lines"][number] = text
+    profile.own_sections = own
 
 
 def _names(profile: Profile, parts: ProfileParts) -> frozenset[str]:

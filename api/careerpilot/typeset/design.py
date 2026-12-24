@@ -19,11 +19,12 @@ Margins = Literal["narrow", "normal", "wide"]
 NamePlace = Literal["left", "centre"]
 Headings = Literal["small_caps", "capitals", "written"]
 Paper = Literal["a4", "letter"]
-# The parts of a CV that can change places. The summary always comes first.
-Part = Literal["skills", ItemKind, "languages"]
+# The parts of a CV that can change places. The summary always comes first. What people added
+# under headings of their own stays together.
+Part = Literal["skills", ItemKind, "languages", "own"]
 PARTS: tuple[Part, ...] = (
     "skills", "experience", "project", "education", "certificate", "publication",
-    "volunteering", "languages",
+    "volunteering", "languages", "own",
 )  # fmt: skip
 # Half points around the size that suits the typeface.
 SMALLEST, LARGEST = -4, 4
@@ -209,10 +210,13 @@ def headings_of(design: Design) -> Headings:
     return design.headings
 
 
-def _each_once(order: tuple[Part, ...] | None) -> tuple[Part, ...] | None:
-    if order is not None and sorted(order) != sorted(PARTS):
+def _all_of_them(order: tuple[Part, ...] | None) -> tuple[Part, ...] | None:
+    """Someone's order may be from before we had one of the parts. It goes last."""
+    if order is None:
+        return None
+    if len(set(order)) < len(order):
         raise ValueError("Name every part of the CV once")
-    return order
+    return (*order, *(part for part in PARTS if part not in order))
 
 
 class Choices(BaseModel):
@@ -234,7 +238,7 @@ class Choices(BaseModel):
     pages: Annotated[int, Field(ge=1, le=MOST_PAGES)] | None = None
     paper: Paper | None = None
     signature: bool | None = None
-    order: Annotated[tuple[Part, ...] | None, AfterValidator(_each_once)] = None
+    order: Annotated[tuple[Part, ...] | None, AfterValidator(_all_of_them)] = None
     language: PaperLanguage | None = None
 
     def design(self, written: PaperLanguage) -> Design:

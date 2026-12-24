@@ -20,7 +20,7 @@ ChangeKind = Literal[
     "skills",
     "points",
     "projects",
-    # An entry that this CV does without
+    # An entry or a section of their own that this CV does without
     "left_out",
 ]
 ChangeState = Literal["open", "accepted", "skipped"]
@@ -72,7 +72,15 @@ def new_id() -> str:
 def key_of(item: ProfileItem) -> str:
     """The same for the same job or project, however often the profile is saved. The rows get
     new IDs each time."""
-    parts = [item.kind, item.title, item.organization or "", item.start_date or ""]
+    return _key(item.kind, item.title, item.organization or "", item.start_date or "")
+
+
+def key_of_own(heading: str) -> str:
+    """The same for a section with a heading of their own."""
+    return _key("own", heading)
+
+
+def _key(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).casefold().encode()).hexdigest()[:12]
 
 

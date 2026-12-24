@@ -251,6 +251,38 @@ async def test_leaving_out_an_entry(cvs: Cvs) -> None:
     assert code(await cvs.ask("PUT", path, left_out=True)) == (409, "changed")
 
 
+async def test_leaving_out_a_section_of_their_own(cvs: Cvs) -> None:
+    radios = {"heading": "Interests", "lines": ["Old radios"]}
+    referees = {"heading": "References", "lines": ["Anna Virtanen, Kuura Oy", "Pekka Korhonen"]}
+    await cvs.done("PUT", "/profile/sections", sections=[radios, referees])
+    cv = (await cvs.cv())["cv"]
+    assert [(own["heading"], own["left_out"]) for own in cv["own_sections"]] == [
+        ("Interests", None),
+        ("References", None),
+    ]
+    assert cv["own_sections"][1]["lines"] == referees["lines"]
+    interests, references = cv["own_sections"]
+
+    after = await cvs.cv("PUT", f"/entries/{references['key']}", left_out=True)
+    change = of(after, "left_out")
+    assert (change["before"], after["accepted"]) == (["References"], 1)
+    assert [own["left_out"] for own in after["cv"]["own_sections"]] == [None, change["id"]]
+    assert (await cvs.finished("Heading 1"))[-1] == "Interests"
+    # The general CV still has both.
+    general = paper(await cvs.ask("GET", "/profile/cv/word"))
+    assert ("Heading 1", "References") in general
+
+    await cvs.cv("PUT", f"/entries/{references['key']}", left_out=False)
+    assert (await cvs.finished("Heading 1"))[-2:] == ["Interests", "References"]
+
+    # One that's gone from the profile is gone from here, and nothing hangs on it.
+    await cvs.cv("PUT", f"/entries/{interests['key']}", left_out=True)
+    await cvs.done("PUT", "/profile/sections", sections=[referees])
+    now = await cvs.cv()
+    assert [own["heading"] for own in now["cv"]["own_sections"]] == ["References"]
+    assert now["changes"] == []
+
+
 async def test_starting_over(cvs: Cvs) -> None:
     await cvs.suggest()
     after = await cvs.cv("DELETE")

@@ -53,8 +53,11 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
     profile = await repositories.get_or_create_profile(session, user.id, user.email)
     today = await board.today_for(session, user.id)
     parts = await read_parts(session, user.id)
-    has = {item.kind for item in parts.items}
-    order: list[Part] = ["skills", *kinds_in_order(parts, today), "languages"]
+    # Everyone has skills and languages, sooner or later.
+    has = {"skills", "languages", *(item.kind for item in parts.items)}
+    if profile.own_sections:
+        has.add("own")
+    order: list[Part] = ["skills", *kinds_in_order(parts, today), "languages", "own"]
     written = language_written(profile, parts)
     return DesignOut(
         choices=await store.read_choices(session, user.id),
@@ -65,8 +68,7 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         },
         colours=COLOURS,
         usual_order=order,
-        # Everyone has skills and languages, sooner or later.
-        parts=[part for part in order if part in has or part in ("skills", "languages")],
+        parts=[part for part in order if part in has],
         skills=len(parts.skills),
         language=written,
         signature=await store.read_signature(session, user.id),

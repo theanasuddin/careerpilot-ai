@@ -85,6 +85,9 @@ class Profile(Base):
     # Only for letters and CVs. No model ever sees it.
     phone: Mapped[str | None] = mapped_column(Text)
     links: Mapped[list[str]] = _text_list()
+    # Parts of a CV with a heading of their own: `careerpilot.profile.shapes.OwnSection`. No model
+    # sees these either.
+    own_sections: Mapped[list[dict[str, Any]]] = _json_list()
     # When they last had the app open, give or take an hour.
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()

@@ -41,6 +41,8 @@ from careerpilot.profile.shapes import (
     MAX_SKILLS,
     ItemKind,
     LanguageLevel,
+    OwnSection,
+    OwnSections,
     ProfileItemIn,
     SkillName,
     SpokenLanguage,
@@ -351,6 +353,7 @@ class FullProfileOut(ProfileOut):
     items: list[ProfileItemOut]
     skills: list[SkillOut]
     languages: list[LanguageOut]
+    own_sections: list[OwnSection]
 
 
 class ItemsIn(BaseModel):
@@ -365,6 +368,10 @@ class LanguagesIn(BaseModel):
     languages: Annotated[list[SpokenLanguage], Field(max_length=MAX_LANGUAGES)]
 
 
+class OwnSectionsIn(BaseModel):
+    sections: OwnSections
+
+
 class KindedItemIn(ProfileItemIn):
     kind: ItemKind
 
@@ -376,6 +383,8 @@ class ReviewedCvIn(BaseModel):
     items: Annotated[list[KindedItemIn], Field(max_length=MAX_ITEMS * 3)]
     skills: Annotated[list[SkillName], Field(max_length=MAX_SKILLS)]
     languages: Annotated[list[SpokenLanguage], Field(max_length=MAX_LANGUAGES)]
+    # Left out, those on the profile stay.
+    own_sections: OwnSections | None = None
 
 
 DocumentStatus = Literal["uploaded", "reading", "waiting", "ready", "failed"]
@@ -1215,6 +1224,18 @@ class CvSectionOut(BaseModel):
     order: str | None
 
 
+class CvOwnSectionOut(BaseModel):
+    """Interests, references or whatever else has a heading of their own."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    heading: str
+    lines: list[str]
+    # The change to whether it's on this CV at all.
+    left_out: str | None
+
+
 class CvDocumentOut(BaseModel):
     """Someone's profile as a CV. Their name and how to reach them come from the profile."""
 
@@ -1230,6 +1251,7 @@ class CvDocumentOut(BaseModel):
     # What stands above these two on paper.
     skills_heading: str
     languages_heading: str
+    own_sections: list[CvOwnSectionOut]
     # What the person wrote it in, and what our own words on it are in, such as the headings.
     written: PaperLanguage
     language: PaperLanguage

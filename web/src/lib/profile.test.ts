@@ -6,7 +6,7 @@ import {
   EMPTY_ITEM,
   formatDate,
   isWebAddress,
-  itemSchema,
+  schemaFor,
   splitPoints,
   toAboutValues,
   toItemInput,
@@ -53,7 +53,7 @@ describe("a phone number", () => {
 describe("the form for one entry", () => {
   const values = { ...EMPTY_ITEM, title: "Data Engineer" };
   const messages = (changes: Partial<typeof values>) => {
-    const result = itemSchema.safeParse({ ...values, ...changes });
+    const result = schemaFor("experience").safeParse({ ...values, ...changes });
     return result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path[0], i.message]));
   };
 

@@ -4,8 +4,10 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from typing import Any
 
+import docx
 import httpx
 import pytest
 import respx
@@ -323,6 +325,56 @@ async def test_the_reviewed_draft_becomes_the_profile(
     replaced = (await client.post(f"{address}/apply", json=fewer, headers=auth(token))).json()
     assert (replaced["items"], replaced["languages"]) == ([], [])
     assert [skill["name"] for skill in replaced["skills"]] == ["SQL"]
+
+
+async def test_interests_and_references_stay_with_us(
+    client: httpx.AsyncClient, make_token: TokenFactory, web: respx.MockRouter, upload: Upload
+) -> None:
+    file = docx.Document()
+    for line in (
+        "Jude Okafor", "Data Engineer", "Berlin, Germany", "Work experience",
+        "Data Engineer, Stromwerk GmbH, 2022 to 2025",
+        "I built the pipelines that tell the people in the control room how much power there is.",
+        "Interests", "Long walks with a camera, and bread that takes two days to bake",
+        "References", "Anna Virtanen, Head of Data, Stromwerk GmbH",
+        "anna.virtanen@stromwerk.example",
+    ):  # fmt: skip
+        file.add_paragraph(line)
+    file.save(data := BytesIO())
+    nothing = {"experience": [], "education": [], "projects": [], "certificates": []}
+    web.post(GROQ, name="groq").mock(return_value=model_reply(JUDE | nothing))
+    token = make_token(uuid.uuid4())
+    document = (await upload(token, data.getvalue(), "CV.docx")).json()
+    address = f"/documents/{document['id']}"
+
+    draft = (await client.post(f"{address}/read", json={}, headers=auth(token))).json()["draft"]
+
+    interests, references = draft["own_sections"]
+    assert interests["lines"] == ["Long walks with a camera, and bread that takes two days to bake"]
+    anna = "Anna Virtanen, Head of Data, Stromwerk GmbH"
+    assert references == {
+        "heading": "References",
+        "lines": [f"{anna}, anna.virtanen@stromwerk.example"],
+        "spot": {"first": 9, "last": 11},
+    }
+    # The model read the rest.
+    sent = web["groq"].calls.last.request.content.decode()
+    assert "control room" in sent
+    assert "bread" not in sent and "Virtanen" not in sent and "Head of Data" not in sent
+    # The person sees all of it, beside the draft.
+    assert document["lines"][9] == anna
+
+    async def apply(**changes: Any) -> Any:
+        form = reviewed(draft, languages=[], **changes)
+        response = await client.post(f"{address}/apply", json=form, headers=auth(token))
+        assert response.status_code == 200, response.text
+        return response.json()["own_sections"]
+
+    mine = [{"heading": "References", "lines": ["Available on request"]}]
+    assert await apply(own_sections=mine) == mine
+    # A page from before there were any doesn't take them away.
+    assert await apply() == mine
+    assert await apply(own_sections=[]) == []
 
 
 async def test_a_review_with_mistakes_says_where_they_are(

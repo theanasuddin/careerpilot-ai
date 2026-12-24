@@ -16,7 +16,7 @@ const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hove
 
 const KEPT = [
   "Your email address, and when you last had the app open, to the hour.",
-  "Your CV files, the text in them, the profile you made from it, and which advice on it you turned down.",
+  "Your CV files, the text in them, the profile you made from it, and which advice on it you turned down. People you name as references are part of that.",
   "The jobs you want, the searches you keep, the jobs you saved, rated or added, and how well each opening fits you.",
   "Your applications, with their letters, answers, notes and dates.",
   "What your documents look like, and your signature if you add one. When you take it from a photo, we keep only the ink.",
@@ -132,14 +132,15 @@ export default function PrivacyPage() {
         <Part title="What a language model gets to see">
           <p>
             To sort your CV into jobs, studies and skills, a model reads its text. We take out email
-            addresses, phone numbers, links, birth dates and Finnish identity codes first. Your name
-            stays in.
+            addresses, phone numbers, links, birth dates and Finnish identity codes first. What
+            stands under a heading such as Interests, References or Military service comes out as
+            well. Your name stays in.
           </p>
           <p>
             For everything after that, such as a letter, a match in words or a goal for the agent,
             it gets your experience, studies, skills and languages, the ad, and what you typed in
-            yourself. The agent also sees how your applications stand. Your name and contact details
-            stay with us.
+            yourself. The agent also sees how your applications stand. Your name, your contact details
+            and the sections of your CV with a heading of your own stay with us.
           </p>
           <p>The score of a job comes from fixed rules. No model has a say in it.</p>
         </Part>
@@ -178,6 +179,10 @@ export default function PrivacyPage() {
               Data Protection Ombudsman
             </a>{" "}
             in Finland.
+          </p>
+          <p>
+            Did someone name you as a reference, and you don&apos;t want to be here? Write to us too,
+            and we take you out.
           </p>
         </Part>
       </main>

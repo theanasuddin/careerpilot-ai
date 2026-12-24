@@ -16,6 +16,8 @@
 \newcommand{\cvapart}[1]{\par\removelastskip\pagebreak[2]\vskip\cvair\dimexpr#1\relax plus 2pt\relax}
 \newcommand{\cvtext}[1]{\strut#1\par}
 \newcommand{\cvkind}[1]{\textbf{#1:}} % of skills
+% One of several short texts. What doesn't fit on its line goes on a little further in.
+\newcommand{\cvitem}[1]{{\cvragged\hangindent=1em\strut#1\par}}
 % A right edge that isn't straight, with the same space between all words. The last line gets a
 % few words if it can.
 \newcommand{\cvragged}{%

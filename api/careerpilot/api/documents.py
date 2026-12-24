@@ -202,6 +202,8 @@ async def apply_document(
         )
     await store.replace_skills(session, user.id, body.skills)
     await store.replace_languages(session, user.id, body.languages)
+    if body.own_sections is not None:
+        await store.replace_own_sections(session, user.id, body.own_sections)
     document.applied_at = datetime.now(UTC)
     await session.commit()
     return await full_profile(session, user)

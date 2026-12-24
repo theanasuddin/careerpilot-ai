@@ -18,6 +18,7 @@ const PROFILE: FullProfile = {
   email: "mira@example.com", full_name: "Mira Lind", headline: null, city: "Tampere", country: "Finland", phone: null,
   summary: null, links: [], updated_at: "2026-12-24T10:00:00Z", items: [job("Trainee"), job("Data engineer", ["Built it."])],
   skills: [{ slug: "python", name: "Python", group: "Programming languages" }], languages: [{ code: "en", level: "c1" }],
+  own_sections: [],
 };
 const found = (key: string, where: string, more: Partial<Notice> = {}): Notice => ({
   key, what: `About ${key}`, why: "Because.", where, do: "Add it", left: false, word: null, meant: [], ...more,
@@ -38,6 +39,7 @@ const card = () => within(screen.getByRole("region", { name: "What people notice
 const headings = () => card().getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
 const press = (name: string) => fireEvent.click(card().getByRole("button", { name }));
 const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name: new RegExp(`^${name}`) });
+const hasFocus = (name: string) => waitFor(() => expect(document.activeElement).toBe(field(name)));
 const level = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Your level in Finnish" });
 
 beforeEach(() => {
@@ -149,6 +151,97 @@ describe("the way to what a finding is about", () => {
     press("Add it: About empty");
     expect(field("Job title").value).toBe("Trainee");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("sections of their own", () => {
+  const RADIOS = { heading: "Interests", lines: ["Old radios"] };
+  const REFEREES = { heading: "References", lines: ["Anna Virtanen, Kuura Oy", "Pekka Korhonen, Loimu"] };
+  const own = () => within(screen.getByRole("region", { name: "Your own sections" }));
+  const names = () => own().queryAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  beforeEach(() => {
+    api.PUT.mockImplementation((_: string, { body }: { body: { sections: FullProfile["own_sections"] } }) => {
+      profile = { ...profile, own_sections: body.sections };
+      return Promise.resolve(says(profile));
+    });
+  });
+
+  it("begin with a heading, and go to the end of the list", async () => {
+    await open();
+    expect(screen.queryByText("Your own sections")).toBeNull();
+    click("Interests");
+    expect(field("Heading").value).toBe("Interests");
+    await hasFocus("What it says");
+    expect(own().getByText(/^One line is enough/)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /^(?:Employer|Place)/ })).toBeNull();
+    fireEvent.change(field("What it says"), { target: { value: "- Old radios" } });
+    click("Save");
+    await waitFor(() => expect(names()).toEqual(["Interests"]));
+    expect(api.PUT).toHaveBeenLastCalledWith("/profile/sections", { body: { sections: [RADIOS] } });
+    // One line is a paragraph, as on the CV.
+    expect(own().getByText("Old radios").tagName).toBe("P");
+
+    expect(screen.queryByRole("button", { name: "Interests" })).toBeNull();
+    click("References");
+    expect(own().getByText(/Ask them first/)).toBeTruthy();
+    fireEvent.change(field("What it says"), { target: { value: REFEREES.lines.join("\n") } });
+    click("Save");
+    await waitFor(() => expect(names()).toEqual(["Interests", "References"]));
+    expect(api.PUT).toHaveBeenLastCalledWith("/profile/sections", { body: { sections: [RADIOS, REFEREES] } });
+  });
+
+  it("have a heading that none of the others has", async () => {
+    profile = { ...PROFILE, own_sections: [RADIOS] };
+    await open();
+    click("Add a section");
+    await hasFocus("Heading");
+    fireEvent.change(field("Heading"), { target: { value: "interests" } });
+    fireEvent.change(field("What it says"), { target: { value: "Chess" } });
+    click("Save");
+    expect(await screen.findByText("You have one with this heading already.")).toBeTruthy();
+    expect(api.PUT).not.toHaveBeenCalled();
+    // What's typed isn't lost when they press something else.
+    click("References");
+    expect(field("What it says").value).toBe("Chess");
+    expect(screen.getByText("Save this one first, or cancel it.")).toBeTruthy();
+  });
+
+  it("change places, and come back after they were removed", async () => {
+    profile = { ...PROFILE, own_sections: [RADIOS, REFEREES] };
+    await open();
+    fireEvent.keyDown(own().getByRole("button", { name: "More for References" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
+    await waitFor(() => expect(names()).toEqual(["References", "Interests"]));
+    for (const name of ["References", "Interests"]) {
+      fireEvent.keyDown(own().getByRole("button", { name: `More for ${name}` }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+      await waitFor(() => expect(names()).not.toContain(name));
+    }
+    // The last one is gone, and there's still a way back.
+    fireEvent.click(own().getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(names()).toEqual(["Interests"]));
+  });
+
+  it("are where a finding leads", async () => {
+    notices = [found("teh", "own-1-points", { do: "Go there", word: "teh" })];
+    profile = { ...PROFILE, own_sections: [REFEREES, { heading: "Interests", lines: ["Walks by teh sea"] }] };
+    await open();
+    press("Go there: About teh");
+    const said = field("What it says");
+    expect(document.activeElement).toBe(said);
+    expect(said.value.slice(said.selectionStart ?? 0, said.selectionEnd ?? 0)).toBe("teh");
+  });
+
+  it("don't get in the way of the other lists", async () => {
+    await open();
+    click("Certificates");
+    await hasFocus("Name");
+    expect(screen.queryByText("Your own sections")).toBeNull();
+    click("Another section");
+    expect(field("Heading").value).toBe("");
+    expect(screen.queryByRole("button", { name: "Another section" })).toBeNull();
   });
 });
 

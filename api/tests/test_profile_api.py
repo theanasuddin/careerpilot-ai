@@ -5,7 +5,10 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from sqlalchemy import select
 
+from careerpilot.db.models import Profile
 from careerpilot.profile.shapes import tidy_skills
 from tests.conftest import TokenFactory, auth
 
@@ -130,6 +133,46 @@ class TestProfile:
             "/profile/languages", json={"languages": wrong}, headers=headers
         )
         assert response.status_code == 422
+
+    async def test_sections_of_their_own(
+        self, client: httpx.AsyncClient, make_token: TokenFactory, app: FastAPI
+    ) -> None:
+        headers = auth(make_token(uuid.uuid4()))
+        await client.put("/profile/skills", json={"skills": ["Go"]}, headers=headers)
+
+        async def changed() -> Any:
+            async with app.state.sessionmaker() as session:
+                return await session.scalar(select(Profile.updated_at))
+
+        async def save(*sections: tuple[str, list[str]]) -> httpx.Response:
+            named = [{"heading": heading, "lines": lines} for heading, lines in sections]
+            return await client.put("/profile/sections", json={"sections": named}, headers=headers)
+
+        before = await changed()
+        saved = await save((" Interests ", ["Skiing and old radios"]), ("Patents", ["One", " Two"]))
+
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["own_sections"] == [
+            {"heading": "Interests", "lines": ["Skiing and old radios"]},
+            {"heading": "Patents", "lines": ["One", "Two"]},
+        ]
+        assert saved.json()["skills"] and saved.json()["items"] == []
+        assert (await client.get("/profile", headers=headers)).json() == saved.json()
+        # No score depends on them, so none has to be worked out again.
+        assert await changed() == before
+
+        for wrong, path in (
+            ([(" ", ["Text"])], "sections.0.heading"),
+            ([("Interests", ["Text"]), ("x" * 61, ["Text"])], "sections.1.heading"),
+            ([("Interests", [])], "sections.0.lines"),
+            ([("Interests", ["Text", " "])], "sections.0.lines.1"),
+            ([("Interests", ["Text"]), ("interests", ["Text"])], "sections"),
+            ([(f"Heading {number}", ["Text"]) for number in range(9)], "sections"),
+        ):
+            answer = await save(*wrong)
+            assert answer.status_code == 422
+            assert [field["path"] for field in answer.json()["error"]["fields"]] == [path]
+        assert (await save()).json()["own_sections"] == []
 
     async def test_links_on_the_profile(
         self, client: httpx.AsyncClient, make_token: TokenFactory

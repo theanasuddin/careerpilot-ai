@@ -224,6 +224,24 @@ async def test_putting_a_typo_right(letters: Letters) -> None:
     assert code(await letters.correct(letter, right, "poeple", "people")) == (409, "changed")
 
 
+async def test_interests_and_references_are_for_the_person_only(
+    letters: Letters, models: respx.Route
+) -> None:
+    """No model gets to read them. What someone writes about them is true all the same."""
+    coach = "On Sundays I coach a football team of 14 girls."
+    body = LETTER.replace(LAST, f"{LAST} {coach}")
+    assert (await letters.own(body))["in_doubt"] == 1
+    interests = {"heading": "Interests", "lines": ["Coaching a football team of 14 girls"]}
+    referees = {"heading": "References", "lines": ["Anna Virtanen, anna.virtanen@kuura.example"]}
+    await letters.done("PUT", "/profile/sections", sections=[interests, referees])
+    assert (await letters.own(body))["in_doubt"] == 0
+
+    models.mock(return_value=GOOD_DRAFT)
+    assert (await letters.write())["status"] == "draft"
+    sent = " ".join(call.request.content.decode() for call in models.calls)
+    assert "Spark" in sent and "football" not in sent and "Virtanen" not in sent
+
+
 async def test_a_word_that_only_looks_like_a_typo(letters: Letters) -> None:
     odd = "My team calls the report the seperate one."
     letter = await letters.own(LETTER.replace(FIRST, f"{FIRST} {odd}"))

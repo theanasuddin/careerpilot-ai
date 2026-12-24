@@ -14,7 +14,7 @@ from careerpilot.cv.document import compose, language_written
 from careerpilot.cv.wording import WORDINGS, PaperLanguage, language_of
 from careerpilot.db.models import Profile, ProfileItem, ProfileLanguage, ProfileSkill
 from careerpilot.documents.draft import cv_language, draft_from_rules
-from careerpilot.documents.extract import extract
+from careerpilot.documents.extract import extract, read_pdf
 from careerpilot.profile.store import ProfileParts
 from careerpilot.reading.language_names import (
     LANGUAGE_NAMES,
@@ -234,8 +234,9 @@ async def test_the_foot_of_a_later_page(language: PaperLanguage, foot: str) -> N
     design = replace(CLASSIC, language=language)
     printed = (await fit(long, design)).printed
     assert printed.pages == 3
-    assert f"Aino Lumme, {foot}" in extract(printed.pdf).text
-    # It isn't taken for a part of what stands there.
+    assert f"\nAino Lumme, {foot}\n" in read_pdf(printed.pdf).text
+    # It isn't taken for a part of what stands there, and an upload comes without it.
+    assert foot not in extract(printed.pdf).text
     assert all(part.found == part.of for part in read_back(printed.pdf, long, design).parts)
 
 

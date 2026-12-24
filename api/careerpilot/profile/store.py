@@ -11,6 +11,7 @@ from careerpilot.db.models import Profile, ProfileItem, ProfileLanguage, Profile
 from careerpilot.profile.shapes import (
     MAX_SKILLS,
     ItemKind,
+    OwnSection,
     ProfileItemIn,
     SpokenLanguage,
     tidy_skills,
@@ -82,6 +83,21 @@ async def replace_languages(
         for position, (code, level) in enumerate(levels.items())
     )
     await touch(session, user_id)
+
+
+async def replace_own_sections(
+    session: AsyncSession, user_id: uuid.UUID, sections: Iterable[OwnSection]
+) -> None:
+    """No score depends on these, so nothing else is out of date. The caller commits."""
+    await session.execute(
+        update(Profile)
+        .where(Profile.user_id == user_id)
+        .values(
+            own_sections=[section.model_dump() for section in sections],
+            updated_at=Profile.updated_at,
+        )
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def touch(session: AsyncSession, user_id: uuid.UUID) -> None:

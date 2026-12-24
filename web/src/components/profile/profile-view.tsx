@@ -1,7 +1,8 @@
 "use client";
 
 import { FileUp } from "lucide-react";
-import { useRef, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,10 +12,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { FullProfile, Notice } from "@/lib/api/client";
 import { useNotices } from "@/lib/api/noticed";
-import { useProfile, useProfileReplacements, useSaveItems } from "@/lib/api/queries";
+import { useProfile, useProfileReplacements, useSaveItems, useSaveOwnSections } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { goTo } from "@/lib/go-to";
-import { KIND_ORDER, type EditableItem, type ItemKind } from "@/lib/profile";
+import { toOwnItem, toOwnSection } from "@/lib/own-sections";
+import { LIST_ORDER, type EditableItem, type ItemKind, type ListKind } from "@/lib/profile";
 
 import { AboutForm } from "./about-form";
 import { AddSections } from "./add-sections";
@@ -25,22 +27,12 @@ import { NoticedCard } from "./noticed-card";
 import { SkillsSection } from "./skills-section";
 
 // These stand on the page even when they're empty. The others wait until they're needed.
-const ALWAYS_SHOWN: ItemKind[] = ["experience", "education", "project"];
+const ALWAYS_SHOWN: ListKind[] = ["experience", "education", "project"];
 
 /** On a large screen there's room for the list of what to look at beside all this. */
 const BESIDE = "xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-12 xl:space-y-0";
 
-function SavedItems({
-  kind,
-  profile,
-  justAdded,
-  ref,
-}: {
-  kind: ItemKind;
-  profile: FullProfile;
-  justAdded: boolean;
-  ref: Ref<ItemsHandle>;
-}) {
+function SavedItems({ kind, profile, ref }: { kind: ItemKind; profile: FullProfile; ref: Ref<ItemsHandle> }) {
   const save = useSaveItems(kind);
 
   async function store(items: EditableItem[]) {
@@ -65,20 +57,43 @@ function SavedItems({
       kind={kind}
       items={profile.items.filter((item) => item.kind === kind)}
       onSave={store}
-      startWithNew={justAdded}
     />
   );
 }
 
+function SavedOwnSections({ profile, ref }: { profile: FullProfile; ref: Ref<ItemsHandle> }) {
+  const save = useSaveOwnSections();
+  // An open form keeps what's typed as long as these stay the same.
+  const items = useMemo(() => profile.own_sections.map(toOwnItem), [profile.own_sections]);
+
+  async function store(next: EditableItem[]) {
+    await save.mutateAsync(next.map(toOwnSection));
+  }
+
+  return <ItemsSection ref={ref} id="own" kind="own" items={items} onSave={store} />;
+}
+
 function Sections({ profile }: { profile: FullProfile }) {
-  const [added, setAdded] = useState<ItemKind[]>([]);
+  const filled = LIST_ORDER.filter((kind) =>
+    kind === "own" ? profile.own_sections.length > 0 : profile.items.some((item) => item.kind === kind),
+  );
+  // A list that loses its last entry stays, so that it can be put back.
+  const [opened, setOpened] = useState([...ALWAYS_SHOWN, ...filled]);
+  const shown = LIST_ORDER.filter((kind) => opened.includes(kind) || filled.includes(kind));
   const lists = useRef(new Map<string, ItemsHandle>());
   const languages = useRef<LanguagesHandle>(null);
-  const shown = KIND_ORDER.filter(
-    (kind) =>
-      ALWAYS_SHOWN.includes(kind) || added.includes(kind) || profile.items.some((item) => item.kind === kind),
-  );
   const isEmpty = !profile.items.length && !profile.skills.length;
+
+  /** Keeps what a list can do, for what's elsewhere on the page. */
+  function keep(kind: ListKind, list: ItemsHandle | null) {
+    if (list) lists.current.set(kind, list);
+    else lists.current.delete(kind);
+  }
+
+  function add(kind: ListKind, heading?: string) {
+    flushSync(() => setOpened((kinds) => [...kinds, kind]));
+    lists.current.get(kind)?.add(heading);
+  }
 
   /** To a place that the check of the CV names, such as "about-phone" or "experience-2-points", and
    * to the word there that it's about. */
@@ -117,23 +132,14 @@ function Sections({ profile }: { profile: FullProfile }) {
       <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
         <AboutForm profile={profile} />
         <SkillsSection skills={profile.skills} />
-        {shown.map((kind) => (
-          <SavedItems
-            key={kind}
-            ref={(list) => {
-              if (list) lists.current.set(kind, list);
-              else lists.current.delete(kind);
-            }}
-            kind={kind}
-            profile={profile}
-            justAdded={added.includes(kind)}
-          />
-        ))}
+        {shown.map((kind) =>
+          kind === "own" ? null : (
+            <SavedItems key={kind} ref={(list) => keep(kind, list)} kind={kind} profile={profile} />
+          ),
+        )}
         <LanguagesSection ref={languages} languages={profile.languages} />
-        <AddSections
-          kinds={KIND_ORDER.filter((kind) => !shown.includes(kind))}
-          onAdd={(kind) => setAdded((kinds) => [...kinds, kind])}
-        />
+        {shown.includes("own") ? <SavedOwnSections ref={(list) => keep("own", list)} profile={profile} /> : null}
+        <AddSections shown={shown} own={profile.own_sections.map(({ heading }) => heading)} onAdd={add} />
       </div>
     </div>
   );

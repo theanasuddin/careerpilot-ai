@@ -76,7 +76,7 @@ export function CvText({
         id={`${id}-text`}
         ref={panel}
         tabIndex={0}
-        role="region"
+        role="group"
         aria-labelledby={`${id}-title`}
         className={cn(
           "relative max-h-[50dvh] overflow-y-auto border-t border-line py-3 lg:block lg:max-h-none lg:flex-1",
@@ -96,7 +96,7 @@ export function CvText({
                   marked ? "border-hue bg-hue/10 text-fg" : "border-transparent text-fg-muted",
                 )}
               >
-                <span className="w-7 shrink-0 select-none text-right font-mono tabular-nums opacity-60" aria-hidden="true">
+                <span className="w-7 shrink-0 select-none text-right font-mono tabular-nums text-fg-muted" aria-hidden="true">
                   {line ? number : ""}
                 </span>
                 <span className="min-h-5 min-w-0 [overflow-wrap:anywhere]">{line}</span>

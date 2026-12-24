@@ -8,6 +8,7 @@ from careerpilot.typeset.paper import (
     CvPaper,
     CvPart,
     Languages,
+    Own,
     Paper,
     Skills,
     Summary,
@@ -36,6 +37,8 @@ def _lines_of(part: CvPart) -> Iterable[str]:
         return map("".join, zip(kinds, names, strict=True))
     if isinstance(part, Languages):
         return [", ".join(part.names)]
+    if isinstance(part, Own):
+        return part.lines
     # What has points under it stands apart from the next.
     apart = "\n\n" if any(entry.lines for entry in part.entries) else "\n"
     return [apart.join(map(_entry, part.entries))]

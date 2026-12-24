@@ -85,10 +85,12 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await expect(signature).not.toHaveAttribute("d", hers!);
   });
 
-  await test.step("what software reads in the CV", async () => {
+  await test.step("what software reads in the CV, with headings in Finnish", async () => {
     await page.getByRole("radiogroup", { name: "What to look at" }).getByText("CV", { exact: true }).click();
     await expect(page.getByRole("img", { name: "The CV" })).toBeVisible();
+    await page.getByRole("radiogroup", { name: "Headings in" }).getByText("Finnish").click();
     await page.getByRole("button", { name: "What software reads" }).click();
+    await expect(page.getByRole("region", { name: "The text in the PDF" })).toContainText(/työkokemus/i);
     await expect(page.getByText("All of it comes through.")).toBeVisible();
     await page.keyboard.press("Escape");
   });

@@ -19,6 +19,8 @@ MAX_HIGHLIGHT = 1000
 MAX_SKILLS = 100
 MAX_LANGUAGES = 20
 MAX_LINKS = 10
+MAX_OWN_SECTIONS = 8
+MAX_OWN_LINES = 15
 
 
 def _blank_to_none(value: str | None) -> str | None:
@@ -82,6 +84,25 @@ class ProfileItemIn(BaseModel):
 class SpokenLanguage(BaseModel):
     code: LanguageCode
     level: LanguageLevel
+
+
+class OwnSection(BaseModel):
+    """A part of a CV under a heading of the person's own, such as interests or references. It may
+    name other people, so no model ever sees it."""
+
+    heading: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    lines: Annotated[list[Highlight], Field(min_length=1, max_length=MAX_OWN_LINES)]
+
+
+def _each_heading_once(sections: list[OwnSection]) -> list[OwnSection]:
+    if len({section.heading.casefold() for section in sections}) < len(sections):
+        raise ValueError("Two of these have the same heading")
+    return sections
+
+
+OwnSections = Annotated[
+    list[OwnSection], Field(max_length=MAX_OWN_SECTIONS), AfterValidator(_each_heading_once)
+]
 
 
 def tidy_skills(names: list[str]) -> list[tuple[str, str]]:

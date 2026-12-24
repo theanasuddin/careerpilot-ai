@@ -34,6 +34,7 @@ import {
   type Ratings,
   type ReviewedCv,
   type ScoringInput,
+  type OwnSection,
   type SpokenLanguage,
 } from "./client";
 import { call } from "./errors";
@@ -170,6 +171,18 @@ export function useSaveItems(kind: ItemKind) {
     mutationFn: (items: ProfileItemInput[]) =>
       call(getApi().PUT("/profile/items/{kind}", { params: { path: { kind } }, body: { items } })),
     onSuccess: (profile) => profileChanged(queryClient, profile),
+  });
+}
+
+/** What has a heading of their own. It's on their CVs, and counts in no score. */
+export function useSaveOwnSections() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sections: OwnSection[]) => call(getApi().PUT("/profile/sections", { body: { sections } })),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(profileKey, profile);
+      papersChanged(queryClient);
+    },
   });
 }
 

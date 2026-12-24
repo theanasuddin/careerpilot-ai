@@ -10,7 +10,7 @@ import re
 import threading
 import zipfile
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 from xml.etree.ElementTree import Element, ParseError
 
@@ -62,6 +62,7 @@ def extract(data: bytes) -> Extracted:
     """Read a CV. The file's first bytes decide what it is, not its name."""
     kind = _kind_of(data)
     result = read_pdf(data) if kind == "pdf" else _read_docx(data)
+    result = replace(result, text=_FOOT.sub("\n", result.text).strip())
     if sum(char.isalpha() for char in result.text) < MIN_LETTERS:
         raise UnreadableFile(
             "We found almost no text in this file, so it's probably a scan or a picture. "
@@ -331,10 +332,11 @@ _BULLET_AT_START = re.compile(
 )
 _ICONS = re.compile("[\ue000-\uf8ff]")
 # "Page 1 of 3", as LinkedIn writes at the bottom of its PDFs, or "1/3". "03/21" is a date.
-_PAGE_NUMBER = re.compile(
-    r"(?:page|sivu|sida|side|seite)\s+\d+(?:\s*(?:/|of|av|af|von)\s*\d+)?|[1-9]\s*/\s*[1-9]",
-    re.IGNORECASE,
-)
+_PAGE = r"(?:page|sivu|sida|side|seite)\s+\d+"
+_OF = r"\s*(?:/|of|av|af|von)\s*\d+"
+_PAGE_NUMBER = re.compile(rf"{_PAGE}(?:{_OF})?|[1-9]\s*/\s*[1-9]", re.IGNORECASE)
+# "Mira Lind, page 2 of 2", as our own PDFs have it
+_FOOT = re.compile(rf"\n*^[^\d,|\n]{{2,60}}[,|]\s*{_PAGE}{_OF}$\n*", re.IGNORECASE | re.MULTILINE)
 _SPACED_LETTERS = re.compile(r"^(?:\w ){3,}\w$")
 # How PDFium marks a hyphen at the end of a line, after joining the two halves.
 _LINE_END_HYPHEN = re.compile("(\\w+)[\ufffe\x02](\\w+)")

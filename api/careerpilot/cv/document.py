@@ -4,11 +4,12 @@ The page with the changes and every kind of file begin here, so they can't diffe
 """
 
 import math
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from typing import Any
 
-from careerpilot.cv.changes import Change, ChangeKind, key_of, place_of
+from careerpilot.cv.changes import Change, ChangeKind, key_of, key_of_own, place_of
 from careerpilot.cv.wording import WORDINGS, PaperLanguage, Wording, language_of
 from careerpilot.db.models import Profile, ProfileItem
 from careerpilot.matching.person import months_of
@@ -63,6 +64,18 @@ class CvSection:
 
 
 @dataclass(frozen=True)
+class CvOwnSection:
+    """Interests, references or whatever else has a heading of their own."""
+
+    key: str
+    # What it says on the profile. On the CV it's in the language of the others.
+    typed: str
+    heading: str
+    lines: tuple[str, ...]
+    left_out: str | None = None
+
+
+@dataclass(frozen=True)
 class Cv:
     headline: CvText
     summary: CvText
@@ -72,6 +85,7 @@ class Cv:
     # "English (C1)", and the same as a code and a level.
     languages: tuple[str, ...]
     speaks: tuple[tuple[str, str], ...] = ()
+    own_sections: tuple[CvOwnSection, ...] = ()
     # The skills on it that the job asks for, with what matters most first.
     asked: tuple[str, ...] = ()
     # What the person wrote it in, and what our own words on it are in: the headings, the dates
@@ -104,6 +118,8 @@ class Cv:
             for entry in section.entries:
                 lines += 1.3 + bool(entry.place and entry.lines)
                 lines += sum(_lines_of(line.text) for line in entry.lines)
+        for own in self.own_sections:
+            lines += 2 + sum(map(_lines_of, own.lines))
         return max(math.ceil(lines / LINES_A_PAGE * 2) / 2, 1)
 
     @property
@@ -114,6 +130,7 @@ class Cv:
             found.append(section.order)
             for entry in section.entries:
                 found += [entry.left_out, entry.order, *(line.change for line in entry.lines)]
+        found += [own.left_out for own in self.own_sections]
         return list(dict.fromkeys(change for change in found if change))
 
 
@@ -145,6 +162,7 @@ def compose(
         sections=tuple(section for section in sections if section.entries),
         languages=(),
         speaks=tuple((spoken.code, spoken.level) for spoken in parts.languages),
+        own_sections=_own_sections(profile.own_sections or (), placed),
         written=written,
     )
     return in_language(cv, language or written)
@@ -178,6 +196,9 @@ def in_language(cv: Cv, language: PaperLanguage) -> Cv:
                 ),
             )
             for section in cv.sections
+        ),
+        own_sections=tuple(
+            replace(own, heading=words.own_heading(own.typed)) for own in cv.own_sections
         ),
     )
 
@@ -252,6 +273,19 @@ def _entry(item: ProfileItem, changes: _Changes) -> CvEntry:
         order=changes.mark(order),
         left_out=left_out.id if left_out else None,
     )
+
+
+def _own_sections(
+    stored: Iterable[Mapping[str, Any]], changes: _Changes
+) -> tuple[CvOwnSection, ...]:
+    found: list[CvOwnSection] = []
+    for each in stored:
+        typed, lines = each["heading"], tuple(each["lines"])
+        left_out = changes.of("left_out", key := key_of_own(typed))
+        if changes.marked or left_out is None:
+            left = left_out.id if left_out else None
+            found.append(CvOwnSection(key, typed, typed, lines, left))
+    return tuple(found)
 
 
 def _skills(now: Sequence[str], change: Change | None) -> tuple[str, ...]:

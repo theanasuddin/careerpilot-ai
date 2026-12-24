@@ -22,6 +22,8 @@ from careerpilot.reading.language_names import (
 from careerpilot.reading.spelling import is_english
 
 PaperLanguage = Literal["en", "fi", "sv", "de"]
+# What people often put on a CV under a heading of their own.
+OwnKind = Literal["interests", "references", "military service", "driving licence"]
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -36,6 +38,8 @@ class Wording:
     headings: Mapping[ItemKind, str]
     # "Programming: Python, SQL". Those that aren't here keep their name from the catalog.
     kinds: Mapping[str, str]
+    # What people call the parts that we have no place for. The first one is what we'd say.
+    own: Mapping[OwnKind, tuple[str, ...]]
     # Of the languages, and what their level is called when it's the first one.
     names: Mapping[LanguageCode, str]
     native: str
@@ -76,6 +80,17 @@ class Wording:
     def kind(self, group: str) -> str:
         return self.kinds.get(group, group)
 
+    def own_heading(self, typed: str) -> str:
+        """ "Interests" is "Harrastukset" on a CV in Finnish. What's in this language already, and
+        what we don't know, stays the way they typed it."""
+        kind = own_kind(typed)
+        known = self.own[kind] if kind else (typed,)
+        return typed if any(_same(typed, each) for each in known) else known[0]
+
+
+def _same(heading: str, other: str) -> bool:
+    return " ".join(heading.split()).strip(" :").casefold() == other.casefold()
+
 
 def _in_numbers(month: int, year: int) -> str:
     return f"{month}/{year}"
@@ -109,6 +124,25 @@ WORDINGS: dict[PaperLanguage, Wording] = {
             "AI and machine learning": "AI and ML",
             "Embedded and hardware": "Embedded",
             "Languages": "Languages",
+        },
+        own={
+            "interests": (
+                "Interests",
+                "Hobbies",
+                "Hobbies and interests",
+                "Hobbies & interests",
+                "Interests and hobbies",
+                "Interests & hobbies",
+                "Personal interests",
+            ),
+            "references": ("References", "Referees"),
+            "military service": ("Military service", "National service"),
+            "driving licence": (
+                "Driving licence",
+                "Driving license",
+                "Driver's license",
+                "Driver\u2019s license",
+            ),
         },
         names=LANGUAGE_NAMES,
         native="native",
@@ -152,6 +186,17 @@ WORDINGS: dict[PaperLanguage, Wording] = {
             "Other": "Muut",
             "Languages": "Kielet",
         },
+        own={
+            "interests": (
+                "Harrastukset",
+                "Kiinnostuksen kohteet",
+                "Harrastukset ja kiinnostuksen kohteet",
+                "Vapaa-aika",
+            ),
+            "references": ("Suosittelijat", "Suosittelija"),
+            "military service": ("Asevelvollisuus", "Varusmiespalvelus", "Asepalvelus"),
+            "driving licence": ("Ajokortti",),
+        },
         names=NAMES_IN_FINNISH,
         native="äidinkieli",
         month=_in_numbers,
@@ -193,6 +238,12 @@ WORDINGS: dict[PaperLanguage, Wording] = {
             "Embedded and hardware": "Inbyggda system",
             "Other": "Övrigt",
             "Languages": "Språk",
+        },
+        own={
+            "interests": ("Intressen", "Fritidsintressen", "Hobbyer", "Fritid"),
+            "references": ("Referenser", "Referens", "Referenspersoner"),
+            "military service": ("Värnplikt", "Militärtjänst", "Militärtjänstgöring"),
+            "driving licence": ("Körkort",),
         },
         names=NAMES_IN_SWEDISH,
         native="modersmål",
@@ -236,6 +287,18 @@ WORDINGS: dict[PaperLanguage, Wording] = {
             "Other": "Sonstiges",
             "Languages": "Sprachen",
         },
+        own={
+            "interests": (
+                "Interessen",
+                "Hobbys",
+                "Hobbies",
+                "Hobbys und Interessen",
+                "Interessen und Hobbys",
+            ),
+            "references": ("Referenzen", "Referenz"),
+            "military service": ("Wehrdienst",),
+            "driving licence": ("Führerschein",),
+        },
         names=NAMES_IN_GERMAN,
         native="Muttersprache",
         month=lambda month, year: f"{month:02}/{year}",
@@ -250,6 +313,16 @@ WORDINGS: dict[PaperLanguage, Wording] = {
         signature="Unterschrift:",
     ),
 }
+
+
+def own_kind(heading: str) -> OwnKind | None:
+    """What stands under it, if it's a heading that we know in some language."""
+    for words in WORDINGS.values():
+        for kind, called in words.own.items():
+            if any(_same(heading, each) for each in called):
+                return kind
+    return None
+
 
 # Small words that are common in one language and rare in the others, and what points begin with. We
 # have no headings for the last three. Their CVs share some of the words, and aren't one of ours.

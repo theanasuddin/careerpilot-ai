@@ -962,6 +962,73 @@
         ]
       }
     },
+    "/profile/sections": {
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Replace Own Sections",
+        "description": "What has a heading of their own, such as interests or references, in the order given.",
+        "operationId": "replace_own_sections_profile_sections_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnSectionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullProfileOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/documents": {
       "get": {
         "tags": [
@@ -9577,7 +9644,8 @@
                     "certificate",
                     "publication",
                     "volunteering",
-                    "languages"
+                    "languages",
+                    "own"
                   ]
                 },
                 "type": "array"
@@ -9963,6 +10031,13 @@
             "type": "string",
             "title": "Languages Heading"
           },
+          "own_sections": {
+            "items": {
+              "$ref": "#/components/schemas/CvOwnSectionOut"
+            },
+            "type": "array",
+            "title": "Own Sections"
+          },
           "written": {
             "type": "string",
             "enum": [
@@ -9994,6 +10069,7 @@
           "languages",
           "skills_heading",
           "languages_heading",
+          "own_sections",
           "written",
           "language"
         ],
@@ -10247,6 +10323,45 @@
         ],
         "title": "CvOut",
         "description": "The CV for one job, with what to change on it."
+      },
+      "CvOwnSectionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "heading",
+          "lines",
+          "left_out"
+        ],
+        "title": "CvOwnSectionOut",
+        "description": "Interests, references or whatever else has a heading of their own."
       },
       "CvSectionOut": {
         "properties": {
@@ -10575,7 +10690,8 @@
                     "certificate",
                     "publication",
                     "volunteering",
-                    "languages"
+                    "languages",
+                    "own"
                   ]
                 },
                 "type": "array"
@@ -10696,7 +10812,8 @@
                 "certificate",
                 "publication",
                 "volunteering",
-                "languages"
+                "languages",
+                "own"
               ]
             },
             "type": "array",
@@ -10713,7 +10830,8 @@
                 "certificate",
                 "publication",
                 "volunteering",
-                "languages"
+                "languages",
+                "own"
               ]
             },
             "type": "array",
@@ -11164,6 +11282,14 @@
             "title": "Languages",
             "default": []
           },
+          "own_sections": {
+            "items": {
+              "$ref": "#/components/schemas/DraftOwnSection"
+            },
+            "type": "array",
+            "title": "Own Sections",
+            "default": []
+          },
           "unsure": {
             "items": {
               "type": "string"
@@ -11408,6 +11534,32 @@
           "code"
         ],
         "title": "DraftLanguage"
+      },
+      "DraftOwnSection": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "spot": {
+            "$ref": "#/components/schemas/LineRange"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heading",
+          "lines",
+          "spot"
+        ],
+        "title": "DraftOwnSection",
+        "description": "Interests, references and the like. Rules find them, and no model gets to see them."
       },
       "EarlierAnswerOut": {
         "properties": {
@@ -12200,6 +12352,13 @@
             },
             "type": "array",
             "title": "Languages"
+          },
+          "own_sections": {
+            "items": {
+              "$ref": "#/components/schemas/OwnSection"
+            },
+            "type": "array",
+            "title": "Own Sections"
           }
         },
         "type": "object",
@@ -12215,7 +12374,8 @@
           "updated_at",
           "items",
           "skills",
-          "languages"
+          "languages",
+          "own_sections"
         ],
         "title": "FullProfileOut"
       },
@@ -14474,6 +14634,51 @@
         ],
         "title": "OpeningOut"
       },
+      "OwnSection": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Heading"
+          },
+          "lines": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 15,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heading",
+          "lines"
+        ],
+        "title": "OwnSection",
+        "description": "A part of a CV under a heading of the person's own, such as interests or references. It may\nname other people, so no model ever sees it."
+      },
+      "OwnSectionsIn": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/OwnSection"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sections"
+        ],
+        "title": "OwnSectionsIn"
+      },
       "PickOut": {
         "properties": {
           "job": {
@@ -15518,7 +15723,8 @@
               "certificate",
               "publication",
               "volunteering",
-              "languages"
+              "languages",
+              "own"
             ]
           }
         ]
@@ -15789,6 +15995,21 @@
             "type": "array",
             "maxItems": 20,
             "title": "Languages"
+          },
+          "own_sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OwnSection"
+                },
+                "type": "array",
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Sections"
           }
         },
         "type": "object",

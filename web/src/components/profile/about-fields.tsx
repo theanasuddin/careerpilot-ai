@@ -104,7 +104,13 @@ export function AboutFields({ id, prefix = "", unsure = [] }: { id?: string; pre
         />
       </Field>
       <Field id={about.id} label="Summary" optional className="md:col-span-2" error={about.error} hint={about.hint}>
-        <Textarea id={about.id} rows={5} {...register(`${prefix}summary`)} {...about.aria} />
+        <Textarea
+          id={about.id}
+          rows={5}
+          className="min-h-32! field-sizing-content"
+          {...register(`${prefix}summary`)}
+          {...about.aria}
+        />
       </Field>
     </div>
   );

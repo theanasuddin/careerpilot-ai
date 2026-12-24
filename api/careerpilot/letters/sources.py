@@ -103,7 +103,7 @@ def grounds_of(
         ad=ad,
         whole_ad=tuple(_whole_ad(job, found, sections)),
         profile=that_fit(known, MAX_PROFILE),
-        whole_profile=tuple(known),
+        whole_profile=(*known, *_own_sections(profile)),
         missing=tuple(line for line in ad if line.where == MUST and line.text in missing),
         skills=person.skills,
         languages=person.languages,
@@ -172,6 +172,13 @@ def _about_person(profile: Profile) -> Iterable[Line]:
     named = [name for host, name in _SITES.items() if any(site.endswith(host) for site in sites)]
     if named:
         yield Line(", ".join(named), "Has a page on")
+
+
+def _own_sections(profile: Profile) -> Iterable[Line]:
+    """Interests and the like. No model gets these, but what someone writes about them is true."""
+    for own in profile.own_sections or ():
+        for text in redact(list(own["lines"])):
+            yield Line(text, own["heading"])
 
 
 def _entry(item: ProfileItem, today: date) -> Entry:

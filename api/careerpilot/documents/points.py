@@ -44,7 +44,7 @@ _HEADING_WORD = (
     r"berufserfahrung|ehrenamt|interessen|kenntnisse|projekte|sprachen|sprachkenntnisse|"
     r"zertifikate)"
 )
-_HEADING = re.compile(
+HEADING = re.compile(
     rf"{_HEADING_WORD}(?:(?:\s*[,/&]\s*|\s+(?:(?:and|ja|och|und)\s+)?){_HEADING_WORD}){{0,4}}:?",
     re.IGNORECASE,
 )
@@ -59,13 +59,13 @@ _DAY = (
     rf"(?:(?:{_MONTH}\.?\s+|(?:\d{{1,2}}[./]\s?){{1,2}})?(?:19|20)\d\d"
     r"(?:-(?:0[1-9]|1[0-2])(?!\d))?|\d{1,2}/\d\d(?!\d))"
 )
-_NOW = r"(?:present|now|today|current|ongoing|nykyinen|nyt|jatkuu|nuvarande|pågående|heute)\b"
+NOW = r"(?:present|now|today|current|ongoing|nykyinen|nyt|jatkuu|nuvarande|pågående|heute)\b"
 _UNIT = (
     r"(?:years?|yrs?|months?|mos?|vuo(?:tta|si)|kuukau(?:tta|si)|år|månad(?:er)?|jahre?|monate?)"
 )
 # "Mar 2022 - Present (2 years 10 months)", "03/2020 - 5/2021", "(2024)"
-_DATES = re.compile(
-    rf"[(\[]?(?<![\w.]){_DAY}(?:\s*(?:[-\u2013\u2014]|to|until|till|bis)\s*(?:{_DAY}|{_NOW})?)?"
+DATES = re.compile(
+    rf"[(\[]?(?<![\w.]){_DAY}(?:\s*(?:[-\u2013\u2014]|to|until|till|bis)\s*(?:{_DAY}|{NOW})?)?"
     rf"(?:\s*[(\u00b7]\s*(?:\d+\s*{_UNIT}\b\s*){{1,2}})?[)\]]?",
     re.IGNORECASE,
 )
@@ -133,7 +133,7 @@ class _Entry:
         self.item = item
         self.lines = lines
         self.last = spot.last
-        if spot.last > spot.first and _HEADING.fullmatch(lines[spot.last - 1]):
+        if spot.last > spot.first and HEADING.fullmatch(lines[spot.last - 1]):
             self.last -= 1  # Some models count the next heading in.
         if not is_bullet(lines[spot.first - 1]):
             self.last = _end_of_list(lines, self.last, until)
@@ -152,9 +152,7 @@ class _Entry:
         # Whether this CV ends its points with a full stop.
         ends = [_SENTENCE_END.search(lines[end - 1]) is not None for _, end in said]
         self.full_stops = 2 * sum(ends) >= len(ends) > 0
-        # About how many characters fit on a line here. The two longest may be odd ones.
-        near = sorted(map(len, lines[max(0, spot.first - 1 - NEARBY) : self.last + NEARBY]))
-        self.width = near[-min(3, len(near))] if wrapped else None
+        self.width = width_near(lines, spot.first, self.last) if wrapped else None
 
     def text(self, number: int) -> str:
         return self.rest.get(number, self.lines[number - 1])
@@ -180,12 +178,12 @@ class _Entry:
         if is_bullet(line) or self.text(number).startswith(_GONE):
             return False
         before = self.text(above).rstrip(f"{_GONE} ")
-        if _broken_off(before, line):
+        if broken_off(before, line):
             return True
         if self.width is None or number - above > 1 or number > self.last:
             return False
         finished = _SENTENCE_END.search(before) is not None
-        full = len(self.lines[above - 1]) + 1 + len(line.split()[0]) >= FULL * self.width
+        full = is_full(self.lines[above - 1], line, self.width)
         if finished and not full:
             return False
         listed = number in self.point_of
@@ -197,7 +195,18 @@ class _Entry:
         return same or (bool(self.bullets) and full)
 
 
-def _broken_off(before: str, line: str) -> bool:
+def width_near(lines: list[str], first: int, last: int) -> int:
+    """About how many characters fit on a line there. The two longest may be odd ones."""
+    near = sorted(map(len, lines[max(0, first - 1 - NEARBY) : last + NEARBY]))
+    return near[-min(3, len(near))]
+
+
+def is_full(above: str, line: str, width: int) -> bool:
+    """Whether the first word of a line had no room on the one above."""
+    return len(above) + 1 + len(line.split()[0]) >= FULL * width
+
+
+def broken_off(before: str, line: str) -> bool:
     """Whether a line stops in the middle of a sentence that the next one goes on with."""
     if _OPEN_END.search(before):
         return True
@@ -212,7 +221,7 @@ def _end_of_list(lines: list[str], last: int, until: int) -> int:
         line = lines[number - 1]
         if is_bullet(line):
             end = number
-        elif line and not _broken_off(before, line):
+        elif line and not broken_off(before, line):
             break
         before = line or before
     return end
@@ -250,7 +259,7 @@ def _without_known(item: DraftItem, head: list[str]) -> tuple[list[str], bool]:
 def _without_dates_and_place(item: DraftItem, line: str) -> str:
     years = {date[:4] for date in (item.start_date, item.end_date) if date}
     years |= {year[2:] for year in years}
-    for match in reversed(list(_DATES.finditer(line))):
+    for match in reversed(list(DATES.finditer(line))):
         if set(_YEAR.findall(match[0])) <= years:
             line = _take_out(line, match)
     if item.location:

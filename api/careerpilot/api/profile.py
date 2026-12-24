@@ -8,6 +8,7 @@ from careerpilot.api.schemas import (
     ItemsIn,
     LanguageOut,
     LanguagesIn,
+    OwnSectionsIn,
     ProfileItemOut,
     ProfileOut,
     SkillOut,
@@ -17,7 +18,7 @@ from careerpilot.core.auth import CurrentUser, CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.db import repositories
 from careerpilot.profile import store
-from careerpilot.profile.shapes import ItemKind
+from careerpilot.profile.shapes import ItemKind, OwnSection
 from careerpilot.reading.skills import catalog
 
 router = APIRouter(prefix="/profile", tags=["profile"], responses=ERROR_RESPONSES)
@@ -40,6 +41,7 @@ async def full_profile(session: SessionDep, user: CurrentUser) -> FullProfileOut
             for skill in parts.skills
         ],
         languages=[LanguageOut.model_validate(language) for language in parts.languages],
+        own_sections=[OwnSection.model_validate(own) for own in profile.own_sections],
     )
 
 
@@ -75,5 +77,16 @@ async def replace_languages(
 ) -> FullProfileOut:
     await repositories.get_or_create_profile(session, user.id, user.email)
     await store.replace_languages(session, user.id, body.languages)
+    await session.commit()
+    return await full_profile(session, user)
+
+
+@router.put("/sections")
+async def replace_own_sections(
+    body: OwnSectionsIn, user: CurrentUserDep, session: SessionDep
+) -> FullProfileOut:
+    """What has a heading of their own, such as interests or references, in the order given."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    await store.replace_own_sections(session, user.id, body.sections)
     await session.commit()
     return await full_profile(session, user)

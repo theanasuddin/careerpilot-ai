@@ -120,6 +120,17 @@ def test_a_word_that_stands_there_twice() -> None:
     assert typo.meant == ("The",)
 
 
+def test_sections_of_their_own() -> None:
+    own = [
+        {"heading": "References", "lines": ["Anna Virtanen, Sofware Enginer, Kuura Oy"]},
+        {"heading": "Interests", "lines": ["Old radios", "Long walks by teh sea"]},
+    ]
+    # Other people's names and titles aren't ours to look at.
+    assert [(typo.word, typo.where, typo.why) for typo in found(own_sections=own)] == [
+        ("teh", "own-1-points", "It's under Interests: \u201cLong walks by teh sea\u201d")
+    ]
+
+
 def test_names_of_theirs() -> None:
     """Whatever an employer, a town or a project is called is right."""
     entry = item(

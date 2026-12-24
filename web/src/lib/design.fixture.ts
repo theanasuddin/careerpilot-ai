@@ -40,7 +40,7 @@ export const DESIGN_PAGE: DesignPage = {
   },
   colours: { black: "000000", red: "D41F1F" },
   usual_order: [
-    "skills", "experience", "project", "education", "certificate", "publication", "volunteering", "languages",
+    "skills", "experience", "project", "education", "certificate", "publication", "volunteering", "languages", "own",
   ],
   parts: ["skills", "experience", "education", "languages"],
   skills: 12,

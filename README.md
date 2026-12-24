@@ -44,11 +44,12 @@ and nothing is ever sent for you.
 LaTeX sets your CV and your letters, in one of five styles. You can change the typeface, the colour,
 the spacing, the order of the parts and the number of pages, and a preview of your own CV follows every
 choice. If your profile is in Finnish, Swedish or German, so are the headings and dates on your CV.
-Letters can end with your signature, which you draw or take from a photo. Download everything as a PDF,
-for Word, or as LaTeX to change by hand, or take the letter and the CV in one PDF. One more button shows
-what an employer's system reads in it, and a list beside your profile says what a recruiter would miss
-in it, such as your phone number or what you did in a job. It finds typos too, and one press puts
-"recieved" right everywhere.
+Interests, references and any other section with a heading of your own can go on it too, and no model
+gets to read those. Letters can end with your signature, which you draw or take from a photo. Download
+everything as a PDF, for Word, or as LaTeX to change by hand, or take the letter and the CV in one PDF.
+One more button shows what an employer's system reads in it, and a list beside your profile says what a
+recruiter would miss in it, such as your phone number or what you did in a job. It finds typos too, and
+one press puts "recieved" right everywhere.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/design-light.png">
@@ -99,6 +100,8 @@ These are the choices that shaped it, each with the options we turned down:
 10. [LaTeX sets the documents, in a design people choose](docs/decisions/0010-documents-in-latex.md)
 11. [Rules say what people would notice in a CV](docs/decisions/0011-what-people-notice.md)
 12. [Word lists find the typos](docs/decisions/0012-typos.md)
+13. [A CV in Finnish has Finnish headings](docs/decisions/0013-cvs-in-other-languages.md)
+14. [People add sections of their own, and no model reads them](docs/decisions/0014-sections-of-ones-own.md)
 
 ## How good are the scores?
 

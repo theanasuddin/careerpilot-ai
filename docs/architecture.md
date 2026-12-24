@@ -161,7 +161,9 @@ language, and the original words are one click away. Raise `ENGLISH_VERSION` in
 flowchart LR
   file[PDF or Word file] --> text[Take out text and links]
   file --> bucket[(Private bucket)]
-  text --> redact[Remove contact details, number the lines]
+  text --> own[Take out interests, references and the like]
+  own --> redact[Remove contact details, number the lines]
+  own --> draft
   redact --> model[Model says what each line is]
   model --> draft[Copy the lines into a draft]
   text --> draft
@@ -170,14 +172,16 @@ flowchart LR
 ```
 
 `documents/extract.py` takes the text out in reading order, two-column layouts included.
-Scans have no text, so they're turned away with an explanation. `documents/redact.py`
-removes email addresses, phone numbers, links, birth dates and Finnish identity codes. The
-model says which lines hold each job, degree or project, and the text is copied from those
-lines, so the wording is always the person's own. Models often put the wrong lines together,
-so `documents/points.py` finds out from the CV itself where each point starts and ends: by its
-bullets, by sentences that go on, and by lines that are full. The model's grouping counts only
-where that leaves a doubt. Anything the model wrote that isn't in the CV word for word is
-marked on the screen where the person checks the draft.
+Scans have no text, so they're turned away with an explanation. `documents/own_sections.py`
+finds interests, references, military service and driving licences by their headings, and no
+model gets to see them (decision 14). `documents/redact.py` removes email addresses, phone
+numbers, links, birth dates and Finnish identity codes. The model says which lines hold each
+job, degree or project, and the text is copied from those lines, so the wording is always the
+person's own. Models often put the wrong lines together, so `documents/points.py` finds out from
+the CV itself where each point starts and ends: by its bullets, by sentences that go on, and by
+lines that are full. The model's grouping counts only where that leaves a doubt. Anything the
+model wrote that isn't in the CV word for word is marked on the screen where the person checks
+the draft.
 
 Files are in a private Storage bucket called `cvs`. The API has no key for it. It passes on
 the person's own access token, and the bucket's policies let each person into the folder
@@ -312,7 +316,8 @@ Writing goes like this (`letters/write.py`):
 
 1. `sources.py` picks up to 5,000 characters of the ad and 6,000 of the profile as numbered lines,
    and marks the must-haves that the profile doesn't show. Name, email, phone number and links stay
-   out, also from what the person wrote about the job.
+   out, also from what the person wrote about the job. So do interests, references and all other
+   sections with a heading of their own, which only our checks go by (decision 14).
 2. A model writes four paragraphs of plain text. The instructions show it two letters by other people.
 3. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
    `claims.py` holds what it says about the person to the profile, and what it says about the employer

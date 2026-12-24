@@ -15,6 +15,7 @@ from careerpilot.typeset.design import Design, Part
 from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
+    Own,
     Paper,
     Skills,
     Summary,
@@ -73,6 +74,11 @@ def read_back(pdf: bytes, paper: Paper, design: Design) -> Reading:
                 parts.append(_tally("languages", map(seen.names, cv.languages)))
         elif isinstance(part, Languages):
             parts.append(_tally("languages", map(seen.names, part.names)))
+        elif isinstance(part, Own):
+            # All of them in one, where the first one is.
+            if not any(found.part == "own" for found in parts):
+                lines = (line for own in cv.own_sections for line in own.lines)
+                parts.append(_tally("own", map(seen.says, lines)))
         else:
             parts.append(_tally(part.kind, map(seen.tells_of, part.entries)))
     return Reading(text, parts)

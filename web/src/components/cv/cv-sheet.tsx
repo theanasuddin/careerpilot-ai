@@ -20,6 +20,7 @@ import { Settled, Suggestion } from "./suggestion";
 import { WordingEditor } from "./wording-editor";
 
 type Section = CvDocument["sections"][number];
+type OwnSection = CvDocument["own_sections"][number];
 
 function useChange(id: string | null): CvChange | undefined {
   const { changes } = usePlace();
@@ -316,6 +317,42 @@ function ProfileSection({ section, language }: { section: Section; language: str
   );
 }
 
+/** Interests, references or something else with a heading of their own. */
+function OwnPart({ section: { key, heading, lines, left_out }, language }: { section: OwnSection; language: string }) {
+  const { applicationId, written } = usePlace();
+  const leaveOut = useLeaveOut(applicationId);
+  const change = useChange(left_out);
+
+  if (change) {
+    return (
+      <Spot>
+        <p lang={language} className="text-fg-muted line-through">
+          {heading}
+        </p>
+        <Settled change={change} />
+      </Spot>
+    );
+  }
+  return (
+    <Part title={heading} language={language}>
+      <Spot className={ROW}>
+        <div lang={written} className="space-y-1.5">
+          {lines.map((line, index) => (
+            <p key={index}>{line}</p>
+          ))}
+        </div>
+        <RowTool
+          label={`Leave ${heading} out of this CV`}
+          icon={EyeOff}
+          pending={leaveOut.isPending}
+          onClick={() => leaveOut.mutate({ key, leftOut: true })}
+        />
+        <Problem error={leaveOut.error} />
+      </Spot>
+    </Part>
+  );
+}
+
 /** The CV for one job, with every change in its place. */
 export function CvSheet({
   applicationId,
@@ -339,7 +376,7 @@ export function CvSheet({
     }),
     [applicationId, cv, last],
   );
-  const { headline, summary, skills, sections, languages, language } = cv.cv;
+  const { headline, summary, skills, sections, languages, own_sections: own, language } = cv.cv;
   return (
     <PlaceContext value={place}>
       <article
@@ -374,6 +411,9 @@ export function CvSheet({
             </p>
           </Part>
         ) : null}
+        {own.map((section) => (
+          <OwnPart key={section.key} section={section} language={language} />
+        ))}
       </article>
     </PlaceContext>
   );

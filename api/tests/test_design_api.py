@@ -267,6 +267,33 @@ async def test_what_software_reads(desk: Desk, app: FastAPI, user_id: uuid.UUID)
     assert code(unknown) == (404, "not_found")
 
 
+async def test_sections_of_their_own(desk: Desk) -> None:
+    before = await desk.done("GET", "/design")
+    assert before["usual_order"][-1] == "own" and "own" not in before["parts"]
+    referees = ["Anna Virtanen, Kuura Oy, +358 40 123 4567", "Pekka Korhonen, Loimu"]
+    sections = [
+        {"heading": "Interests", "lines": ["Old radios"]},
+        {"heading": "References", "lines": referees},
+    ]
+    await desk.done("PUT", "/profile/sections", sections=sections)
+    assert (await desk.done("GET", "/design"))["parts"][-1] == "own"
+
+    seen = await desk.done("POST", "/design/reading", show="cv")
+    assert seen["parts"][-1] == {"part": "own", "found": 3, "of": 3}
+    assert seen["plain"].endswith(
+        "\n\n".join(["", "INTERESTS\nOld radios", "REFERENCES\n"]) + "\n".join(referees)
+    )
+    # An order from before there were any still counts, and they go last.
+    order = [
+        "languages",
+        *(part for part in before["usual_order"] if part not in ("languages", "own")),
+    ]
+    await desk.choose(order=order, language="fi")
+    assert (await desk.done("GET", "/design"))["choices"]["order"] == [*order, "own"]
+    text = (await desk.text_of("/profile/cv/pdf")).lower()
+    assert text.index("koulutus") < text.index("harrastukset") < text.index("suosittelijat")
+
+
 async def test_only_so_many_a_day(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
     await desk.preview()
     async with app.state.sessionmaker() as session:

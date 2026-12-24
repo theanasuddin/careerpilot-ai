@@ -15,6 +15,7 @@ from careerpilot.core.config import Settings
 from careerpilot.db.models import Document
 from careerpilot.documents.draft import Draft, cv_language, draft_from_rules
 from careerpilot.documents.extract import MIME_TYPES, Link, extract
+from careerpilot.documents.own_sections import find_own_sections, without_own_sections
 from careerpilot.documents.reader import read_with_model
 from careerpilot.documents.storage import CvStorage
 from careerpilot.llm.router import NoModelAvailable
@@ -125,7 +126,10 @@ async def read_document(
     await session.commit()
     if document is None:
         return
+    wrapped = document.mime_type == MIME_TYPES["pdf"]
     lines = document.plain_text.split("\n")
+    own_sections = find_own_sections(lines, wrapped=wrapped)
+    lines = without_own_sections(lines, own_sections)
     links = [Link(link["text"], link["url"]) for link in document.links]
     language = cv_language(document.plain_text)
 
@@ -139,7 +143,7 @@ async def read_document(
                 lines,
                 links,
                 language=language,
-                wrapped=document.mime_type == MIME_TYPES["pdf"],
+                wrapped=wrapped,
                 user_id=user_id,
             )
         except NoModelAvailable as exc:
@@ -151,6 +155,7 @@ async def read_document(
                 return
     if draft is None:
         draft = draft_from_rules(lines, links, language)
+    draft.own_sections = own_sections
     await _set(
         session,
         document_id,

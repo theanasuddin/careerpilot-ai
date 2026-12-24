@@ -70,7 +70,7 @@ describe("a design", () => {
   it("lets parts change places, past those that are empty", () => {
     const order = movePart(page, classic, "education", -1)!;
     expect(order).toEqual([
-      "skills", "education", "project", "experience", "certificate", "publication", "volunteering", "languages",
+      "skills", "education", "project", "experience", "certificate", "publication", "volunteering", "languages", "own",
     ]);
     expect(partsOf(page, { ...classic, order })).toEqual(["skills", "education", "experience"]);
     // Back where it was, it's the usual order again.

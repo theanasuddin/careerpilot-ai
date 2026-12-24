@@ -28,6 +28,7 @@ from careerpilot.cv.changes import (
     as_json,
     from_json,
     key_of,
+    key_of_own,
     new_id,
     place_of,
 )
@@ -358,14 +359,15 @@ async def write_by_hand(
 async def leave_out(
     session: AsyncSession, application: Application, entry: str, *, out: bool
 ) -> Look:
-    """Do without a job or a project on this CV, or put it back."""
+    """Do without a job, a project or a section of their own on this CV, or put it back."""
     sides = await read_both_sides(session, application)
-    item = next((item for item in sides.parts.items if key_of(item) == entry), None)
-    if item is None:
+    names = {key_of(item): item.title for item in sides.parts.items}
+    names |= {key_of_own(own["heading"]): own["heading"] for own in sides.profile.own_sections}
+    if entry not in names:
         raise NoSuchChange
     row = await _find(session, application, to_change=True) or _new(session, application)
     changes = _changes_of(row)
-    mine = Change(new_id(), "left_out", (item.title,), (), entry=entry, by_hand=True)
+    mine = Change(new_id(), "left_out", (names[entry],), (), entry=entry, by_hand=True)
     old = next((each for each in changes if place_of(each) == place_of(mine)), None)
     if out:
         new = replace(old or mine, state="accepted")

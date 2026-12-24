@@ -24,6 +24,7 @@ from careerpilot.typeset.paper import (
     Languages,
     LetterPaper,
     Line,
+    Own,
     Paper,
     Sender,
     Skills,
@@ -185,6 +186,9 @@ def _part(part: CvPart, together: bool) -> str:
         lines = [rf"\cvtext{{{_listed(part.names)}}}"]
     elif isinstance(part, Skills):
         lines = [_run_on(part)] if together else [_skills(line) for line in part.lines]
+    elif isinstance(part, Own):
+        text = "cvitem" if len(part.lines) > 1 else "cvtext"
+        lines = [rf"\{text}{{{latex(line)}}}" for line in part.lines]
     elif takes_a_line_each(part):
         lines = [_short(entry) for entry in part.entries]
     elif takes_two_lines(part):

@@ -57,12 +57,15 @@ _LONG_WORD = re.compile(r"\S{30,}")
 # short word at the end doesn't stand in a line of its own.
 _WITH_THE_NEXT = re.compile(r"(?<![^\s(])([IAa]|\d[\d.,]*) ([^\W\d_]\S{0,20})(?!\S)")
 _LAST = re.compile(r" (\S{1,8})$")
+# "+358 40 123 4567" and "1 200 000" stay in one piece.
+_IN_GROUPS = re.compile(r"(?<!\S)(?:\(?\+?\d+\)?[ -]){2,}\d{2,}(?!\w)")
 
 
 def latex(text: str) -> str:
     """Text for a paragraph, in one line. What no typeface has is left out."""
     text = curly(re.sub(r"[ \t\r\n\f\v]+", " ", _plain(text)).strip(" "))
     text = _LAST.sub("\u00a0\\1", _WITH_THE_NEXT.sub("\\1\u00a0\\2", text))
+    text = _IN_GROUPS.sub(lambda number: number[0].replace(" ", "\u00a0"), text)
     words = re.split(r"( )", text)
     return "".join(_with_breaks(word) if _LONG_WORD.match(word) else _word(word) for word in words)
 

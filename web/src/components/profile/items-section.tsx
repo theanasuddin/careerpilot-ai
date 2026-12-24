@@ -14,7 +14,7 @@ import type { LineRange, ProfileItemInput } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { bareLink } from "@/lib/paper";
-import { dateRange, errorForItem, KINDS, MAX_ITEMS, whatToCheck, type EditableItem, type ItemKind } from "@/lib/profile";
+import { dateRange, errorForItem, KINDS, mostEntries, whatToCheck, type EditableItem, type ListKind } from "@/lib/profile";
 
 import { ItemForm, type ItemField, type ItemFormHandle, type ItemStart } from "./item-form";
 
@@ -99,7 +99,7 @@ function Entry({
   actions,
   source,
 }: {
-  kind: ItemKind;
+  kind: ListKind;
   item: EditableItem;
   problem?: string;
   actions: ReactNode;
@@ -107,6 +107,8 @@ function Entry({
 }) {
   const dates = dateRange(item);
   const check = whatToCheck(kind, item.unsure);
+  // On the CV, too, one line is a paragraph there and several are a list.
+  const isParagraph = kind === "own" && item.highlights.length === 1;
 
   return (
     <>
@@ -123,7 +125,9 @@ function Entry({
         </div>
         <div className="-mr-1 -mt-1 flex shrink-0">{actions}</div>
       </div>
-      {item.highlights.length ? (
+      {isParagraph ? (
+        <p className="mt-1 text-sm leading-relaxed text-fg-muted [overflow-wrap:anywhere]">{item.highlights[0]}</p>
+      ) : item.highlights.length ? (
         <ul className="mt-2 list-disc space-y-1 pl-4 text-sm leading-relaxed text-fg-muted marker:text-fg-muted/60">
           {item.highlights.map((point, index) => (
             <li key={index} className="[overflow-wrap:anywhere]">
@@ -159,8 +163,11 @@ function Entry({
   );
 }
 
-/** For what's elsewhere on the page and leads to a field of an entry. */
-export type ItemsHandle = { open: (index: number, field: ItemField, word?: string | null) => void };
+/** For what's elsewhere on the page and leads to a field of an entry, or to a new one. */
+export type ItemsHandle = {
+  open: (index: number, field: ItemField, word?: string | null) => void;
+  add: (heading?: string) => void;
+};
 
 /**
  * One list on the profile, such as all jobs. Entries are edited in place, one at a time.
@@ -174,20 +181,17 @@ export function ItemsSection({
   onSave,
   submitLabel = "Save",
   problems = {},
-  startWithNew = false,
   onEditingChange,
   source,
   id,
   ref,
 }: {
-  kind: ItemKind;
+  kind: ListKind;
   items: EditableItem[];
   onSave: (items: EditableItem[]) => Promise<void> | void;
   submitLabel?: string;
   /** What's wrong with an entry, by its place in the list. */
   problems?: Record<number, string>;
-  /** Open with an empty form, for a section that was just added. */
-  startWithNew?: boolean;
   onEditingChange?: (editing: boolean) => void;
   /** For entries that came out of a CV. */
   source?: Source;
@@ -195,7 +199,10 @@ export function ItemsSection({
   ref?: Ref<ItemsHandle>;
 }) {
   const words = KINDS[kind];
-  const [editing, setEditing] = useState<number | "new" | null>(startWithNew ? "new" : null);
+  const isOwn = kind === "own";
+  const [editing, setEditing] = useState<number | "new" | null>(null);
+  // What a new one is called to begin with.
+  const [heading, setHeading] = useState("");
   const [startAt, setStartAt] = useState<ItemStart | null>(null);
   const [removed, setRemoved] = useState<{ item: EditableItem; index: number } | null>(null);
   const [pending, setPending] = useState(false);
@@ -206,6 +213,7 @@ export function ItemsSection({
 
   function edit(next: number | "new" | null) {
     setEditing(next);
+    setHeading("");
     setStartAt(null);
     setError(undefined);
     onEditingChange?.(next !== null);
@@ -221,6 +229,11 @@ export function ItemsSection({
       if (editing !== index && !isHeld) edit(index);
       setStartAt({ field: isHeld ? "save" : field, word });
     },
+    add(next = "") {
+      if (form.current?.hasChanges) return setStartAt({ field: "save" });
+      edit("new");
+      setHeading(next);
+    },
   }));
 
   function close() {
@@ -230,16 +243,23 @@ export function ItemsSection({
     requestAnimationFrame(() => card.current?.querySelector<HTMLElement>(`[data-focus="${back}"]`)?.focus());
   }
 
-  async function submit(index: number, changed: ProfileItemInput) {
-    const next = [...items];
-    next[index] = { ...changed, lines: items[index]?.lines, unsure: [] };
+  async function store(next: EditableItem[], index: number) {
     try {
       await onSave(next);
     } catch (reason) {
-      throw errorForItem(reason, index);
+      throw errorForItem(reason, index, isOwn ? "sections" : "items");
     }
     setRemoved(null);
     close();
+  }
+
+  /** On top, where the latest job belongs. Of their own sections, none is the latest. */
+  const add = (item: ProfileItemInput) => (isOwn ? store([...items, item], items.length) : store([item, ...items], 0));
+
+  function submit(index: number, changed: ProfileItemInput) {
+    const next = [...items];
+    next[index] = { ...changed, lines: items[index]?.lines, unsure: [] };
+    return store(next, index);
   }
 
   async function rearrange(next: EditableItem[]): Promise<boolean> {
@@ -273,15 +293,33 @@ export function ItemsSection({
     if (await rearrange(items.toSpliced(removed.index, 0, removed.item))) setRemoved(null);
   }
 
+  const isEmpty = items.length === 0 && editing === null;
+  const fresh =
+    editing === "new" ? (
+      <ItemForm
+        key={heading}
+        ref={form}
+        kind={kind}
+        item={null}
+        heading={heading}
+        taken={isOwn ? items.map(({ title }) => title) : undefined}
+        startAt={startAt}
+        submitLabel={submitLabel}
+        onSubmit={add}
+        onCancel={close}
+      />
+    ) : null;
+
   return (
     <Card ref={card} id={id} data-kind={kind} aria-labelledby={titleId} className="scroll-mt-24">
       <CardHeader
         id={titleId}
         title={words.heading}
-        description={items.length === 0 && editing === null ? words.empty : undefined}
-        alone={items.length === 0 && editing === null}
+        description={isOwn || isEmpty ? words.empty : undefined}
+        alone={isEmpty}
+        stacks={isOwn}
         action={
-          editing === null && items.length < MAX_ITEMS ? (
+          editing === null && items.length < mostEntries(kind) ? (
             <Button variant="secondary" size="sm" onClick={() => edit("new")} disabled={pending} data-focus="add">
               <Plus aria-hidden="true" />
               {words.add}
@@ -289,28 +327,7 @@ export function ItemsSection({
           ) : null
         }
       />
-      {editing === "new" ? (
-        <div className={cn(items.length > 0 && "mb-6")}>
-          <ItemForm
-            ref={form}
-            kind={kind}
-            item={null}
-            startAt={startAt}
-            submitLabel={submitLabel}
-            onSubmit={async (item) => {
-              // New entries go on top, where the latest job belongs.
-              try {
-                await onSave([item, ...items]);
-              } catch (reason) {
-                throw errorForItem(reason, 0);
-              }
-              setRemoved(null);
-              close();
-            }}
-            onCancel={close}
-          />
-        </div>
-      ) : null}
+      {fresh && !isOwn ? <div className={cn(items.length > 0 && "mb-6")}>{fresh}</div> : null}
       {items.length ? (
         <ol aria-label={words.heading}>
           {items.map((item, index) => (
@@ -330,6 +347,7 @@ export function ItemsSection({
                   ref={form}
                   kind={kind}
                   item={item}
+                  taken={isOwn ? items.flatMap(({ title }, other) => (other === index ? [] : [title])) : undefined}
                   unsure={item.unsure}
                   startAt={startAt}
                   submitLabel={submitLabel}
@@ -373,6 +391,7 @@ export function ItemsSection({
           ))}
         </ol>
       ) : null}
+      {fresh && isOwn ? <div className={cn(items.length > 0 && "mt-6")}>{fresh}</div> : null}
       <div role="status" aria-live="polite">
         {removed && editing === null ? (
           <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-4 text-sm text-fg-muted">

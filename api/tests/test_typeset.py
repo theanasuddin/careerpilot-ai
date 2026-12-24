@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from careerpilot.cv.document import CvSection, CvText
 from careerpilot.db.models import ProfileItem
 from careerpilot.documents.draft import draft_from_rules
-from careerpilot.documents.extract import extract
+from careerpilot.documents.extract import extract, read_pdf
 from careerpilot.typeset import engine
 from careerpilot.typeset.advice import Advice, advise, years_of_work
 from careerpilot.typeset.design import (
@@ -144,6 +144,12 @@ def test_words_that_stay_together() -> None:
     # Only pairs, so that a row of them can still end a line, and no long word.
     assert latex("a a a a or 3 4 5 of this") == "a~a a~a or 3 4 5~of~this"
     assert "~" not in latex("I antidisestablishmentarianistically")
+    # A number in groups is one word.
+    assert latex("Call (09) 123 4567 or +358 40 123 4567 today") == (
+        "Call (09)~123~4567~or +358~40~123~4567~today"
+    )
+    assert latex("Read 1 200 000 lines") == "Read 1~200~000~lines"
+    assert latex("In Turku 2019 - 2021 and later") == "In Turku 2019 - 2021~and~later"
     assert latex("Python") == "Python" and latex("Node.js 22") == "Node.js~22"
 
 
@@ -186,13 +192,21 @@ def test_choices_stay_when_the_style_changes() -> None:
         {"typeface": "comic_sans"},
         {"colour": "#ff0000"},
         {"size": 9},
-        {"order": ["skills"]},
         {"order": [*PARTS[:-1], "skills"]},
     ],
 )
 def test_choices_that_do_not_exist(wrong: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         Choices(**wrong)
+
+
+def test_an_order_from_before_there_was_another_part() -> None:
+    before = [part for part in PARTS if part not in ("skills", "own")]
+    assert Choices.model_validate({"order": ["skills", *before]}).order == (
+        "skills",
+        *before,
+        "own",
+    )
 
 
 def test_every_colour_is_easy_to_read() -> None:
@@ -390,7 +404,7 @@ async def test_later_pages_say_whose_they_are() -> None:
     found = await fit(longer(10), STYLES["pilot"])
     pages = found.printed.pages
     assert pages > 2
-    text = read(found.printed.pdf)
+    text = read_pdf(found.printed.pdf).text
     assert "Mira Lind, page 1" not in text
     for page in range(2, pages + 1):
         assert f"Mira Lind, page {page} of {pages}" in text

@@ -4,6 +4,8 @@ import type { LineRange, Profile, ProfileInput, ProfileItem, ProfileItemInput } 
 import { ApiError } from "@/lib/api/errors";
 
 export type ItemKind = ProfileItem["kind"];
+/** A list on the profile. "own" has the sections with a heading of their own. */
+export type ListKind = ItemKind | "own";
 
 /** An entry on the profile, or one from a CV that's still being checked. */
 export type EditableItem = ProfileItemInput & {
@@ -16,19 +18,20 @@ export type EditableItem = ProfileItemInput & {
 export const MAX_LINKS = 10;
 export const MAX_SKILLS = 100;
 export const MAX_LANGUAGES = 20;
-export const MAX_ITEMS = 40;
-const MAX_POINTS = 25;
 const MAX_POINT_LENGTH = 1000;
+
+/** How many entries a list can have. */
+export const mostEntries = (kind: ListKind) => (kind === "own" ? 8 : 40);
 
 type KindWords = {
   heading: string;
-  /** Shown when the list is empty. */
+  /** Shown when the list is empty. For their own sections it's always there. */
   empty: string;
   add: string;
   title: string;
-  organization: string;
+  organization?: string;
   /** Certificates and papers have one date. The rest run from one to another. */
-  dates: "range" | "single";
+  dates?: "range" | "single";
   ongoing?: string;
   location: boolean;
   link: boolean;
@@ -44,7 +47,9 @@ export const KIND_ORDER: ItemKind[] = [
   "volunteering",
 ];
 
-export const KINDS: Record<ItemKind, KindWords> = {
+export const LIST_ORDER: ListKind[] = [...KIND_ORDER, "own"];
+
+export const KINDS: Record<ListKind, KindWords> = {
   experience: {
     heading: "Experience",
     empty: "Jobs, internships and research positions go here.",
@@ -114,6 +119,15 @@ export const KINDS: Record<ItemKind, KindWords> = {
     location: true,
     link: false,
     points: "What you did",
+  },
+  own: {
+    heading: "Your own sections",
+    empty: "Interests, references or anything else with a heading of its own. They only go on your CV. No model gets to see them, and no score depends on them.",
+    add: "Add a section",
+    title: "Heading",
+    location: false,
+    link: false,
+    points: "What it says",
   },
 };
 
@@ -204,22 +218,26 @@ export function splitPoints(value: string): string[] {
     .filter(Boolean);
 }
 
-export const itemSchema = z
+const points = (max: number) =>
+  z
+    .string()
+    .refine((value) => splitPoints(value).length <= max, `Up to ${max} lines.`)
+    .refine(
+      (value) => splitPoints(value).every((point) => point.length <= MAX_POINT_LENGTH),
+      `Keep each line under ${MAX_POINT_LENGTH.toLocaleString("en")} characters.`,
+    );
+const EMPTY = "This can't be empty.";
+
+const itemSchema = z
   .object({
-    title: text(200).min(1, "This can't be empty."),
+    title: text(200).min(1, EMPTY),
     organization: text(200),
     location: text(200),
     start_date: partialDate,
     end_date: partialDate,
     is_current: z.boolean(),
     url: text(500).refine((value) => value === "" || isWebAddress(value), NOT_A_LINK),
-    points: z
-      .string()
-      .refine((value) => splitPoints(value).length <= MAX_POINTS, `Up to ${MAX_POINTS} lines.`)
-      .refine(
-        (value) => splitPoints(value).every((point) => point.length <= MAX_POINT_LENGTH),
-        `Keep each line under ${MAX_POINT_LENGTH.toLocaleString("en")} characters.`,
-      ),
+    points: points(25),
   })
   .refine(
     ({ start_date: start, end_date: end, is_current }) =>
@@ -228,6 +246,14 @@ export const itemSchema = z
   );
 
 export type ItemValues = z.infer<typeof itemSchema>;
+
+const ownSchema = z.object({
+  ...itemSchema.shape,
+  title: text(60).min(1, EMPTY),
+  points: points(15).refine((value) => splitPoints(value).length > 0, EMPTY),
+});
+
+export const schemaFor = (kind: ListKind) => (kind === "own" ? ownSchema : itemSchema);
 
 export const EMPTY_ITEM: ItemValues = {
   title: "",
@@ -267,14 +293,18 @@ export function toItemInput(values: ItemValues): ProfileItemInput {
 }
 
 /**
- * The API calls a field "items.3.highlights.1". In the form for that entry it's "points".
+ * The API calls a field "items.3.highlights.1" or "sections.0.lines.1". In the form for that entry
+ * it's "points".
  */
-export function errorForItem(error: unknown, index: number): unknown {
+export function errorForItem(error: unknown, index: number, list = "items"): unknown {
   if (!(error instanceof ApiError)) return error;
-  const prefix = `items.${index}.`;
+  const prefix = `${list}.${index}.`;
   const fields = Object.entries(error.fields)
     .filter(([path]) => path.startsWith(prefix))
-    .map(([path, message]) => [path.slice(prefix.length).replace(/^highlights/, "points"), message]);
+    .map(([path, message]) => [
+      path.slice(prefix.length).replace(/^(?:highlights|lines)/, "points").replace(/^heading/, "title"),
+      message,
+    ]);
   return new ApiError(error.status, error.code, error.message, Object.fromEntries(fields));
 }
 
@@ -283,10 +313,10 @@ function listOf(words: string[]): string {
 }
 
 /** What to look at in an entry that came out of a CV. Null when nothing stands out. */
-export function whatToCheck(kind: ItemKind, unsure: string[] = []): string | null {
+export function whatToCheck(kind: ListKind, unsure: string[] = []): string | null {
   const names: Record<string, string> = {
     title: KINDS[kind].title.toLowerCase(),
-    organization: KINDS[kind].organization.toLowerCase(),
+    organization: KINDS[kind].organization?.toLowerCase() ?? "",
     location: "place",
   };
   const reworded = unsure.filter((field) => field in names).map((field) => names[field]);

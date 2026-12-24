@@ -112,6 +112,7 @@ export const PART_NAMES: Record<CvPart, string> = {
   publication: "Publications",
   volunteering: "Volunteering",
   languages: "Languages",
+  own: "Your own sections",
 };
 
 type ReadPart = DesignReading["parts"][number]["part"];

@@ -32,6 +32,7 @@ export type FullProfile = Schemas["FullProfileOut"];
 export type ProfileItem = Schemas["ProfileItemOut"];
 export type ProfileItemInput = Schemas["ProfileItemIn"];
 export type SpokenLanguage = Schemas["SpokenLanguage"];
+export type OwnSection = Schemas["OwnSection"];
 export type DocumentSummary = Schemas["DocumentOut"];
 export type DocumentDetail = Schemas["DocumentDetailOut"];
 export type DocumentList = Schemas["DocumentListOut"];

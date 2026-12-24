@@ -1,8 +1,8 @@
 import { ChevronRight, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 
-/** Who gets to see a CV. Keep it true: it describes storage.py, redact.py, meaning.py,
- * explain.py, the letters, the changes for one job and the model providers. */
+/** Who gets to see a CV. Keep it true: it describes storage.py, own_sections.py, redact.py,
+ * meaning.py, explain.py, the letters, the changes for one job and the model providers. */
 export function PrivacyNote() {
   return (
     <details className="group rounded-xl bg-surface/50 text-sm ring-1 ring-line">
@@ -22,7 +22,8 @@ export function PrivacyNote() {
         <p>
           To sort the text into jobs, studies and skills, CareerPilot sends it to a language model.
           Email addresses, phone numbers, links, birth dates and Finnish identity codes are taken out
-          first. Your name and the rest of the text are sent.
+          first, and so is what stands under a heading such as Interests, References or Military
+          service. Your name and the rest of the text are sent.
         </p>
         <p>
           The model runs at Groq in the US. When Groq is busy, one at Cloudflare does the work.

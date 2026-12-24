@@ -330,6 +330,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Own Sections
+         * @description What has a heading of their own, such as interests or references, in the order given.
+         */
+        put: operations["replace_own_sections_profile_sections_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -2039,7 +2059,7 @@ export interface components {
             /** Signature */
             signature?: boolean | null;
             /** Order */
-            order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[] | null;
+            order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[] | null;
             /** Language */
             language?: ("en" | "fi" | "sv" | "de") | null;
         };
@@ -2162,6 +2182,8 @@ export interface components {
             skills_heading: string;
             /** Languages Heading */
             languages_heading: string;
+            /** Own Sections */
+            own_sections: components["schemas"]["CvOwnSectionOut"][];
             /**
              * Written
              * @enum {string}
@@ -2246,6 +2268,20 @@ export interface components {
             a_day: number;
             /** Updated At */
             updated_at: string | null;
+        };
+        /**
+         * CvOwnSectionOut
+         * @description Interests, references or whatever else has a heading of their own.
+         */
+        CvOwnSectionOut: {
+            /** Key */
+            key: string;
+            /** Heading */
+            heading: string;
+            /** Lines */
+            lines: string[];
+            /** Left Out */
+            left_out: string | null;
         };
         /** CvSectionOut */
         CvSectionOut: {
@@ -2397,7 +2433,7 @@ export interface components {
             /** Signature */
             signature: boolean;
             /** Order */
-            order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[] | null;
+            order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[] | null;
             /** Language */
             language?: ("en" | "fi" | "sv" | "de") | null;
         };
@@ -2420,9 +2456,9 @@ export interface components {
                 [key: string]: string;
             };
             /** Usual Order */
-            usual_order: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
+            usual_order: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[];
             /** Parts */
-            parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
+            parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own")[];
             /** Skills */
             skills: number;
             /**
@@ -2569,6 +2605,11 @@ export interface components {
              */
             languages: components["schemas"]["DraftLanguage"][];
             /**
+             * Own Sections
+             * @default []
+             */
+            own_sections: components["schemas"]["DraftOwnSection"][];
+            /**
              * Unsure
              * @default []
              */
@@ -2619,6 +2660,17 @@ export interface components {
             code: "af" | "am" | "ar" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "eu" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "ig" | "is" | "it" | "ja" | "ka" | "kk" | "km" | "kn" | "ko" | "ku" | "ky" | "lb" | "lo" | "lt" | "lv" | "mk" | "ml" | "mn" | "mr" | "ms" | "mt" | "my" | "ne" | "nl" | "no" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "rw" | "se" | "si" | "sk" | "sl" | "so" | "sq" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "ti" | "tr" | "uk" | "ur" | "uz" | "vi" | "xh" | "yo" | "zh" | "zu";
             /** Level */
             level?: ("a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native") | null;
+        };
+        /**
+         * DraftOwnSection
+         * @description Interests, references and the like. Rules find them, and no model gets to see them.
+         */
+        DraftOwnSection: {
+            /** Heading */
+            heading: string;
+            /** Lines */
+            lines: string[];
+            spot: components["schemas"]["LineRange"];
         };
         /**
          * EarlierAnswerOut
@@ -2921,6 +2973,8 @@ export interface components {
             skills: components["schemas"]["SkillOut"][];
             /** Languages */
             languages: components["schemas"]["LanguageOut"][];
+            /** Own Sections */
+            own_sections: components["schemas"]["OwnSection"][];
         };
         /** GoalIn */
         GoalIn: {
@@ -3545,6 +3599,22 @@ export interface components {
             /** Place */
             place: string | null;
         };
+        /**
+         * OwnSection
+         * @description A part of a CV under a heading of the person's own, such as interests or references. It may
+         *     name other people, so no model ever sees it.
+         */
+        OwnSection: {
+            /** Heading */
+            heading: string;
+            /** Lines */
+            lines: string[];
+        };
+        /** OwnSectionsIn */
+        OwnSectionsIn: {
+            /** Sections */
+            sections: components["schemas"]["OwnSection"][];
+        };
         /** PickOut */
         PickOut: {
             job: components["schemas"]["JobSummaryOut"];
@@ -3856,7 +3926,7 @@ export interface components {
              */
             method: "model" | "rules";
         };
-        ReadPart: ("contact" | "summary" | "letter") | ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages");
+        ReadPart: ("contact" | "summary" | "letter") | ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages" | "own");
         /** ReadingIn */
         ReadingIn: {
             /**
@@ -3936,6 +4006,8 @@ export interface components {
             skills: string[];
             /** Languages */
             languages: components["schemas"]["SpokenLanguage"][];
+            /** Own Sections */
+            own_sections?: components["schemas"]["OwnSection"][] | null;
         };
         /**
          * RunOut
@@ -5233,6 +5305,57 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LanguagesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    replace_own_sections_profile_sections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnSectionsIn"];
             };
         };
         responses: {
