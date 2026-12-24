@@ -159,16 +159,20 @@ async def test_an_approved_letter_as_a_word_file(letters: Letters, app: FastAPI)
 
     answer = await letters.ask("GET", f"{path}/word")
     assert answer.status_code == 200
-    assert "Cover%20letter%2C%20Acme.docx" in answer.headers["content-disposition"]
+    name = "Test%20Person%2C%20cover%20letter%2C%20Acme.docx"
+    assert name in answer.headers["content-disposition"]
     file = extract(answer.content)
     assert file.kind == "docx"
-    top, _, rest = file.text.partition("Acme\n")
-    assert top.splitlines()[:2] == [
+    top, _, rest = file.text.partition("Acme ")
+    assert top.splitlines() == [
         "Test Person",
+        "Data engineer",
         "Helsinki, Finland | +358 40 123 4567 | test@example.com | github.com/test",
+        "Application for Data Engineer",
     ]
-    assert str(datetime.now(UTC).year) in top
-    assert rest.startswith("Data Engineer\nDear Acme team,\n")
+    today, _, rest = rest.partition("\n")
+    assert today.endswith(str(datetime.now(UTC).year))
+    assert rest.startswith("Helsinki, Finland\nDear Acme team,\n")
     assert rest.endswith(f"{THIRD} {LAST}\nKind regards,\nTest Person")
     assert [link.url for link in file.links] == [
         "mailto:test@example.com", "https://www.github.com/test/",

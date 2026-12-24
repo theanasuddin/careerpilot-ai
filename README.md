@@ -33,13 +33,17 @@ saves a job, updates an application or changes your preferences.
 For a job you like, a model drafts the letter, answers the questions in the form and suggests changes to
 your CV. Rules hold every sentence to the ad and your profile. A skill you don't have, a number from
 nowhere or "led" where you helped gets a mark, and so does a phrase that sounds like a machine. You
-settle what's marked, approve the text, and download it for Word or as a PDF. Your salary request and
-your start date stay yours to answer, and nothing is ever sent for you.
+settle what's marked and approve the text. Your salary request and your start date stay yours to answer,
+and nothing is ever sent for you.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
   <img src="docs/images/letter-dark.png" alt="A cover letter in CareerPilot. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
 </picture>
+
+LaTeX sets your CV and your letters, in one of five styles. You can change the typeface, the colour,
+the spacing and the order of the parts, and a preview of your own CV follows every choice. Download
+them as a PDF, for Word, or as LaTeX to change by hand.
 
 A board keeps track of your applications, from saved to offer. The Insights page shows what the jobs
 within your reach ask for, which skill would bring you more of them, and how long employers take to
@@ -82,6 +86,7 @@ These are the choices that shaped it, each with the options we turned down:
 7. [A CV for one job is the profile and a list of changes](docs/decisions/0007-cv-changes.md)
 8. [The app comes to people once a day, with a few jobs and by email](docs/decisions/0008-daily-round.md)
 9. [Anyone can try the app, on a copy of a made-up person's search](docs/decisions/0009-the-demo.md)
+10. [LaTeX sets the documents, in a design people choose](docs/decisions/0010-documents-in-latex.md)
 
 ## How good are the scores?
 

@@ -13,7 +13,7 @@ const actions = {
 };
 vi.mock("@/lib/api/texts", () => ({
   useText: () => actions,
-  useDownloadWord: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+  useDownloadText: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
 const copied = vi.fn(() => Promise.resolve());
 Object.defineProperty(navigator, "clipboard", { value: { writeText: copied }, configurable: true });
@@ -125,7 +125,10 @@ describe("TextView", () => {
     answers("approve", letter([TRUE]));
     rerender(view(letter([TRUE], { status: "approved", approved_at: "2026-12-22T10:00:00Z" })));
     expect(screen.queryByText("That sentence is out.")).toBeNull();
-    expect(screen.getByRole("link", { name: /Print or save as PDF/ }).getAttribute("href")).toBe("/print/letters/b");
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Change the design" }).getAttribute("href")).toBe(
+      "/documents/design?for=b&show=letter",
+    );
   });
 
   it("copies an answer when they approve it, and whenever they need it after that", async () => {

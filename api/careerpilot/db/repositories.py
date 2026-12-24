@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -87,6 +87,22 @@ async def update_preferences(
     await session.commit()
     await session.refresh(preferences)
     return preferences
+
+
+async def save_quietly(
+    session: AsyncSession, whose: ColumnElement[bool], values: dict[str, Any]
+) -> Preferences | None:
+    """Preferences that no score depends on. It doesn't count as a change to them, which would
+    have every job scored again. Commits."""
+    saved = await session.scalar(
+        update(Preferences)
+        .where(whose)
+        .values(**values, updated_at=Preferences.updated_at)
+        .returning(Preferences)
+        .execution_options(populate_existing=True)
+    )
+    await session.commit()
+    return saved
 
 
 async def read_setting(session: AsyncSession, key: str) -> str | None:

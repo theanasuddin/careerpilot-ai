@@ -1091,7 +1091,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/texts/{text_id}/word": {
+    "/texts/{text_id}/{format}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1099,10 +1099,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * As Word
-         * @description An approved letter as a Word file.
+         * Letter As File
+         * @description An approved letter.
          */
-        get: operations["as_word_texts__text_id__word_get"];
+        get: operations["letter_as_file_texts__text_id___format__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1242,7 +1242,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/applications/{application_id}/cv/final": {
+    "/applications/{application_id}/cv/{format}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1250,10 +1250,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Final Cv
-         * @description The CV with the changes that were accepted, to print.
+         * Cv As File
+         * @description The CV for one job, with the changes that were accepted.
          */
-        get: operations["read_final_cv_applications__application_id__cv_final_get"];
+        get: operations["cv_as_file_applications__application_id__cv__format__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1262,24 +1262,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/applications/{application_id}/cv/word": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Cv As Word */
-        get: operations["cv_as_word_applications__application_id__cv_word_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profile/cv": {
+    "/profile/cv/{format}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1287,10 +1270,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Profile As Cv
+         * Profile As File
          * @description The whole profile as a CV, for no job in particular.
          */
-        get: operations["read_profile_as_cv_profile_cv_get"];
+        get: operations["profile_as_file_profile_cv__format__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1299,17 +1282,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/profile/cv/word": {
+    "/design": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Profile As Word */
-        get: operations["profile_as_word_profile_cv_word_get"];
-        put?: never;
+        /**
+         * Read Design
+         * @description What they chose, and what the styles have when they choose nothing else.
+         */
+        get: operations["read_design_design_get"];
+        /** Save Design */
+        put: operations["save_design_design_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/design/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description Their CV or letter as it'd be with these choices, without saving them. Someone who has
+         *     none yet sees the made-up person's.
+         */
+        post: operations["preview_design_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1833,6 +1841,47 @@ export interface components {
             /** Profile */
             profile: components["schemas"]["SourceLineOut"][];
         };
+        /**
+         * Choices
+         * @description What someone chose. The rest stays the way the style has it, also when they change to
+         *     another style.
+         */
+        Choices: {
+            /**
+             * Style
+             * @default classic
+             * @enum {string}
+             */
+            style: "classic" | "pilot" | "plain" | "timeline" | "compact";
+            /** Typeface */
+            typeface?: ("latin_modern" | "source_serif" | "charter" | "garamond" | "libertinus" | "pagella" | "inter" | "source_sans" | "plex_sans" | "fira_sans" | "latin_modern_sans") | null;
+            /** Colour */
+            colour?: ("black" | "red" | "blue" | "green" | "plum" | "slate") | null;
+            /** Size */
+            size?: number | null;
+            /** Spacing */
+            spacing?: ("tight" | "normal" | "airy") | null;
+            /** Margins */
+            margins?: ("narrow" | "normal" | "wide") | null;
+            /** Name */
+            name?: ("left" | "centre") | null;
+            /** Headings */
+            headings?: ("small_caps" | "capitals" | "written") | null;
+            /** Lines */
+            lines?: boolean | null;
+            /** Justified */
+            justified?: boolean | null;
+            /** Skills By Kind */
+            skills_by_kind?: boolean | null;
+            /** One Page */
+            one_page?: boolean | null;
+            /** Paper */
+            paper?: ("a4" | "letter") | null;
+            /** Signature */
+            signature?: boolean | null;
+            /** Order */
+            order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[] | null;
+        };
         /** CompanyIn */
         CompanyIn: {
             /** Url */
@@ -2100,6 +2149,89 @@ export interface components {
              * Format: date-time
              */
             until: string;
+        };
+        /**
+         * Design
+         * @description Everything that's settled about a document.
+         */
+        Design: {
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "classic" | "pilot" | "plain" | "timeline" | "compact";
+            /**
+             * Typeface
+             * @enum {string}
+             */
+            typeface: "latin_modern" | "source_serif" | "charter" | "garamond" | "libertinus" | "pagella" | "inter" | "source_sans" | "plex_sans" | "fira_sans" | "latin_modern_sans";
+            /**
+             * Colour
+             * @enum {string}
+             */
+            colour: "black" | "red" | "blue" | "green" | "plum" | "slate";
+            /** Size */
+            size: number;
+            /**
+             * Spacing
+             * @enum {string}
+             */
+            spacing: "tight" | "normal" | "airy";
+            /**
+             * Margins
+             * @enum {string}
+             */
+            margins: "narrow" | "normal" | "wide";
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "left" | "centre";
+            /**
+             * Headings
+             * @enum {string}
+             */
+            headings: "small_caps" | "capitals" | "written";
+            /** Lines */
+            lines: boolean;
+            /** Justified */
+            justified: boolean;
+            /** Skills By Kind */
+            skills_by_kind: boolean;
+            /** One Page */
+            one_page: boolean;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "a4" | "letter";
+            /** Signature */
+            signature: boolean;
+            /** Order */
+            order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[] | null;
+        };
+        /**
+         * DesignOut
+         * @description What someone's CV and letters look like, and what there is to choose from.
+         */
+        DesignOut: {
+            choices: components["schemas"]["Choices"];
+            /** Styles */
+            styles: {
+                [key: string]: components["schemas"]["Design"];
+            };
+            /** Typefaces */
+            typefaces: {
+                [key: string]: components["schemas"]["TypefaceOut"];
+            };
+            /** Colours */
+            colours: {
+                [key: string]: string;
+            };
+            /** Usual Order */
+            usual_order: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
+            /** Parts */
+            parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
         };
         /**
          * DiffPartOut
@@ -3255,6 +3387,39 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PreviewIn */
+        PreviewIn: {
+            choices: components["schemas"]["Choices"];
+            /**
+             * Show
+             * @default cv
+             * @enum {string}
+             */
+            show: "cv" | "letter";
+            /** Application */
+            application?: string | null;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Pages */
+            pages: string[];
+            /** Size */
+            size: number;
+            /** Tighter */
+            tighter: boolean;
+            /** Fits */
+            fits: boolean;
+            /** Nearly Empty */
+            nearly_empty: boolean;
+            /** Left Out */
+            left_out: string[];
+            /** Title */
+            title: string;
+            /** Application */
+            application: string | null;
+            /** Example */
+            example: boolean;
+        };
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
@@ -3906,6 +4071,13 @@ export interface components {
             answers_left: number;
             /** Answers A Day */
             answers_a_day: number;
+        };
+        /** TypefaceOut */
+        TypefaceOut: {
+            /** Size */
+            size: number;
+            /** Small Caps */
+            small_caps: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -7972,24 +8144,27 @@ export interface operations {
             };
         };
     };
-    as_word_texts__text_id__word_get: {
+    letter_as_file_texts__text_id___format__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 text_id: string;
+                format: "pdf" | "word" | "latex";
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description A Word file */
+            /** @description A PDF, a Word file, or a LaTeX file */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/pdf": unknown;
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                    "application/x-tex": unknown;
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -8030,6 +8205,15 @@ export interface operations {
             };
             /** @description Some fields need fixing */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8589,24 +8773,27 @@ export interface operations {
             };
         };
     };
-    read_final_cv_applications__application_id__cv_final_get: {
+    cv_as_file_applications__application_id__cv__format__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                format: "pdf" | "word" | "latex";
                 application_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description A PDF, a Word file, or a LaTeX file */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CvDocumentOut"];
+                    "application/pdf": unknown;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                    "application/x-tex": unknown;
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -8645,27 +8832,195 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
         };
     };
-    cv_as_word_applications__application_id__cv_word_get: {
+    profile_as_file_profile_cv__format__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                application_id: string;
+                format: "pdf" | "word" | "latex";
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description A Word file */
+            /** @description A PDF, a Word file, or a LaTeX file */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/pdf": unknown;
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                    "application/x-tex": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_design_design_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_design_design_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Choices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choices"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    preview_design_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -8704,94 +9059,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-        };
-    };
-    read_profile_as_cv_profile_cv_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CvDocumentOut"];
-                };
-            };
-            /** @description Not signed in, or the session has ended */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description The demo doesn't do this */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Some fields need fixing */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    profile_as_word_profile_cv_word_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A Word file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
-                };
-            };
-            /** @description Not signed in, or the session has ended */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description The demo doesn't do this */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Some fields need fixing */
-            422: {
+            /** @description Today's are used up */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

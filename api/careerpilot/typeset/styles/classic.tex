@@ -1,0 +1,23 @@
+% Classic: the name in the middle, small capitals over thin lines, and nothing in the way
+
+\newcommand{\cvheader}[4]{{%
+  \centering %?centre
+  \cvragged %?left
+  {\cvfont{1.9}\bfseries#1\par}\cvskip{2pt}
+  \IfBlankF{#2}{{\cvfont{1.2}#2\par}\cvskip{2.5pt}}
+  {\cvfont{.92}\cvways{#3}{#4}\par}}}
+\newcommand{\cvsection}[1]{%
+  \cvapart{10pt}
+  {\color{accent}\cvfont{1.05}\bfseries\cvheading{#1}\strut\par}\nobreak
+  {\color{accent}\hrule height .5pt}\nobreak %?lines
+  \cvskip{3.5pt}}
+\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\textbf{#1:} #2\par}}
+\newcommand{\cventry}[4]{%
+  \cvrow{\textbf{#1}}{#4}\nobreak
+  \IfBlankF{#2#3}{\cvrow{\textit{#2}}{\textit{#3}}\nobreak}}
+\newcommand{\cvpoint}[1]{%
+  \cvskip{1pt}\hangindent=1.2em\makebox[1.2em][l]{\hskip.2em\textbullet}#1\par}
+\newcommand{\cvend}{\cvskip{5pt}}
+\newcommand{\cvline}[3]{\cvrow{\textbf{#1}\IfBlankF{#2}{, #2}}{#3}}
+\newcommand{\cvquiet}[1]{\textit{#1}}
+\newcommand{\cvdate}[1]{#1}

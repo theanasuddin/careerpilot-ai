@@ -74,6 +74,11 @@ class Cvs(Letters):
     async def say(self, change: Any, state: str) -> Any:
         return await self.cv("PUT", f"/changes/{change['id']}", state=state)
 
+    async def finished(self, style: str = "List Bullet") -> list[str]:
+        """The paragraphs of the finished CV that have this style."""
+        response = await self.ask("GET", f"/applications/{self.application}/cv/word")
+        return [text for name, text in paper(response) if name == style]
+
 
 @pytest.fixture
 async def cvs(
@@ -95,6 +100,15 @@ def of(cv: Any, kind: str, was: str | None = None) -> Any:
     return change
 
 
+def paper(response: httpx.Response) -> list[tuple[str, str]]:
+    assert response.status_code == 200, response.text
+    document = Document(BytesIO(response.content))
+    return [
+        ((paragraph.style and paragraph.style.name) or "", paragraph.text)
+        for paragraph in document.paragraphs
+    ]
+
+
 def lines(cv: Any) -> list[str]:
     entries = [entry for section in cv["sections"] for entry in section["entries"]]
     return [line["text"] for entry in entries for line in entry["lines"]]
@@ -107,7 +121,6 @@ async def test_before_anyone_asks_it_is_the_profile(cvs: Cvs) -> None:
     assert now["gaps"] == ["Apache Kafka", "Data quality"]
     assert now["cv"]["headline"] == {"text": "Data engineer", "change": None}
     assert lines(now["cv"]) == [LINE, MODELS]
-    assert await cvs.done("GET", "/profile/cv") == await cvs.cv("GET", "/final") == now["cv"]
 
 
 async def test_suggestions_come_step_by_step(cvs: Cvs) -> None:
@@ -140,7 +153,7 @@ async def test_suggestions_come_step_by_step(cvs: Cvs) -> None:
     )
     # The CV has them in their places, and the finished one doesn't have them yet.
     assert lines(done["cv"]) == [BETTER, TESTED]
-    assert lines(await cvs.cv("GET", "/final")) == [LINE, MODELS]
+    assert await cvs.finished() == [LINE, MODELS]
     assert await cvs.cv() == done
 
 
@@ -150,7 +163,7 @@ async def test_accepting_and_skipping(cvs: Cvs) -> None:
     assert await cvs.on_the_board() == "open"
     after = await cvs.say(of(done, "line", LINE), "accepted")
     assert (after["open"], after["accepted"]) == (4, 1)
-    assert lines(await cvs.cv("GET", "/final")) == [BETTER, MODELS]
+    assert await cvs.finished() == [BETTER, MODELS]
     after = await cvs.say(of(done, "headline"), "skipped")
     assert after["cv"]["headline"]["text"] == "Data engineer"
 
@@ -171,9 +184,9 @@ async def test_accepting_and_skipping(cvs: Cvs) -> None:
     assert await cvs.on_the_board() == "ready"
     application = await cvs.done("GET", f"/applications/{cvs.application}")
     assert [event["kind"] for event in application["events"]] == ["cv", "stage"]
-    final = await cvs.cv("GET", "/final")
-    assert (final["summary"]["text"], lines(final)) == (SUMMARY, [BETTER, TESTED])
-    assert final["skills"][:2] == ["Python", "Data pipelines"]
+    assert await cvs.finished() == [BETTER, TESTED]
+    texts = await cvs.finished("Normal")
+    assert SUMMARY in texts and any("Data pipelines" in text for text in texts)
 
     after = await cvs.say(doubted, "open")
     assert after["open"] == 1
@@ -205,7 +218,7 @@ async def test_their_own_words(cvs: Cvs) -> None:
     # A line that nobody made a suggestion for would work the same way. An empty one goes.
     after = await cvs.cv("PUT", "/wording", kind="line", line=MODELS, text="")
     assert lines(after["cv"]) == [mine, ""]
-    assert lines(await cvs.cv("GET", "/final")) == [mine]
+    assert await cvs.finished() == [mine]
     # Skipping their own words brings back what the profile says.
     after = await cvs.say(of(after, "line", MODELS), "skipped")
     assert lines(after["cv"]) == [mine, MODELS]
@@ -227,7 +240,7 @@ async def test_leaving_out_an_entry(cvs: Cvs) -> None:
     after = await cvs.cv("PUT", f"/entries/{job['key']}", left_out=True)
     assert (after["status"], after["accepted"]) == ("ready", 1)
     assert after["cv"]["sections"][0]["entries"][0]["left_out"] == of(after, "left_out")["id"]
-    assert lines(await cvs.cv("GET", "/final")) == [MODELS]
+    assert await cvs.finished() == [MODELS]
     after = await cvs.cv("PUT", f"/entries/{job['key']}", left_out=False)
     assert after["changes"] == []
     path = f"/applications/{cvs.application}/cv/entries/nothing"
@@ -321,15 +334,6 @@ async def test_a_suggestion_for_a_line_that_changed_does_not_wait_forever(
 # On paper
 
 
-def paper(response: httpx.Response) -> list[tuple[str, str]]:
-    assert response.status_code == 200, response.text
-    document = Document(BytesIO(response.content))
-    return [
-        ((paragraph.style and paragraph.style.name) or "", paragraph.text)
-        for paragraph in document.paragraphs
-    ]
-
-
 async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
     async with app.state.sessionmaker() as session:
         await session.execute(
@@ -343,13 +347,18 @@ async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID)
     await cvs.say(of(done, "line", LINE), "accepted")
 
     response = await cvs.ask("GET", f"/applications/{cvs.application}/cv/word")
-    assert response.headers["content-disposition"].endswith("''CV%2C%20Acme.docx")
+    assert response.headers["content-disposition"].endswith(
+        "''Test%20Person%2C%20CV%2C%20Acme.docx"
+    )
     assert paper(response) == [
         ("Normal", "Test Person"),
         ("Normal", HEADLINE),
         ("Normal", "Helsinki, Finland  |  test@example.com  |  github.com/someone"),
         ("Heading 1", "Skills"),
-        ("Normal", "Python, SQL, Apache Spark, Apache Airflow, AWS, Docker, dbt"),
+        ("Normal", "Programming: Python, SQL"),
+        ("Normal", "Data: Apache Spark, Apache Airflow, dbt"),
+        ("Normal", "Cloud and DevOps: AWS, Docker"),
+        ("Normal", "Languages: English (C1), Finnish (A2)"),
         ("Heading 1", "Work experience"),
         ("Normal", "Data Engineer\tJan 2023 \u2013 Present"),
         ("Normal", "Some Company"),
@@ -360,11 +369,9 @@ async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID)
         ("Heading 1", "Education"),
         ("Normal", "MSc in Computer Science\t2018 \u2013 2020"),
         ("Normal", "Some Company"),
-        ("Heading 1", "Languages"),
-        ("Normal", "English C1, Finnish A2"),
     ]
     general = await cvs.ask("GET", "/profile/cv/word")
-    assert general.headers["content-disposition"].endswith("''CV.docx")
+    assert general.headers["content-disposition"].endswith("''Test%20Person%2C%20CV.docx")
     assert ("Normal", "Data engineer") in paper(general)
     assert ("List Bullet", LINE) in paper(general)
 

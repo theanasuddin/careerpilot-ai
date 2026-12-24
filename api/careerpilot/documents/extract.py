@@ -92,11 +92,11 @@ def _kind_of(data: bytes) -> FileKind:
 # PDF
 
 # PDFium keeps global state, so only one thread may use it at a time.
-_pdfium_lock = threading.Lock()
+pdfium_lock = threading.Lock()
 
 
 def _read_pdf(data: bytes) -> Extracted:
-    with _pdfium_lock:
+    with pdfium_lock:
         try:
             document = pdfium.PdfDocument(data)
         except pdfium.PdfiumError as exc:

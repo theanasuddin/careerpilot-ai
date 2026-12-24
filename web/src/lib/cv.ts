@@ -1,6 +1,6 @@
 import { countOf } from "@/lib/agent";
 import type { CvChange, CvForJob, CvStanding } from "@/lib/api/client";
-import { paperName } from "@/lib/print";
+import { paperName } from "@/lib/paper";
 
 const ORDERS: CvChange["kind"][] = ["skills", "points", "projects"];
 

@@ -1,0 +1,72 @@
+% What all styles share
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\hyphenpenalty=10000 % no word is cut in two
+\tolerance=3000
+\emergencystretch=2em
+\widowpenalty=10000
+\clubpenalty=10000
+
+% \cvfont{1.2}: letters 1.2 times as large as the text
+\newcommand{\cvfont}[1]{\fontsize{#1\cvsize}{#1\cvleading}\selectfont\cvspaces}
+\newcommand{\cvskip}[1]{\vskip\cvair\dimexpr#1\relax}
+% The space before a heading. A page may well end here.
+\newcommand{\cvapart}[1]{\par\removelastskip\pagebreak[2]\vskip\cvair\dimexpr#1\relax plus 2pt\relax}
+\newcommand{\cvtext}[1]{\strut#1\par}
+% A right edge that isn't straight, with the same space between all words
+\newcommand{\cvragged}{%
+  \rightskip=0pt plus 5em\relax\def\cvspaces{\spaceskip=\fontdimen2\font\relax}\cvspaces}
+\newcommand{\cvspaces}{}
+
+% From the second page on, a quiet line at the foot says whose page it is
+\makeatletter
+\newcommand{\cvfoot}[1]{\pagestyle{empty}%
+  \def\@oddfoot{\ifnum\value{page}>1
+    \hfil %?centre
+    {\cvfont{.85}\color{quiet}#1 \thepage
+    \ifnum\@abspage@last=\maxdimen\else\ of \number\@abspage@last\fi}\hfil\fi}}
+\makeatother
+
+% Something on the left and something on the right. What's too long on the left goes on in
+% the line below, beside what stands on the right.
+\newsavebox{\cvright}
+\newcommand{\cvrow}[2]{%
+  \par\sbox{\cvright}{#2}%
+  \parbox[t]{\dimexpr\linewidth-\wd\cvright-1em}{\cvragged\strut#1\strut}%
+  \hfill\usebox{\cvright}\par\prevdepth=\dp\strutbox}
+
+% A letter goes to someone, and has its own rhythm
+\newcommand{\cvto}[3]{\cvrow{\textbf{#1}}{\cvdate{#3}}\IfBlankF{#2}{{\strut\cvquiet{#2}\par}}}
+\newenvironment{cvletter}
+  {\par\cvskip{12pt}\cvfont{1.05}\setlength{\parskip}{.6\cvleading}}
+  {\par}
+
+% How to reach you: in one line if it fits, or else with your links in another
+\newcommand{\cvways}[2]{%
+  \sbox0{#1\IfBlankF{#2}{\cvbar#2}}%
+  \ifdim\wd0>\linewidth#1\IfBlankF{#2}{\\#2}\else\usebox0\fi}
+% The bar between two of them. At the end of a line it's gone.
+\newcommand{\cvbar}{\unskip
+  \cleaders\hbox to 1.5em{\hfil\textcolor{faint}{\textbar}\hfil}\hskip1.5em\relax\ignorespaces}
+
+% A letter that's put together from its parts, and read as the one it is
+\newcommand{\cvmade}[2]{\leavevmode
+  \pdfliteral direct{/Span<</ActualText<FEFF#1>>>BDC}#2\pdfliteral direct{EMC}}
+
+% The few signs that only typefaces for mathematics have, such as an arrow
+\newcommand{\cvsign}[1]{{\usefont{OMS}{lmsy}{m}{n}\symbol{#1}}}
+
+% A dot that's drawn, so software that reads the page doesn't take it for a letter
+\makeatletter
+\newcommand{\cvdot}[1]{%
+  \begingroup
+  \dimen0=.99626\dimexpr#1\relax
+  \edef\r{\strip@pt\dimen0}\edef\k{\strip@pt\dimexpr.5523\dimen0\relax}%
+  \pdfliteral{q \r\space 0 m \r\space\k\space\k\space\r\space 0 \r\space c
+    -\k\space\r\space -\r\space\k\space -\r\space 0 c
+    -\r\space -\k\space -\k\space -\r\space 0 -\r\space c
+    \k\space -\r\space\r\space -\k\space\r\space 0 c f Q}%
+  \endgroup}
+\makeatother

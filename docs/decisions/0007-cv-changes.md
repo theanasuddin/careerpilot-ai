@@ -1,6 +1,6 @@
 # 7. A CV for one job is the profile and a list of changes
 
-Date: 2026-12-22. Status: accepted.
+Date: 2026-12-22. Status: accepted. Decision 10 replaced the one plain layout.
 
 ## Context
 
@@ -45,8 +45,6 @@ column, standard headings, real bullets, months and years, contact details in th
 
 ## What it means
 
-- The number of pages is an estimate from counting lines and letters. For 20 CVs between one and
-  three pages it matched both the Word file and Chrome's PDF.
-- The Word file and the print page are two pieces of code with the same parts. Change them together.
+- The number of pages is an estimate from counting lines and letters.
 - `POST /internal/check-cv` gets a made-up person's CV ready with the real models (section 10 of
   `docs/deploy.md`). Run it after every change to the prompts or the models.

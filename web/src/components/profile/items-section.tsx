@@ -12,7 +12,7 @@ import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import type { LineRange, ProfileItemInput } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
-import { bareLink } from "@/lib/print";
+import { bareLink } from "@/lib/paper";
 import { dateRange, errorForItem, KINDS, MAX_ITEMS, whatToCheck, type EditableItem, type ItemKind } from "@/lib/profile";
 
 import { ItemForm } from "./item-form";

@@ -140,8 +140,9 @@ async def test_whats_left_of_today(client: httpx.AsyncClient, make_token: TokenF
         return {share["what"]: (share["left"], share["a_day"]) for share in answer["shares"]}
 
     fresh = await left()
-    # Nobody plans their day by the other two.
-    assert set(fresh) == set(SHARES) == set(DAILY_LIMITS) - {"change_in_demo", "send_message"}
+    # Nobody plans their day by the others.
+    others = {"change_in_demo", "send_message", "set_document"}
+    assert set(fresh) == set(SHARES) == set(DAILY_LIMITS) - others
     assert all(left == a_day for left, a_day in fresh.values())
 
     sessions = client._transport.app.state.sessionmaker  # type: ignore[attr-defined]

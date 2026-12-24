@@ -1,6 +1,4 @@
-import { readFile } from "node:fs/promises";
-
-import { API, expect, leaveDemo, openDemo, test } from "./visitor";
+import { API, expect, fileFrom, leaveDemo, openDemo, test } from "./visitor";
 
 test("a visitor tries what the demo has to offer", async ({ page }) => {
   const menu = page.getByRole("navigation", { name: "Main" });
@@ -53,9 +51,21 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await page.getByRole("button", { name: "Take it out" }).click();
     await letter.getByRole("button", { name: "Approve" }).click();
     await expect(letter.getByText(/^Approved/).first()).toBeVisible();
-    const word = page.waitForEvent("download");
-    await letter.getByRole("button", { name: /Word/ }).click();
-    expect((await word).suggestedFilename()).toMatch(/\.docx$/);
+    const pdf = await fileFrom(page, letter.getByRole("button", { name: "Download PDF" }));
+    expect(pdf.name).toMatch(/^Mira Lind, cover letter, .+\.pdf$/);
+    expect(pdf.content.subarray(0, 5).toString()).toBe("%PDF-");
+    const word = await fileFrom(page, letter.getByRole("button", { name: "Download for Word" }));
+    expect(word.name).toMatch(/\.docx$/);
+    await letter.getByRole("link", { name: "Change the design" }).click();
+  });
+
+  await test.step("another design for the letter", async () => {
+    const picture = page.getByRole("img", { name: "The letter" });
+    await expect(picture).toBeVisible();
+    const classic = await picture.getAttribute("src");
+    await page.getByRole("radiogroup", { name: "Style" }).getByText("Pilot", { exact: true }).click();
+    await expect(picture).not.toHaveAttribute("src", classic!);
+    await expect(page.getByRole("status").filter({ hasText: /^(Saved)?1 page/ })).toBeVisible();
   });
 
   await test.step("a card on the board", async () => {
@@ -69,10 +79,10 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
   await test.step("everything the app keeps, in one file", async () => {
     await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).click();
     await expect(page.getByRole("region", { name: "Daily limits" }).getByRole("listitem").first()).toContainText("left");
-    const file = page.waitForEvent("download");
-    await page.getByRole("region", { name: "Your data" }).getByRole("button", { name: "Download" }).click();
-    const everything = JSON.parse(await readFile(await (await file).path(), "utf8"));
+    const button = page.getByRole("region", { name: "Your data" }).getByRole("button", { name: "Download" });
+    const everything = JSON.parse((await fileFrom(page, button)).content.toString());
     expect(everything.profiles[0].full_name).toBe("Mira Lind");
+    expect(everything.preferences[0].document_design.style).toBe("pilot");
   });
 
   await leaveDemo(page);
@@ -90,7 +100,7 @@ test.describe("on a phone", () => {
     }, API);
     const [application] = items;
     const pages = ["/today", "/jobs", `/jobs/${application.job.id}`, "/applications", `/applications/${application.id}`]
-      .concat(["/documents", "/profile", "/insights", "/agent", "/settings", "/privacy"]);
+      .concat(["/documents", "/documents/design", "/profile", "/insights", "/agent", "/settings", "/privacy"]);
     for (const path of pages) {
       await test.step(path, async () => {
         await page.goto(path);

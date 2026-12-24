@@ -1,10 +1,11 @@
 "use client";
 
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
-type Option<T extends string> = { value: T; label: string };
+type Option<T extends string> = { value: T; label: string; icon?: ReactNode };
 
 const chipClasses =
   "inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ring-1 ring-inset transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-hue";
@@ -79,7 +80,7 @@ export function SingleChoiceChips<T extends string>({
   onChange: (next: T | null) => void;
   noneLabel?: string;
 }) {
-  const all: { value: T | null; label: string }[] = noneLabel
+  const all: { value: T | null; label: string; icon?: ReactNode }[] = noneLabel
     ? [{ value: null, label: noneLabel }, ...options]
     : options;
   return (
@@ -106,6 +107,7 @@ export function SingleChoiceChips<T extends string>({
                 onChange={() => onChange(option.value)}
                 className="sr-only"
               />
+              {option.icon}
               {option.label}
             </label>
           );

@@ -10,7 +10,7 @@ import type { CvChange, CvDocument, CvEntry, CvForJob, CvText, CvWording, Profil
 import { useLeaveOut, useWriteByHand } from "@/lib/api/cvs";
 import { cn } from "@/lib/cn";
 import { changesById, keysOf, movedUp, paragraphsOf } from "@/lib/cv";
-import { bareLink, contactLine } from "@/lib/print";
+import { bareLink, contactLine } from "@/lib/paper";
 
 import { DiffText, NEW_CLASSES } from "./diff-text";
 import { PlaceContext, Spot, useLastSpot, usePlace } from "./place";
@@ -335,10 +335,10 @@ export function CvSheet({
           )}
           <Wording kind="headline" text={headline} label="Edit the headline" className="text-base" />
           <p className="pt-1 text-sm text-fg-muted">
-            {contactLine(profile).map(({ text }, index) => (
-              <Fragment key={`${text}-${index}`}>
+            {contactLine(profile).map((way, index) => (
+              <Fragment key={`${way}-${index}`}>
                 {index ? <span aria-hidden="true"> · </span> : null}
-                <span className="inline-block">{text}</span>
+                <span className="inline-block">{way}</span>
               </Fragment>
             ))}
           </p>

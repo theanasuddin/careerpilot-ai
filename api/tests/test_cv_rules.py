@@ -49,7 +49,7 @@ def test_a_profile_becomes_a_cv() -> None:
     cv = cv_of(mira_parts())
 
     assert (cv.headline.text, cv.summary.text) == ("Data engineer", "")
-    assert (cv.skills, cv.languages) == (SKILLS, ("Finnish B1", "English C1"))
+    assert (cv.skills, cv.languages) == (SKILLS, ("Finnish (B1)", "English (C1)"))
     assert [(section.heading, len(section.entries)) for section in cv.sections] == [
         ("Work experience", 2),
         ("Projects", 1),
@@ -201,7 +201,7 @@ def test_the_project_that_fits_goes_first() -> None:
 def test_a_long_cv_can_do_without_what_says_nothing_about_the_job() -> None:
     jobs = [
         item("experience", f"Developer {n}", "2020", "2021", highlights=[SEARCH] * 5)
-        for n in range(9)
+        for n in range(11)
     ]
     talks = [
         item("volunteering", f"Choir {n}", "2020", "2021", highlights=["Sang the second alto."])

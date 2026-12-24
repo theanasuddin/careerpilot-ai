@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { saveFile } from "@/lib/save-file";
+import { fileName, saveFile, type FileFormat } from "@/lib/save-file";
 
 import { getApi, type CvChange, type CvForJob, type CvWording } from "./client";
 import { call } from "./errors";
 import { follow, isFollowed } from "./follow";
-import { applicationKey, applicationsKey, cvKey, cvOnPaperKey } from "./keys";
+import { applicationKey, applicationsKey, cvKey } from "./keys";
 
 const pathOf = (applicationId: string) => ({ path: { application_id: applicationId } });
 /** One CV is written at a time for each application. */
@@ -18,17 +18,6 @@ export function useCv(applicationId: string) {
     queryFn: () => call(getApi().GET("/applications/{application_id}/cv", { params: pathOf(applicationId) })),
     refetchInterval: ({ state }) =>
       state.data?.status === "writing" && !isFollowed(workOn(applicationId)) ? 2_000 : false,
-  });
-}
-
-/** The CV for paper: what they accepted for one job, or their profile when there's no job. */
-export function useCvOnPaper(applicationId: string | null) {
-  return useQuery({
-    queryKey: cvOnPaperKey(applicationId),
-    queryFn: () =>
-      applicationId === null
-        ? call(getApi().GET("/profile/cv"))
-        : call(getApi().GET("/applications/{application_id}/cv/final", { params: pathOf(applicationId) })),
   });
 }
 
@@ -120,15 +109,19 @@ export function useStartCvOver(applicationId: string) {
   );
 }
 
-/** Saves a CV as a Word file: the one for a job, or their profile when there's no job. */
+/** Saves a CV as a file: the one for a job, or their profile when there's no job. */
 export function useDownloadCv(applicationId: string | null, name: string) {
   return useMutation({
-    mutationFn: () =>
-      applicationId === null
-        ? call(getApi().GET("/profile/cv/word", { parseAs: "blob" }))
+    mutationFn: async (format: FileFormat) => {
+      const file = await (applicationId === null
+        ? call(getApi().GET("/profile/cv/{format}", { params: { path: { format } }, parseAs: "blob" }))
         : call(
-            getApi().GET("/applications/{application_id}/cv/word", { params: pathOf(applicationId), parseAs: "blob" }),
-          ),
-    onSuccess: (file) => saveFile(file as Blob, `${name}.docx`),
+            getApi().GET("/applications/{application_id}/cv/{format}", {
+              params: { path: { application_id: applicationId, format } },
+              parseAs: "blob",
+            }),
+          ));
+      saveFile(file as Blob, fileName(name, format));
+    },
   });
 }

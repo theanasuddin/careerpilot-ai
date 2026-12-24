@@ -34,8 +34,9 @@ export const allTextsKey = ["texts"] as const;
 export const textsKey = (applicationId: string) => [...allTextsKey, applicationId] as const;
 export const cvsKey = ["cv"] as const;
 export const cvKey = (applicationId: string) => [...cvsKey, applicationId] as const;
-/** What's on paper: the CV for a job, or the whole profile when there's no job. */
-export const cvOnPaperKey = (applicationId: string | null) => [...cvsKey, applicationId, "paper"] as const;
+export const designKey = ["design"] as const;
+/** Under the CVs, because a change on the profile changes them too. */
+export const designPreviewsKey = [...cvsKey, "preview"] as const;
 export const insightsKey = ["insights"] as const;
 export const ratingsKey = ["ratings"] as const;
 export const ratingReportKey = ["rating-report"] as const;

@@ -1,4 +1,6 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 export const API = process.env.API_URL ?? "https://careerpilot-api-topaz.vercel.app";
 
@@ -23,6 +25,12 @@ export async function openDemo(page: Page): Promise<void> {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Hi, Mira" })).toBeVisible();
+}
+
+/** What a button downloads. */
+export async function fileFrom(page: Page, button: Locator): Promise<{ name: string; content: Buffer }> {
+  const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
+  return { name: file.suggestedFilename(), content: await readFile(await file.path()) };
 }
 
 /** Throws the copy away, so there's room for people. */

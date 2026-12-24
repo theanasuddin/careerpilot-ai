@@ -1,0 +1,106 @@
+"""What someone's CV and letters look like, with a preview of their own."""
+
+import uuid
+from base64 import b64encode
+from datetime import UTC, datetime
+
+from fastapi import APIRouter
+
+from careerpilot.api.files import set_in_type
+from careerpilot.api.problems import LIMIT, NONE, in_plain_words
+from careerpilot.api.schemas import ERROR_RESPONSES, DesignOut, PreviewIn, PreviewOut, TypefaceOut
+from careerpilot.applications import board
+from careerpilot.core.auth import CurrentUserDep
+from careerpilot.core.db import SessionDep
+from careerpilot.cv.document import kinds_in_order
+from careerpilot.db import repositories
+from careerpilot.profile.store import read_parts
+from careerpilot.typeset import store
+from careerpilot.typeset.design import (
+    COLOURS,
+    STYLES,
+    TYPEFACES,
+    Choices,
+    Part,
+    measures,
+)
+from careerpilot.typeset.example import example_cv, example_letter
+from careerpilot.typeset.fit import NEARLY_EMPTY
+from careerpilot.typeset.pages import pictures
+from careerpilot.typeset.paper import Paper
+from careerpilot.typeset.tex import left_out
+
+router = APIRouter(prefix="/design", tags=["design"], responses=ERROR_RESPONSES)
+
+
+@router.get("")
+async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
+    """What they chose, and what the styles have when they choose nothing else."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    today = await board.today_for(session, user.id)
+    parts = await read_parts(session, user.id)
+    has = {item.kind for item in parts.items}
+    order: list[Part] = ["skills", *kinds_in_order(parts, today), "languages"]
+    return DesignOut(
+        choices=await store.read_choices(session, user.id),
+        styles=STYLES,
+        typefaces={
+            name: TypefaceOut(size=face.size, small_caps=face.small_caps)
+            for name, face in TYPEFACES.items()
+        },
+        colours=COLOURS,
+        usual_order=order,
+        # Everyone has skills and languages, sooner or later.
+        parts=[part for part in order if part in has or part in ("skills", "languages")],
+    )
+
+
+@router.put("")
+async def save_design(body: Choices, user: CurrentUserDep, session: SessionDep) -> Choices:
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    await store.save_choices(session, user.id, body)
+    return body
+
+
+@router.post("/preview", responses={**NONE, **LIMIT})
+async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) -> PreviewOut:
+    """Their CV or letter as it'd be with these choices, without saving them. Someone who has
+    none yet sees the made-up person's."""
+    paper, application = await _own(session, user, body)
+    example = paper is None
+    if paper is None:
+        today = datetime.now(UTC).date()
+        paper = example_cv(today) if body.show == "cv" else example_letter(today)
+    design = body.choices.design()
+    fitted = await set_in_type(session, user.id, paper, design)
+    printed = fitted.printed
+    return PreviewOut(
+        pages=[b64encode(page).decode() for page in await pictures(printed.pdf)],
+        size=measures(design, fitted.squeeze).size,
+        tighter=fitted.tighter,
+        fits=fitted.fits,
+        nearly_empty=printed.pages > 1 and printed.last_page < NEARLY_EMPTY,
+        left_out=left_out(paper),
+        title=paper.title,
+        application=application,
+        example=example,
+    )
+
+
+async def _own(
+    session: SessionDep, user: CurrentUserDep, wanted: PreviewIn
+) -> tuple[Paper | None, uuid.UUID | None]:
+    """What they have to show, and which application it's for."""
+    if wanted.show == "letter":
+        found = await store.last_letter(session, user.id, wanted.application)
+        return (await store.letter_for(session, *found), found[0].id) if found else (None, None)
+    if wanted.application:
+        with in_plain_words():
+            application = await board.find(session, user.id, wanted.application)
+        paper = await store.cv_for(session, application)
+    else:
+        profile = await repositories.get_or_create_profile(session, user.id, user.email)
+        paper = await store.own_cv(session, profile)
+    if paper.cv.skills or paper.cv.sections:
+        return paper, wanted.application
+    return None, None

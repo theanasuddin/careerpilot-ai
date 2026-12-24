@@ -39,10 +39,22 @@ Database tests skip unless `TEST_DATABASE_URL` points at an empty Postgres datab
 | `careerpilot/sources/` | Connectors for the job boards, and cleaning what they send |
 | `careerpilot/jobs/` | The watchlist, storing and merging ads, pasted ads |
 | `careerpilot/reading/` | Rules that read what an ad asks for |
-| `careerpilot/documents/` | CVs: files, text, redaction and drafts |
+| `careerpilot/documents/` | CVs that people upload: files, text, redaction and drafts |
 | `careerpilot/profile/` | The profile people check and edit |
+| `careerpilot/matching/` | Scores, the evidence behind them, and ratings to measure them with |
+| `careerpilot/applications/` | The board, and what's next for each application |
+| `careerpilot/letters/` | Letters and answers to forms, and the rules that check them |
+| `careerpilot/cv/` | The CV for one job, as changes to the profile |
+| `careerpilot/typeset/` | CVs and letters as PDF, Word and LaTeX files. It has a README of its own |
+| `careerpilot/agent/` | The agent, its tools and its runs |
+| `careerpilot/scout/` | The daily round |
+| `careerpilot/emails/` | What the app writes to people, and sending it |
+| `careerpilot/insights/` | What the ads ask for, and how the applications go |
+| `careerpilot/demo/` | The made-up person and the copies visitors get |
+| `careerpilot/account/` | Someone's own data, to download or delete |
 | `careerpilot/llm/` | Model providers and the router between them |
 | `careerpilot/tasks/` | The task queue and the scheduler run |
+| `evals/` | Made-up ads and letters that measure the rules |
 | `tests/` | pytest suite |
 
 ## Migrations

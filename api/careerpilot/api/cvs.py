@@ -3,12 +3,12 @@
 import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
 
-from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, Responses, in_plain_words
+from careerpilot.api.files import A_FILE, FileFormat, file_of
+from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
     CvChangeOut,
@@ -27,17 +27,12 @@ from careerpilot.core.db import SessionDep
 from careerpilot.core.live import Live
 from careerpilot.cv import store
 from careerpilot.cv.changes import TEXTS, Change, diff
-from careerpilot.cv.document import Cv, compose
 from careerpilot.db import repositories
-from careerpilot.db.models import Application, Job, Profile
+from careerpilot.db.models import Application
 from careerpilot.db.usage import DAILY_LIMITS, left_today
-from careerpilot.documents.extract import MIME_TYPES
-from careerpilot.profile.store import read_parts
+from careerpilot.typeset.store import cv_for, own_cv
 
 router = APIRouter(tags=["cvs"], responses=ERROR_RESPONSES)
-
-WORD = MIME_TYPES["docx"]
-_A_FILE: Responses = {200: {"content": {WORD: {}}, "description": "A Word file"}}
 
 
 def _change(change: Change) -> CvChangeOut:
@@ -185,40 +180,21 @@ async def start_over(application: MineToChange, session: SessionDep) -> CvOut:
 # On paper
 
 
-@router.get("/applications/{application_id}/cv/final", responses=NONE)
-async def read_final_cv(application: Mine, session: SessionDep) -> CvDocumentOut:
-    """The CV with the changes that were accepted, to print."""
-    return CvDocumentOut.model_validate((await store.look(session, application)).final)
+@router.get(
+    "/applications/{application_id}/cv/{format}",
+    response_class=Response,
+    responses={**NONE, **LIMIT, **A_FILE},
+)
+async def cv_as_file(format: FileFormat, application: Mine, session: SessionDep) -> Response:
+    """The CV for one job, with the changes that were accepted."""
+    paper = await cv_for(session, application)
+    return await file_of(session, application.user_id, paper, format)
 
 
-@router.get("/applications/{application_id}/cv/word", responses={**NONE, **_A_FILE})
-async def cv_as_word(application: Mine, session: SessionDep) -> Response:
-    final = (await store.look(session, application)).final
-    job = await session.get_one(Job, application.job_id)
-    profile = await session.get_one(Profile, application.user_id)
-    return _word_file(final, profile, f"CV, {job.company_name}")
-
-
-@router.get("/profile/cv")
-async def read_profile_as_cv(user: CurrentUserDep, session: SessionDep) -> CvDocumentOut:
+@router.get("/profile/cv/{format}", response_class=Response, responses={**LIMIT, **A_FILE})
+async def profile_as_file(
+    format: FileFormat, user: CurrentUserDep, session: SessionDep
+) -> Response:
     """The whole profile as a CV, for no job in particular."""
     profile = await repositories.get_or_create_profile(session, user.id, user.email)
-    return CvDocumentOut.model_validate(compose(profile, await read_parts(session, user.id)))
-
-
-@router.get("/profile/cv/word", responses=_A_FILE)
-async def profile_as_word(user: CurrentUserDep, session: SessionDep) -> Response:
-    profile = await repositories.get_or_create_profile(session, user.id, user.email)
-    return _word_file(compose(profile, await read_parts(session, user.id)), profile, "CV")
-
-
-def _word_file(cv: Cv, profile: Profile, name: str) -> Response:
-    # It takes a moment to load, and few requests need it.
-    from careerpilot.cv.word import cv_to_word
-    from careerpilot.letters.word import sender_of
-
-    return Response(
-        cv_to_word(cv, sender_of(profile)),
-        media_type=WORD,
-        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f'{name}.docx')}"},
-    )
+    return await file_of(session, user.id, await own_cv(session, profile), format)

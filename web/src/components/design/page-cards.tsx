@@ -1,0 +1,157 @@
+"use client";
+
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { useId, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { CheckNote } from "@/components/ui/check-note";
+import { Switch } from "@/components/ui/switch";
+import type { CvPart, Design, DesignPage } from "@/lib/api/client";
+import { cn } from "@/lib/cn";
+import { movePart, PAPERS, PART_NAMES, partsOf } from "@/lib/design";
+
+import { ChoiceRow } from "./choice-row";
+import type { Set } from "./type-cards";
+
+/** What's about someone's CV and paper, whatever the style. */
+export function PageCards({
+  page,
+  design,
+  set,
+  tooLong,
+}: {
+  page: DesignPage;
+  design: Design;
+  set: Set;
+  /** It should fit on one page, and it doesn't. */
+  tooLong: boolean;
+}) {
+  return (
+    <>
+      <Card aria-labelledby="cv-title">
+        <CardHeader id="cv-title" title="Your CV" />
+        <div className="space-y-5">
+          <Switch
+            label="Keep it to one page"
+            hint={
+              tooLong ? (
+                <CheckNote>
+                  It&apos;s too long for that, even in the smallest type that&apos;s easy to read. Leave out what
+                  you can spare.
+                </CheckNote>
+              ) : (
+                "Smaller type and less space do that when it's a little too long."
+              )
+            }
+            checked={design.one_page}
+            onChange={(event) => set("one_page", event.target.checked)}
+          />
+          <Switch
+            label="Sort the skills by kind"
+            hint="A line for programming, one for databases and so on, with your languages below. Otherwise they're all in one list."
+            checked={design.skills_by_kind}
+            onChange={(event) => set("skills_by_kind", event.target.checked)}
+          />
+          <PartOrder page={page} design={design} onChange={(order) => set("order", order)} />
+        </div>
+      </Card>
+      <Card aria-labelledby="paper-title">
+        <CardHeader id="paper-title" title="Paper" />
+        <div className="space-y-5">
+          <ChoiceRow
+            name="paper"
+            label="Size"
+            hint="A4 everywhere but in North America."
+            options={PAPERS}
+            value={design.paper}
+            onChange={(value) => set("paper", value)}
+          />
+          <Switch
+            label="Room for a signature"
+            hint="Some space above your name at the end of a letter."
+            checked={design.signature}
+            onChange={(event) => set("signature", event.target.checked)}
+          />
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function PartOrder({
+  page,
+  design,
+  onChange,
+}: {
+  page: DesignPage;
+  design: Design;
+  onChange: (order: CvPart[] | null) => void;
+}) {
+  const id = useId();
+  const [said, setSaid] = useState("");
+  const parts = partsOf(page, design);
+
+  function move(part: CvPart, by: -1 | 1) {
+    const place = parts.indexOf(part) + by;
+    if (!parts[place]) return;
+    onChange(movePart(page, design, part, by));
+    setSaid(`${PART_NAMES[part]} is number ${place + 1} of ${parts.length} now.`);
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex min-h-8 items-center justify-between gap-4">
+        <p id={id} className="text-sm font-medium text-fg">
+          What comes first
+        </p>
+        {design.order ? (
+          <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+            Usual order
+          </Button>
+        ) : null}
+      </div>
+      <ol aria-labelledby={id} className="divide-y divide-line rounded-lg ring-1 ring-line">
+        {parts.map((part, index) => (
+          <li key={part} className="flex items-center justify-between gap-4 py-1 pl-3 pr-1.5 text-sm text-fg">
+            {PART_NAMES[part]}
+            <span className="flex">
+              <MoveButton part={part} by={-1} end={index === 0} onMove={move} />
+              <MoveButton part={part} by={1} end={index === parts.length - 1} onMove={move} />
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+    </div>
+  );
+}
+
+function MoveButton({
+  part,
+  by,
+  end,
+  onMove,
+}: {
+  part: CvPart;
+  by: -1 | 1;
+  /** It can't go any further. A button that's switched off would lose the focus. */
+  end: boolean;
+  onMove: (part: CvPart, by: -1 | 1) => void;
+}) {
+  const Icon = by < 0 ? ArrowUp : ArrowDown;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={`Move ${PART_NAMES[part]} ${by < 0 ? "up" : "down"}`}
+      aria-disabled={end}
+      onClick={() => onMove(part, by)}
+      className={cn(end && "pointer-events-none opacity-30")}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  );
+}

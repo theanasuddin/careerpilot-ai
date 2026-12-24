@@ -1,0 +1,210 @@
+import type { CvPart, Design, DesignChoices, DesignPage, DesignPreview } from "@/lib/api/client";
+import { countOf } from "@/lib/agent";
+
+type Option<T extends string> = { value: T; label: string };
+
+/** What the preview can show. */
+export type Shown = "cv" | "letter";
+
+export const SHOWN: Option<Shown>[] = [
+  { value: "cv", label: "CV" },
+  { value: "letter", label: "Cover letter" },
+];
+
+export const STYLES: (Option<Design["style"]> & { about: string })[] = [
+  { value: "classic", label: "Classic", about: "Your name in the middle, and small capitals over thin lines." },
+  { value: "pilot", label: "Pilot", about: "The typeface and the fading red lines of CareerPilot." },
+  { value: "plain", label: "Plain", about: "No lines at all, only type and the space around it." },
+  { value: "timeline", label: "Timeline", about: "Dates on the left, along a line that runs past all you did." },
+  { value: "compact", label: "Compact", about: "Smaller and closer, for a long career on few pages." },
+];
+
+export const TYPEFACES: { legend: string; options: Option<Design["typeface"]>[] }[] = [
+  {
+    legend: "With serifs",
+    options: [
+      { value: "latin_modern", label: "Latin Modern" },
+      { value: "source_serif", label: "Source Serif" },
+      { value: "charter", label: "Charter" },
+      { value: "garamond", label: "EB Garamond" },
+      { value: "libertinus", label: "Libertinus" },
+      { value: "pagella", label: "Pagella" },
+    ],
+  },
+  {
+    legend: "Without serifs",
+    options: [
+      { value: "inter", label: "Inter" },
+      { value: "source_sans", label: "Source Sans" },
+      { value: "plex_sans", label: "IBM Plex Sans" },
+      { value: "fira_sans", label: "Fira Sans" },
+      { value: "latin_modern_sans", label: "Latin Modern Sans" },
+    ],
+  },
+];
+
+export const COLOURS: Option<Design["colour"]>[] = [
+  { value: "black", label: "Black" },
+  { value: "red", label: "Red" },
+  { value: "blue", label: "Blue" },
+  { value: "green", label: "Green" },
+  { value: "plum", label: "Plum" },
+  { value: "slate", label: "Slate" },
+];
+
+export const SPACINGS: Option<Design["spacing"]>[] = [
+  { value: "tight", label: "Tight" },
+  { value: "normal", label: "Normal" },
+  { value: "airy", label: "Airy" },
+];
+
+export const MARGINS: Option<Design["margins"]>[] = [
+  { value: "narrow", label: "Narrow" },
+  { value: "normal", label: "Normal" },
+  { value: "wide", label: "Wide" },
+];
+
+export const NAME_PLACES: Option<Design["name"]>[] = [
+  { value: "left", label: "Left" },
+  { value: "centre", label: "Centred" },
+];
+
+export const HEADINGS: Option<Design["headings"]>[] = [
+  { value: "small_caps", label: "Small capitals" },
+  { value: "capitals", label: "Capitals" },
+  { value: "written", label: "As written" },
+];
+
+export const PAPERS: Option<Design["paper"]>[] = [
+  { value: "a4", label: "A4" },
+  { value: "letter", label: "US Letter" },
+];
+
+/** The headings of the CV. */
+export const PART_NAMES: Record<CvPart, string> = {
+  skills: "Skills",
+  experience: "Work experience",
+  project: "Projects",
+  education: "Education",
+  certificate: "Certificates",
+  publication: "Publications",
+  volunteering: "Volunteering",
+  languages: "Languages",
+};
+
+/** Half points around the usual size of a typeface. */
+export const SMALLEST = -4;
+export const LARGEST = 4;
+
+/** What makes up the look of a style, and what to call it when someone changed it. The rest is
+ * about their CV and their paper, and has nothing to do with a style. */
+const LOOK = {
+  typeface: "the typeface",
+  colour: "the colour",
+  size: "the text size",
+  headings: "the headings",
+  lines: "the lines",
+  name: "where your name stands",
+  justified: "the right edge",
+  spacing: "the spacing",
+  margins: "the margins",
+  skills_by_kind: "the list of skills",
+} satisfies Partial<Record<keyof Design, string>>;
+
+type LookKey = keyof typeof LOOK;
+const LOOK_KEYS = Object.keys(LOOK) as LookKey[];
+
+/** Where people choose it, with one of their documents to try it on. */
+export function designHref(applicationId: string | null, show: Shown = "cv"): string {
+  const params = new URLSearchParams();
+  if (applicationId) params.set("for", applicationId);
+  if (show === "letter") params.set("show", show);
+  return params.size ? `/documents/design?${params}` : "/documents/design";
+}
+
+/** The style's own settings, with someone's changes on top. */
+export function designOf(styles: DesignPage["styles"], choices: DesignChoices): Design {
+  const changes = Object.entries(choices).filter(([, value]) => value !== null && value !== undefined);
+  return { ...styles[choices.style], ...Object.fromEntries(changes) };
+}
+
+/** Change one thing. What the style has anyway doesn't count as a change. */
+export function choose<Key extends keyof Design>(
+  styles: DesignPage["styles"],
+  choices: DesignChoices,
+  key: Key,
+  value: Design[Key],
+): DesignChoices {
+  return { ...choices, [key]: value === styles[choices.style][key] ? null : value };
+}
+
+/** What looks different from the way the style comes: "the colour and the margins". */
+export function changedLook(styles: DesignPage["styles"], choices: DesignChoices): string {
+  const design = designOf(styles, choices);
+  const own = styles[choices.style];
+  const changed = LOOK_KEYS.filter((key) => design[key] !== own[key]).map((key) => LOOK[key]);
+  return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(changed);
+}
+
+/** The style as it comes. What's about their CV and their paper stays. */
+export function withoutChanges(choices: DesignChoices): DesignChoices {
+  return { ...choices, ...Object.fromEntries(LOOK_KEYS.map((key) => [key, null])) };
+}
+
+/** The headings they get. A typeface without small capitals has capitals instead. */
+export function headingsOf(page: DesignPage, { headings, typeface }: Design): Design["headings"] {
+  return headings === "small_caps" && !page.typefaces[typeface].small_caps ? "capitals" : headings;
+}
+
+/** "10.5 pt" */
+export function points(size: number): string {
+  return `${Number(size.toFixed(2))} pt`;
+}
+
+/** The size of the text they chose, in points. */
+export function sizeOf(page: DesignPage, { typeface, size }: Pick<Design, "typeface" | "size">): number {
+  return page.typefaces[typeface].size + size / 2;
+}
+
+/** The parts of their CV from top to bottom. With skills by kind, the languages stand under them. */
+export function partsOf({ parts, usual_order }: DesignPage, { order, skills_by_kind }: Design): CvPart[] {
+  return (order ?? usual_order).filter(
+    (part) => parts.includes(part) && !(part === "languages" && skills_by_kind),
+  );
+}
+
+/** Let a part and the one above it change places, or the one below it. */
+export function movePart(page: DesignPage, design: Design, part: CvPart, by: -1 | 1): CvPart[] | null {
+  const shown = partsOf(page, design);
+  const other = shown[shown.indexOf(part) + by];
+  const order = (design.order ?? page.usual_order).map((each) =>
+    each === part ? other : each === other ? part : each,
+  );
+  return order.every((each, index) => each === page.usual_order[index]) ? null : order;
+}
+
+/** "2 pages, text at 10.5 pt" */
+export function standingOf({ pages, size }: Pick<DesignPreview, "pages" | "size">): string {
+  return `${countOf(pages.length, "page")}, text at ${points(size)}`;
+}
+
+/** What someone should know about how their document came out. */
+export function notesOn(page: DesignPage, design: Design, preview: DesignPreview): string[] {
+  const { size, tighter, nearly_empty: nearlyEmpty, left_out: leftOut } = preview;
+  const smaller = size < sizeOf(page, design);
+  const notes = [];
+  if (tighter) {
+    notes.push(
+      `${smaller ? `The text is set at ${points(size)}` : "There's a little less space between the lines"} so that it doesn't take another page.`,
+    );
+  }
+  if (nearlyEmpty) {
+    notes.push("There's next to nothing on the last page. A smaller size or tighter spacing could save it.");
+  }
+  if (leftOut.length) {
+    notes.push(
+      `The PDF leaves out ${leftOut.join(" ")} because LaTeX's typefaces don't have ${leftOut.length === 1 ? "it" : "them"}.`,
+    );
+  }
+  return notes;
+}

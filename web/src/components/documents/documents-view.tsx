@@ -1,12 +1,12 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Download, Ellipsis, FileText, Trash2 } from "lucide-react";
+import { Download, Ellipsis, FileText, Palette, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { DemoOr } from "@/components/demo/demo-or";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { LoadError } from "@/components/ui/load-error";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
@@ -104,6 +104,12 @@ export function DocumentsView() {
       <PageHeader
         title="Documents"
         description="Your CVs and cover letters, for any job and for the ones you apply to."
+        action={
+          <ButtonLink href="/documents/design" variant="secondary">
+            <Palette aria-hidden="true" />
+            Choose a design
+          </ButtonLink>
+        }
       />
       <div className="space-y-6">
         <DemoOr

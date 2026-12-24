@@ -1,0 +1,22 @@
+% Plain: no lines at all, only type and the space around it
+
+\newcommand{\cvheader}[4]{{%
+  \centering %?centre
+  \cvragged %?left
+  {\cvfont{2.5}#1\par}\cvskip{2pt}
+  \IfBlankF{#2}{{\cvfont{1.2}\itshape#2\par}\cvskip{4pt}}
+  {\cvfont{.93}\color{quiet}\cvways{#3}{#4}\par}}\cvskip{3pt}}
+\newcommand{\cvsection}[1]{%
+  \cvapart{15pt}
+  {\color{accent}\bfseries\cvheading{#1}\strut\par}\nobreak
+  {\color{faint}\hrule height .4pt}\nobreak %?lines
+  \cvskip{3.5pt}}
+\newcommand{\cvskills}[2]{{\cvragged\hangindent=1em\strut\textit{#1:} #2\par}\cvskip{1pt}}
+\newcommand{\cventry}[4]{%
+  \cvrow{\textbf{#1}\IfBlankF{#2}{, #2}\IfBlankF{#3}{, #3}}{\cvquiet{#4}}\nobreak}
+\newcommand{\cvpoint}[1]{%
+  \cvskip{2pt}\hangindent=1.2em\makebox[1.2em][l]{\hskip.15em\cvquiet{\textbullet}}#1\par}
+\newcommand{\cvend}{\cvskip{8pt}}
+\newcommand{\cvline}[3]{\cvrow{\textbf{#1}\IfBlankF{#2}{, #2}}{\cvquiet{#3}}\cvskip{1pt}}
+\newcommand{\cvquiet}[1]{\textcolor{quiet}{#1}}
+\newcommand{\cvdate}[1]{\cvquiet{#1}}

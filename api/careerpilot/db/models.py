@@ -130,6 +130,11 @@ class Preferences(Base):
     timezone: Mapped[str] = mapped_column(
         Text, server_default=text("'Europe/Helsinki'"), nullable=False
     )
+    # What their CV and letters look like: a `careerpilot.typeset.design.Choices`, without what
+    # they left as it is.
+    document_design: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb"), nullable=False
+    )
     # Lets the link in an email switch emails off without signing in. It can't do more.
     email_token: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), server_default=text("gen_random_uuid()"), nullable=False, unique=True

@@ -41,7 +41,7 @@ another one. Rewriting only those keeps the good ones as they are and fits into 
 After that the person decides, and
 every mark says what's behind it. The rules can't know what's true, only what the profile says, so
 "Yes, it's true" is always there. A letter with an open claim can't be approved, and only an approved
-one can be downloaded or printed. A worn-out phrase doesn't stop anyone.
+one can be downloaded. A worn-out phrase doesn't stop anyone.
 
 Answers to questions in application forms go through the same checks. When the profile has nothing
 to answer with, the model asks the person, because the alternative is a story that never happened.

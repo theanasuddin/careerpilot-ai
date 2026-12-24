@@ -89,6 +89,14 @@ export type CvChange = Schemas["CvChangeOut"];
 export type CvWording = Schemas["CvWordingIn"];
 /** How far the CV for an application is. */
 export type CvStanding = Schemas["CvStandingOut"];
+/** How someone's CV and letters look, and what there is to choose from. */
+export type DesignPage = Schemas["DesignOut"];
+/** What they chose. Everything they left alone is null, and comes from the style. */
+export type DesignChoices = Schemas["Choices"];
+export type Design = Schemas["Design"];
+export type CvPart = DesignPage["parts"][number];
+export type DesignPreview = Schemas["PreviewOut"];
+export type DesignPreviewInput = Schemas["PreviewIn"];
 /** What the jobs within reach ask for, and how far applications got. */
 export type Market = Schemas["MarketOut"];
 export type Progress = Schemas["ProgressOut"];

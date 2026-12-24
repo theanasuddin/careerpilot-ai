@@ -1,5 +1,5 @@
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
-import { paperName } from "@/lib/print";
+import { paperName } from "@/lib/paper";
 
 /** A claim that nothing backs up, and that the person hasn't vouched for. */
 export function isInDoubt({ doubts, vouched }: Pick<CheckedSentence, "doubts" | "vouched">): boolean {

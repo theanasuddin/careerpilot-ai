@@ -25,7 +25,7 @@ from careerpilot.db.usage import DAILY_LIMITS, give_back, left_today, use_one
 from careerpilot.emails.daily import write_sample
 from careerpilot.emails.outbox import send_now
 from careerpilot.emails.send import NotSent
-from careerpilot.emails.wishes import is_a_timezone, last_email, save_wishes
+from careerpilot.emails.wishes import is_a_timezone, last_email
 from careerpilot.jobs.search import read_viewer
 from careerpilot.scout.round import last_round
 
@@ -72,7 +72,7 @@ async def save_settings(
         "alerts_enabled": body.alerts,
         "alert_threshold": body.alerts_from,
     }
-    await save_wishes(session, Preferences.user_id == user.id, values)
+    await repositories.save_quietly(session, Preferences.user_id == user.id, values)
     return await _out(session, request.app.state.settings, user)
 
 
@@ -124,7 +124,8 @@ async def save_switches(
     token: uuid.UUID, body: EmailSwitches, session: SessionDep
 ) -> EmailSwitches:
     values = {"digest_enabled": body.daily, "alerts_enabled": body.alerts}
-    return _switches(await save_wishes(session, Preferences.email_token == token, values))
+    whose = Preferences.email_token == token
+    return _switches(await repositories.save_quietly(session, whose, values))
 
 
 def _switches(wants: Preferences | None) -> EmailSwitches:

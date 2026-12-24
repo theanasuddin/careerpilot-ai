@@ -28,8 +28,9 @@ HEADINGS: dict[ItemKind, str] = {
 # Students begin with their studies until they've worked for this long.
 MONTHS_BEFORE_STUDIES = 24
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-# What fits on an A4 page of the Word file, in lines and in characters a line.
-LINES_A_PAGE, CHARS_A_LINE = 48, 92
+# What fits on an A4 page in the Classic style, in lines and in characters a line. The compact
+# one takes a third more, and the others a little less.
+LINES_A_PAGE, CHARS_A_LINE = 55, 92
 
 
 @dataclass(frozen=True)
@@ -43,14 +44,19 @@ class CvText:
 class CvEntry:
     key: str
     title: str
-    # "Stromwerk Energy, Berlin"
-    place: str
+    organization: str
+    location: str
     when: str
     url: str | None
     lines: tuple[CvText, ...]
     # The changes to the order of its lines, and whether it's on this CV at all.
     order: str | None = None
     left_out: str | None = None
+
+    @property
+    def place(self) -> str:
+        """ "Stromwerk Energy, Berlin" """
+        return ", ".join(filter(None, [self.organization, self.location]))
 
 
 @dataclass(frozen=True)
@@ -68,7 +74,7 @@ class Cv:
     skills: tuple[str, ...]
     skills_change: str | None
     sections: tuple[CvSection, ...]
-    # "English C1"
+    # "English (C1)"
     languages: tuple[str, ...]
 
     @property
@@ -110,7 +116,7 @@ def compose(
     placed = _Changes(changes, marked=marked)
     sections = [
         _section(kind, [item for item in parts.items if item.kind == kind], placed)
-        for kind in _order(parts, today or date.today())
+        for kind in kinds_in_order(parts, today or date.today())
     ]
     skills = placed.of("skills")
     return Cv(
@@ -120,7 +126,7 @@ def compose(
         skills_change=placed.mark(skills),
         sections=tuple(section for section in sections if section.entries),
         languages=tuple(
-            f"{LANGUAGE_NAMES.get(language.code, language.code)} {level_name(language.level)}"  # type: ignore[call-overload]
+            f"{LANGUAGE_NAMES.get(language.code, language.code)} ({level_name(language.level)})"  # type: ignore[call-overload]
             for language in parts.languages
         ),
     )
@@ -152,7 +158,7 @@ class _Changes:
         return CvText(used.text if used else now, self.mark(change))
 
 
-def _order(parts: ProfileParts, today: date) -> Sequence[ItemKind]:
+def kinds_in_order(parts: ProfileParts, today: date) -> Sequence[ItemKind]:
     kinds: list[ItemKind] = list(HEADINGS)
     months = [months_of(item, today) for item in parts.items if item.kind == "experience"]
     worked = len({month for start, end in months for month in range(start, end)})
@@ -187,7 +193,8 @@ def _entry(item: ProfileItem, changes: _Changes) -> CvEntry:
     return CvEntry(
         key=key,
         title=item.title,
-        place=", ".join(filter(None, [item.organization, item.location])),
+        organization=item.organization or "",
+        location=item.location or "",
         when=when_of(item),
         url=item.url,
         lines=tuple(line for line in lines if line.text or changes.marked),

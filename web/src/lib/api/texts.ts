@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { saveFile } from "@/lib/save-file";
+import { fileName, saveFile, type FileFormat } from "@/lib/save-file";
 
 import {
   getApi,
@@ -192,10 +192,14 @@ export function useText(applicationId: string, id: string) {
 
 export type TextActions = ReturnType<typeof useText>;
 
-/** Saves an approved text as a Word file. */
-export function useDownloadWord(id: string, name: string) {
+/** Saves an approved letter as a file. */
+export function useDownloadText(id: string, name: string) {
   return useMutation({
-    mutationFn: () => call(getApi().GET("/texts/{text_id}/word", { params: { path: { text_id: id } }, parseAs: "blob" })),
-    onSuccess: (file) => saveFile(file as Blob, `${name}.docx`),
+    mutationFn: async (format: FileFormat) => {
+      const file = await call(
+        getApi().GET("/texts/{text_id}/{format}", { params: { path: { text_id: id, format } }, parseAs: "blob" }),
+      );
+      saveFile(file as Blob, fileName(name, format));
+    },
   });
 }

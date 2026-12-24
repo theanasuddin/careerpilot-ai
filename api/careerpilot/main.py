@@ -13,6 +13,7 @@ from careerpilot.api import (
     companies,
     cvs,
     demo,
+    design,
     documents,
     emails,
     health,
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(applications.router)
     app.include_router(texts.router)
     app.include_router(cvs.router)
+    app.include_router(design.router)
     app.include_router(agent.router)
     app.include_router(emails.router)
     app.include_router(messages.router)

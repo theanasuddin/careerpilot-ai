@@ -13,8 +13,7 @@ vi.mock("@/lib/supabase/proxy", () => ({
 
 const PAGES = readdirSync("src/app/(app)", { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
-  .map((entry) => `/${entry.name}`)
-  .concat("/print");
+  .map((entry) => `/${entry.name}`);
 
 async function visit(path: string, signedIn: boolean): Promise<string | null> {
   vi.mocked(updateSession).mockResolvedValue({ response: NextResponse.next(), signedIn });

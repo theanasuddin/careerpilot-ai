@@ -241,27 +241,6 @@
   }
 }
 
-/* A letter or a CV the way it comes out of the printer, on the screen too. Word files have the
-   same font and sizes. */
-@layer components {
-  .sheet {
-    page: sheet;
-    /* A second page starts as far from the edge as the first one. */
-    box-decoration-break: clone;
-    background: #ffffff;
-    color: #000000;
-    font-family: Calibri, Carlito, var(--font-sans);
-    font-size: 11pt;
-    line-height: 1.4;
-  }
-}
-
-/* The sheet brings its own margins. In those of a page, browsers print a date and an address. */
-@page sheet {
-  size: A4;
-  margin: 0;
-}
-
 /* Job ad text from employers' sites: readable spacing for whatever structure they used. */
 @layer components {
   .job-ad {

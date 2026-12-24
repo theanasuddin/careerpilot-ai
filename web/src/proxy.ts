@@ -5,7 +5,7 @@ import { HOME_PATH, safeNextPath } from "@/lib/redirect";
 import { redirectKeepingCookies, updateSession } from "@/lib/supabase/proxy";
 
 // Next reads this list at build time, so it has to be written out in full. Every page in
-// app/(app) and app/print needs a line here, which proxy.test.ts checks.
+// app/(app) needs a line here, which proxy.test.ts checks.
 export const config = {
   matcher: [
     "/",
@@ -18,7 +18,6 @@ export const config = {
     "/insights/:path*",
     "/agent/:path*",
     "/settings/:path*",
-    "/print/:path*",
   ],
 };
 

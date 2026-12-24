@@ -1,0 +1,134 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DesignChoices, DesignPreview } from "@/lib/api/client";
+import { DESIGN_PAGE, PREVIEW } from "@/lib/design.fixture";
+
+import { DesignView } from "./design-view";
+
+const api = { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() };
+vi.mock("@/lib/api/client", () => ({ getApi: () => api }));
+const address = { params: new URLSearchParams() };
+vi.mock("next/navigation", () => ({ useSearchParams: () => address.params }));
+
+const says = (data: unknown) => ({ data, response: new Response() });
+const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
+const toggle = (name: string) => screen.getByRole("switch", { name }) as HTMLInputElement;
+const button = (name: string) => screen.getByRole("button", { name });
+/** What was saved last. */
+const kept = () => api.PUT.mock.lastCall?.[1].body as DesignChoices;
+/** What the preview was asked for last. */
+const asked = () => api.POST.mock.lastCall?.[1].body;
+
+async function show(preview: Partial<DesignPreview> = {}, choices: Partial<DesignChoices> = {}) {
+  api.GET.mockResolvedValue(says({ ...DESIGN_PAGE, choices: { ...DESIGN_PAGE.choices, ...choices } }));
+  api.POST.mockResolvedValue(says({ ...PREVIEW, ...preview }));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <DesignView />
+    </QueryClientProvider>,
+  );
+  await screen.findAllByRole("img", { name: /CV|letter/ });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  address.params = new URLSearchParams();
+  api.PUT.mockImplementation((_: string, { body }: { body: DesignChoices }) => Promise.resolve(says(body)));
+});
+afterEach(cleanup);
+
+describe("DesignView", () => {
+  it("shows what they have, and saves every choice", async () => {
+    await show();
+    expect(radio("Classic").checked && radio("Latin Modern").checked && radio("Black").checked).toBe(true);
+    expect(screen.getByRole("img", { name: "The CV" }).getAttribute("src")).toBe("data:image/png;base64,AAAA");
+    expect(screen.getByText("1 page, text at 10.5 pt")).toBeTruthy();
+
+    fireEvent.click(radio("Pilot"));
+    expect(radio("Inter").checked && radio("Red").checked).toBe(true);
+    await waitFor(() => expect(kept()).toEqual({ style: "pilot" }));
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    await waitFor(() => expect(asked()).toEqual({ choices: { style: "pilot" }, show: "cv", application: null }));
+  });
+
+  it("asks for one preview when they change several things in a row", async () => {
+    await show();
+    const size = screen.getByLabelText("Text size");
+    for (const value of [1, 2, 3]) fireEvent.change(size, { target: { value } });
+    expect(size.getAttribute("aria-valuetext")).toBe("12 pt");
+    await waitFor(() => expect(asked().choices.size).toBe(3));
+    expect(api.POST).toHaveBeenCalledTimes(2);
+  });
+
+  it("says what isn't the style's own, and undoes it", async () => {
+    await show({}, { colour: "red", one_page: true });
+    expect(screen.getByText("You changed the colour. That stays when you pick another style.")).toBeTruthy();
+    fireEvent.click(button("Undo that"));
+    expect(radio("Black").checked).toBe(true);
+    expect(toggle("Keep it to one page").checked).toBe(true);
+    expect(screen.queryByRole("button", { name: "Undo that" })).toBeNull();
+  });
+
+  it("offers small capitals only where the typeface has them", async () => {
+    await show();
+    expect(radio("Small capitals").checked).toBe(true);
+    fireEvent.click(radio("Inter"));
+    expect(screen.queryByRole("radio", { name: "Small capitals" })).toBeNull();
+    expect(radio("Capitals").checked).toBe(true);
+  });
+
+  it("moves a part of the CV, and says where it is now", async () => {
+    await show();
+    const parts = () => within(screen.getByRole("list", { name: "What comes first" })).getAllByRole("listitem");
+    expect(parts().map((part) => part.textContent)).toEqual(["Skills", "Work experience", "Education"]);
+    fireEvent.click(button("Move Education up"));
+    expect(parts().map((part) => part.textContent)).toEqual(["Skills", "Education", "Work experience"]);
+    expect(screen.getByText("Education is number 2 of 3 now.")).toBeTruthy();
+    fireEvent.click(button("Move Skills up"));
+    expect(parts()[0]!.textContent).toBe("Skills");
+    fireEvent.click(button("Usual order"));
+    expect(parts()[1]!.textContent).toBe("Work experience");
+    await waitFor(() => expect(kept().order).toBeNull());
+  });
+
+  it("turns to the letter for what only letters have", async () => {
+    const turned = vi.spyOn(window.history, "replaceState");
+    await show();
+    fireEvent.click(toggle("Room for a signature"));
+    expect(turned).toHaveBeenLastCalledWith(null, "", "/documents/design?show=letter");
+    fireEvent.click(toggle("Lines at the headings"));
+    expect(turned).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the documents of an application, and leads back to it", async () => {
+    address.params = new URLSearchParams("for=b&show=letter");
+    await show({ title: "Mira Lind, cover letter, Tuulikello Energy", application: "b" });
+    expect(asked()).toEqual({ choices: { style: "classic" }, show: "letter", application: "b" });
+    expect(screen.getByRole("link", { name: "Back to the application" }).getAttribute("href")).toBe("/applications/b");
+    expect(screen.getByRole("link", { name: "Go to this letter" }).getAttribute("href")).toBe("/applications/b");
+  });
+
+  it("says when a CV is too long for one page", async () => {
+    await show({ fits: false, pages: ["AAAA", "BBBB"] }, { one_page: true });
+    expect(screen.getByText(/^It's too long for that/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Page 2 of the CV" })).toBeTruthy();
+  });
+
+  it("says that the made-up person is made up", async () => {
+    await show({ example: true });
+    expect(screen.getByText(/^This is Mira Lind, who's made up/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
+  });
+
+  it("says why there's no preview, and tries again", async () => {
+    await show();
+    const error = { code: "daily_limit", message: "That was preview or PDF number 300 today." };
+    api.POST.mockResolvedValueOnce({ error: { error }, response: new Response(null, { status: 429 }) });
+    fireEvent.click(radio("Charter"));
+    expect(await screen.findByText(error.message)).toBeTruthy();
+    await act(async () => fireEvent.click(button("Try again")));
+    expect(await screen.findByRole("img", { name: "The CV" })).toBeTruthy();
+  });
+});

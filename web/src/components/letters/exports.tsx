@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, Copy, Download, LoaderCircle, Printer } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 
+import { DesignLink } from "@/components/design/design-link";
+import { FileButtons } from "@/components/documents/file-buttons";
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
 import { Button } from "@/components/ui/button";
-import { buttonClasses } from "@/components/ui/button-classes";
-import { Problem } from "@/components/ui/problem";
 import type { WrittenText } from "@/lib/api/client";
-import { useDownloadWord } from "@/lib/api/texts";
+import { useDownloadText } from "@/lib/api/texts";
 
 /** Puts a text on the clipboard, and says so for a moment. */
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
@@ -22,28 +22,10 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 
 /** Ways to take an approved letter to where it's needed. */
 export function Exports({ applicationId, letter, name }: { applicationId: string; letter: WrittenText; name: string }) {
-  const word = useDownloadWord(letter.id, name);
-
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={word.isPending} onClick={() => word.mutate()}>
-          {word.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
-          Download for Word
-        </Button>
-        <a
-          href={`/print/letters/${applicationId}`}
-          target="_blank"
-          rel="noopener"
-          className={buttonClasses("secondary", "sm")}
-        >
-          <Printer aria-hidden="true" />
-          Print or save as PDF
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
-        <CopyButton text={letter.body} label="Copy the text" />
-      </div>
-      <Problem error={word.error} />
-    </div>
+    <FileButtons primary download={useDownloadText(letter.id, name)}>
+      <CopyButton text={letter.body} label="Copy the text" />
+      <DesignLink applicationId={applicationId} show="letter" />
+    </FileButtons>
   );
 }

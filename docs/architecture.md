@@ -327,8 +327,7 @@ Writing goes like this (`letters/write.py`):
 `letters/store.py` keeps it all, for the web app and the agent. The writing runs in a task of
 its own and stores every step, so the page can be closed. The letter from before stays until the new
 one is done, and a change to an approved letter keeps the approved one as the other version. Nobody
-can approve a letter while a claim in it is open. Only an approved one can be downloaded for Word
-(`letters/word.py`) or printed (`/print/letters/[id]` in the web app, which has the same parts).
+can approve a letter while a claim in it is open, and only an approved one can be downloaded.
 
 The greeting, the goodbye and what stands at the top come from code. A person has 8 letters, 12
 answers and 40 sentences a day.
@@ -374,13 +373,42 @@ Someone who asks for suggestions gets them like this (`cv/tailor.py`):
 accepted or skipped stays when they look again. A line is known by what it says on the profile, so
 when it's edited there, a change to it has no place any more and isn't shown.
 
-The page at `/applications/[id]/cv` shows the CV with every change in its place. The Word file
-(`cv/word.py`) and the print page (`/print/cv/[id]`) have only what was accepted. All of them come
-from the same function, so they can't say different things. The file has one column, real headings
-and no tables, text boxes or headers, because many employers have a program read it first.
+The page at `/applications/[id]/cv` shows the CV with every change in its place. The files have only
+what was accepted. Both come from the same function, so they can't say different things.
 
-A person can look for changes 8 times a day. Without a job, `/profile/cv` gives the whole profile as
-a CV.
+A person can look for changes 8 times a day. Without a job, `/profile/cv/pdf` gives the whole profile
+as a CV.
+
+## How documents get set
+
+Every CV and letter can be downloaded as a PDF, a Word file or LaTeX, and all of them look the way the
+person chose at `/documents/design`. Decision 10 has the reasons, and
+`api/careerpilot/typeset/README.md` lists the files.
+
+```mermaid
+flowchart LR
+  cv[CV or letter] --> paper[Parts in their order]
+  design[(preferences.document_design)] --> tex[One LaTeX file]
+  paper --> tex
+  tex --> pdftex[pdfTeX, twice when the pages need numbers]
+  pdftex -->|a page too many| squeeze[A little less space]
+  squeeze --> tex
+  pdftex --> pdf[PDF]
+  pdf --> pictures[Pictures for the preview]
+  paper --> word[Word file]
+```
+
+- A design is a style and what someone changed about it (`typeset/design.py`). It's one per person, a
+  column of their preferences, so exports, deletion and copies of the demo take it along.
+- `POST /design/preview` sets the person's own CV or letter with choices that aren't saved yet, and
+  returns each page as a picture. Somebody without a CV sees the made-up person's.
+- Fitting (`typeset/fit.py`) goes through eight steps, each with less space or half a point less. A
+  letter always tries for one page, and a CV when they ask for it. A last page that's nearly empty is
+  saved without asking.
+- pdfTeX comes with the API, because Vercel's servers have no TeX. It gets 20 seconds, an empty folder
+  and none of our keys, and it can't start other programs.
+- 300 previews and PDFs a day are plenty for a person, and too few to keep a server busy. Word files
+  don't count.
 
 ## The daily round
 
@@ -567,4 +595,5 @@ both rounds of cleaning, it couldn't load more code or send anything away.
 | M6 (live) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
 | M7 (live) | The daily round, emails and alerts, last days to apply, next steps on Today, and word to the owner when something keeps failing |
 | M8 (live) | Insights, the demo, someone's own data, saved searches, adding an employer, limits, error reports, evals in CI and the first page |
-| M9 | What the first testers find, and a short video |
+| M9 (live) | The film, invitations that ran out, messages to the owner, and what the first testers find |
+| M10 (live) | CVs and letters set in LaTeX, in five styles that people can change |

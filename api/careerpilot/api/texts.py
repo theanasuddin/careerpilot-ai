@@ -3,11 +3,11 @@
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from typing import Annotated
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
 
+from careerpilot.api.files import A_FILE, FileFormat, file_of
 from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
@@ -31,18 +31,16 @@ from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
 from careerpilot.core.db import SessionDep
 from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
-from careerpilot.db.models import Application, ApplicationText, Job, Profile
+from careerpilot.db.models import Application, ApplicationText
 from careerpilot.db.usage import DAILY_LIMITS, left_today
-from careerpilot.documents.extract import MIME_TYPES
 from careerpilot.letters import store
 from careerpilot.letters.claims import Grounds
 from careerpilot.letters.questions import WHY_ONLY_YOU, only_they_know, to_tell_first
 from careerpilot.letters.review import Sentence, advice_on
 from careerpilot.llm.grounding import Line
+from careerpilot.typeset.store import letter_for
 
 router = APIRouter(tags=["letters"], responses=ERROR_RESPONSES)
-
-WORD = MIME_TYPES["docx"]
 
 # What people see
 
@@ -335,31 +333,21 @@ async def approve_text(text_id: uuid.UUID, user: CurrentUserDep, session: Sessio
 
 
 @router.get(
-    "/texts/{text_id}/word",
+    "/texts/{text_id}/{format}",
     response_class=Response,
-    responses={**NONE, **NOT_NOW, 200: {"content": {WORD: {}}, "description": "A Word file"}},
+    responses={**NONE, **NOT_NOW, **LIMIT, **A_FILE},
 )
-async def as_word(text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep) -> Response:
-    """An approved letter as a Word file."""
-    # It takes a moment to load, and few requests need it.
-    from careerpilot.letters.word import letter_as_word, sender_of
-
+async def letter_as_file(
+    text_id: uuid.UUID, format: FileFormat, user: CurrentUserDep, session: SessionDep
+) -> Response:
+    """An approved letter."""
     with in_plain_words():
         text, application = await store.find(session, user.id, text_id)
         if text.kind != "letter":
             raise store.NoSuchText
     if text.status != "approved":
         raise ApiError(409, "not_approved", "Approve it first, and then you can download it.")
-    job = await session.get_one(Job, application.job_id)
-    sender = sender_of(await session.get_one(Profile, user.id))
-    today = await board.today_for(session, user.id)
-    file = letter_as_word(text.body, sender, job=job.title, company=job.company_name, on=today)
-    name = f"Cover letter, {job.company_name}.docx"
-    return Response(
-        file,
-        media_type=WORD,
-        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
-    )
+    return await file_of(session, user.id, await letter_for(session, application, text), format)
 
 
 @router.post("/texts/{text_id}/previous", responses={**NONE, **NOT_NOW})

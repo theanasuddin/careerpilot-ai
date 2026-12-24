@@ -46,6 +46,14 @@ from careerpilot.profile.shapes import (
     WebAddress,
 )
 from careerpilot.reading.language_names import LanguageCode
+from careerpilot.typeset.design import (
+    Choices,
+    ColourName,
+    Design,
+    StyleName,
+    TypefaceName,
+)
+from careerpilot.typeset.design import Part as CvPart
 
 Seniority = Literal["junior", "mid", "senior", "lead"]
 
@@ -1181,7 +1189,7 @@ class CvDocumentOut(BaseModel):
     skills: list[str]
     skills_change: str | None
     sections: list[CvSectionOut]
-    # "English C1"
+    # "English (C1)"
     languages: list[str]
 
 
@@ -1208,6 +1216,55 @@ class CvOut(BaseModel):
     left: int
     a_day: int
     updated_at: datetime | None
+
+
+class TypefaceOut(BaseModel):
+    # What "normal" is for it, in points.
+    size: float
+    small_caps: bool
+
+
+class DesignOut(BaseModel):
+    """What someone's CV and letters look like, and what there is to choose from."""
+
+    choices: Choices
+    # What each style has when they choose nothing else.
+    styles: dict[StyleName, Design]
+    typefaces: dict[TypefaceName, TypefaceOut]
+    colours: dict[ColourName, str]
+    # Every part of a CV in the order theirs has when they don't change it, and those that have
+    # something in them.
+    usual_order: list[CvPart]
+    parts: list[CvPart]
+
+
+class PreviewIn(BaseModel):
+    choices: Choices
+    show: Literal["cv", "letter"] = "cv"
+    # The CV or the letter for this job. Without it, their profile or the letter they worked on
+    # last.
+    application: uuid.UUID | None = None
+
+
+class PreviewOut(BaseModel):
+    # A PNG of each page, in base64.
+    pages: list[str]
+    # Of the text, in points.
+    size: float
+    # Set a little tighter than they chose, so that it takes a page less.
+    tighter: bool
+    # Whether it takes one page, if that's what they want.
+    fits: bool
+    # There's next to nothing on the last page.
+    nearly_empty: bool
+    # Characters that the typefaces don't have.
+    left_out: list[str]
+    # What its file is called, without the ending.
+    title: str
+    # The application it's for, if it's for one.
+    application: uuid.UUID | None
+    # It's the made-up person's, because they have none yet.
+    example: bool
 
 
 class CvDecisionIn(BaseModel):

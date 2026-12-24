@@ -1,0 +1,53 @@
+% Timeline: the dates on the left, and a line that runs past all you did
+
+\newcommand{\cvheader}[4]{{%
+  \centering %?centre
+  \cvragged %?left
+  {\cvfont{2.2}\bfseries#1\par}\cvskip{1.5pt}
+  \IfBlankF{#2}{{\cvfont{1.2}\color{quiet}#2\par}\cvskip{3.5pt}}
+  {\cvfont{.93}\color{quiet}\cvways{#3}{#4}\par}}\cvskip{2pt}}
+\newcommand{\cvsection}[1]{%
+  \cvapart{13pt}
+  {\cvfont{1.15}\bfseries\cvheading{#1}\strut\par}\nobreak
+  {\color{faint}\hrule height .4pt}\nobreak %?lines
+  \cvskip{4pt}\global\cvfirsttrue}
+\newcommand{\cvskills}[2]{%
+  \par\hbox to \linewidth{\cvleft{#1:}\hskip2\cvgap\hskip.6pt\cvbeside{#2}\hss}}
+\newcommand{\cventry}[4]{%
+  \ifcvfirst\else\pagebreak[1]\cvpass{8pt}\fi
+  \cvtime{#4}{\cvstop}{\textbf{#1}%
+    \IfBlankF{#2#3}{\\\cvquiet{#2\IfBlankF{#3}{\IfBlankF{#2}{, }#3}}}}%
+  \global\cvtoptrue}
+\newcommand{\cvpoint}[1]{%
+  \ifcvtop\else\pagebreak[0]\fi % the first point stays with what stands over it
+  \cvpass{1.5pt}\cvtime{}{}{\hangindent=1em\makebox[1em][l]{\cvquiet{\textbullet}}#1}%
+  \global\cvtopfalse}
+\newcommand{\cvend}{}
+\newcommand{\cvline}[3]{%
+  \ifcvfirst\else\pagebreak[0]\fi
+  \cvtime{#3}{\cvstop}{\textbf{#1}\IfBlankF{#2}{, #2}}}
+\newcommand{\cvquiet}[1]{\textcolor{quiet}{#1}}
+\newcommand{\cvdate}[1]{\cvquiet{#1}}
+
+% The dates, the line, and what you did. The line is as high as what stands beside it.
+\newlength{\cvgap}\setlength{\cvgap}{1.1em}
+\newlength{\cvdates}\setlength{\cvdates}{8.4em}
+\newif\ifcvfirst
+\newif\ifcvtop
+\newcommand{\cvtime}[3]{%
+  \par\nointerlineskip
+  \hbox to \linewidth{%
+    \cvleft{#1}\hskip\cvgap
+    {\color{faint}\vrule width .6pt \ifcvfirst height .3em\fi}#2\hskip\cvgap
+    \cvbeside{#3}\hss}%
+  \global\cvfirstfalse}
+% The line alone, for so long
+\newcommand{\cvpass}[1]{%
+  \par\nointerlineskip
+  \hbox{\hskip\dimexpr\cvdates+\cvgap\relax
+    \textcolor{faint}{\vrule width .6pt height \cvair\dimexpr#1\relax}}\nobreak}
+\newcommand{\cvleft}[1]{%
+  \vtop{\hsize=\cvdates\cvragged\strut{\cvfont{.92}\cvquiet{#1}}\strut}}
+\newcommand{\cvbeside}[1]{%
+  \vtop{\hsize=\dimexpr\linewidth-\cvdates-2\cvgap-.6pt\relax\cvragged\strut#1\strut}}
+\newcommand{\cvstop}{\llap{\raisebox{.3em}{\color{accent}\cvdot{1.9pt}}\hskip.3pt}}

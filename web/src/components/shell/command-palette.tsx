@@ -14,6 +14,7 @@ import {
   LogOut,
   Mail,
   MessageSquareText,
+  PaletteIcon,
   Scale,
   Search,
   SlidersHorizontal,
@@ -222,6 +223,14 @@ function Palette({ close }: { close: () => void }) {
           >
             <FileUp aria-hidden="true" />
             Upload a CV
+          </Item>
+          <Item
+            value="Choose a design for your documents"
+            keywords={["cv", "letter", "style", "template", "typeface", "font", "colour", "color", "latex", "layout"]}
+            onSelect={() => run(() => router.push("/documents/design"))}
+          >
+            <PaletteIcon aria-hidden="true" />
+            Choose a design for your documents
           </Item>
           <Item
             value="Edit your skills"
