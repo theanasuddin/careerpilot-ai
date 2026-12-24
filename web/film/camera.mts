@@ -29,8 +29,11 @@ type Stage = {
 };
 declare const stage: Stage;
 
+/** How much faster the agent's steps come than they did. The words under them say so. */
+const FASTER = 2;
+
 /** Runs in the page: a hand to follow, the clock of the animations, and the agent's steps. */
-function stagehand() {
+function stagehand(faster: number) {
   const realNow = performance.now.bind(performance);
   const realFetch = window.fetch;
   // The agent's steps arrive while the film stands still. They wait here until it's their time.
@@ -42,13 +45,24 @@ function stagehand() {
     const paced = new ReadableStream({
       async pull(steps) {
         const { done, value } = await reader.read();
-        const early = realNow() - began - (performance.now() - onFilm);
+        const early = realNow() - began - (performance.now() - onFilm) * faster;
         if (early > 0) await new Promise((go) => setTimeout(go, early));
         if (done) steps.close();
         else steps.enqueue(value);
       },
     });
     return new Response(paced, answer);
+  };
+
+  // The page goes to the agent's newest step by itself, and has to do that in the film's time too.
+  const realScroll = Element.prototype.scrollIntoView;
+  let scroll: { from: number; to: number; passed: number } | null = null;
+  Element.prototype.scrollIntoView = function (how) {
+    const from = scrollY;
+    if (typeof how !== "object" || how.behavior !== "smooth") return realScroll.call(this, how);
+    realScroll.call(this, { ...how, behavior: "instant" });
+    scroll = { from, to: scrollY, passed: 0 };
+    scrollTo({ top: from, behavior: "instant" });
   };
 
   const hand = document.createElement("div");
@@ -63,6 +77,12 @@ function stagehand() {
       if (!hand.isConnected) document.documentElement.append(hand);
       hand.style.transform = `translate(${x - 2}px, ${y - 2}px)`;
       if (carried) carried.card.style.translate = `${x - carried.x}px ${y - carried.y}px`;
+      if (scroll) {
+        scroll.passed += passed;
+        const t = Math.min(scroll.passed / 700, 1);
+        scrollTo({ top: scroll.from + (scroll.to - scroll.from) * t * t * (3 - 2 * t), behavior: "instant" });
+        if (t === 1) scroll = null;
+      }
       for (const animation of document.getAnimations()) {
         const time = (times.get(animation) ?? Number(animation.currentTime ?? 0)) + passed;
         times.set(animation, time);
@@ -114,7 +134,7 @@ export class Camera {
   }
 
   static async on(page: Page, file: string): Promise<Camera> {
-    await page.addInitScript(stagehand);
+    await page.addInitScript(stagehand, FASTER);
     await page.clock.install();
     const browser = await page.context().newCDPSession(page);
     await browser.send("Animation.enable");

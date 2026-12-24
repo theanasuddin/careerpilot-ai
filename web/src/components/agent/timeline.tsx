@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import type { Ref } from "react";
 
 import { TimelineItem, type DotKind } from "@/components/ui/timeline-item";
 import { countOf, durationLabel, isThinking, writtenBy } from "@/lib/agent";
@@ -123,11 +124,18 @@ function Step({ run, step, last }: { run: Run; step: RunStep; last: boolean }) {
 }
 
 /** What the agent does, one dot for each step, and the next one as soon as it begins. */
-export function Timeline({ run }: { run: Run }) {
+export function Timeline({ run, ref }: { run: Run; ref?: Ref<HTMLOListElement> }) {
   const thinking = isThinking(run);
   if (!run.steps.length && !thinking) return null;
   return (
-    <ol aria-label="Steps" aria-live="polite" aria-relevant="additions">
+    <ol
+      ref={ref}
+      aria-label="Steps"
+      aria-live="polite"
+      aria-relevant="additions"
+      // Room around the newest step when the page scrolls to it.
+      className="*:scroll-mb-24 *:scroll-mt-20"
+    >
       {run.steps.map((step, index) => (
         <Step key={step.position} run={run} step={step} last={!thinking && index === run.steps.length - 1} />
       ))}

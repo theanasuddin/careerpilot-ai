@@ -25,6 +25,7 @@ import { cn } from "@/lib/cn";
 
 import { AnswerText } from "./answer-text";
 import { Timeline } from "./timeline";
+import { useFollow } from "./use-follow";
 
 const linkClasses = "font-medium text-accent-text underline-offset-4 hover:underline";
 
@@ -153,6 +154,8 @@ export function RunView({
 }) {
   const id = useId();
   const top = useRef<HTMLElement>(null);
+  const steps = useRef<HTMLOListElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
   const over = isOver(run.status);
   // Someone who watched the steps keeps them. Someone who comes back later wants the answer.
   const [open, setOpen] = useState(!run.answer);
@@ -163,6 +166,7 @@ export function RunView({
   useEffect(() => {
     if (justAsked) top.current?.scrollIntoView({ block: "start" });
   }, [justAsked]);
+  useFollow(run, () => answer.current ?? steps.current?.lastElementChild);
 
   return (
     <section
@@ -187,9 +191,9 @@ export function RunView({
         </h2>
         {over ? <Facts run={run} open={open} onToggle={() => setOpen(!open)} /> : <AtWork run={run} />}
       </header>
-      {open || !over ? <Timeline run={run} /> : null}
+      {open || !over ? <Timeline ref={steps} run={run} /> : null}
       {run.answer || written.length ? (
-        <div className="space-y-5">
+        <div ref={answer} className="scroll-mb-24 scroll-mt-20 space-y-5">
           {run.answer ? <AnswerText text={run.answer.text} /> : null}
           {written.length ? <WrittenList written={written} /> : null}
           {run.answer?.jobs.length ? (

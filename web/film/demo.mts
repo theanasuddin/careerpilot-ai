@@ -127,7 +127,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.say("She can also give the agent a goal.");
   await camera.press(page.getByRole("region", { name: "Pick a goal" }).getByRole("button").first());
   await camera.off(() => heading(/^Find new/).waitFor());
-  await camera.say("It searches, reads the ads, and shows every step.");
+  await camera.say("It searches, reads the ads, and shows every step, here at twice the speed.");
   const yes = page.getByRole("button", { name: /^Save / });
   const facts = page.getByText(/\d tokens?, /).filter({ visible: true }).first();
   while (!(await yes.or(facts).first().isVisible())) await camera.hold(0.2);
