@@ -11,6 +11,7 @@ import { AccountSection } from "./account-section";
 import { AppearanceSection } from "./appearance-section";
 import { DataSection } from "./data-section";
 import { EmailsSection } from "./emails-section";
+import { EmployersSection } from "./employers-section";
 import { LimitsSection } from "./limits-section";
 import { PreferencesForm } from "./preferences-form";
 import { ScoringForm } from "./scoring-form";
@@ -18,6 +19,7 @@ import { ScoringForm } from "./scoring-form";
 const SECTIONS = [
   { id: "preferences", label: "Job preferences" },
   { id: "scoring", label: "Scores" },
+  { id: "employers", label: "Employers" },
   { id: "emails", label: "Emails" },
   { id: "appearance", label: "Appearance" },
   { id: "limits", label: "Daily limits" },
@@ -55,6 +57,7 @@ export function SettingsView() {
         <div className="space-y-8">
           <PreferencesForm preferences={me.preferences} />
           <ScoringForm scoring={me.scoring} />
+          <EmployersSection inDemo={inDemo} />
           <EmailsSection inDemo={inDemo} />
           <AppearanceSection />
           <LimitsSection inDemo={inDemo} />

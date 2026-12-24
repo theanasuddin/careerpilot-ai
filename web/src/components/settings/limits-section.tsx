@@ -19,6 +19,7 @@ const NAMES: Record<Share["what"], string> = {
   explain_match: "Matches explained",
   read_cv: "CVs read by a model",
   add_job: "Jobs added by you",
+  add_employer: "Employers added by you",
   try_email: "Test emails",
 };
 const ORDER = Object.keys(NAMES) as Share["what"][];

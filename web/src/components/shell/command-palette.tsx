@@ -5,6 +5,7 @@ import { Command } from "cmdk";
 import {
   Bookmark,
   Bot,
+  Building2,
   Check,
   FileUp,
   Languages,
@@ -259,6 +260,16 @@ function Palette({ close }: { close: () => void }) {
             <Mail aria-hidden="true" />
             Choose your emails
           </Item>
+          {inDemo ? null : (
+            <Item
+              value="Add an employer"
+              keywords={["company", "companies", "watchlist", "board", "career site"]}
+              onSelect={() => run(() => router.push("/settings#employers"))}
+            >
+              <Building2 aria-hidden="true" />
+              Add an employer
+            </Item>
+          )}
           {inDemo ? null : (
             <Item
               value="Rate 40 jobs"

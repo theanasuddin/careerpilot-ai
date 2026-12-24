@@ -1,28 +1,19 @@
-"""Keeping jobs fresh: following the watchlist, queueing board fetches, importing a link."""
+"""Keeping jobs fresh: following the watchlist, and reading each board when it's due."""
 
-import hashlib
 import logging
-import re
 from datetime import UTC, datetime
 from typing import cast
 
 import httpx
 from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Company, JobPosting
+from careerpilot.db.models import Company
 from careerpilot.db.repositories import read_setting, write_setting
 from careerpilot.jobs.ingest import IngestResult, ingest_board
-from careerpilot.jobs.watchlist import (
-    WATCHLIST,
-    WatchedCompany,
-    teamtailor_hosts,
-    watchlist_hash,
-)
-from careerpilot.sources.base import Ats, Board, NormalizedJob, Region, SourceError
+from careerpilot.jobs.watchlist import WATCHLIST, WatchedCompany, watchlist_hash
+from careerpilot.sources.base import Ats, Board, Region, SourceError
 from careerpilot.sources.registry import source_for
-from careerpilot.sources.urls import JobLink, job_key, parse_job_url
 
 log = logging.getLogger(__name__)
 
@@ -131,84 +122,3 @@ async def fetch_company(
     await session.commit()
     log.info("Fetched %s: %s", company.slug, result)
     return result
-
-
-class LinkImportError(Exception):
-    """A pasted link we can't import. The message is shown to people."""
-
-    def __init__(self, message: str, *, status: int = 422) -> None:
-        super().__init__(message)
-        self.status = status
-
-
-def _slug_for(board: Board) -> str:
-    """greenhouse-wolt, or teamtailor-career-eficode-com-1a2b3c when the token had to change."""
-    token = re.sub(r"[^a-z0-9]+", "-", board.token.lower()).strip("-")
-    if token != board.token.lower():
-        token = f"{token}-{hashlib.sha256(board.token.encode()).hexdigest()[:6]}"
-    return f"{board.ats}-{token}"
-
-
-def _company_name(board: Board, jobs: list[NormalizedJob]) -> str:
-    for job in jobs:
-        if job.company_name:
-            return job.company_name
-    words = re.split(r"[^A-Za-z0-9]+", board.token.split(".")[0])
-    return " ".join(word.capitalize() for word in words if word) or board.token
-
-
-async def import_job_link(session: AsyncSession, client: httpx.AsyncClient, url: str) -> int:
-    """Store the job behind a pasted link, plus the rest of its board. Returns the job ID."""
-    link: JobLink | None = parse_job_url(url, teamtailor_hosts())
-    if link is None:
-        raise LinkImportError(
-            "We can read links to jobs on Greenhouse, Lever, Ashby, Recruitee and Teamtailor. "
-            "For any other ad, paste its text instead."
-        )
-    board = link.board
-    company = await session.scalar(
-        select(Company).where(Company.ats == board.ats, Company.board_token == board.token)
-    )
-    if company is not None:
-        board = board_of(company)
-    try:
-        jobs = await source_for(board.ats).fetch(client, board)
-    except SourceError as exc:
-        if exc.retryable:
-            raise LinkImportError(f"{exc} Try again in a few minutes.", status=502) from exc
-        raise LinkImportError(str(exc)) from exc
-    wanted = next((job for job in jobs if job_key(job) == link.key), None)
-    if wanted is None:
-        raise LinkImportError(
-            "That job isn't on the employer's board any more. It may have been filled.",
-            status=404,
-        )
-    if company is None:
-        # Two people can import from the same new board at once; the second insert is a no-op.
-        await session.execute(
-            insert(Company)
-            .values(
-                slug=_slug_for(board),
-                name=_company_name(board, jobs),
-                ats=board.ats,
-                board_token=board.token,
-                region=board.region,
-                on_watchlist=False,
-            )
-            .on_conflict_do_nothing()
-        )
-        company = await session.scalar(
-            select(Company).where(Company.ats == board.ats, Company.board_token == board.token)
-        )
-        if company is None:  # pragma: no cover - the insert or a concurrent one made it
-            raise LinkImportError("We couldn't store that job. Try again.", status=500)
-    await ingest_board(session, company, jobs, keep_keys=frozenset({link.key}))
-    job_id = await session.scalar(
-        select(JobPosting.job_id).where(
-            JobPosting.source == wanted.source, JobPosting.external_id == wanted.external_id
-        )
-    )
-    await session.commit()
-    if job_id is None:  # pragma: no cover - ingest stores every kept job
-        raise LinkImportError("We couldn't store that job. Try again.", status=500)
-    return job_id

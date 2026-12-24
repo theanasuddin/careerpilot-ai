@@ -768,18 +768,52 @@ class JobPasteIn(BaseModel):
 
 
 class CompanyOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    """An employer whose job board we read."""
 
     id: int
     slug: str
     name: str
-    website: str | None
-    country: str | None
     ats: str
-    on_watchlist: bool
+    # Where people see the board.
+    page: str
     open_jobs: int
     last_success_at: datetime | None
+    # Why the last read didn't work, if it didn't.
     last_error: str | None
+
+
+class CompanyIn(BaseModel):
+    # The address of its job board, or of anything on it.
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+
+
+class CompanyLookIn(BaseModel):
+    # An employer's name, or an address.
+    what: Annotated[
+        str, AfterValidator(_single_line), StringConstraints(min_length=2, max_length=500)
+    ]
+
+
+class OpeningOut(BaseModel):
+    title: str
+    place: str | None
+
+
+class FoundCompanyOut(BaseModel):
+    """A job board we don't read yet."""
+
+    name: str
+    ats: str
+    page: str
+    # Those that are open to people in Europe.
+    open_jobs: int
+    examples: list[OpeningOut]
+
+
+class CompanyLookOut(BaseModel):
+    # What we read already.
+    known: list[CompanyOut]
+    found: list[FoundCompanyOut]
 
 
 # Applications

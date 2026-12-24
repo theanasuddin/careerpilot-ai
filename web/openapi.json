@@ -2219,6 +2219,16 @@
               }
             }
           },
+          "409": {
+            "description": "There's no room for the rest of its board",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "502": {
             "description": "The job board couldn't be read",
             "content": {
@@ -2327,7 +2337,7 @@
     "/companies": {
       "get": {
         "tags": [
-          "jobs"
+          "companies"
         ],
         "summary": "List Companies",
         "description": "Every employer whose board we read, and how the last read went.",
@@ -2369,6 +2379,198 @@
           },
           "422": {
             "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "Add Company",
+        "description": "Read this job board from now on. Everyone sees its jobs.",
+        "operationId": "add_company_companies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There's no room for it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "That's enough for now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The job board couldn't be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/companies/look": {
+      "post": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "Look For Company",
+        "description": "Find an employer's job board by its name, or by the address of its careers page.",
+        "operationId": "look_for_company_companies_look_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyLookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyLookOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There's no room for it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "That's enough for now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The job board couldn't be read",
             "content": {
               "application/json": {
                 "schema": {
@@ -8028,6 +8230,60 @@
         ],
         "title": "CheckedSentenceOut"
       },
+      "CompanyIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CompanyIn"
+      },
+      "CompanyLookIn": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "What"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what"
+        ],
+        "title": "CompanyLookIn"
+      },
+      "CompanyLookOut": {
+        "properties": {
+          "known": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyOut"
+            },
+            "type": "array",
+            "title": "Known"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/FoundCompanyOut"
+            },
+            "type": "array",
+            "title": "Found"
+          }
+        },
+        "type": "object",
+        "required": [
+          "known",
+          "found"
+        ],
+        "title": "CompanyLookOut"
+      },
       "CompanyOut": {
         "properties": {
           "id": {
@@ -8042,35 +8298,13 @@
             "type": "string",
             "title": "Name"
           },
-          "website": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Website"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
           "ats": {
             "type": "string",
             "title": "Ats"
           },
-          "on_watchlist": {
-            "type": "boolean",
-            "title": "On Watchlist"
+          "page": {
+            "type": "string",
+            "title": "Page"
           },
           "open_jobs": {
             "type": "integer",
@@ -8105,15 +8339,14 @@
           "id",
           "slug",
           "name",
-          "website",
-          "country",
           "ats",
-          "on_watchlist",
+          "page",
           "open_jobs",
           "last_success_at",
           "last_error"
         ],
-        "title": "CompanyOut"
+        "title": "CompanyOut",
+        "description": "An employer whose job board we read."
       },
       "CompanyRef": {
         "properties": {
@@ -10028,6 +10261,43 @@
         ],
         "title": "FinnishSplitOut",
         "description": "How many jobs need Finnish, call it a plus or don't ask for it."
+      },
+      "FoundCompanyOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ats": {
+            "type": "string",
+            "title": "Ats"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page"
+          },
+          "open_jobs": {
+            "type": "integer",
+            "title": "Open Jobs"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningOut"
+            },
+            "type": "array",
+            "title": "Examples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "ats",
+          "page",
+          "open_jobs",
+          "examples"
+        ],
+        "title": "FoundCompanyOut",
+        "description": "A job board we don't read yet."
       },
       "FullProfileOut": {
         "properties": {
@@ -12074,6 +12344,31 @@
         ],
         "title": "NumbersOut"
       },
+      "OpeningOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "place"
+        ],
+        "title": "OpeningOut"
+      },
       "PicksOut": {
         "properties": {
           "chat_id": {
@@ -13789,6 +14084,7 @@
             "enum": [
               "read_cv",
               "add_job",
+              "add_employer",
               "explain_match",
               "run_agent",
               "write_letter",

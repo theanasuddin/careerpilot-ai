@@ -531,7 +531,31 @@ export interface paths {
          */
         get: operations["list_companies_companies_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Company
+         * @description Read this job board from now on. Everyone sees its jobs.
+         */
+        post: operations["add_company_companies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look For Company
+         * @description Find an employer's job board by its name, or by the address of its careers page.
+         */
+        post: operations["look_for_company_companies_look_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1728,7 +1752,27 @@ export interface components {
             /** Profile */
             profile: components["schemas"]["SourceLineOut"][];
         };
-        /** CompanyOut */
+        /** CompanyIn */
+        CompanyIn: {
+            /** Url */
+            url: string;
+        };
+        /** CompanyLookIn */
+        CompanyLookIn: {
+            /** What */
+            what: string;
+        };
+        /** CompanyLookOut */
+        CompanyLookOut: {
+            /** Known */
+            known: components["schemas"]["CompanyOut"][];
+            /** Found */
+            found: components["schemas"]["FoundCompanyOut"][];
+        };
+        /**
+         * CompanyOut
+         * @description An employer whose job board we read.
+         */
         CompanyOut: {
             /** Id */
             id: number;
@@ -1736,14 +1780,10 @@ export interface components {
             slug: string;
             /** Name */
             name: string;
-            /** Website */
-            website: string | null;
-            /** Country */
-            country: string | null;
             /** Ats */
             ats: string;
-            /** On Watchlist */
-            on_watchlist: boolean;
+            /** Page */
+            page: string;
             /** Open Jobs */
             open_jobs: number;
             /** Last Success At */
@@ -2413,6 +2453,22 @@ export interface components {
             /** Not Asked */
             not_asked: number;
         };
+        /**
+         * FoundCompanyOut
+         * @description A job board we don't read yet.
+         */
+        FoundCompanyOut: {
+            /** Name */
+            name: string;
+            /** Ats */
+            ats: string;
+            /** Page */
+            page: string;
+            /** Open Jobs */
+            open_jobs: number;
+            /** Examples */
+            examples: components["schemas"]["OpeningOut"][];
+        };
         /** FullProfileOut */
         FullProfileOut: {
             /** Email */
@@ -2955,6 +3011,13 @@ export interface components {
             open_jobs: number;
             /** Employers */
             employers: number;
+        };
+        /** OpeningOut */
+        OpeningOut: {
+            /** Title */
+            title: string;
+            /** Place */
+            place: string | null;
         };
         /**
          * PicksOut
@@ -3511,7 +3574,7 @@ export interface components {
              * What
              * @enum {string}
              */
-            what: "read_cv" | "add_job" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "try_email";
+            what: "read_cv" | "add_job" | "add_employer" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "try_email";
             /** Left */
             left: number;
             /** A Day */
@@ -5311,6 +5374,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description There's no room for the rest of its board */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Some fields need fixing */
             422: {
                 headers: {
@@ -5438,6 +5510,162 @@ export interface operations {
             };
             /** @description Some fields need fixing */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_company_companies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no room for it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description That's enough for now */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The job board couldn't be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    look_for_company_companies_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyLookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLookOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no room for it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description That's enough for now */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The job board couldn't be read */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

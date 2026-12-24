@@ -67,8 +67,17 @@ things, so the running version keeps working while a new one deploys.
 
 Jobs come from employers' public job boards on five applicant tracking systems:
 Greenhouse, Lever, Ashby, Recruitee and Teamtailor. Each has a feed that needs no key.
-`api/careerpilot/jobs/watchlist.py` lists the 47 boards CareerPilot follows, and anyone
-signed in can add a board by pasting a link to one of its jobs.
+`api/careerpilot/jobs/watchlist.py` lists the 47 boards CareerPilot started with, and anyone
+signed in can add others.
+
+They do that in Settings, with the employer's name or the address of its careers page, or by
+adding a job from its link (`jobs/employers.py`). From a name we guess what its board may be
+called, in five ways at most, and ask all five systems for it. From an address we take the name
+in it: the API never opens a page outside those systems, whatever someone types. The answer says
+how many jobs are open to people in Europe and names three, so that they can tell whether it's
+the right employer. Once added, its board is read like the others and everyone sees its jobs.
+The free database has room for some 5,000 open jobs, so that's the limit for all employers, and
+one alone can bring 300.
 
 ```mermaid
 flowchart LR
@@ -99,8 +108,10 @@ Reading a board:
 5. Postings missing from the feed are closed, and a job closes when all its postings have.
    A job that comes back within two days keeps its place in the list.
 
-A job that has been closed for 90 days is deleted with everything we worked out about it
-(`jobs/cleanup.py`). It stays when it's on somebody's board or when they judged it.
+When a board can't be read for two weeks, its jobs close, because nobody can say whether they're
+still open. They come back with the board. A job that has been closed for 90 days is deleted with
+everything we worked out about it (`jobs/cleanup.py`). It stays when it's on somebody's board or
+when they judged it.
 
 The Jobs page searches with Postgres full-text search over title, employer, department,
 location and ad text, weighted in that order. Its filters stand in the address, so any list can

@@ -14,6 +14,7 @@ from careerpilot.db.models import DailyUsage
 Share = Literal[
     "read_cv",
     "add_job",
+    "add_employer",
     "explain_match",
     "run_agent",
     "write_letter",
@@ -28,6 +29,8 @@ SHARES: tuple[Share, ...] = get_args(Share)
 DAILY_LIMITS: dict[Action, int] = {
     "read_cv": 5,
     "add_job": 20,
+    # Each brings a whole board of jobs, for everyone.
+    "add_employer": 5,
     "explain_match": 15,
     # About five questions to a model each, and the models take some 300 a day.
     "run_agent": 10,

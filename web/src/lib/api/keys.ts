@@ -14,6 +14,8 @@ export const jobListKey = [...jobsKey, "list"] as const;
 export const jobFiltersKey = [...jobsKey, "filters"] as const;
 /** Under the jobs, because the numbers of new ones go down when someone turns a job down. */
 export const searchesKey = [...jobsKey, "searches"] as const;
+/** The employers whose boards we read, with how many jobs they have open. */
+export const companiesKey = [...jobsKey, "companies"] as const;
 export const bestMatchesKey = [...jobsKey, "best"] as const;
 export const picksKey = [...jobsKey, "picks"] as const;
 /** The pages of single jobs. */

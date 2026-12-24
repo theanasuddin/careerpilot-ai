@@ -10,6 +10,7 @@ from careerpilot import __version__
 from careerpilot.api import (
     agent,
     applications,
+    companies,
     cvs,
     demo,
     documents,
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profile.router)
     app.include_router(documents.router)
     app.include_router(jobs.router)
+    app.include_router(companies.router)
     app.include_router(searches.router)
     app.include_router(matches.router)
     app.include_router(ratings.router)

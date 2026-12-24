@@ -1,7 +1,14 @@
 import pytest
 
 from careerpilot.sources.base import Board, NormalizedJob
-from careerpilot.sources.urls import JobLink, canonical_url, job_key, parse_job_url
+from careerpilot.sources.urls import (
+    JobLink,
+    board_page,
+    canonical_url,
+    job_key,
+    parse_board_url,
+    parse_job_url,
+)
 
 
 def test_canonical_url_drops_tracking_and_noise() -> None:
@@ -62,6 +69,47 @@ TT_HOSTS = frozenset({"career.eficode.com"})
 )
 def test_parse_job_url(url: str, expected: JobLink | None) -> None:
     assert parse_job_url(url, TT_HOSTS) == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://job-boards.greenhouse.io/Wolt?gh_src=x", Board("greenhouse", "wolt")),
+        ("https://job-boards.eu.greenhouse.io/wolt/", Board("greenhouse", "wolt", "eu")),
+        ("https://boards.greenhouse.io/embed/job_board?for=relex", Board("greenhouse", "relex")),
+        ("https://jobs.eu.lever.co/kaiko?team=Data", Board("lever", "kaiko", "eu")),
+        ("https://jobs.ashbyhq.com/The%20Company/form", Board("ashby", "The Company")),
+        ("https://happeo.recruitee.com", Board("recruitee", "happeo")),
+        ("https://siili.teamtailor.com/departments", Board("teamtailor", "siili")),
+        ("https://career.eficode.com/people", Board("teamtailor", "career.eficode.com")),
+        # One of its jobs is as good as the first page.
+        ("https://siili.teamtailor.com/jobs/8850757-architect", Board("teamtailor", "siili")),
+        ("https://job-boards.greenhouse.io", None),
+        ("https://jobs.ashbyhq.com/", None),
+        ("https://evil_host.recruitee.com", None),
+        ("https://wolt.com/careers", None),
+        ("wolt", None),
+    ],
+)
+def test_parse_board_url(url: str, expected: Board | None) -> None:
+    assert parse_board_url(url, TT_HOSTS) == expected
+
+
+@pytest.mark.parametrize(
+    "board",
+    [
+        Board("greenhouse", "wolt"),
+        Board("greenhouse", "wolt", "eu"),
+        Board("lever", "netlight"),
+        Board("lever", "kaiko", "eu"),
+        Board("ashby", "The Company"),
+        Board("recruitee", "happeo"),
+        Board("teamtailor", "siili"),
+        Board("teamtailor", "career.eficode.com"),
+    ],
+)
+def test_the_page_of_a_board_leads_back_to_it(board: Board) -> None:
+    assert parse_board_url(board_page(board), TT_HOSTS) == board
 
 
 def test_job_key_matches_what_the_link_gives() -> None:

@@ -1,4 +1,4 @@
-"""Which closed jobs are deleted, and which stay."""
+"""Which jobs are closed or deleted when nobody else does it, and which stay."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -20,9 +20,11 @@ from careerpilot.db.models import (
     JobRequirements,
 )
 from careerpilot.jobs import cleanup
-from careerpilot.jobs.cleanup import KEEP_CLOSED, delete_old_jobs
+from careerpilot.jobs.cleanup import KEEP_CLOSED, UNREAD, close_unread_jobs, delete_old_jobs
+from careerpilot.jobs.ingest import ingest_board
 from careerpilot.tasks.tick import run_tick
 from tests.agent_helpers import BERLIN, FERRIES, OLD, PIPELINES, SALES, SAUNAS, add_openings
+from tests.jobs_helpers import add_company, posting
 from tests.matching_helpers import add_person
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
@@ -71,6 +73,38 @@ async def test_an_ad_someone_pasted_in_is_theirs(app: FastAPI) -> None:
         assert await delete_old_jobs(session) == 0
         await session.execute(update(Job).values(added_by=None))
         assert await delete_old_jobs(session) == len(ids)
+
+
+async def test_jobs_on_a_silent_board_close(app: FastAPI) -> None:
+    begun = datetime.now(UTC)
+    ads = [posting("1"), posting("2", title="Designer", description_html="<p>Draw maps.</p>")]
+    async with app.state.sessionmaker() as session:
+        silent = await add_company(session, "silent")
+        await ingest_board(session, silent, ads, now=begun)
+        read = await add_company(session, "read")
+        await ingest_board(session, read, [posting("3")], now=begun + timedelta(days=1))
+        await session.commit()
+
+        async def still_open() -> set[str]:
+            open_ones = (
+                select(JobPosting.external_id)
+                .join(Job)
+                .where(Job.closed_at.is_(None), JobPosting.closed_at.is_(None))
+            )
+            return set(await session.scalars(open_ones))
+
+        assert await close_unread_jobs(session, begun + UNREAD) == 0
+        late = begun + UNREAD + timedelta(hours=1)
+        assert await close_unread_jobs(session, late) == 2
+        assert await still_open() == {"3"}
+        assert await close_unread_jobs(session, late) == 0
+        await session.refresh(silent)
+        assert silent.open_jobs == 0
+
+        # The board answers again, with one of them still on it.
+        await ingest_board(session, silent, ads[:1], now=late + timedelta(hours=4))
+        assert await still_open() == {"1", "3"}
+        assert silent.open_jobs == 1
 
 
 @respx.mock

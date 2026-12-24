@@ -13,7 +13,6 @@ from sqlalchemy import ColumnElement, and_, case, func, select
 from careerpilot.api.job_views import LANGUAGE_LABELS, job_out, summary
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
-    CompanyOut,
     ErrorOut,
     FacetOut,
     JobFiltersOut,
@@ -36,10 +35,10 @@ from careerpilot.db.models import (
     Match,
 )
 from careerpilot.db.usage import DAILY_LIMITS, use_one
+from careerpilot.jobs.employers import CannotAdd, import_job_link
 from careerpilot.jobs.listing import IN_PLACES, Lists, Places
 from careerpilot.jobs.pasted import NotAnAd, add_pasted_ad
 from careerpilot.jobs.reading import read_ads
-from careerpilot.jobs.refresh import LinkImportError, import_job_link
 from careerpilot.jobs.search import (
     FINNISH_VERDICTS,
     FITS,
@@ -253,6 +252,7 @@ _TOO_MANY: dict[int | str, dict[str, Any]] = {
     "/jobs/import",
     responses={
         404: {"model": ErrorOut, "description": "The job is no longer on its board"},
+        409: {"model": ErrorOut, "description": "There's no room for the rest of its board"},
         502: {"model": ErrorOut, "description": "The job board couldn't be read"},
         **_TOO_MANY,
     },
@@ -271,11 +271,8 @@ async def import_job(body: JobImportIn, user: CurrentUserDep, session: SessionDe
     try:
         async with make_client() as client:
             job_id = await import_job_link(session, client, body.url)
-    except LinkImportError as exc:
-        code = {404: "job_gone", 422: "unsupported_link", 502: "board_unavailable"}.get(
-            exc.status, "import_failed"
-        )
-        raise ApiError(exc.status, code, str(exc)) from exc
+    except CannotAdd as exc:
+        raise ApiError(exc.status, exc.code, str(exc)) from exc
     await read_ads(session, job_ids=[job_id])
     await session.commit()
     return await job_out(session, job_id, user.id)
@@ -324,10 +321,3 @@ async def delete_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> 
         )
     await session.delete(job)
     await session.commit()
-
-
-@router.get("/companies")
-async def list_companies(user: CurrentUserDep, session: SessionDep) -> list[CompanyOut]:
-    """Every employer whose board we read, and how the last read went."""
-    rows = await session.scalars(select(Company).order_by(Company.name))
-    return [CompanyOut.model_validate(company) for company in rows]

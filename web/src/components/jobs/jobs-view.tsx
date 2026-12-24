@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClasses } from "@/components/ui/field";
@@ -39,6 +40,8 @@ import { LinkedFilter, MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu
 import { JobCard } from "./job-card";
 import { KeysMenu, useJobKeys, useKeysOn } from "./job-keys";
 import { KeepSearch, SearchTabs } from "./saved-searches";
+
+const linkClasses = "font-medium text-accent-text underline-offset-4 hover:underline";
 
 /**
  * The search box keeps its own draft and sends it 300 ms after typing stops. When the address
@@ -148,6 +151,7 @@ export function JobsView() {
   const search = params.toString();
   const filters = useMemo(() => parseFilters(new URLSearchParams(search)), [search]);
   const [allFilters, setAllFilters] = useState(false);
+  const inDemo = useInDemo();
 
   const jobs = useJobs(filters);
   // Picking a country looks outside the usual places, so the other choices count those jobs too.
@@ -378,6 +382,15 @@ export function JobsView() {
                   ? `There ${elsewhere === 1 ? "is one job" : `are ${elsewhere.toLocaleString("en")} jobs`} like this in other places.`
                   : "Try fewer filters or other words. Search looks at titles, employers and the ad text."}
               </p>
+              {filters.q && !elsewhere && !inDemo ? (
+                <p>
+                  If you&apos;re after an employer,{" "}
+                  <Link href="/settings#employers" className={linkClasses}>
+                    add it in Settings
+                  </Link>
+                  .
+                </p>
+              ) : null}
             </EmptyState>
           ) : (
             <EmptyState icon={Briefcase} title="No jobs yet">
@@ -430,7 +443,10 @@ export function JobsView() {
       {facets ? (
         <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-fg-muted">
           CareerPilot reads the career sites of {facets.company_count} employers every four hours.
-          {facets.last_refreshed_at ? ` The last read finished ${minutesAgoLabel(facets.last_refreshed_at)}.` : ""}
+          {facets.last_refreshed_at ? ` The last read finished ${minutesAgoLabel(facets.last_refreshed_at)}.` : ""}{" "}
+          <Link href="/settings#employers" className={linkClasses}>
+            {inDemo ? "See them all" : "See them all, or add one"}
+          </Link>
         </p>
       ) : null}
     </>

@@ -2,9 +2,10 @@
 
 import re
 from dataclasses import dataclass
-from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
 from careerpilot.sources.base import Board, NormalizedJob, Region
+from careerpilot.sources.teamtailor import host_for
 
 # Query parameters that only say where a click came from.
 _TRACKING = re.compile(
@@ -56,15 +57,10 @@ def parse_job_url(url: str, teamtailor_hosts: frozenset[str] = frozenset()) -> J
     Teamtailor sites on an employer's own domain are only recognised when that domain is
     already a known board (`teamtailor_hosts`), so we never fetch arbitrary hosts.
     """
-    try:
-        parts = urlsplit(url.strip())
-    except ValueError:
+    parts = _taken_apart(url)
+    if parts is None:
         return None
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        return None
-    host = parts.hostname.lower().removeprefix("www.")
-    path = unquote(parts.path)
-    query = dict(parse_qsl(parts.query))
+    host, path, query = parts
 
     if host in _GREENHOUSE_HOSTS:
         region = _GREENHOUSE_HOSTS[host]
@@ -96,6 +92,68 @@ def parse_job_url(url: str, teamtailor_hosts: frozenset[str] = frozenset()) -> J
             return JobLink(Board("teamtailor", token), match[3])
         return None
     return None
+
+
+def _taken_apart(url: str) -> tuple[str, str, dict[str, str]] | None:
+    """The host, the path and the query of a web address."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    host = parts.hostname.lower().removeprefix("www.")
+    return host, unquote(parts.path), dict(parse_qsl(parts.query))
+
+
+def parse_board_url(url: str, teamtailor_hosts: frozenset[str] = frozenset()) -> Board | None:
+    """The board that an address belongs to: its first page, one of its jobs, or anything else
+    on it."""
+    if link := parse_job_url(url, teamtailor_hosts):
+        return link.board
+    parts = _taken_apart(url)
+    if parts is None:
+        return None
+    host, path, query = parts
+    first = path.strip("/").split("/")[0]
+    if host in _GREENHOUSE_HOSTS:
+        token = query.get("for", "") if first == "embed" else first
+        if re.fullmatch(_SEGMENT, token):
+            return Board("greenhouse", token.lower(), _GREENHOUSE_HOSTS[host])
+    elif host in _LEVER_HOSTS:
+        if re.fullmatch(_SEGMENT, first):
+            return Board("lever", first.lower(), _LEVER_HOSTS[host])
+    elif host == "jobs.ashbyhq.com":
+        if first:
+            return Board("ashby", first)
+    elif host in teamtailor_hosts:
+        return Board("teamtailor", host)
+    elif host.endswith(".recruitee.com"):
+        token = host.removesuffix(".recruitee.com")
+        if _LABEL.fullmatch(token):
+            return Board("recruitee", token)
+    elif host.endswith(".teamtailor.com"):
+        token = host.removesuffix(".teamtailor.com")
+        if _LABEL.fullmatch(token):
+            return Board("teamtailor", token)
+    return None
+
+
+def board_page(board: Board) -> str:
+    """Where people see the board. `parse_board_url` reads it back."""
+    eu = ".eu" if board.region == "eu" else ""
+    token = quote(board.token, safe="")
+    match board.ats:
+        case "greenhouse":
+            return f"https://job-boards{eu}.greenhouse.io/{token}"
+        case "lever":
+            return f"https://jobs{eu}.lever.co/{token}"
+        case "ashby":
+            return f"https://jobs.ashbyhq.com/{token}"
+        case "recruitee":
+            return f"https://{board.token}.recruitee.com"
+        case "teamtailor":
+            return f"https://{host_for(board.token)}"
 
 
 def job_key(job: NormalizedJob) -> str:

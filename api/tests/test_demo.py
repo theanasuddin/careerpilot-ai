@@ -423,6 +423,8 @@ async def test_what_the_demo_does_not_do(visit: Visit) -> None:
         ("GET", f"{document}/file", {}),
         ("DELETE", document, {}),
         ("POST", "/jobs/import", {"url": "https://jobs.lever.co/acme/1"}),
+        ("POST", "/companies/look", {"what": "Acme"}),
+        ("POST", "/companies", {"url": "https://jobs.lever.co/acme"}),
         ("POST", f"/jobs/{harbours['job']['id']}/explanation", {}),
         ("POST", "/ratings", {}),
         ("POST", "/emails/try", {}),

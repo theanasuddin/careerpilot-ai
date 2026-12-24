@@ -22,6 +22,9 @@ export type SavedSearches = Schemas["SavedSearchesOut"];
 export type SavedSearchInput = Schemas["SavedSearchIn"];
 export type Facet = Schemas["FacetOut"];
 export type Company = Schemas["CompanyOut"];
+/** A job board we don't read yet, and what a look for an employer brought up. */
+export type FoundEmployer = Schemas["FoundCompanyOut"];
+export type EmployerLook = Schemas["CompanyLookOut"];
 export type JobPasteInput = Schemas["JobPasteIn"];
 export type Requirements = Schemas["RequirementsOut"];
 export type JobSkill = Schemas["JobSkillOut"];
