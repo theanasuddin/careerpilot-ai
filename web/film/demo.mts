@@ -38,7 +38,7 @@ const context = await browser.newContext({
 // The app takes the system's own fonts, and on Linux those can be any.
 await context.addInitScript(({ sans, mono }) => {
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(`:root { --font-sans: ${sans}, sans-serif; --font-mono: "${mono}", monospace }`);
+  sheet.replaceSync(`:root { --font-sans: ${sans}, sans-serif } .font-mono { font-family: "${mono}", monospace }`);
   document.adoptedStyleSheets = [sheet];
 }, FONTS);
 const page = await context.newPage();
