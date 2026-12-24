@@ -2,7 +2,8 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerpilot.applications import board
@@ -16,10 +17,12 @@ from careerpilot.db.models import (
     Job,
     Preferences,
     Profile,
+    Signature,
 )
 from careerpilot.profile.store import read_parts
 from careerpilot.typeset.advice import Advice, advise, years_of_work
 from careerpilot.typeset.design import Choices
+from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.paper import CvPaper, LetterPaper, sender_of
 
 
@@ -33,6 +36,25 @@ async def save_choices(session: AsyncSession, user_id: uuid.UUID, choices: Choic
     """Commits."""
     values = {"document_design": choices.model_dump(mode="json", exclude_none=True)}
     await repositories.save_quietly(session, Preferences.user_id == user_id, values)
+
+
+async def read_signature(session: AsyncSession, user_id: uuid.UUID) -> Ink | None:
+    ink = await session.scalar(select(Signature.ink).where(Signature.user_id == user_id))
+    return Ink.model_validate(ink) if ink else None
+
+
+async def save_signature(session: AsyncSession, user_id: uuid.UUID, ink: Ink | None) -> None:
+    """Instead of the one before, if there was one. None only takes that away. The caller
+    commits."""
+    if ink is None:
+        await session.execute(delete(Signature).where(Signature.user_id == user_id))
+    else:
+        values = {"ink": ink.model_dump(mode="json")}
+        await session.execute(
+            insert(Signature)
+            .values(user_id=user_id, **values)
+            .on_conflict_do_update(index_elements=[Signature.user_id], set_=values)
+        )
 
 
 async def own_cv(session: AsyncSession, profile: Profile) -> CvPaper:
@@ -76,6 +98,7 @@ async def letter_for(
         company=job.company_name,
         place=job.location_text or "",
         on=await board.today_for(session, application.user_id),
+        ink=await read_signature(session, application.user_id),
     )
 
 

@@ -39,6 +39,7 @@ from careerpilot.demo.story import (
     MADE_UP,
     SAVED_LATELY,
     SEARCHES,
+    SIGNATURE,
     Ad,
     Progress,
     Wording,
@@ -53,6 +54,7 @@ from careerpilot.profile.sample import write_sample
 from careerpilot.scout.candidates import shortlist
 from careerpilot.sources.text import fold
 from careerpilot.tasks.queue import enqueue
+from careerpilot.typeset.store import save_signature
 
 log = logging.getLogger(__name__)
 
@@ -89,14 +91,20 @@ def _version(*told: Any) -> str:
 _PERSON = [getattr(sample, name) for name in sorted(vars(sample)) if name.startswith("SAMPLE")]
 # What the agent sees of it. Its runs are recorded again when this changes.
 VERSION = _version(STAGE_VERSION, (BOARD, SAVED_LATELY, MADE_UP), _PERSON)
-_ON_STAGE = _version(VERSION, SEARCHES)
+_ON_STAGE = _version(VERSION, SEARCHES, SIGNATURE)
 
 
 async def set_the_stage(session: AsyncSession, today: date) -> None:
     """Doing it twice gives the same. The caller commits, so visitors see all of it at once."""
     await write_sample(
-        session, DEMO_PERSON, digest_enabled=False, alerts_enabled=False, digest_hour=HER_HOUR
+        session,
+        DEMO_PERSON,
+        digest_enabled=False,
+        alerts_enabled=False,
+        digest_hour=HER_HOUR,
+        document_design={"signature": True},
     )
+    await save_signature(session, DEMO_PERSON, SIGNATURE)
     # Her daily round needs someone who has a use for it.
     seen = update(Profile).where(Profile.user_id == DEMO_PERSON).values(last_seen_at=func.now())
     await session.execute(seen.execution_options(synchronize_session=False))

@@ -409,6 +409,10 @@ flowchart LR
   (`typeset/plain.py`).
 - `GET /texts/{id}/with-cv` puts the CV for a job behind its approved letter, in one PDF
   (`typeset/pages.py`). Many forms and emails have room for a single file.
+- `PUT /design/signature` keeps a signature for the end of letters, as outlines of the ink
+  (`typeset/ink.py`), in a table of its own. The browser makes them, from what someone draws
+  (`web/src/lib/ink.ts`) or from a photo of a signature on paper (`web/src/lib/trace.ts`). The photo
+  never gets to the API. The outlines go into the PDF as they are, and into Word as a picture.
 - Fitting (`typeset/fit.py`) has eight steps, each a little closer than the one before: less space,
   narrower margins, smaller type, and in the last three the skills run on in one paragraph. A CV gets
   the first one that takes no more pages than the person wants, and a letter always tries for one page.

@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from base64 import b64encode
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
@@ -36,6 +37,7 @@ from careerpilot.typeset.design import (
 )
 from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import NEARLY_EMPTY
+from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.pages import pictures
 from careerpilot.typeset.paper import Paper
 from careerpilot.typeset.plain import as_text
@@ -64,6 +66,7 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         usual_order=order,
         # Everyone has skills and languages, sooner or later.
         parts=[part for part in order if part in has or part in ("skills", "languages")],
+        signature=await store.read_signature(session, user.id),
     )
 
 
@@ -72,6 +75,21 @@ async def save_design(body: Choices, user: CurrentUserDep, session: SessionDep) 
     await repositories.get_or_create_profile(session, user.id, user.email)
     await store.save_choices(session, user.id, body)
     return body
+
+
+@router.put("/signature")
+async def save_signature(body: Ink, user: CurrentUserDep, session: SessionDep) -> Ink:
+    """It stands above their name in every letter, as long as the design has room for one."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    await store.save_signature(session, user.id, body)
+    await session.commit()
+    return body
+
+
+@router.delete("/signature", status_code=204)
+async def delete_signature(user: CurrentUserDep, session: SessionDep) -> None:
+    await store.save_signature(session, user.id, None)
+    await session.commit()
 
 
 @router.post("/preview", responses={**NONE, **LIMIT})
@@ -115,7 +133,11 @@ async def _paper(
     if paper:
         return paper, application, False
     today = datetime.now(UTC).date()
-    return example_cv(today) if wanted.show == "cv" else example_letter(today), None, True
+    if wanted.show == "cv":
+        return example_cv(today), None, True
+    # With their own signature, so they see that it's there.
+    ink = await store.read_signature(session, user.id)
+    return replace(example_letter(today), ink=ink), None, True
 
 
 async def _own(

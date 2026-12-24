@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, replace
 from functools import cache
 from pathlib import Path
+from textwrap import fill
 
 from careerpilot.cv.document import CvEntry, CvSection
 from careerpilot.typeset.design import (
@@ -15,6 +16,7 @@ from careerpilot.typeset.design import (
     headings_of,
     measures,
 )
+from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
@@ -34,6 +36,8 @@ from careerpilot.typeset.paper import (
 from careerpilot.typeset.words import latex, link, unprintable
 
 _STYLES = Path(__file__).with_name("styles")
+# In a centimetre, the way PDFs count them.
+_POINTS = 72 / 2.54
 _ABOUT = """\
 % {title}
 % Made with CareerPilot, https://careerpilot-fi.vercel.app
@@ -52,12 +56,14 @@ HEAD = r"""\documentclass{article}
 
 def as_tex(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> str:
     title, name = latex(paper.title), latex(paper.sender.name)
+    ink = paper.ink if isinstance(paper, LetterPaper) and design.signature else None
     return "\n".join(
         [
             _ABOUT.format(title=" ".join(paper.title.split())) + HEAD,
             preamble(design, squeeze),
             rf"\hypersetup{{pdftitle={{{title}}}, pdfauthor={{{name}}}, pdflang={{en}}}}",
             rf"\cvfoot{{{f'{name}, page' if name else 'Page'}}}",
+            *([_signature(ink)] if ink else []),
             r"\begin{document}",
             _header(paper.sender, paper.headline),
             _letter(paper, design)
@@ -236,14 +242,34 @@ def _with_points(entry: CvEntry, title: str, where: str = "", place: str = "") -
 def _letter(paper: LetterPaper, design: Design) -> str:
     text = _paragraphs(paper.paragraphs)
     if design.signature and text:
-        # Room between "Kind regards," and the name.
+        # Between "Kind regards," and the name.
         before, line, name = text[-1].rpartition("\\\\\n")
-        text[-1] = before + (line and "\\\\[1.2cm]\n") + name
+        between = "\\\\\n\\cvsignature\\\\\n" if paper.ink else "\\\\[1.2cm]\n"
+        text[-1] = before + (line and between) + name
     return "\n".join(
         [
             rf"\cvsection{{Application for {latex(paper.job)}}}",
             rf"\cvto{{{latex(paper.company)}}}{{{latex(paper.place)}}}{{{paper.date}}}",
             "\\begin{cvletter}\n" + "\n\n".join(text) + "\n\\end{cvletter}",
+        ]
+    )
+
+
+def _signature(ink: Ink) -> str:
+    """The shapes in the PDF's own words, which count in points, and from the bottom."""
+    width, height = ink.size
+    step = ink.step * _POINTS
+    shapes = (
+        " ".join([f"{x} {y} m", *(f"{x} {y} l" for x, y in others), "h"])
+        for (x, y), *others in ink.corners()
+    )
+    return "\n".join(
+        [
+            "% Your signature, the way you drew it",
+            rf"\newcommand{{\cvsignature}}{{\cvink{{{width:.2f}cm}}{{{height:.2f}cm}}{{%",
+            f"{step:.5f} 0 0 -{step:.5f} 0 {height * _POINTS:.2f} cm",
+            *(fill(shape, 96) for shape in shapes),
+            "}}",
         ]
     )
 

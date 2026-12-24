@@ -19,6 +19,7 @@ const KEPT = [
   "Your CV files, the text in them, and the profile you made from it.",
   "The jobs you want, the searches you keep, the jobs you saved, rated or added, and how well each opening fits you.",
   "Your applications, with their letters, answers, notes and dates.",
+  "What your documents look like, and your signature if you add one. When you take it from a photo, we keep only the ink.",
   "What you asked the agent, what it did and what it answered.",
   "The emails we sent you, and the feedback you sent us, with the page you were on and your browser.",
   "How often a language model worked for you and which one it was, without what it was asked.",

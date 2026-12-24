@@ -12,9 +12,10 @@ import { cn } from "@/lib/cn";
 import { inPages, movePart, PAGE_COUNTS, PAPERS, PART_NAMES, partsOf } from "@/lib/design";
 
 import { ChoiceRow } from "./choice-row";
+import { LettersCard } from "./letters-card";
 import type { Set } from "./type-cards";
 
-/** What's about someone's CV and paper, whatever the style. */
+/** What's about someone's CV, letters and paper, whatever the style. */
 export function PageCards({
   page,
   design,
@@ -58,24 +59,17 @@ export function PageCards({
           <PartOrder page={page} design={design} onChange={(order) => set("order", order)} />
         </div>
       </Card>
+      <LettersCard page={page} design={design} set={set} />
       <Card aria-labelledby="paper-title">
         <CardHeader id="paper-title" title="Paper" />
-        <div className="space-y-5">
-          <ChoiceRow
-            name="paper"
-            label="Size"
-            hint="A4 everywhere but in North America."
-            options={PAPERS}
-            value={design.paper}
-            onChange={(value) => set("paper", value)}
-          />
-          <Switch
-            label="Room for a signature"
-            hint="Some space above your name at the end of a letter."
-            checked={design.signature}
-            onChange={(event) => set("signature", event.target.checked)}
-          />
-        </div>
+        <ChoiceRow
+          name="paper"
+          label="Size"
+          hint="A4 everywhere but in North America."
+          options={PAPERS}
+          value={design.paper}
+          onChange={(value) => set("paper", value)}
+        />
       </Card>
     </>
   );

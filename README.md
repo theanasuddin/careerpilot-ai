@@ -43,8 +43,9 @@ and nothing is ever sent for you.
 
 LaTeX sets your CV and your letters, in one of five styles. You can change the typeface, the colour,
 the spacing, the order of the parts and the number of pages, and a preview of your own CV follows every
-choice. Download them as a PDF, for Word, or as LaTeX to change by hand, or take the letter and the CV
-in one PDF. One more button shows what an employer's system reads in it.
+choice. Letters can end with your signature, which you draw or take from a photo. Download everything as
+a PDF, for Word, or as LaTeX to change by hand, or take the letter and the CV in one PDF. One more
+button shows what an employer's system reads in it.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/design-light.png">

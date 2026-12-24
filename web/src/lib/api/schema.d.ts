@@ -1343,6 +1343,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/design/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Signature
+         * @description It stands above their name in every letter, as long as the design has room for one.
+         */
+        put: operations["save_signature_design_signature_put"];
+        post?: never;
+        /** Delete Signature */
+        delete: operations["delete_signature_design_signature_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/design/preview": {
         parameters: {
             query?: never;
@@ -2310,6 +2331,7 @@ export interface components {
             usual_order: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
             /** Parts */
             parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
+            signature: components["schemas"]["Ink"] | null;
         };
         /**
          * DiffPartOut
@@ -2824,6 +2846,18 @@ export interface components {
             version: string;
             /** Environment */
             environment: string;
+        };
+        /**
+         * Ink
+         * @description Every shape goes round one stroke of the pen: x, y, x, y and so on, from the top left.
+         */
+        Ink: {
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Shapes */
+            shapes: components["schemas"]["_Steps"][][];
         };
         /** InsightsOut */
         InsightsOut: {
@@ -4271,6 +4305,7 @@ export interface components {
             /** Milliseconds */
             milliseconds: number;
         };
+        _Steps: number;
     };
     responses: never;
     parameters: never;
@@ -9228,6 +9263,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Choices"];
                 };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_signature_design_signature_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ink"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_signature_design_signature_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the session has ended */
             401: {

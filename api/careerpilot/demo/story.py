@@ -7,10 +7,12 @@ to be true.
 
 from dataclasses import dataclass
 from datetime import time
+from pathlib import Path
 
 from careerpilot.applications.board import Outcome, Stage
 from careerpilot.cv.changes import TextKind
 from careerpilot.jobs.listing import Search
+from careerpilot.typeset.ink import Ink
 
 MADE_UP = "{company} doesn't exist. This ad was written for the CareerPilot demo."
 
@@ -503,3 +505,6 @@ SEARCHES = (
         _at(21, 5),
     ),
 )
+
+# How she signs her letters.
+SIGNATURE = Ink.model_validate_json(Path(__file__).with_name("signature.json").read_text())

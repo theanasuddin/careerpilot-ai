@@ -9,6 +9,7 @@ from careerpilot.cv.document import Cv, CvSection
 from careerpilot.db.models import Profile
 from careerpilot.reading.skills import skill_named
 from careerpilot.typeset.design import Design
+from careerpilot.typeset.ink import Ink
 
 # Kinds of skills that have a longer name in the catalog.
 _KINDS = {
@@ -69,6 +70,8 @@ class LetterPaper:
     on: date
     # With the CV behind it in the same file, it's an application.
     called: str = "cover letter"
+    # Their signature, if they drew one.
+    ink: Ink | None = None
 
     @property
     def title(self) -> str:

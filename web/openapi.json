@@ -6823,6 +6823,120 @@
         ]
       }
     },
+    "/design/signature": {
+      "put": {
+        "tags": [
+          "design"
+        ],
+        "summary": "Save Signature",
+        "description": "It stands above their name in every letter, as long as the design has room for one.",
+        "operationId": "save_signature_design_signature_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "design"
+        ],
+        "summary": "Delete Signature",
+        "operationId": "delete_signature_design_signature_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/design/preview": {
       "post": {
         "tags": [
@@ -10204,6 +10318,16 @@
             },
             "type": "array",
             "title": "Parts"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ink"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10213,7 +10337,8 @@
           "typefaces",
           "colours",
           "usual_order",
-          "parts"
+          "parts",
+          "signature"
         ],
         "title": "DesignOut",
         "description": "What someone's CV and letters look like, and what there is to choose from."
@@ -11741,6 +11866,42 @@
           "environment"
         ],
         "title": "HealthOut"
+      },
+      "Ink": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "maximum": 4000.0,
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 4000.0,
+            "minimum": 1.0,
+            "title": "Height"
+          },
+          "shapes": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/_Steps"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Shapes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "shapes"
+        ],
+        "title": "Ink",
+        "description": "Every shape goes round one stroke of the pen: x, y, x, y and so on, from the top left."
       },
       "InsightsOut": {
         "properties": {
@@ -16672,6 +16833,11 @@
           "milliseconds"
         ],
         "title": "WritingStepOut"
+      },
+      "_Steps": {
+        "type": "integer",
+        "maximum": 4000.0,
+        "minimum": 0.0
       }
     },
     "securitySchemes": {

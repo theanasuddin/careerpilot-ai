@@ -143,6 +143,22 @@ class Preferences(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
+class Signature(Base):
+    """What someone drew once, for the end of their letters. Apart from their preferences, which
+    get read with nearly every request."""
+
+    __tablename__ = "signatures"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    # A `careerpilot.typeset.ink.Ink`.
+    ink: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class SavedSearch(Base):
     """Filters of the Jobs page that someone keeps under a name."""
 

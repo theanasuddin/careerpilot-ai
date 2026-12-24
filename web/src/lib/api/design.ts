@@ -6,6 +6,7 @@ import {
   type DesignPage,
   type DesignPreviewInput,
   type DesignReadingInput,
+  type Ink,
 } from "./client";
 import { call } from "./errors";
 import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey } from "./keys";
@@ -32,10 +33,26 @@ export function useSaveDesign() {
   });
 }
 
-/** Pictures of the CV or a letter with these choices. The last ones stay until the next are there. */
-export function useDesignPreview(wanted: DesignPreviewInput) {
+/** A new signature instead of the last one, or none any more. */
+export function useSaveSignature() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: "design" },
+    mutationFn: async (ink: Ink | null) => {
+      if (ink) return call(getApi().PUT("/design/signature", { body: ink }));
+      await call(getApi().DELETE("/design/signature"));
+      return null;
+    },
+    onSuccess: (signature) =>
+      queryClient.setQueryData<DesignPage>(designKey, (page) => (page ? { ...page, signature } : page)),
+  });
+}
+
+/** Pictures of the CV or a letter with these choices. The last ones stay until the next are there.
+ * The API knows the signature. It's here because the letter needs new pictures when it changes. */
+export function useDesignPreview(wanted: DesignPreviewInput, signature: Ink | null) {
   return useQuery({
-    queryKey: [...designPreviewsKey, wanted],
+    queryKey: [...designPreviewsKey, wanted, wanted.show === "letter" && signature],
     queryFn: ({ signal }) => call(getApi().POST("/design/preview", { body: wanted, signal })),
     placeholderData: keepPreviousData,
   });

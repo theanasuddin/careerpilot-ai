@@ -7,7 +7,7 @@ import { DESIGN_PAGE, PREVIEW } from "@/lib/design.fixture";
 
 import { DesignView } from "./design-view";
 
-const api = { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() };
+const api = { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() };
 vi.mock("@/lib/api/client", () => ({ getApi: () => api }));
 const address = { params: new URLSearchParams() };
 vi.mock("next/navigation", () => ({ useSearchParams: () => address.params }));
@@ -96,7 +96,7 @@ describe("DesignView", () => {
   it("turns to the letter for what only letters have", async () => {
     const turned = vi.spyOn(window.history, "replaceState");
     await show();
-    fireEvent.click(toggle("Room for a signature"));
+    fireEvent.click(toggle("Signature"));
     expect(turned).toHaveBeenLastCalledWith(null, "", "/documents/design?show=letter");
     fireEvent.click(toggle("Lines at the headings"));
     expect(turned).toHaveBeenCalledTimes(1);

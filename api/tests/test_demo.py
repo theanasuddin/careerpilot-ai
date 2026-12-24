@@ -31,7 +31,7 @@ from careerpilot.db.models import (
 from careerpilot.db.usage import DAILY_LIMITS
 from careerpilot.demo import DEMO_PERSON, ahead, visitors
 from careerpilot.demo.stage import ZONE, queue_demo_day, set_the_stage
-from careerpilot.demo.story import BOARD, HARBOURS, READING, TILLS, WIND
+from careerpilot.demo.story import BOARD, HARBOURS, READING, SIGNATURE, TILLS, WIND
 from careerpilot.demo.visitors import AT_LEAST, LASTS, clear_out
 from careerpilot.jobs import refresh
 from careerpilot.jobs.reading import write_english
@@ -182,6 +182,17 @@ async def test_her_board(app: FastAPI, visit: Visit, ids: dict[Opening, int]) ->
     # It says so in the ad too, for those who don't look at the label.
     job = await mira.done("GET", f"/jobs/{harbours['job']['id']}")
     assert "Kaarnavene Labs doesn't exist" in job["description_html"]
+
+
+async def test_her_signature(visit: Visit) -> None:
+    browser, another = await visit(), await visit()
+    page = await browser.done("GET", "/design")
+    assert page["choices"]["signature"] is True
+    assert page["signature"] == SIGNATURE.model_dump(mode="json")
+    # Whoever draws another has it for themselves.
+    square = {"width": 9, "height": 9, "shapes": [[0, 0, 9, 0, 9, 9, 0, 9]]}
+    assert await browser.done("PUT", "/design/signature", **square) == square
+    assert (await another.done("GET", "/design"))["signature"] == page["signature"]
 
 
 async def test_her_searches(visit: Visit) -> None:

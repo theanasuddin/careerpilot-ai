@@ -46,6 +46,10 @@
   {\par\cvskip{12pt}\cvfont{1.05}\setlength{\parskip}{.6\cvleading}}
   {\par}
 
+% A signature: how wide it is, how high, and the ink
+\newcommand{\cvink}[3]{\leavevmode
+  \hbox to #1{\vrule width 0pt height \dimexpr#2+3pt\relax\pdfliteral{q 0 g #3 f Q}\hss}}
+
 % How to reach you: in one line if it fits, or else with your links in another
 \newcommand{\cvways}[2]{%
   \sbox0{#1\IfBlankF{#2}{\cvbar#2}}%

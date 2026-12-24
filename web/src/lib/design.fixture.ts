@@ -41,6 +41,7 @@ export const DESIGN_PAGE: DesignPage = {
     "skills", "experience", "project", "education", "certificate", "publication", "volunteering", "languages",
   ],
   parts: ["skills", "experience", "education", "languages"],
+  signature: null,
 };
 
 export const PREVIEW: DesignPreview = {

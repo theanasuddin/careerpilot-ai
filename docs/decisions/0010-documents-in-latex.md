@@ -49,6 +49,12 @@ number of pages as well: they get the step that leaves 8% of the pages free in L
 for 250 made-up CVs and letters in all styles and ten of the typefaces. The LaTeX can be downloaded,
 too. It's one file, and it works on Overleaf.
 
+A letter can end with a real signature. People draw it once, or pick a photo of one on paper, and see
+it in their letter at once. We keep outlines of the ink instead of a picture. They're sharp at any size,
+take 10 KB, and leave nothing of the paper around them. Finding the ink in a photo takes half a second
+in the browser, so the photo stays there. It has to cope with shadows, pale pens, lined paper and the
+edge of a table, and tests have made-up photos with some of those.
+
 Many employers' systems take the text out of a PDF and never see how it looks. Nobody has to take our
 word for it that ours comes through: "What software reads" shows the text that our own CV reader finds
 in their PDF, and says which parts are missing something. In 330 made-up documents, in all styles and

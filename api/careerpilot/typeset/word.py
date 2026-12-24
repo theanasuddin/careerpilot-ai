@@ -32,6 +32,8 @@ from careerpilot.typeset.design import (
     headings_of,
     measures,
 )
+from careerpilot.typeset.ink import Ink
+from careerpilot.typeset.pages import signature
 from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
@@ -344,9 +346,23 @@ class _Writer:
         for lines in text:
             self._text(lines).paragraph_format.space_after = Pt(self._page.leading * 0.6)
         if self._design.signature and len(end) > 1:
-            self._text(end[:-1]).paragraph_format.space_after = Cm(1.2)
+            goodbye = self._text(end[:-1])
+            if paper.ink:
+                self._sign(paper.ink)
+            else:
+                goodbye.paragraph_format.space_after = Cm(1.2)
             end = end[-1:]
         self._text(end)
+
+    def _sign(self, ink: Ink) -> None:
+        line = self._word.add_paragraph()
+        line.paragraph_format.space_before = line.paragraph_format.space_after = Pt(3)
+        picture = line.add_run().add_picture(BytesIO(signature(ink)), width=Cm(ink.size[0]))
+        for side in "LRTB":
+            # LibreOffice would leave some room around it.
+            picture._inline.set(f"dist{side}", "0")
+        # What it is, for whoever has the letter read to them.
+        picture._inline.docPr.set("descr", f"Signature of {self._paper.sender.name}")
 
     def _text(self, lines: list[str]) -> Paragraph:
         paragraph = self._word.add_paragraph()

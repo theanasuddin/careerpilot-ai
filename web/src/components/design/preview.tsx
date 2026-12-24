@@ -160,7 +160,9 @@ export function TakeAlong({
           Go to this letter
         </Link>
       </p>
-      <ReadingButton paper={wanted} />
+      <span className="-ml-3">
+        <ReadingButton paper={wanted} />
+      </span>
     </div>
   );
 }

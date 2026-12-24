@@ -95,6 +95,8 @@ export type DesignPage = Schemas["DesignOut"];
 export type DesignChoices = Schemas["Choices"];
 export type Design = Schemas["Design"];
 export type CvPart = DesignPage["parts"][number];
+/** A signature, as shapes of ink. */
+export type Ink = Schemas["Ink"];
 export type DesignPreview = Schemas["PreviewOut"];
 export type DesignPreviewInput = Schemas["PreviewIn"];
 /** What software gets out of the PDF, and the same document as plain text. */

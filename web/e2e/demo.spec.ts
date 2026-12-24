@@ -71,6 +71,20 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await expect(page.getByRole("status").filter({ hasText: /^(Saved)?1 page/ })).toBeVisible();
   });
 
+  await test.step("a signature drawn with the mouse", async () => {
+    const signature = page.getByRole("img", { name: "Your signature" }).locator("path");
+    const hers = await signature.getAttribute("d");
+    await page.getByRole("button", { name: "Change it" }).click();
+    const sheet = page.getByRole("img", { name: "A sheet of paper to sign on" });
+    await sheet.hover();
+    await page.mouse.down();
+    await sheet.hover({ position: { x: 40, y: 60 } });
+    await sheet.hover({ position: { x: 90, y: 20 } });
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Use it" }).click();
+    await expect(signature).not.toHaveAttribute("d", hers!);
+  });
+
   await test.step("what software reads in the CV", async () => {
     await page.getByRole("radiogroup", { name: "What to look at" }).getByText("CV", { exact: true }).click();
     await expect(page.getByRole("img", { name: "The CV" })).toBeVisible();
@@ -94,6 +108,7 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     const everything = JSON.parse((await fileFrom(page, button)).content.toString());
     expect(everything.profiles[0].full_name).toBe("Mira Lind");
     expect(everything.preferences[0].document_design.style).toBe("pilot");
+    expect(everything.signatures[0].ink.shapes).toHaveLength(1);
   });
 
   await leaveDemo(page);

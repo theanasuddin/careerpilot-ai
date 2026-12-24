@@ -55,6 +55,7 @@ from careerpilot.typeset.design import (
     TypefaceName,
 )
 from careerpilot.typeset.design import Part as CvPart
+from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.reading import Found
 
 Seniority = Literal["junior", "mid", "senior", "lead"]
@@ -1244,6 +1245,8 @@ class DesignOut(BaseModel):
     # something in them.
     usual_order: list[CvPart]
     parts: list[CvPart]
+    # The one they drew, if they did.
+    signature: Ink | None
 
 
 class PaperIn(BaseModel):

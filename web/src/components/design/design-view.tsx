@@ -70,7 +70,7 @@ function Designer({ page, application }: { page: DesignPage; application: string
   const show: Shown = useSearchParams().get("show") === "letter" ? "letter" : "cv";
   const settled = useSettled(choices);
   const wanted = { choices: settled, show, application };
-  const { data, error, isFetching, isPlaceholderData, refetch } = useDesignPreview(wanted);
+  const { data, error, isFetching, isPlaceholderData, refetch } = useDesignPreview(wanted, page.signature);
 
   const design = designOf(page.styles, choices);
   const working = settled !== choices || isPlaceholderData || (isFetching && !data);
