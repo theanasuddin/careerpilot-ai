@@ -44,10 +44,15 @@ class Goal:
     text: str
     # An answer about her board names days that are another day's tomorrow.
     of_the_day: bool = False
+    # Visitors should see that it asks before it saves anything, so a run that doesn't is no use.
+    saves: bool = False
 
 
 GOALS = (
-    Goal("Find new backend jobs in Tampere or Helsinki that don't need Finnish and shortlist five"),
+    Goal(
+        "Find new backend jobs in Tampere or Helsinki that don't need Finnish and shortlist five",
+        saves=True,
+    ),
     Goal("Which of my applications need a follow-up?", of_the_day=True),
     Goal("What should I learn next to get more strong matches?"),
 )
@@ -148,7 +153,7 @@ async def record(
     if outcome.status != "done" or outcome.answer is None or outcome.cut_short:
         ended = outcome.cut_short or outcome.status
         raise NotKept(f"It ended early ({ended}).", outcome.retry_at)
-    if wrong := _not_for_show(steps.all):
+    if wrong := _not_for_show(steps.all, goal):
         raise NotKept(wrong)
     answers = steps.answers
     waited = sum(step.milliseconds for step in steps.all if step.kind == "wait")
@@ -174,15 +179,18 @@ async def record(
         await session.commit()
 
 
-def _not_for_show(steps: Iterable[Step]) -> str | None:
+def _not_for_show(steps: Iterable[Step], goal: Goal) -> str | None:
     """Nothing went wrong in it, and we can do again what it did."""
     for step in steps:
         if step.status != "done":
             return f"\u201c{step.title}\u201d {step.status}."
         if step.proposal and "jobs" not in step.proposal:
             return f"It changed something: \u201c{step.title}\u201d."
-    if sum(step.proposal is not None for step in steps) > 1:
+    questions = sum(step.proposal is not None for step in steps)
+    if questions > 1:
         return "It asked for a yes more than once."
+    if goal.saves and not questions:
+        return "It saved nothing."
     return None
 
 

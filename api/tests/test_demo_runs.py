@@ -193,6 +193,10 @@ async def test_a_run_that_is_not_fit_to_be_shown(
     script(calls("change_preferences", "c1", what="places", add=["Berlin"]), says("Done."))
     with pytest.raises(NotKept, match="changed something"):
         await record_it(app)
+    # Visitors should see that it asks first.
+    script(says("Here are five for you."))
+    with pytest.raises(NotKept, match="saved nothing"):
+        await record_it(app)
     script(RuntimeError("The cable came loose"))
     with pytest.raises(RuntimeError):
         await record_it(app)

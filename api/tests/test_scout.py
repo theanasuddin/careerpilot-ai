@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -30,7 +30,14 @@ from careerpilot.db.models import (
 )
 from careerpilot.jobs.search import read_viewer
 from careerpilot.scout.candidates import Shortlist, shortlist
-from careerpilot.scout.round import Round, make_round, next_round, queue_rounds, sum_up
+from careerpilot.scout.round import (
+    Round,
+    make_it_again,
+    make_round,
+    next_round,
+    queue_rounds,
+    sum_up,
+)
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.tick import run_tick
 from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, add_round, set_up
@@ -156,6 +163,29 @@ async def due(app: FastAPI, now: datetime) -> int:
         queued = await queue_rounds(session, now)
         await session.commit()
     return queued
+
+
+async def test_a_round_that_is_made_again(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    async with app.state.sessionmaker() as session:
+
+        async def tasks() -> list[tuple[str, str]]:
+            there = await session.scalars(select(Task).order_by(Task.id))
+            return [(task.status, task.payload["day"]) for task in there]
+
+        today = here(app)
+        # It hasn't been made yet, so it comes by itself.
+        assert not await make_it_again(session, user_id, today)
+        assert await tasks() == []
+        await add_round(app, user_id)
+        await queue_rounds(session, datetime.combine(today, time(8), ZoneInfo("Europe/Helsinki")))
+        await session.execute(update(Task).values(status="done"))
+        await session.execute(update(AgentRun).values(created_at=func.now()))
+        assert not await make_it_again(session, user_id, today - timedelta(days=1))
+        assert await make_it_again(session, user_id, today)
+        assert await tasks() == [("queued", today.isoformat())]
+        assert await session.scalar(select(func.count()).select_from(AgentRun)) == 0
 
 
 async def test_a_round_for_everyone_whose_hour_it_is(

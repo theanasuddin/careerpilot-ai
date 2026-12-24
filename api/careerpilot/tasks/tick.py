@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from careerpilot.core.config import Settings, get_settings
 from careerpilot.db.repositories import write_setting
-from careerpilot.demo import ahead
+from careerpilot.demo import DEMO_PERSON, ahead
 from careerpilot.demo.stage import DEMO_DAY, queue_demo_day, set_the_stage
 from careerpilot.demo.visitors import clear_out
 from careerpilot.documents.service import READ_CV, read_in_background
@@ -35,7 +35,7 @@ from careerpilot.jobs.refresh import (
 )
 from careerpilot.matching.upkeep import keep_scores_fresh, meet
 from careerpilot.scout.alert import ALERT_LOOK, look, queue_alerts
-from careerpilot.scout.round import DAILY_ROUND, make_round, queue_rounds
+from careerpilot.scout.round import DAILY_ROUND, make_it_again, make_round, queue_rounds
 from careerpilot.sources.base import make_client
 from careerpilot.tasks.errors import TaskError
 from careerpilot.tasks.queue import expire_abandoned, lease_next, mark_done, mark_failed, prune
@@ -97,7 +97,10 @@ async def _owner_report(context: Context, payload: dict[str, Any]) -> object:
 
 
 async def _demo_day(context: Context, payload: dict[str, Any]) -> object:
-    await set_the_stage(context.session, date.fromisoformat(payload["day"]))
+    day = date.fromisoformat(payload["day"])
+    await set_the_stage(context.session, day)
+    # In the middle of the day it's a new version of the story, and she'd pick from that.
+    await make_it_again(context.session, DEMO_PERSON, day)
     return await ahead.begin(context.session)
 
 

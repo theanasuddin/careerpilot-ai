@@ -15,7 +15,7 @@ from datetime import time as time_of_day
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Date, Select, and_, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, Select, and_, cast, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -72,16 +72,13 @@ async def queue_rounds(
 ) -> int:
     """A round for everyone whose turn it is. `emails` is whether we can send any."""
     due = await session.execute(_due(now or datetime.now(UTC), emails=emails))
-    queued = 0
-    for user_id, today in due.all():
-        queued += await enqueue(
-            session,
-            DAILY_ROUND,
-            {"user_id": str(user_id), "day": today.isoformat()},
-            idempotency_key=_key(user_id, today),
-            priority=PRIORITY,
-        )
-    return queued
+    return sum([await _queue(session, user_id, today) for user_id, today in due.all()])
+
+
+async def _queue(session: AsyncSession, user_id: uuid.UUID, day: date) -> bool:
+    payload = {"user_id": str(user_id), "day": day.isoformat()}
+    key = _key(user_id, day)
+    return await enqueue(session, DAILY_ROUND, payload, idempotency_key=key, priority=PRIORITY)
 
 
 def _key(user_id: uuid.UUID, day: date) -> str:
@@ -132,6 +129,18 @@ def had_a_round() -> ColumnElement[bool]:
 
 def _has_any(table: type[ProfileSkill] | type[ProfileItem]) -> ColumnElement[bool]:
     return select(table.user_id).where(table.user_id == Profile.user_id).exists()
+
+
+async def make_it_again(session: AsyncSession, user_id: uuid.UUID, day: date) -> bool:
+    """Have the scheduler make a day's round once more, if it has made it. The caller commits."""
+    if not await _is_there(session, user_id, day):
+        return False
+    for gone in (
+        delete(AgentRun).where(AgentRun.id.in_(_made_on(user_id, day))),
+        delete(Task).where(Task.idempotency_key == _key(user_id, day)),
+    ):
+        await session.execute(gone.execution_options(synchronize_session=False))
+    return await _queue(session, user_id, day)
 
 
 async def next_round(
@@ -282,16 +291,17 @@ def sum_up(new: int, older: int) -> str:
 # What's stored
 
 
-async def _is_there(session: AsyncSession, user_id: uuid.UUID, day: date) -> bool:
+def _made_on(user_id: uuid.UUID, day: date) -> Select[uuid.UUID]:
     made = cast(func.timezone(Preferences.timezone, AgentRun.created_at), Date)
-    return bool(
-        await session.scalar(
-            select(AgentRun.id)
-            .join(Preferences, Preferences.user_id == AgentRun.user_id)
-            .where(AgentRun.user_id == user_id, AgentRun.scheduled, made == day)
-            .limit(1)
-        )
+    return (
+        select(AgentRun.id)
+        .join(Preferences, Preferences.user_id == AgentRun.user_id)
+        .where(AgentRun.user_id == user_id, AgentRun.scheduled, made == day)
     )
+
+
+async def _is_there(session: AsyncSession, user_id: uuid.UUID, day: date) -> bool:
+    return bool(await session.scalar(_made_on(user_id, day).limit(1)))
 
 
 async def _store(session: AsyncSession, desk: Desk, made: Round, milliseconds: int) -> None:
