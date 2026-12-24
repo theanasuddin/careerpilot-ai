@@ -4,3 +4,6 @@
 *.jpg binary
 *.ico binary
 *.pdf binary
+
+# pdfTeX, the packages and the typefaces our documents use. They stay as their makers left them.
+api/careerpilot/typeset/tex/** -text linguist-vendored
