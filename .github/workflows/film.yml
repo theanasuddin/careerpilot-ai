@@ -1,7 +1,8 @@
 name: Film
 
-# Films a walk through the live demo and leaves the video to download, with its words as
-# subtitles. Start it by hand once the app looks different: Actions > Film > Run workflow.
+# Films a walk through the live demo. The video and its words as subtitles end up in the draft of a
+# release, which only people who can push here see. Start it by hand once the app looks different:
+# Actions > Film > Run workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +12,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   film:
@@ -38,13 +39,10 @@ jobs:
       - run: pnpm film careerpilot.mp4
         env:
           DRAFT: ${{ inputs.draft && '1' || '' }}
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: film
-          # A picture of where it stopped, if it did.
-          path: |
-            web/careerpilot.mp4
-            web/careerpilot.vtt
-            web/careerpilot.png
-          retention-days: 30
+      # When the film stopped halfway, there's a picture of where.
+      - if: ${{ !cancelled() }}
+        run: >
+          gh release create "film-$GITHUB_RUN_NUMBER" careerpilot.* --draft
+          --title "Film $GITHUB_RUN_NUMBER" --notes "A walk through the demo, not published."
+        env:
+          GH_TOKEN: ${{ github.token }}
