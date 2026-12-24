@@ -35,14 +35,16 @@ from careerpilot.agent.answer import (
     check_answer,
     jobs_named,
     not_done,
+    now_saved,
+    without_saving,
 )
 from careerpilot.agent.applications import meant_by
-from careerpilot.agent.changes import READ_AT_ONCE
+from careerpilot.agent.changes import READ_AT_ONCE, propose_named
 from careerpilot.agent.deadline import MOST_SECONDS, RUN_SECONDS, Deadline
 from careerpilot.agent.desk import Desk
 from careerpilot.agent.instructions import instructions
 from careerpilot.agent.models import RoutedModel
-from careerpilot.agent.tools import TOOLS, propose
+from careerpilot.agent.tools import TOOLS, propose, save_ticked
 from careerpilot.llm.providers import Model
 from careerpilot.llm.router import NoModelAvailable, ask
 
@@ -57,6 +59,8 @@ RUN_TOKENS = 45_000
 LAST_SECONDS = 30.0
 # How often to see whether the person wants to stop, during a wait.
 LOOK_UP = 2.0
+# In place of the SDK's name for a call, when we ask the person and not the agent.
+OUR_QUESTION = "ours"
 
 CutShort = Literal["models_busy", "models_missing", "time"]
 
@@ -177,9 +181,19 @@ async def pursue(
     said: str | None = None
     try:
         async with asyncio.timeout(deadline.at_most):
-            if paused is None:
-                start: Any = [*_so_far(earlier), {"role": "user", "content": goal}]
-            else:
+            start: Any = [*_so_far(earlier), {"role": "user", "content": goal}]
+            if paused is not None and "said" in paused:
+                desk.remember(paused["notes"])
+                told, saved = await _as_they_said(desk, replies)
+                if not any(reply.comment for reply in replies):
+                    answer = await check_answer(desk, paused["said"], goal)
+                    return Outcome("done", now_saved(answer, saved))
+                start += [
+                    {"role": "assistant", "content": paused["said"]},
+                    {"role": "user", "content": f"({told})"},
+                ]
+                agent.input_guardrails = []
+            elif paused is not None:
                 start = await _with_replies(agent, desk, paused, replies)
             while True:
                 # We count the questions ourselves, and the SDK's limit is only a second net.
@@ -203,7 +217,7 @@ async def pursue(
                 start = [*result.to_input_list(), {"role": "user", "content": undone}]
                 # The goal was fine the first time.
                 agent.input_guardrails = []
-        return Outcome("done", await check_answer(desk, said, goal))
+        return await _answer_or_ask(desk, said, goal)
     except RunStopped:
         return Outcome("stopped")
     except InputGuardrailTripwireTriggered:
@@ -217,7 +231,7 @@ async def pursue(
         await routed.close()
     if said is not None:
         # It had an answer, and was only asked to look closer.
-        return Outcome("done", await check_answer(desk, said, goal))
+        return await _answer_or_ask(desk, said, goal)
     answer = await best_so_far(desk, _CUT_SHORT[cut_short])
     return Outcome("done", answer, cut_short=cut_short, retry_at=retry_at)
 
@@ -257,6 +271,37 @@ def _so_far(earlier: Earlier | None) -> list[dict[str, str]]:
     ]
 
 
+async def _answer_or_ask(desk: Desk, said: str, goal: str) -> Outcome:
+    """The answer once it's checked. If they wanted jobs saved and the agent never got to it, for
+    want of a free model or of time, we ask them about the ones that it names."""
+    answer = await check_answer(desk, said, goal)
+    proposal = propose_named(desk, answer.jobs) if "save_jobs" in not_done(desk) else None
+    if proposal is None:
+        return Outcome("done", answer)
+    await desk.steps.add(
+        "save_jobs", proposal.title, "To put them on your board, as you asked",
+        jobs=list(proposal.jobs), status="waiting", proposal=proposal.data, call_id=OUR_QUESTION,
+    )  # fmt: skip
+    kept = {
+        "said": without_saving(said),
+        "notes": desk.notes(),
+        "questions": desk.steps.questions,
+    }
+    return Outcome("waiting", paused=kept)
+
+
+async def _as_they_said(desk: Desk, replies: Sequence[Reply]) -> tuple[str, int]:
+    """Do what they said to our own question. Returns what to tell the agent about it, and how
+    many jobs that saved."""
+    step = desk.steps.of_call(OUR_QUESTION)
+    reply = next((reply for reply in replies if reply.call_id == OUR_QUESTION), None)
+    if step is None or reply is None or not _is_yes(reply):
+        return _their_no(reply), 0
+    if reply.jobs is not None:
+        desk.ticked[reply.call_id] = reply.jobs
+    return await save_ticked(desk, step), len(step.jobs)
+
+
 async def _asks_person(desk: Desk, state: RunState[Any, Any]) -> bool:
     """Put what the agent wants to change in front of the person. False when none of it makes
     sense: then the agent hears what's wrong, and the person hears nothing."""
@@ -286,16 +331,23 @@ async def _with_replies(
     said = {reply.call_id: reply for reply in replies}
     for call in state.get_interruptions():
         reply = said.get(call.call_id or "")
-        if reply and reply.yes and reply.jobs != []:
+        if reply and _is_yes(reply):
             if reply.jobs is not None:
                 desk.ticked[reply.call_id] = reply.jobs
             state.approve(call)
-            continue
-        message = "They said no."
-        if reply and reply.comment:
-            message += f' They said: "{reply.comment}"'
-        state.reject(call, rejection_message=f"{message} Don't propose the same thing again.")
+        else:
+            state.reject(call, rejection_message=_their_no(reply))
     return state
+
+
+def _is_yes(reply: Reply) -> bool:
+    """A yes without any job ticked is a no."""
+    return reply.yes and reply.jobs != []
+
+
+def _their_no(reply: Reply | None) -> str:
+    also = f' They said: "{reply.comment}"' if reply and reply.comment else ""
+    return f"They said no.{also} Don't propose the same thing again."
 
 
 def _arguments(sent: str | None) -> dict[str, Any]:

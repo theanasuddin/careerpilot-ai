@@ -315,6 +315,47 @@ async def test_a_save_that_came_too_early_is_still_to_be_done(
 
 
 @respx.mock
+@pytest.mark.parametrize(
+    ("reply", "told", "text"),
+    [
+        (Reply("ours", yes=True), None, "This one fits. It's on your board now."),
+        (Reply("ours", yes=False), None, "This one fits."),
+        (Reply("ours", yes=True, comment="What do they pay?"),
+         '(Saved: #{}. They added: "What do they pay?")', "They don't say."),
+        (Reply("ours", yes=False, comment="Only remote ones"),
+         "(They said no. They said: \"Only remote ones\" Don't propose the same thing again.)",
+         "They don't say."),
+    ],
+)  # fmt: skip
+async def test_we_ask_when_it_never_gets_to_saving(
+    app: FastAPI, user_id: uuid.UUID, desk: Desk, ids: dict[Opening, int], reply: Reply,
+    told: str | None, text: str,
+) -> None:  # fmt: skip
+    respx.post(GROQ).mock(return_value=model_reply({"about_work": True, "wants": ["jobs_saved"]}))
+    here = says(f"This one fits. Shall I save it?\n#{ids[SAUNAS]}: You know Python.")
+    looks = calls("search_jobs", "c1", **SEARCH), calls("read_jobs", "c2", ids=[ids[SAUNAS]])
+    waiting = await pursue(desk, "Shortlist one job", model=ScriptedModel([*looks, here, here]))
+
+    step = desk.steps.all[-1]
+    assert (waiting.status, step.status, step.title) == ("waiting", "waiting", "Save 1 job")
+    assert step.proposal == {"jobs": [{"id": ids[SAUNAS], "note": "You know Python."}]}
+    assert not await saved(app, user_id)
+
+    step.comment = reply.comment
+    paused = json.loads(json.dumps(waiting.paused))
+    script = [says("They don't say.")] if told else []
+    later, outcome, model = await resume(app, user_id, desk, paused, reply, *script)
+
+    assert outcome.status == "done" and outcome.answer is not None
+    assert outcome.answer.text == text
+    # Without a comment there's nothing left to ask a model.
+    if told:
+        assert model.last_call.input[-1]["content"] == told.format(ids[SAUNAS])
+    assert await saved(app, user_id) == ({ids[SAUNAS]: "You know Python."} if reply.yes else {})
+    assert later.steps.all[-1].title == ("Saved 1 job" if reply.yes else "Save 1 job")
+
+
+@respx.mock
 async def test_what_it_was_asked_and_did_not_do_is_in_the_answer(
     desk: Desk, settings: Settings, ids: dict[Opening, int]
 ) -> None:

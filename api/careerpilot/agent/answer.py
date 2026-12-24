@@ -11,7 +11,7 @@ fits, or how it stands.
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from careerpilot.agent.desk import Desk
@@ -238,6 +238,32 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
     older = None if _SAYS_OLD.search(text) else _how_old(rows, goal)
     text = " ".join(filter(None, [text, older, undone])) or NOTHING_LEFT
     return Answer(text, tuple(notes), said, tuple([*dropped, *left_out, *also_out]))
+
+
+# "I haven't saved them yet. Shall I?"
+_OF_SAVING = re.compile(r"\b(?:sav(?:e|ed|ing)|shortlisted|bookmarked)\b|\?$", re.IGNORECASE)
+
+
+def without_saving(said: str) -> str:
+    """An answer without its questions and what it says about saving jobs, for when we ask about
+    that ourselves."""
+    lines = without_marks(said).splitlines()
+    return "\n".join(line if _JOB_LINE.match(line) else _on_other_things(line) for line in lines)
+
+
+def _on_other_things(line: str) -> str:
+    return " ".join(each for each in _sentences(line) if not _OF_SAVING.search(each))
+
+
+def now_saved(answer: Answer, saved: int) -> Answer:
+    """The answer to an agent's question that we asked. It was written before they said yes."""
+    if not saved or "on your board now" in answer.text:
+        return answer
+    if saved == len(answer.jobs):
+        also = "It's" if saved == 1 else "They're"
+    else:
+        also = "The one you picked is" if saved == 1 else f"The {saved} you picked are"
+    return replace(answer, text=f"{answer.text} {also} on your board now.")
 
 
 NOTHING_LEFT = "I couldn't find an answer that I can back up. Try asking in another way."

@@ -61,6 +61,9 @@ names what the person asked for: jobs on their list, a letter, changes to the CV
 Models take shortcuts. If an answer recommends an ad that the agent hasn't read, or if the person
 asked for one of those four things and the agent hasn't tried, it's sent back once. The same goes for
 the first try at saving a job that's a weak match, because "shortlist five" doesn't mean any five.
+Now and then there's no room left to send it back, or it forgets the list again. Then the app asks
+whether to save the jobs that the answer names. A yes or no to that costs no further question to a
+model, unless there's a comment with it.
 
 A run may ask nine questions, use about 45,000 tokens and take 150 seconds. Writing a letter takes
 as long as a whole search, so that time doesn't count, up to 260 seconds in all. Our server stops

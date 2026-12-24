@@ -6,7 +6,15 @@ from datetime import timedelta
 import pytest
 from fastapi import FastAPI
 
-from careerpilot.agent.answer import NOTHING_LEFT, best_so_far, check_answer
+from careerpilot.agent.answer import (
+    NOTHING_LEFT,
+    Answer,
+    JobNote,
+    best_so_far,
+    check_answer,
+    now_saved,
+    without_saving,
+)
 from careerpilot.agent.desk import Desk
 from careerpilot.llm.plain import has_link, tidy_line, without_marks
 from tests.agent_helpers import (
@@ -281,6 +289,34 @@ async def test_an_early_end_shows_the_best_there_is(
     assert answer.text == "Too busy. These are the best jobs it had found by then."
     assert [note.job_id for note in answer.jobs] == [ids[PIPELINES], ids[BERLIN]]
     assert not any(note.by_model for note in answer.jobs)
+
+
+# When we asked whether to save its jobs
+
+
+def test_what_it_says_about_saving_goes() -> None:
+    said = "Two fit. I haven't saved them. Shall I?\n#12: You saved a week with Go.\nSave both?"
+    assert without_saving(said) == "Two fit.\n#12: You saved a week with Go.\n"
+
+
+@pytest.mark.parametrize(
+    ("saved", "named", "also"),
+    [
+        (0, 2, ""),
+        (1, 1, " It's on your board now."),
+        (2, 2, " They're on your board now."),
+        (1, 2, " The one you picked is on your board now."),
+        (2, 3, " The 2 you picked are on your board now."),
+    ],
+)
+def test_an_answer_from_before_the_yes_says_what_was_saved(
+    saved: int, named: int, also: str
+) -> None:
+    jobs = tuple(JobNote(job_id, "You know Go.") for job_id in range(named))
+    after = now_saved(Answer("Here you are.", jobs), saved)
+    assert after == Answer(f"Here you are.{also}", jobs)
+    # Not twice.
+    assert now_saved(after, saved) == after
 
 
 # Plain words

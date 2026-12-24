@@ -6,7 +6,7 @@ from typing import Any, Literal, get_args
 
 from sqlalchemy import update
 
-from careerpilot.agent.answer import check_notes
+from careerpilot.agent.answer import JobNote, check_notes
 from careerpilot.agent.desk import Desk
 from careerpilot.applications import board
 from careerpilot.db.models import Preferences
@@ -58,8 +58,22 @@ async def propose_jobs(desk: Desk, wanted: Iterable[tuple[int, str]]) -> Proposa
         return wait
     desk.tried.add("save_jobs")
     notes, _ = await check_notes(desk, list(known.items())[:SAVE_AT_ONCE])
-    if not notes:
-        return "None of these jobs are open any more."
+    return _to_save(notes) if notes else "None of these jobs are open any more."
+
+
+def propose_named(desk: Desk, notes: Iterable[JobNote]) -> Proposal | None:
+    """The jobs of an answer that could go on their board, when the agent forgot to ask. None
+    when there aren't any."""
+    fits = [note for note in notes if note.job_id not in desk.stands and not _is_weak(desk, note)]
+    return _to_save(fits[:SAVE_AT_ONCE]) if fits else None
+
+
+def _is_weak(desk: Desk, note: JobNote) -> bool:
+    score = desk.seen[note.job_id].score
+    return score is not None and strength(score) == "weak"
+
+
+def _to_save(notes: Sequence[JobNote]) -> Proposal:
     count = "1 job" if len(notes) == 1 else f"{len(notes)} jobs"
     return Proposal(
         f"Save {count}",

@@ -251,7 +251,9 @@ for the same thing every two seconds until the run is over. A yes or no goes to
 `/agent/runs/{id}/reply` and answers with a stream too.
 
 What a paused run needs to go on is in `agent_runs.paused`: the state that the SDK writes and
-the jobs the agent has seen. It never leaves the server and is deleted when the run is over.
+the jobs the agent has seen. When the app itself asked whether to save the jobs in an answer, that
+answer is there in place of the state. None of it leaves the server, and it's deleted when the run
+is over.
 Someone who deletes a chat deletes its runs and steps. Jobs they saved stay on their list, and
 letters stay with their application.
 
@@ -449,13 +451,14 @@ over the real jobs (`demo/`). Decision 9 has the reasons.
 - Mira Lind builds backends in Tampere. Her profile, the employers she wrote to, none of which exist,
   and how far she got with each are in `story.py`, in days counted back from today. The scheduler puts
   it all in place every night (`stage.py`). The real jobs are scored for her like for anyone, and she
-  has a daily round.
+  has a daily round. A new version of her story goes in place right away, and her round is made again.
 - A visitor gets a copy of all that and a token for it, for a day (`visitors.py`). They can move cards,
   settle a sentence in a letter, change the profile and download everything. There's room for 80 copies.
   When it's full, the oldest one goes, if it has had an hour.
 - No model works for a visitor. What the agent does there is a recording of a real run on Mira's search,
   played back step by step (`reel.py`). When they say yes to a list of jobs, those land on their own
-  board. `ahead.py` has the recordings made, one at a time and when the models have room.
+  board. `ahead.py` has the recordings made, one at a time and when the models have room. A run that
+  should have asked before saving jobs and didn't isn't kept.
 - Whatever needs a model, a file or an address answers with what to do instead (`not_in_the_demo` in
   `core/auth.py`).
 

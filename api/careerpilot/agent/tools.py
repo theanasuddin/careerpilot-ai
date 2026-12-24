@@ -321,14 +321,7 @@ async def save_jobs(ctx: CallContext, why: Why, jobs: list[JobToSave]) -> str:
     step = desk.steps.of_call(ctx.tool_call_id)
     if step is None or step.proposal is None:
         return "Nothing was saved."
-    kept = _ticked(desk, step)
-    async with desk.steps.working(
-        "save_jobs", "Saving jobs", f"Saved {_jobs(len(kept))}", approved=step
-    ):
-        await save(desk, kept, desk.run_id)
-        step.jobs = [job["id"] for job in kept]
-        said = f"Saved: {', '.join(f'#{job["id"]}' for job in kept)}."
-        return said + _left_out(step, kept) + _their_words(step)
+    return await save_ticked(desk, step)
 
 
 @tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
@@ -376,6 +369,18 @@ async def update_application(ctx: CallContext, why: Why, updates: list[Update]) 
         )
         done = "\n".join(f"#{job['id']}: {job['note']}" for job in wanted)
         return desk.tells(f"Done.\n{done}") + _left_out(step, wanted) + _their_words(step)
+
+
+async def save_ticked(desk: Desk, step: Step) -> str:
+    """Save the jobs they said yes to. Returns what to tell the agent."""
+    kept = _ticked(desk, step)
+    async with desk.steps.working(
+        "save_jobs", "Saving jobs", f"Saved {_jobs(len(kept))}", approved=step
+    ):
+        await save(desk, kept, desk.run_id)
+        step.jobs = [job["id"] for job in kept]
+        said = f"Saved: {', '.join(f'#{job["id"]}' for job in kept)}."
+        return said + _left_out(step, kept) + _their_words(step)
 
 
 def _ticked(desk: Desk, step: Step) -> list[dict[str, Any]]:
