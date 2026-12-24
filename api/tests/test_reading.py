@@ -11,7 +11,15 @@ from careerpilot.reading.blocks import (
 )
 from careerpilot.reading.languages import finnish_need, read_languages
 from careerpilot.reading.requirements import read_requirements, read_seniority
-from careerpilot.reading.skills import catalog, find_skills, skill_named, slugify, with_implied
+from careerpilot.reading.skills import (
+    catalog,
+    find_skills,
+    in_a_sentence,
+    is_plural,
+    skill_named,
+    slugify,
+    with_implied,
+)
 
 # A sentence, the kind of section it's in, and the languages it asks for.
 LANGUAGE_CASES = [
@@ -427,6 +435,26 @@ AD = """
 <p>A security clearance may be required.</p>
 <p>The salary is \u20ac5,000 to \u20ac6,000 a month.</p>
 """
+
+
+@pytest.mark.parametrize(
+    ("name", "inside", "plural"),
+    [
+        ("Data pipelines", "data pipelines", True),
+        ("REST APIs", "REST APIs", True),
+        ("Microservices", "microservices", True),
+        ("Data analysis", "data analysis", False),
+        ("Time series", "time series", False),
+        ("Statistics", "statistics", False),
+        ("Generative AI", "generative AI", False),
+        ("DevOps", "DevOps", False),
+        ("NoSQL", "NoSQL", False),
+        ("Kubernetes", "Kubernetes", False),
+        ("GitHub Actions", "GitHub Actions", False),
+    ],
+)
+def test_names_of_skills_in_a_sentence(name: str, inside: str, plural: bool) -> None:
+    assert (in_a_sentence(name), is_plural(name)) == (inside, plural)
 
 
 def test_a_whole_ad() -> None:

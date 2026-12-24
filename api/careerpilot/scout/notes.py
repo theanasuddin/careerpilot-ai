@@ -18,7 +18,7 @@ from careerpilot.letters.text import sentences_of
 from careerpilot.matching.evidence import years_label
 from careerpilot.matching.score import Fit
 from careerpilot.matching.words import explain_limit
-from careerpilot.reading.skills import LINES_OF_WORK, catalog, in_a_sentence
+from careerpilot.reading.skills import LINES_OF_WORK, catalog, in_a_sentence, is_plural
 from careerpilot.sources.text import fold
 
 MOST_SKILLS = 3
@@ -130,7 +130,7 @@ def _not_on_your_profile(missing: Sequence[tuple[str, ...]]) -> str:
     if alone:
         [first, *others] = alone
         names = listing([first, *map(in_a_sentence, others)])
-        return f"{names} {'are' if others else 'is'}n't on your profile."
+        return f"{names} {'are' if others or is_plural(first) else 'is'}n't on your profile."
     if not missing:
         return ""
     # "Kubernetes, and Azure or AWS" is hard to read, so a choice only comes up by itself.

@@ -230,6 +230,8 @@ _KINDS_OF_WORK = {
     "Serverless", "Statistics",
 }  # fmt: skip
 _KEEP_THEIR_CAPITAL = {"Agile", "Android development", "Kanban", "Linux kernel", "Scrum"}
+# They end in an s and there's still only one of them: "statistics is", "DevOps is".
+_ONE_OF_THEM = ("analysis", "bus", "ics", "less", "Ops", "series")
 
 
 def is_a_kind_of_work(name: str) -> bool:
@@ -241,4 +243,10 @@ def in_a_sentence(name: str) -> str:
     """The way a sentence has it: "data pipelines", but "Apache Airflow" and "CI/CD"."""
     if name in _KEEP_THEIR_CAPITAL or not is_a_kind_of_work(name) or not name[1:2].islower():
         return name
-    return name[0].lower() + name[1:]
+    # "DevOps" and "NoSQL" have more than one capital in the same word.
+    return name if re.match(r"\w+[A-Z]", name) else name[0].lower() + name[1:]
+
+
+def is_plural(name: str) -> bool:
+    """Whether a sentence says "are": "data pipelines aren't", but "Kubernetes isn't"."""
+    return name.endswith("s") and is_a_kind_of_work(name) and not name.endswith(_ONE_OF_THEM)

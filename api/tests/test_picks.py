@@ -96,6 +96,12 @@ async def test_one_of_several_skills_would_do(app: FastAPI, asked: str, reads: s
     assert note.text == f"{WORK} You have Python, which they ask for. {reads}"
 
 
+async def test_one_missing_skill_that_is_a_plural(app: FastAPI) -> None:
+    opening = Opening("Integrator, Ferries", ("Python", "System integrations"), HELSINKI)
+    note = await finished(app, opening, WORK)
+    assert note.text.endswith("System integrations aren't on your profile.")
+
+
 async def test_nothing_is_missing(app: FastAPI) -> None:
     note = await finished(app, PIPELINES, "Our own rules said something else.", by_model=False)
     assert note.text == "You have all 4 skills they ask for, such as Python, SQL and Apache Spark."
