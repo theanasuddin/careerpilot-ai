@@ -300,6 +300,12 @@ class MessageIn(BaseModel):
     window: tuple[Pixels, Pixels] | None = None
 
 
+class InvitedIn(BaseModel):
+    """The address an invitation went to."""
+
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=320)]
+
+
 class ProfileItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

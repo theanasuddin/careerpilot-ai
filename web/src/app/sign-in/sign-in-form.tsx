@@ -13,10 +13,14 @@ import { getSupabase } from "@/lib/supabase/client";
 
 const LINK_ERRORS: Record<string, string> = {
   link_expired: "That sign-in link has expired or was already used. Ask for a new one below.",
+  invite_expired:
+    "The link in your invite has expired or was already used. Type the email address it went to, and you get a new one.",
   other_browser:
     "That link was opened in a different browser from the one you asked for it in. Ask for a new link here, or open it in the browser you used before.",
   sign_in_failed: "We couldn't sign you in. Try again, or ask for a new link.",
 };
+
+const NOT_SENT = "We couldn't send the link just now. Try again in a minute.";
 
 type Status =
   | { kind: "idle" }
@@ -30,6 +34,15 @@ function looksLikeEmail(value: string): boolean {
 
 function confirmUrl(next: string): string {
   return `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`;
+}
+
+/** Asks Supabase for a link, and tells what went wrong. */
+async function askForLink(email: string, next: string) {
+  const { error } = await getSupabase().auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: confirmUrl(next) },
+  });
+  return error;
 }
 
 export function SignInForm() {
@@ -52,10 +65,23 @@ export function SignInForm() {
     setFieldError(undefined);
     setStatus({ kind: "sending" });
 
-    const { error } = await getSupabase().auth.signInWithOtp({
-      email: address,
-      options: { shouldCreateUser: false, emailRedirectTo: confirmUrl(next) },
-    });
+    let error = await askForLink(address, next);
+    if (error?.code === "signup_disabled") {
+      // They were invited and never came in. Supabase takes that for someone who wants to sign up.
+      try {
+        // Most people who sign in don't need it, so the page doesn't carry it along.
+        const { renewInvitation } = await import("@/lib/api/invitations");
+        await renewInvitation(address);
+      } catch {
+        setStatus({ kind: "error", message: NOT_SENT });
+        return;
+      }
+      error = await askForLink(address, next);
+      if (error?.code === "signup_disabled") {
+        setStatus({ kind: "error", message: "We couldn't renew your invite. Ask the person who invited you for a new one." });
+        return;
+      }
+    }
 
     if (!error) {
       setStatus({ kind: "sent", email: address });
@@ -70,13 +96,13 @@ export function SignInForm() {
       setFieldError("That email address doesn't look right. Check it and try again.");
       return;
     }
-    if (error.code === "otp_disabled" || error.code === "signup_disabled" || error.status === 422) {
+    if (error.code === "otp_disabled" || error.status === 422) {
       // No account for this address. Answer as if we sent a link, so the form can't be
       // used to find out who has an invite.
       setStatus({ kind: "sent", email: address });
       return;
     }
-    setStatus({ kind: "error", message: "We couldn't send the link just now. Try again in a minute." });
+    setStatus({ kind: "error", message: NOT_SENT });
   }
 
   async function signInWithGitHub() {

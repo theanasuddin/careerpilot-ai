@@ -122,6 +122,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invitations/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew Invitation
+         * @description From here on Supabase sends them a sign-in link whenever they ask for one. The answer is
+         *     the same for every address, so nobody can find out here who has an invitation.
+         */
+        post: operations["renew_invitation_invitations_renew_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -2588,6 +2609,14 @@ export interface components {
             market: components["schemas"]["MarketOut"] | null;
             progress: components["schemas"]["ProgressOut"];
         };
+        /**
+         * InvitedIn
+         * @description The address an invitation went to.
+         */
+        InvitedIn: {
+            /** Email */
+            email: string;
+        };
         /** ItemsIn */
         ItemsIn: {
             /** Items */
@@ -4141,6 +4170,46 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    renew_invitation_invitations_renew_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many from one address */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

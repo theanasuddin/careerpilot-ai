@@ -204,6 +204,51 @@
         ]
       }
     },
+    "/invitations/renew": {
+      "post": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "Renew Invitation",
+        "description": "From here on Supabase sends them a sign-in link whenever they ask for one. The answer is\nthe same for every address, so nobody can find out here who has an invitation.",
+        "operationId": "renew_invitation_invitations_renew_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Too many from one address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -10721,6 +10766,22 @@
           "progress"
         ],
         "title": "InsightsOut"
+      },
+      "InvitedIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "InvitedIn",
+        "description": "The address an invitation went to."
       },
       "ItemsIn": {
         "properties": {

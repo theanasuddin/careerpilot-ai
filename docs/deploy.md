@@ -30,10 +30,14 @@ In the Supabase dashboard for the project:
    locked until custom SMTP is saved.
 4. Authentication > Emails > Templates. Copy the subject and body from
    `docs/email-templates/` into two templates. Their links go to `/auth/confirm` with a
-   token hash, so a link opened on another device still signs you in.
+   token hash, so a link opened on another device still signs you in. The bodies are made
+   from `api/careerpilot/emails/sign_in.py`. After a change there, write them again with
+   `uv run python -m careerpilot.scripts.email_templates` and paste them once more.
    - Magic link or OTP: subject "Your CareerPilot sign-in link", body `magic-link.html`.
    - Invite user: subject "You're invited to CareerPilot", body `invite.html`.
-5. Authentication > Users > Add user > Send invitation: invite yourself.
+5. Authentication > Users > Add user > Send invitation: invite yourself. Testers come in
+   the same way. The button in the email is good for an hour, and whoever comes later types
+   their address on the sign-in page and gets a new link.
 6. Project Settings > JWT Keys: check that the project signs tokens with an asymmetric
    key (ECC P-256). New projects do. The API reads the public key from
    `<project URL>/auth/v1/.well-known/jwks.json`.

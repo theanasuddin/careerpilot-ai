@@ -26,6 +26,21 @@ def deleted() -> ApiError:
     return ApiError(401, "account_deleted", "This account has been deleted.")
 
 
+async def renew_invitation(session: AsyncSession, email: str) -> None:
+    """Supabase only sends sign-in links to a confirmed address. The link in an invitation confirms
+    it, but only for an hour, and whoever comes later could ask for a new link and never get one.
+
+    So asking for one confirms the address of someone who was invited. That lets nobody else in,
+    because the new link goes to the same inbox as the invitation. The caller commits."""
+    if await session.scalar(_THERE):
+        confirmed = text(
+            "update auth.users set email_confirmed_at = now(), updated_at = now() "
+            "where email = lower(:email) and invited_at is not null "
+            "and email_confirmed_at is null and deleted_at is null"
+        )
+        await session.execute(confirmed, {"email": email})
+
+
 async def delete(session: AsyncSession, user_id: uuid.UUID) -> None:
     """Their sessions and linked GitHub accounts go with it. The caller commits."""
     if await session.scalar(_THERE):

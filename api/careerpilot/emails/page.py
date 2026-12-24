@@ -69,7 +69,9 @@ class Page:
 
 # As HTML
 
-_FONT = "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
+# Outlook on Windows knows the first one. That's for the emails that lose the line for Outlook
+# below on their way (sign_in.py).
+_FONT = "'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif"
 # The light colours of the app, and what the style sheet puts in their place in the dark.
 _FILL, _SURFACE, _LINE = "#f5f5f5", "#ffffff", "#dcdcdc"
 _TEXT, _MUTED, _RED = "#000000", "#5f5f5f", "#d41f1f"

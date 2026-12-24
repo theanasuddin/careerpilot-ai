@@ -125,3 +125,13 @@ test("nobody gets in without a key", async ({ page, request, baseURL }) => {
   // On your own computer the API shows its docs.
   if (API.startsWith("https:")) expect(await status("/docs")).toBe(404);
 });
+
+test("a link from an email waits for its button", async ({ page }) => {
+  // Some mail programs open every link to check it, and ours work once.
+  await page.goto("/auth/confirm?token_hash=made-up&type=invite");
+  await expect(page).toHaveURL(/\/sign-in\/link\?/);
+  await page.getByRole("button", { name: "Accept the invite" }).click();
+  // Supabase has never seen this one.
+  await expect(page).toHaveURL(/\/sign-in\?error=invite_expired$/);
+  await expect(page.getByText("Type the email address it went to")).toBeVisible();
+});

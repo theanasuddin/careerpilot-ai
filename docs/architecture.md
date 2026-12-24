@@ -34,7 +34,16 @@ signed in goes on to `/today`.
 
 Sign-in links land on `/auth/confirm`, which handles both Supabase link styles: a
 `token_hash` (from our email templates, works in any browser) and a `code` (GitHub
-sign-in, same browser only).
+sign-in, same browser only). A link from an email leads on to a page with a button, and only
+the button signs in. Mail programs such as Outlook open links to check them, and each of ours
+works once.
+
+Supabase sends sign-in links only to confirmed addresses. For someone who was invited, that takes
+the button in the invitation, which is good for an hour. Whoever came later could ask for a link
+again and again, and none would arrive. So when Supabase refuses one, the sign-in page asks our API
+to confirm the address (`POST /invitations/renew`) and then asks Supabase again. The API does that
+only for people who were invited. Nobody else gets in that way, because the new link goes to the
+same inbox as the invitation.
 
 API types come from `web/openapi.json`, which the API writes. CI fails if either side
 drifts.
