@@ -12,6 +12,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useJobFilterOptions, useJobs } from "@/lib/api/queries";
+import { useSearches } from "@/lib/api/searches";
 import { cn } from "@/lib/cn";
 import {
   activeFilterCount,
@@ -30,12 +31,14 @@ import {
   type WorkMode,
 } from "@/lib/jobs";
 import type { Strength, Verdict } from "@/lib/match";
+import { newSinceLabel, suggestName } from "@/lib/searches";
 
 import { AddJobDialog } from "./add-job-dialog";
 import { JOB_BACK_KEY } from "./back-link";
 import { LinkedFilter, MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
 import { KeysMenu, useJobKeys, useKeysOn } from "./job-keys";
+import { KeepSearch, SearchTabs } from "./saved-searches";
 
 /**
  * The search box keeps its own draft and sends it 300 ms after typing stops. When the address
@@ -154,6 +157,8 @@ export function JobsView() {
     sessionStorage.setItem(JOB_BACK_KEY, `/jobs${search ? `?${search}` : ""}`);
   }, [search]);
 
+  const { data: kept } = useSearches();
+  const tabs = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const keysOn = useKeysOn();
   useJobKeys(list, keysOn, () => {
@@ -201,6 +206,7 @@ export function JobsView() {
         action={<AddJobDialog />}
       />
 
+      {kept?.items.length ? <SearchTabs searches={kept.items} filters={filters} tabs={tabs} /> : null}
       <div className="space-y-3">
         <SearchBox value={filters.q} onCommit={commitSearch} />
         <div className="flex flex-wrap items-center gap-2">
@@ -229,6 +235,11 @@ export function JobsView() {
               {`Asks for ${name}`}
             </LinkedFilter>
           ))}
+          {filters.new_since ? (
+            <LinkedFilter onRemove={() => apply({ ...filters, new_since: null })}>
+              {newSinceLabel(filters.new_since)}
+            </LinkedFilter>
+          ) : null}
           <MultiFilterMenu
             label="Kind of work"
             options={facets?.kinds ?? []}
@@ -300,6 +311,14 @@ export function JobsView() {
             <Button variant="ghost" size="sm" onClick={clearAll} className="rounded-full">
               Clear all
             </Button>
+          ) : null}
+          {filtering && kept ? (
+            <KeepSearch
+              filters={filters}
+              suggestion={suggestName(filters, facets)}
+              searches={kept.items}
+              tabs={tabs}
+            />
           ) : null}
         </div>
       </div>

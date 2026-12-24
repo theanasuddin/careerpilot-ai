@@ -37,6 +37,7 @@ from careerpilot.db.models import (
     ProfileItem,
     ProfileLanguage,
     ProfileSkill,
+    SavedSearch,
 )
 from careerpilot.db.usage import use_one
 from careerpilot.demo import DEMO_PERSON
@@ -173,7 +174,7 @@ async def _copy_everything(session: AsyncSession, visitor: uuid.UUID) -> None:
     mine = literal(visitor, UUID(as_uuid=True))
     await _copy(session, Profile, user_id=mine)
     await _copy(session, Preferences, user_id=mine, email_token=func.gen_random_uuid())
-    for table in (ProfileItem, ProfileSkill, ProfileLanguage):
+    for table in (ProfileItem, ProfileSkill, ProfileLanguage, SavedSearch):
         await _copy(session, table, user_id=mine)
     await _copy(session, Document, user_id=mine, id=theirs(Document.id))
     for table in (MatchProfile, Match, MatchExplanation):

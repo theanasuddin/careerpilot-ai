@@ -317,6 +317,7 @@ export function useJobs(filters: JobFilters) {
               skill: filters.skill,
               within_reach: filters.within_reach || undefined,
               posted_within: filters.posted_within ?? undefined,
+              new_since: filters.new_since ?? undefined,
               places: filters.places ?? undefined,
               sort: filters.sort ?? undefined,
               limit: JOBS_PAGE_SIZE,

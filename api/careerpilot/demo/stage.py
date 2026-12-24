@@ -29,11 +29,20 @@ from careerpilot.db.models import (
     ApplicationText,
     Job,
     Profile,
+    SavedSearch,
     ScoutedJob,
     Task,
 )
 from careerpilot.demo import DEMO_PERSON, story
-from careerpilot.demo.story import BOARD, MADE_UP, SAVED_LATELY, Ad, Progress, Wording
+from careerpilot.demo.story import (
+    BOARD,
+    MADE_UP,
+    SAVED_LATELY,
+    SEARCHES,
+    Ad,
+    Progress,
+    Wording,
+)
 from careerpilot.jobs.pasted import as_a_job
 from careerpilot.jobs.reading import read_ads
 from careerpilot.letters.claims import check_line
@@ -64,7 +73,7 @@ KEEP_RUNS = timedelta(days=2)
 async def queue_demo_day(session: AsyncSession, now: datetime | None = None) -> bool:
     """Queue it unless today's is there already. The caller commits."""
     today = (now or datetime.now(UTC)).astimezone(ZONE).date()
-    key = f"{DEMO_DAY}:{today}:{VERSION}"
+    key = f"{DEMO_DAY}:{today}:{_ON_STAGE}"
     if await session.scalar(select(Task.id).where(Task.idempotency_key == key)):
         return False
     return await enqueue(
@@ -72,14 +81,15 @@ async def queue_demo_day(session: AsyncSession, now: datetime | None = None) -> 
     )
 
 
-def _version() -> str:
-    """Another one when the story or the person in it has changed."""
-    told = (BOARD, SAVED_LATELY, MADE_UP)
-    person = [getattr(sample, name) for name in sorted(vars(sample)) if name.startswith("SAMPLE")]
-    return hashlib.sha256(repr((STAGE_VERSION, told, person)).encode()).hexdigest()[:12]
+def _version(*told: Any) -> str:
+    """Another one when what's told has changed."""
+    return hashlib.sha256(repr(told).encode()).hexdigest()[:12]
 
 
-VERSION = _version()
+_PERSON = [getattr(sample, name) for name in sorted(vars(sample)) if name.startswith("SAMPLE")]
+# What the agent sees of it. Its runs are recorded again when this changes.
+VERSION = _version(STAGE_VERSION, (BOARD, SAVED_LATELY, MADE_UP), _PERSON)
+_ON_STAGE = _version(VERSION, SEARCHES)
 
 
 async def set_the_stage(session: AsyncSession, today: date) -> None:
@@ -95,12 +105,22 @@ async def set_the_stage(session: AsyncSession, today: date) -> None:
     for ad, progress in BOARD.items():
         await _put_on_board(session, jobs[ad], progress, today)
     await _save_real_ones(session, today)
+    session.add_all(
+        SavedSearch(
+            user_id=DEMO_PERSON,
+            name=kept.name,
+            filters=kept.search.model_dump(exclude_defaults=True),
+            looked_at=_moment(today, kept.days, kept.at),
+        )
+        for kept in SEARCHES
+    )
 
 
 async def _tidy_up(session: AsyncSession) -> None:
     """Her board begins anew, and every job may come up again in her daily round."""
     old_run = AgentRun.created_at < datetime.now(UTC) - KEEP_RUNS
-    for table, where in ((Application, None), (ScoutedJob, None), (AgentRun, old_run)):
+    everything = ((Application, None), (ScoutedJob, None), (SavedSearch, None), (AgentRun, old_run))
+    for table, where in everything:
         gone = delete(table).where(table.user_id == DEMO_PERSON)
         if where is not None:
             gone = gone.where(where)

@@ -8,7 +8,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, and_, case, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, select
 
 from careerpilot.api.job_views import LANGUAGE_LABELS, job_out, summary
 from careerpilot.api.schemas import (
@@ -19,10 +19,9 @@ from careerpilot.api.schemas import (
     JobFiltersOut,
     JobImportIn,
     JobListOut,
+    JobListQuery,
     JobOut,
     JobPasteIn,
-    JobSort,
-    Places,
 )
 from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep, not_in_the_demo
@@ -35,23 +34,18 @@ from careerpilot.db.models import (
     JobFeedback,
     JobRequirements,
     Match,
-    Preferences,
 )
 from careerpilot.db.usage import DAILY_LIMITS, use_one
-from careerpilot.insights.market import jobs_within_reach
+from careerpilot.jobs.listing import IN_PLACES, Lists, Places
 from careerpilot.jobs.pasted import NotAnAd, add_pasted_ad
 from careerpilot.jobs.reading import read_ads
 from careerpilot.jobs.refresh import LinkImportError, import_job_link
 from careerpilot.jobs.search import (
     FINNISH_VERDICTS,
     FITS,
-    EmploymentType,
     FinnishChoice,
-    JobFilters,
     JobRow,
-    KindChoice,
     Verdict,
-    WorkMode,
     of_kinds,
     read_viewer,
     search_query,
@@ -83,37 +77,9 @@ FIT_LABELS: dict[Strength, str] = {"strong": "Strong", "possible": "Possible", "
 FEEDBACK_LABELS: dict[Verdict, str] = {"good": "Good match", "bad": "Not for me"}
 
 
-async def _usual_places(session: SessionDep, user_id: uuid.UUID, *, scored: bool) -> Places:
-    if not scored:
-        # Without scores we don't know which jobs are in someone's places.
-        return "all"
-    only_mine = await session.scalar(
-        select(Preferences.only_my_places).where(Preferences.user_id == user_id)
-    )
-    return "mine" if only_mine else "all"
-
-
 @router.get("/jobs")
 async def list_jobs(
-    user: CurrentUserDep,
-    session: SessionDep,
-    q: Annotated[str | None, Query(max_length=200)] = None,
-    country: Annotated[list[str], Query(max_length=30)] = [],  # noqa: B006
-    work_mode: Annotated[list[WorkMode], Query()] = [],  # noqa: B006
-    employment_type: Annotated[list[EmploymentType], Query()] = [],  # noqa: B006
-    company: Annotated[list[str], Query(max_length=60)] = [],  # noqa: B006
-    language: Annotated[list[str], Query(max_length=10)] = [],  # noqa: B006
-    finnish: Annotated[list[FinnishChoice], Query()] = [],  # noqa: B006
-    kind: Annotated[list[KindChoice], Query()] = [],  # noqa: B006
-    fit: Annotated[list[Strength], Query()] = [],  # noqa: B006
-    feedback: Annotated[list[Verdict], Query()] = [],  # noqa: B006
-    skill: Annotated[list[str], Query(max_length=10)] = [],  # noqa: B006
-    within_reach: bool = False,
-    posted_within: Annotated[int | None, Query(ge=1, le=90)] = None,
-    places: Places | None = None,
-    sort: JobSort | None = None,
-    limit: Annotated[int, Query(ge=1, le=50)] = 20,
-    offset: Annotated[int, Query(ge=0, le=5000)] = 0,
+    user: CurrentUserDep, session: SessionDep, search: Annotated[JobListQuery, Query()]
 ) -> JobListOut:
     """Open jobs. The best match comes first, or the closest to the words when searching.
 
@@ -123,43 +89,15 @@ async def list_jobs(
     """
     viewer = await read_viewer(session, user.id)
     scored = viewer.matcher is not None
-    q = (q or "").strip() or None
-    skipped = await session.scalar(
-        select(Preferences.excluded_companies).where(Preferences.user_id == user.id)
-    )
-    filters = JobFilters(
-        q=q,
-        countries=country,
-        work_modes=work_mode,
-        employment_types=employment_type,
-        companies=company,
-        skipped=skipped or [],
-        languages=language,
-        finnish=finnish,
-        kinds=kind,
-        fits=fit,
-        feedback=feedback,
-        skills=skill,
-        posted_within=posted_within,
-    )
-    if not scored:
-        places = "all"
-    elif places is None:
-        places = "all" if country else await _usual_places(session, user.id, scored=scored)
-    conditions = [listed_for(user.id), *filters.conditions()]
-    if within_reach and scored:
-        conditions.append(Job.id.in_(await jobs_within_reach(session, viewer)))
-    # A pasted ad is someone's own choice, wherever the job is.
-    in_places = or_(Match.in_my_places, Job.added_by.is_not(None))
+    found = await Lists(session, viewer).find(search, new_since=search.new_since)
     everything, mine = (
         await session.execute(
-            with_details(select(func.count(), func.count().filter(in_places)), user.id)
+            with_details(select(func.count(), func.count().filter(IN_PLACES)), user.id)
             .select_from(Job)
-            .where(*conditions)
+            .where(*found.everywhere)
         )
     ).one()
-    if places == "mine":
-        conditions.append(in_places)
+    sort, q = search.sort, search.words
     if sort is None or (sort == "fit" and not scored) or (sort == "search" and not q):
         sort = "search" if q else "fit" if scored else "new"
     order: list[ColumnElement[Any]] = [Job.listed_at.desc(), Job.id.desc()]
@@ -168,15 +106,19 @@ async def list_jobs(
     elif sort == "search" and q:
         order.insert(0, func.ts_rank_cd(Job.search_vector, search_query(q)).desc())
     rows = await session.execute(
-        select_jobs(user.id).where(*conditions).order_by(*order).limit(limit).offset(offset)
+        select_jobs(user.id)
+        .where(*found.conditions)
+        .order_by(*order)
+        .limit(search.limit)
+        .offset(search.offset)
     )
     return JobListOut(
         items=[summary(JobRow(*row), viewer) for row in rows],
-        total=mine if places == "mine" else everything,
-        limit=limit,
-        offset=offset,
+        total=mine if found.places == "mine" else everything,
+        limit=search.limit,
+        offset=search.offset,
         sort=sort,
-        places=places,
+        places=found.places,
         elsewhere=everything - mine if scored else 0,
         scored=scored,
     )
@@ -190,11 +132,11 @@ async def job_filters(
     viewer = await read_viewer(session, user.id)
     scored = viewer.matcher is not None
     if not scored or places is None:
-        places = await _usual_places(session, user.id, scored=scored)
+        _, places = await Lists(session, viewer).usual()
     open_jobs = and_(Job.closed_at.is_(None), listed_for(user.id))
     counted = open_jobs
     if places == "mine":
-        counted = and_(open_jobs, or_(Match.in_my_places, Job.added_by.is_not(None)))
+        counted = and_(open_jobs, IN_PLACES)
 
     async def count_by(column: Any, *where: ColumnElement[bool]) -> dict[Any, int]:
         rows = await session.execute(

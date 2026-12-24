@@ -16,6 +16,10 @@ export type JobSummary = Schemas["JobSummaryOut"];
 export type Job = Schemas["JobOut"];
 export type JobList = Schemas["JobListOut"];
 export type JobFilterOptions = Schemas["JobFiltersOut"];
+/** Filters of the Jobs page that someone keeps, and how many jobs are new in them. */
+export type SavedSearch = Schemas["SavedSearchOut"];
+export type SavedSearches = Schemas["SavedSearchesOut"];
+export type SavedSearchInput = Schemas["SavedSearchIn"];
 export type Facet = Schemas["FacetOut"];
 export type Company = Schemas["CompanyOut"];
 export type JobPasteInput = Schemas["JobPasteIn"];

@@ -538,6 +538,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Searches */
+        get: operations["list_searches_searches_get"];
+        put?: never;
+        /**
+         * Save Search
+         * @description Under a name that's there already, these filters take the place of the ones it had.
+         */
+        post: operations["save_search_searches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/searches/{search_id}/looked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Looked
+         * @description They've opened the new jobs in it, so from now on others are new.
+         */
+        post: operations["looked_searches__search_id__looked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/searches/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Search */
+        delete: operations["delete_search_searches__search_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matches/best": {
         parameters: {
             query?: never;
@@ -3282,6 +3340,34 @@ export interface components {
             /** Rating */
             rating: ("strong" | "possible" | "none") | null;
         };
+        /** SavedSearchIn */
+        SavedSearchIn: {
+            /** Name */
+            name: string;
+            filters: components["schemas"]["Search"];
+        };
+        /** SavedSearchOut */
+        SavedSearchOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            filters: components["schemas"]["Search"];
+            /**
+             * Looked At
+             * Format: date-time
+             */
+            looked_at: string;
+            /** New Jobs */
+            new_jobs: number;
+        };
+        /** SavedSearchesOut */
+        SavedSearchesOut: {
+            /** Items */
+            items: components["schemas"]["SavedSearchOut"][];
+            /** Most */
+            most: number;
+        };
         /** SayAgainIn */
         SayAgainIn: {
             /** Sentence */
@@ -3346,6 +3432,75 @@ export interface components {
             /** Only My Places */
             only_my_places: boolean;
             usual_weights: components["schemas"]["Weights"];
+        };
+        /**
+         * Search
+         * @description What someone looks for on the Jobs page.
+         */
+        Search: {
+            /** Q */
+            q?: string | null;
+            /**
+             * Country
+             * @default []
+             */
+            country: string[];
+            /**
+             * Work Mode
+             * @default []
+             */
+            work_mode: ("onsite" | "hybrid" | "remote")[];
+            /**
+             * Employment Type
+             * @default []
+             */
+            employment_type: ("full_time" | "part_time" | "contract" | "internship" | "thesis")[];
+            /**
+             * Company
+             * @default []
+             */
+            company: string[];
+            /**
+             * Language
+             * @default []
+             */
+            language: string[];
+            /**
+             * Finnish
+             * @default []
+             */
+            finnish: ("not_asked" | "plus" | "needed")[];
+            /**
+             * Kind
+             * @default []
+             */
+            kind: ("software" | "data" | "cloud" | "security" | "testing" | "hardware" | "solutions" | "leading" | "design" | "business")[];
+            /**
+             * Fit
+             * @default []
+             */
+            fit: ("strong" | "possible" | "weak")[];
+            /**
+             * Feedback
+             * @default []
+             */
+            feedback: ("good" | "bad")[];
+            /**
+             * Skill
+             * @default []
+             */
+            skill: string[];
+            /**
+             * Within Reach
+             * @default false
+             */
+            within_reach: boolean;
+            /** Posted Within */
+            posted_within?: number | null;
+            /** Places */
+            places?: ("mine" | "all") | null;
+            /** Sort */
+            sort?: ("fit" | "new" | "search") | null;
         };
         /**
          * ShareOut
@@ -4887,6 +5042,7 @@ export interface operations {
                 posted_within?: number | null;
                 places?: ("mine" | "all") | null;
                 sort?: ("fit" | "new" | "search") | null;
+                new_since?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -5273,6 +5429,225 @@ export interface operations {
             };
             /** @description The demo doesn't do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_searches_searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_search_searches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no room for another */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    looked_searches__search_id__looked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_search_searches__search_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

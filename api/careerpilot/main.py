@@ -23,6 +23,7 @@ from careerpilot.api import (
     numbers,
     profile,
     ratings,
+    searches,
     texts,
 )
 from careerpilot.core.auth import left_meanwhile
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profile.router)
     app.include_router(documents.router)
     app.include_router(jobs.router)
+    app.include_router(searches.router)
     app.include_router(matches.router)
     app.include_router(ratings.router)
     app.include_router(applications.router)

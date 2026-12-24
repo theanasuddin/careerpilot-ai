@@ -12,6 +12,8 @@ export const documentKey = (id: string) => ["document", id] as const;
 export const jobsKey = ["jobs"] as const;
 export const jobListKey = [...jobsKey, "list"] as const;
 export const jobFiltersKey = [...jobsKey, "filters"] as const;
+/** Under the jobs, because the numbers of new ones go down when someone turns a job down. */
+export const searchesKey = [...jobsKey, "searches"] as const;
 export const bestMatchesKey = [...jobsKey, "best"] as const;
 export const picksKey = [...jobsKey, "picks"] as const;
 /** The pages of single jobs. */

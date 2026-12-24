@@ -150,6 +150,8 @@ class JobFilters:
     # Names, as someone would write them. A job has to ask for all of them as a must.
     skills: list[str] = field(default_factory=list)
     posted_within: int | None = None
+    # Only what the job boards brought since then.
+    new_since: datetime | None = None
 
     def conditions(self) -> list[ColumnElement[bool]]:
         """Everything but the person's places, for a query made with `with_details`."""
@@ -196,6 +198,8 @@ class JobFilters:
             found.append(NOT_TURNED_DOWN)
         if self.posted_within:
             found.append(Job.listed_at >= datetime.now(UTC) - timedelta(days=self.posted_within))
+        if self.new_since:
+            found += [Job.first_seen_at > self.new_since, Job.added_by.is_(None)]
         return found
 
 

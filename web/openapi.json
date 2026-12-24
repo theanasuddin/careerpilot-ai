@@ -1591,7 +1591,8 @@
             "schema": {
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100
               },
               "maxItems": 30,
               "default": [],
@@ -1643,7 +1644,8 @@
             "schema": {
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100
               },
               "maxItems": 60,
               "default": [],
@@ -1657,7 +1659,8 @@
             "schema": {
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100
               },
               "maxItems": 10,
               "default": [],
@@ -1749,7 +1752,8 @@
             "schema": {
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100
               },
               "maxItems": 10,
               "default": [],
@@ -1823,6 +1827,23 @@
                 }
               ],
               "title": "Sort"
+            }
+          },
+          {
+            "name": "new_since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "New Since"
             }
           },
           {
@@ -2362,6 +2383,278 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/searches": {
+      "get": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "List Searches",
+        "operationId": "list_searches_searches_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearchesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "Save Search",
+        "description": "Under a name that's there already, these filters take the place of the ones it had.",
+        "operationId": "save_search_searches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedSearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearchOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There's no room for another",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/searches/{search_id}/looked": {
+      "post": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "Looked",
+        "description": "They've opened the new jobs in it, so from now on others are new.",
+        "operationId": "looked_searches__search_id__looked_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Search Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/searches/{search_id}": {
+      "delete": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "Delete Search",
+        "operationId": "delete_search_searches__search_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Search Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/matches/best": {
@@ -13056,6 +13349,79 @@
         ],
         "title": "SampledJobOut"
       },
+      "SavedSearchIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/Search"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "filters"
+        ],
+        "title": "SavedSearchIn"
+      },
+      "SavedSearchOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/Search"
+          },
+          "looked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Looked At"
+          },
+          "new_jobs": {
+            "type": "integer",
+            "title": "New Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "filters",
+          "looked_at",
+          "new_jobs"
+        ],
+        "title": "SavedSearchOut"
+      },
+      "SavedSearchesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedSearchOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "most": {
+            "type": "integer",
+            "title": "Most"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "most"
+        ],
+        "title": "SavedSearchesOut"
+      },
       "SayAgainIn": {
         "properties": {
           "sentence": {
@@ -13221,6 +13587,200 @@
           "usual_weights"
         ],
         "title": "ScoringOut"
+      },
+      "Search": {
+        "properties": {
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "country": {
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Country",
+            "default": []
+          },
+          "work_mode": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "onsite",
+                "hybrid",
+                "remote"
+              ]
+            },
+            "type": "array",
+            "title": "Work Mode",
+            "default": []
+          },
+          "employment_type": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "full_time",
+                "part_time",
+                "contract",
+                "internship",
+                "thesis"
+              ]
+            },
+            "type": "array",
+            "title": "Employment Type",
+            "default": []
+          },
+          "company": {
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Company",
+            "default": []
+          },
+          "language": {
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Language",
+            "default": []
+          },
+          "finnish": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "not_asked",
+                "plus",
+                "needed"
+              ]
+            },
+            "type": "array",
+            "title": "Finnish",
+            "default": []
+          },
+          "kind": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "software",
+                "data",
+                "cloud",
+                "security",
+                "testing",
+                "hardware",
+                "solutions",
+                "leading",
+                "design",
+                "business"
+              ]
+            },
+            "type": "array",
+            "title": "Kind",
+            "default": []
+          },
+          "fit": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "strong",
+                "possible",
+                "weak"
+              ]
+            },
+            "type": "array",
+            "title": "Fit",
+            "default": []
+          },
+          "feedback": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "good",
+                "bad"
+              ]
+            },
+            "type": "array",
+            "title": "Feedback",
+            "default": []
+          },
+          "skill": {
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Skill",
+            "default": []
+          },
+          "within_reach": {
+            "type": "boolean",
+            "title": "Within Reach",
+            "default": false
+          },
+          "posted_within": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 90.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Within"
+          },
+          "places": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mine",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Places"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fit",
+                  "new",
+                  "search"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          }
+        },
+        "type": "object",
+        "title": "Search",
+        "description": "What someone looks for on the Jobs page."
       },
       "ShareOut": {
         "properties": {

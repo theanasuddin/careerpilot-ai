@@ -16,7 +16,7 @@ const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hove
 const KEPT = [
   "Your email address, and when you last had the app open, to the hour.",
   "Your CV files, the text in them, and the profile you made from it.",
-  "The jobs you want, the ones you saved, rated or added, and how well each opening fits you.",
+  "The jobs you want, the searches you keep, the jobs you saved, rated or added, and how well each opening fits you.",
   "Your applications, with their letters, answers, notes and dates.",
   "What you asked the agent, what it did and what it answered.",
   "The emails we sent you.",
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-bold tracking-tight text-fg md:text-4xl">Privacy</h1>
           <p>
             CareerPilot has to know a lot about you to be of any use. Here is what it keeps, who gets
-            to see it, and how you get rid of it. Last changed on 23 December 2026.
+            to see it, and how you get rid of it. Last changed on 24 December 2026.
           </p>
         </div>
 

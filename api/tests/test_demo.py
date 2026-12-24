@@ -183,6 +183,23 @@ async def test_her_board(app: FastAPI, visit: Visit, ids: dict[Opening, int]) ->
     assert "Kaarnavene Labs doesn't exist" in job["description_html"]
 
 
+async def test_her_searches(visit: Visit) -> None:
+    mira, other = await visit(), await visit()
+
+    async def names(whose: Browser) -> list[str]:
+        return [each["name"] for each in (await whose.done("GET", "/searches"))["items"]]
+
+    python, remote = (await mira.done("GET", "/searches"))["items"]
+    # The ads for her tests came in just now, and she looked days ago.
+    assert python["filters"]["country"] == ["FI"] and python["new_jobs"] > 0
+    asked = {"q": "python", "country": "FI", "new_since": python["looked_at"]}
+    assert (await mira.done("GET", "/jobs", params=asked))["total"] == python["new_jobs"]
+
+    assert (await mira.ask("DELETE", f"/searches/{remote['id']}")).status_code == 204
+    assert await names(mira) == [python["name"]]
+    assert await names(other) == [python["name"], remote["name"]]
+
+
 async def test_lists_and_numbers_are_about_real_jobs(visit: Visit, ids: dict[Opening, int]) -> None:
     mira = await visit()
     made_up = {ad.company for ad in BOARD}

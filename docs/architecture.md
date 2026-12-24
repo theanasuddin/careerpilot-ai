@@ -103,7 +103,11 @@ A job that has been closed for 90 days is deleted with everything we worked out 
 (`jobs/cleanup.py`). It stays when it's on somebody's board or when they judged it.
 
 The Jobs page searches with Postgres full-text search over title, employer, department,
-location and ad text, weighted in that order.
+location and ad text, weighted in that order. Its filters stand in the address, so any list can
+be bookmarked, and people can keep up to ten of them under a name (`saved_searches`). Each
+saved search says how many jobs the boards have brought since the person last opened the new
+ones in it. That number and the list behind it come from the same conditions, in
+`jobs/listing.py`.
 
 People can also paste in the text of an ad from any other site. A pasted ad belongs to the
 person who added it and nobody else sees it.

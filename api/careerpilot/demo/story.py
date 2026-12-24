@@ -10,6 +10,7 @@ from datetime import time
 
 from careerpilot.applications.board import Outcome, Stage
 from careerpilot.cv.changes import TextKind
+from careerpilot.jobs.listing import Search
 
 MADE_UP = "{company} doesn't exist. This ad was written for the CareerPilot demo."
 
@@ -84,6 +85,16 @@ class Progress:
     cv_on: tuple[int, time] | None = None
     # Whether she took the changes.
     cv_done: bool = False
+
+
+@dataclass(frozen=True)
+class Kept:
+    """A search she keeps, and when she last looked at what's new in it."""
+
+    name: str
+    search: Search
+    days: int
+    at: time
 
 
 HARBOURS = Ad(
@@ -481,4 +492,14 @@ find one. I'd also like to work next to two meteorologists, because I have quest
 SAVED_LATELY = (
     Progress(moves=(Moved(1, _at(8, 20), "saved"),)),
     Progress(moves=(Moved(3, _at(21, 15), "saved"),)),
+)
+
+SEARCHES = (
+    Kept("Python in Finland", Search(q="python", country=["FI"]), 2, _at(20, 40)),
+    Kept(
+        "Remote, no Finnish needed",
+        Search(kind=["software"], work_mode=["remote"], finnish=["not_asked"]),
+        3,
+        _at(21, 5),
+    ),
 )

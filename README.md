@@ -19,7 +19,8 @@ invitation, because it runs on free plans only.
 You upload a CV, check what the app read from it, and save it as your profile. From then on every job
 has a score, made by rules you can look into: what the ad asks for, line by line, and what on your
 profile answers it. You decide how much each part counts. No model sets a score, but one can put the
-match in words.
+match in words. Filters you use often can stay on the Jobs page under a name, with the number of jobs
+that are new in each.
 
 Once a day the app picks five new jobs at most and says why. You find them on the Today page and in your
 inbox, with what's coming up and what you've left lying, such as a letter that's ready or an employer

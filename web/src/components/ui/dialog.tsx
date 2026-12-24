@@ -15,11 +15,14 @@ export function DialogPanel({
   title,
   description,
   className,
+  onCloseAutoFocus,
   children,
 }: {
   title: string;
   description?: ReactNode;
   className?: string;
+  /** For when the focus shouldn't go back to where it was. */
+  onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
   return (
@@ -27,6 +30,7 @@ export function DialogPanel({
       <Dialog.Overlay className="fixed inset-0 z-50 animate-fade bg-black/40 backdrop-blur-[2px]" />
       <Dialog.Content
         {...(description ? {} : { "aria-describedby": undefined })}
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           "fixed left-1/2 top-[8dvh] z-50 max-h-[84dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 animate-pop overflow-y-auto rounded-xl bg-fill p-6 shadow-2xl ring-1 ring-line",
           className,

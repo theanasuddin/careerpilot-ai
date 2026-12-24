@@ -138,6 +138,31 @@ class Preferences(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
+class SavedSearch(Base):
+    """Filters of the Jobs page that someone keeps under a name."""
+
+    __tablename__ = "saved_searches"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    # A `careerpilot.jobs.listing.Search`, without the filters that aren't set.
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    # When they last opened the new jobs in it. Whatever came after that is new.
+    looked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (
+        Index("uq_saved_searches_user_id_name", user_id, func.lower(name), unique=True),
+    )
+
+
 DOCUMENT_STATUSES = ("uploaded", "reading", "waiting", "ready", "failed")
 ITEM_KINDS = (
     "experience",

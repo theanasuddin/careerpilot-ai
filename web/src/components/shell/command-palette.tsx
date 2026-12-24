@@ -3,6 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import {
+  Bookmark,
   Bot,
   Check,
   FileUp,
@@ -26,8 +27,10 @@ import { useThemePreference } from "@/components/theme/use-theme-preference";
 import { Kbd } from "@/components/ui/kbd";
 import { Problem } from "@/components/ui/problem";
 import { useAskAgent } from "@/lib/api/agent";
+import { useSearches } from "@/lib/api/searches";
 import { leaveDemo, signOut } from "@/lib/auth";
 import { filtersToSearch, NO_FILTERS } from "@/lib/jobs";
+import { searchHref } from "@/lib/searches";
 import { THEME_OPTIONS } from "@/lib/theme";
 
 import { MAIN_NAV, SETTINGS_NAV } from "./nav-items";
@@ -146,6 +149,7 @@ function Palette({ close }: { close: () => void }) {
   const router = useRouter();
   const [theme, setTheme] = useThemePreference();
   const inDemo = useInDemo();
+  const { data: kept } = useSearches();
   const [typed, setTyped] = useState("");
   const words = typed.trim();
 
@@ -181,6 +185,22 @@ function Palette({ close }: { close: () => void }) {
             </Item>
           ))}
         </Command.Group>
+
+        {kept?.items.length ? (
+          <Command.Group heading="Your searches" className={groupClasses}>
+            {kept.items.map((search) => (
+              <Item
+                key={search.id}
+                value={`Search ${search.name}`}
+                keywords={["saved", "jobs"]}
+                onSelect={() => run(() => router.push(searchHref(search)))}
+              >
+                <Bookmark aria-hidden="true" />
+                <span className="truncate">{search.name}</span>
+              </Item>
+            ))}
+          </Command.Group>
+        ) : null}
 
         <Command.Group heading="Actions" className={groupClasses}>
           <Item

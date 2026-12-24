@@ -26,6 +26,10 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await page.getByRole("searchbox", { name: "Search jobs" }).fill("python");
     await expect(count).not.toHaveText(all);
     await expect(results.getByRole("listitem").first()).toBeVisible();
+    const kept = page.getByRole("navigation", { name: "Your searches" });
+    await kept.getByRole("link", { name: "Remote, no Finnish needed", exact: true }).click();
+    await expect(page).toHaveURL(/mode=remote/);
+    await expect(page.getByRole("button", { name: "Delete this search" })).toBeVisible();
   });
 
   await test.step("the agent at work", async () => {

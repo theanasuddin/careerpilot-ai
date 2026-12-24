@@ -24,6 +24,7 @@ from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
 from careerpilot.db.usage import Share
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
+from careerpilot.jobs.listing import JobSort, Places, Search
 from careerpilot.jobs.search import EmploymentType, Verdict, WorkMode
 from careerpilot.letters.store import Decision, Problem
 from careerpilot.letters.text import LineKind
@@ -608,8 +609,11 @@ class JobOut(JobSummaryOut):
     feedback_reasons: list[FeedbackReason]
 
 
-JobSort = Literal["fit", "new", "search"]
-Places = Literal["mine", "all"]
+class JobListQuery(Search):
+    # Only what the job boards brought since then.
+    new_since: datetime | None = None
+    limit: Annotated[int, Field(ge=1, le=50)] = 20
+    offset: Annotated[int, Field(ge=0, le=5000)] = 0
 
 
 class JobListOut(BaseModel):
@@ -725,6 +729,28 @@ class JobImportIn(BaseModel):
 
 def _single_line(value: str) -> str:
     return " ".join(value.split())
+
+
+class SavedSearchIn(BaseModel):
+    name: Annotated[
+        str, AfterValidator(_single_line), StringConstraints(min_length=1, max_length=60)
+    ]
+    filters: Search
+
+
+class SavedSearchOut(BaseModel):
+    id: int
+    name: str
+    filters: Search
+    # When they last opened the new jobs in it, and how many came since.
+    looked_at: datetime
+    new_jobs: int
+
+
+class SavedSearchesOut(BaseModel):
+    items: list[SavedSearchOut]
+    # How many someone can keep.
+    most: int
 
 
 class JobPasteIn(BaseModel):
