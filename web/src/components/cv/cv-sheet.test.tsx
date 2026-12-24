@@ -56,12 +56,13 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
         },
         { kind: "project", heading: "Projects", order: null, entries: [{ ...entry, key: "hsl", title: "Tram delays", left_out: at("left_out")?.id ?? null }] },
       ],
-      languages: ["Finnish native"],
+      languages: ["Finnish (native)"],
+      skills_heading: "Skills", languages_heading: "Languages",
     },
     changes, open: changes.filter(({ state }) => state === "open").length,
     accepted: changes.filter(({ state }) => state === "accepted").length,
     skills_left_out: 0,
-    gaps: [], can_write: true,
+    gaps: [], can_write: true, new_wordings: true,
     steps: [{ kind: "read", title: "Read the ad and your CV", status: "done", found: null, changes: [], made_by: null, milliseconds: 10 }],
     made_by: null, problem: null, retry_at: null, left: 7, a_day: 8, updated_at: null, ...more,
   };
@@ -144,6 +145,14 @@ describe("CvSheet", () => {
     expect(screen.getAllByRole("button", { name: "Use this order" })).toHaveLength(2);
   });
 
+  it("has its headings in the language of the CV", () => {
+    const shown = cv();
+    render(sheet({ ...shown, cv: { ...shown.cv, skills_heading: "Taidot", languages_heading: "Kielitaito" } }));
+    expect(screen.getByRole("heading", { name: "Taidot" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Kielitaito" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Skills" })).toBeNull();
+  });
+
   it("says how many skills their design leaves out", () => {
     render(sheet(cv([], { skills_left_out: 44 })));
     const said = screen.getByRole("link", { name: "your design" });
@@ -176,6 +185,13 @@ describe("SuggestionsCard", () => {
     press("Suggest changes");
     expect(actions.suggest.mutate).toHaveBeenCalled();
     expect(screen.getByText(/7 of 8 left today/)).toBeTruthy();
+  });
+
+  it("promises no new wording for a CV that isn't in English", () => {
+    render(card(cv([], { status: "none", steps: [], new_wordings: false })));
+    expect(screen.getByText(/^You get suggestions for what to put first\. Nothing changes/)).toBeTruthy();
+    expect(screen.getByText(/^It leaves your wording alone/)).toBeTruthy();
+    expect(screen.queryByText(/^A model reads the ad/)).toBeNull();
   });
 
   it("offers to use all that need no answer", () => {

@@ -96,8 +96,8 @@ export function MarkedText({
   /** The place of the sentence with its panel open. */
   open?: number | null;
   panelId?: string;
-  /** Left out, the text is only there to read. What only the person can know rests on nothing, so
-   * there a sentence opens when it needs a look. */
+  /** Left out, the text is only there to read. In one that couldn't be checked, a sentence has
+   * nothing to show, so it only opens when it needs a look. */
   onOpen?: (place: number | null) => void;
   /** The panel. */
   children?: ReactNode;
@@ -119,7 +119,7 @@ export function MarkedText({
                 {line.sentences.map((sentence, offset) => (
                   <Fragment key={offset}>
                     {offset ? " " : null}
-                    {line.kind === "text" && onOpen && (!text.only_you || isOpen(sentence)) ? (
+                    {line.kind === "text" && onOpen && (text.checked || isOpen(sentence)) ? (
                       <Sentence
                         sentence={sentence}
                         open={open === places[offset]}

@@ -10,17 +10,16 @@ import { Chip } from "@/components/ui/chip";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApplication } from "@/lib/api/applications";
-import type { ApplicationDetail, CvForJob, Profile } from "@/lib/api/client";
+import type { ApplicationDetail, CvForJob } from "@/lib/api/client";
 import { useCv, useCvLength } from "@/lib/api/cvs";
 import { useMe } from "@/lib/api/queries";
-import { cvName } from "@/lib/cv";
 import { inPages } from "@/lib/design";
 
 import { CvExports } from "./cv-exports";
 import { CvSheet } from "./cv-sheet";
 import { SuggestionsCard } from "./suggestions-card";
 
-function TakeIt({ application, cv, profile }: { application: ApplicationDetail; cv: CvForJob; profile: Profile }) {
+function TakeIt({ application, cv }: { application: ApplicationDetail; cv: CvForJob }) {
   const titleId = useId();
   const { data: length } = useCvLength(application.id, cv.status !== "writing");
   const { open } = cv;
@@ -36,7 +35,7 @@ function TakeIt({ application, cv, profile }: { application: ApplicationDetail; 
           You want {inPages(length.at_most)} at most, and it doesn&apos;t fit. Leave out what this job doesn&apos;t need.
         </CheckNote>
       ) : null}
-      <CvExports applicationId={application.id} name={cvName(profile.full_name, application.job.company.name)} />
+      <CvExports applicationId={application.id} />
       {open ? (
         <p className="mt-3 text-sm leading-relaxed text-fg-muted">
           {open === 1 ? "The suggestion you haven't decided on isn't" : `The ${open} suggestions you haven't decided on aren't`} in
@@ -114,7 +113,7 @@ export function CvView({ applicationId }: { applicationId: string }) {
               <CvSheet ref={sheet} applicationId={applicationId} cv={cv.data} profile={me.data.profile} />
             </div>
             <aside className="min-w-0 space-y-6 xl:sticky xl:top-8">
-              <TakeIt application={application.data} cv={cv.data} profile={me.data.profile} />
+              <TakeIt application={application.data} cv={cv.data} />
               <Gaps gaps={cv.data.gaps} />
             </aside>
           </div>

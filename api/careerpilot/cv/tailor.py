@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Rewrite, Step, Steps
 from careerpilot.cv.changes import Change, ChangeKind, Place, key_of, new_id, place_of
+from careerpilot.cv.document import written_on
 from careerpilot.cv.rules import MAX_NAMED, MUST, Asked, listing, suggest
 from careerpilot.documents.redact import redact
 from careerpilot.letters.claims import check_claims, check_line, lost, taken_up
@@ -36,6 +37,7 @@ from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.matching.explain import MAX_LINE, shortened, time_of
 from careerpilot.reading.language_names import LANGUAGE_NAMES
 from careerpilot.reading.skills import Found, find_skills
+from careerpilot.reading.spelling import is_english
 
 MAX_CV = 6_000
 MAX_OUTPUT, MIN_OUTPUT = 2_600, 900
@@ -221,6 +223,11 @@ class Tailor:
             most_skills=sides.most_skills,
         )
         await self._steps.done("Read the ad and your CV", self._what_there_is())
+        if not is_english(written_on(sides.profile, sides.parts)):
+            await self._steps.begin("draft", "Looking at your wording")
+            said = "New lines would come in English, and your CV isn't in it."
+            await self._steps.done("Left your wording alone", said)
+            return
         await self._steps.begin("draft", f"Writing {listing([*self._texts, 'clearer lines'])}")
         try:
             pieces = await self._written()

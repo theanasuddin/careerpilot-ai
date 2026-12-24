@@ -9,27 +9,25 @@ import { Exports } from "./exports";
 
 const get = vi.fn();
 vi.mock("@/lib/api/client", () => ({ getApi: () => ({ GET: get }) }));
-vi.mock("@/lib/save-file", async (original) => ({
-  ...(await original<typeof import("@/lib/save-file")>()),
-  saveFile: vi.fn(),
-}));
+vi.mock("@/lib/save-file", () => ({ saveFile: vi.fn() }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Exports applicationId="b" letter={{ id: "a", body: "Hello" } as WrittenText} person="Mira Lind" company="Tulva" />
+      <Exports applicationId="b" letter={{ id: "a", body: "Hello" } as WrittenText} />
     </QueryClientProvider>,
   );
 });
 afterEach(cleanup);
 const press = () => fireEvent.click(screen.getByRole("button", { name: "Letter and CV in one PDF" }));
 
-it("saves the letter with the CV behind it", async () => {
+it("saves the letter with the CV behind it, under a name in the letter's language", async () => {
   const blob = new Blob(["x"]);
-  get.mockResolvedValue({ data: blob, response: new Response() });
+  const headers = { "content-disposition": "attachment; filename*=UTF-8''Aino%20Lumme%2C%20ans%C3%B6kan.pdf" };
+  get.mockResolvedValue({ data: blob, response: new Response(null, { headers }) });
   press();
-  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Mira Lind, application, Tulva.pdf"));
+  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Aino Lumme, ansökan.pdf"));
   expect(get).toHaveBeenCalledExactlyOnceWith("/texts/{text_id}/with-cv", {
     params: { path: { text_id: "a" } },
     parseAs: "blob",

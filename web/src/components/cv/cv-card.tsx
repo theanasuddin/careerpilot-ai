@@ -9,8 +9,7 @@ import { PulseDot } from "@/components/ui/pulse-dot";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ApplicationDetail, CvForJob } from "@/lib/api/client";
 import { useCv, useCvLength } from "@/lib/api/cvs";
-import { useMe } from "@/lib/api/queries";
-import { changesLabel, cvName, suggestionsLabel } from "@/lib/cv";
+import { changesLabel, suggestionsLabel } from "@/lib/cv";
 import { inPages } from "@/lib/design";
 
 import { CvExports } from "./cv-exports";
@@ -33,7 +32,6 @@ function Standing({ cv: { status, open, accepted }, pages }: { cv: CvForJob; pag
 export function CvCard({ application }: { application: ApplicationDetail }) {
   const titleId = useId();
   const { data: cv, error, refetch } = useCv(application.id);
-  const { data: me } = useMe();
   const ready = Boolean(cv && cv.status !== "writing" && !cv.open && cv.accepted);
   const { data: length } = useCvLength(application.id, ready);
   if (error && !cv) {
@@ -62,12 +60,7 @@ export function CvCard({ application }: { application: ApplicationDetail }) {
         alone={!ready}
         stacks={!ready}
       />
-      {ready ? (
-        <CvExports
-          applicationId={application.id}
-          name={cvName(me?.profile.full_name ?? null, application.job.company.name)}
-        />
-      ) : null}
+      {ready ? <CvExports applicationId={application.id} /> : null}
     </Card>
   );
 }

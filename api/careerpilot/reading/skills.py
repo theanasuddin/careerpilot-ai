@@ -247,6 +247,12 @@ def in_a_sentence(name: str) -> str:
     return name if re.match(r"\w+[A-Z]", name) else name[0].lower() + name[1:]
 
 
+def needs_translating(name: str) -> bool:
+    """Whether a CV in Finnish has a word of its own for it: "Data pipelines", but not "Docker" or
+    "CI/CD"."""
+    return in_a_sentence(name) != name or re.search(r" [a-z]{3}", name) is not None
+
+
 def is_plural(name: str) -> bool:
     """Whether a sentence says "are": "data pipelines aren't", but "Kubernetes isn't"."""
     return name.endswith("s") and is_a_kind_of_work(name) and not name.endswith(_ONE_OF_THEM)

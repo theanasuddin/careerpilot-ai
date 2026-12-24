@@ -138,15 +138,16 @@ export function SuggestionsCard({
       <Card aria-labelledby={titleId} className="space-y-4">
         {heading(
           "Get it ready for this job",
-          "You get suggestions for what to put first, a headline, a summary and a few clearer lines. Nothing changes until you say so, and your profile stays as it is.",
+          `You get suggestions for what to put first${cv.new_wordings ? ", a headline, a summary and a few clearer lines" : ""}. Nothing changes until you say so, and your profile stays as it is.`,
         )}
         {look}
         <Problem error={suggest.error} />
         <p className="text-xs leading-relaxed text-fg-muted">
           {left ? (
             <>
-              A model reads the ad and your profile, without your name or your contact details. Whatever it writes is
-              checked against your profile.{" "}
+              {cv.new_wordings
+                ? "A model reads the ad and your profile, without your name or your contact details. Whatever it writes is checked against your profile."
+                : "It leaves your wording alone, because new lines would come in English and your CV isn't in it."}{" "}
               <span className="demo:hidden">
                 {left} of {aDay} left today.
               </span>

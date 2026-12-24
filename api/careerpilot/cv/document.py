@@ -1,7 +1,6 @@
 """Someone's profile as a CV, with the changes for one job in their places.
 
-The page with the changes, the print page and the Word file all begin here, so they can't
-differ in what they say.
+The page with the changes and every kind of file begin here, so they can't differ in what they say.
 """
 
 import math
@@ -10,24 +9,18 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from careerpilot.cv.changes import Change, ChangeKind, key_of, place_of
+from careerpilot.cv.wording import WORDINGS, PaperLanguage, Wording, language_of
 from careerpilot.db.models import Profile, ProfileItem
-from careerpilot.matching.evidence import level_name
 from careerpilot.matching.person import months_of
 from careerpilot.profile.shapes import ItemKind
 from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.language_names import LANGUAGE_NAMES
 
-HEADINGS: dict[ItemKind, str] = {
-    "experience": "Work experience",
-    "project": "Projects",
-    "education": "Education",
-    "certificate": "Certificates",
-    "publication": "Publications",
-    "volunteering": "Volunteering",
-}
+# In the order they have on a CV.
+KINDS: tuple[ItemKind, ...] = (
+    "experience", "project", "education", "certificate", "publication", "volunteering",
+)  # fmt: skip
 # Students begin with their studies until they've worked for this long.
 MONTHS_BEFORE_STUDIES = 24
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 # What fits on an A4 page in the Classic style, in lines and in characters a line. The compact
 # one takes a third more, and the others a little less.
 LINES_A_PAGE, CHARS_A_LINE = 55, 92
@@ -52,6 +45,8 @@ class CvEntry:
     # The changes to the order of its lines, and whether it's on this CV at all.
     order: str | None = None
     left_out: str | None = None
+    # What `when` says: "2024-08", None, and whether it still goes on.
+    dates: tuple[str | None, str | None, bool] = (None, None, False)
 
     @property
     def place(self) -> str:
@@ -74,10 +69,27 @@ class Cv:
     skills: tuple[str, ...]
     skills_change: str | None
     sections: tuple[CvSection, ...]
-    # "English (C1)"
+    # "English (C1)", and the same as a code and a level.
     languages: tuple[str, ...]
+    speaks: tuple[tuple[str, str], ...] = ()
     # The skills on it that the job asks for, with what matters most first.
     asked: tuple[str, ...] = ()
+    # What the person wrote it in, and what our own words on it are in: the headings, the dates
+    # and the names of languages.
+    written: PaperLanguage = "en"
+    language: PaperLanguage = "en"
+
+    @property
+    def words(self) -> Wording:
+        return WORDINGS[self.language]
+
+    @property
+    def skills_heading(self) -> str:
+        return self.words.skills
+
+    @property
+    def languages_heading(self) -> str:
+        return self.words.languages
 
     @property
     def pages(self) -> float:
@@ -112,24 +124,60 @@ def compose(
     *,
     marked: bool = False,
     today: date | None = None,
+    language: PaperLanguage | None = None,
 ) -> Cv:
     """The CV with every change that was accepted. `marked` is for the page where people look
-    at the changes: it has those that are still open as well, and says where each one is."""
+    at the changes: it has those that are still open as well, and says where each one is.
+
+    Its headings are in the language of the rest, or in the one that someone chose."""
     placed = _Changes(changes, marked=marked)
     sections = [
         _section(kind, [item for item in parts.items if item.kind == kind], placed)
         for kind in kinds_in_order(parts, today or date.today())
     ]
     skills = placed.of("skills")
-    return Cv(
+    written = language_written(profile, parts)
+    cv = Cv(
         headline=placed.text("headline", profile.headline),
         summary=placed.text("summary", profile.summary),
         skills=_skills([skill.name for skill in parts.skills], skills),
         skills_change=placed.mark(skills),
         sections=tuple(section for section in sections if section.entries),
-        languages=tuple(
-            f"{LANGUAGE_NAMES.get(language.code, language.code)} ({level_name(language.level)})"  # type: ignore[call-overload]
-            for language in parts.languages
+        languages=(),
+        speaks=tuple((spoken.code, spoken.level) for spoken in parts.languages),
+        written=written,
+    )
+    return in_language(cv, language or written)
+
+
+def written_on(profile: Profile, parts: ProfileParts) -> str:
+    """What someone wrote about themselves, without the names of employers and places."""
+    texts = [profile.headline, profile.summary]
+    for item in parts.items:
+        texts += [item.title, *item.highlights]
+    return "\n".join(filter(None, texts))
+
+
+def language_written(profile: Profile, parts: ProfileParts) -> PaperLanguage:
+    return language_of(written_on(profile, parts))
+
+
+def in_language(cv: Cv, language: PaperLanguage) -> Cv:
+    """The same CV with our own words in that language. What the person wrote stays."""
+    words = WORDINGS[language]
+    return replace(
+        cv,
+        language=language,
+        languages=tuple(words.language(code, level) for code, level in cv.speaks),
+        sections=tuple(
+            replace(
+                section,
+                heading=words.headings[section.kind],
+                entries=tuple(
+                    replace(entry, when=words.dates(*entry.dates)) for entry in section.entries
+                ),
+            )
+            for section in cv.sections
         ),
     )
 
@@ -161,7 +209,7 @@ class _Changes:
 
 
 def kinds_in_order(parts: ProfileParts, today: date) -> Sequence[ItemKind]:
-    kinds: list[ItemKind] = list(HEADINGS)
+    kinds = list(KINDS)
     months = [months_of(item, today) for item in parts.items if item.kind == "experience"]
     worked = len({month for start, end in months for month in range(start, end)})
     studying = any(
@@ -182,7 +230,7 @@ def _section(kind: ItemKind, items: Sequence[ProfileItem], changes: _Changes) ->
         entries.sort(key=lambda entry: _place_in(order.after, entry.title))
     if not changes.marked:
         entries = [entry for entry in entries if entry.left_out is None]
-    return CvSection(kind, HEADINGS[kind], tuple(entries), changes.mark(order))
+    return CvSection(kind, "", tuple(entries), changes.mark(order))
 
 
 def _entry(item: ProfileItem, changes: _Changes) -> CvEntry:
@@ -197,7 +245,8 @@ def _entry(item: ProfileItem, changes: _Changes) -> CvEntry:
         title=item.title,
         organization=item.organization or "",
         location=item.location or "",
-        when=when_of(item),
+        when="",
+        dates=(item.start_date, item.end_date, bool(item.is_current)),
         url=item.url,
         lines=tuple(line for line in lines if line.text or changes.marked),
         order=changes.mark(order),
@@ -216,19 +265,6 @@ def _skills(now: Sequence[str], change: Change | None) -> tuple[str, ...]:
 
 def _place_in(order: Sequence[str], text: str) -> int:
     return order.index(text) if text in order else len(order)
-
-
-def when_of(item: ProfileItem) -> str:
-    """ "Jan 2022 - Present", the way CVs and the systems that read them write it."""
-    start, end = _month(item.start_date), _month(item.end_date)
-    if item.is_current:
-        return f"{start} \u2013 Present" if start else "Present"
-    return f"{start} \u2013 {end}" if start and end and start != end else end or start
-
-
-def _month(value: str | None) -> str:
-    year, _, month = (value or "").partition("-")
-    return f"{MONTHS[int(month) - 1]} {year}" if month else year
 
 
 def _lines_of(text: str) -> int:

@@ -16,12 +16,14 @@ from careerpilot.typeset.paper import (
     CvPaper,
     Languages,
     Paper,
-    Sender,
     Skills,
+    Summary,
     bare,
-    paragraphs,
+    in_words_of,
     parts_of,
     roles_in,
+    whose_page,
+    words_of,
 )
 
 type ReadPart = Literal["contact", "summary", "letter"] | Part
@@ -53,16 +55,18 @@ class Reading:
 def read_back(pdf: bytes, paper: Paper, design: Design) -> Reading:
     """The parts come in the order they have on paper."""
     text = read_pdf(pdf).text
-    seen = _Seen(text, paper.sender)
+    # The foot of a page can come in the middle of a sentence.
+    foot = f"{re.escape(whose_page(paper, design))} \\d+{re.escape(words_of(paper, design).of)}\\d+"
+    seen = _Seen(re.sub(rf"(?m)^{foot}$", "", text))
     parts = [_tally("contact", map(seen.says, _top(paper)))]
     if not isinstance(paper, CvPaper):
         said = (" ".join(lines) for lines in paper.paragraphs)
         return Reading(text, [*parts, _tally("letter", map(seen.says, said))])
-    cv = paper.cv
-    if summary := paragraphs(cv.summary.text):
-        parts.append(_tally("summary", (seen.says(" ".join(lines)) for lines in summary)))
+    cv = in_words_of(paper.cv, design)
     for part in parts_of(cv, design):
-        if isinstance(part, Skills):
+        if isinstance(part, Summary):
+            parts.append(_tally("summary", (seen.says(" ".join(said)) for said in part.paragraphs)))
+        elif isinstance(part, Skills):
             skills = best_of(cv, design.most_skills)
             parts.append(_tally("skills", map(seen.names, skills)))
             if design.skills_by_kind and cv.languages:
@@ -87,10 +91,7 @@ def _tally(part: ReadPart, seen: Iterable[bool]) -> Found:
 
 
 class _Seen:
-    def __init__(self, text: str, sender: Sender) -> None:
-        # The foot of a page can come in the middle of a sentence.
-        foot = f"{re.escape(sender.name)}, p" if sender.name else "P"
-        text = re.sub(rf"(?m)^{foot}age \d+ of \d+$", "", text)
+    def __init__(self, text: str) -> None:
         self._words, self._letters = _plain(text), _letters(text)
 
     def says(self, sentence: str) -> bool:

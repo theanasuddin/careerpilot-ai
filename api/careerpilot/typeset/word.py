@@ -23,6 +23,7 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
 from careerpilot.cv.document import CvEntry, CvSection, CvText
+from careerpilot.cv.wording import WORDINGS
 from careerpilot.typeset.design import (
     COLOURS,
     TYPEFACES,
@@ -41,13 +42,14 @@ from careerpilot.typeset.paper import (
     Line,
     Paper,
     Skills,
+    Summary,
     bare,
-    paragraphs,
     parts_of,
     roles_in,
     sentence,
     takes_a_line_each,
     takes_two_lines,
+    words_of,
 )
 from careerpilot.typeset.words import curly
 
@@ -135,7 +137,7 @@ class _Writer:
     def _set_text(self) -> None:
         styles = self._word.styles
         for language in styles.element.iter(qn("w:lang")):
-            language.set(qn("w:val"), "en-GB")
+            language.set(qn("w:val"), WORDINGS[self._paper.written].code)
         share = _LETTER if isinstance(self._paper, LetterPaper) else 1
         normal, points = styles["Normal"], styles["List Bullet"]
         font, space = normal.font, normal.paragraph_format  # type: ignore[attr-defined]
@@ -235,16 +237,14 @@ class _Writer:
     # A CV
 
     def cv(self, paper: CvPaper) -> None:
-        if summary := paragraphs(paper.cv.summary.text):
-            self._word.add_heading("Summary", 1)
-            for index, lines in enumerate(summary):
-                self._text(lines).paragraph_format.space_before = self._air(3 if index else 0)
         for part in parts_of(paper.cv, self._design):
-            if isinstance(part, Languages):
-                self._word.add_heading("Languages", 1)
+            self._word.add_heading(part.heading, 1)
+            if isinstance(part, Summary):
+                for index, lines in enumerate(part.paragraphs):
+                    self._text(lines).paragraph_format.space_before = self._air(3 if index else 0)
+            elif isinstance(part, Languages):
                 self._word.add_paragraph(", ".join(part.names))
             elif isinstance(part, Skills):
-                self._word.add_heading("Skills", 1)
                 self._skills(part.lines)
             else:
                 self._section(part)
@@ -267,7 +267,6 @@ class _Writer:
             paragraph.add_run(_neat(", ".join(line.names)))
 
     def _section(self, section: CvSection) -> None:
-        self._word.add_heading(section.heading, 1)
         for entry in section.entries:
             if takes_a_line_each(section):
                 self._title(entry, entry.place)
@@ -334,7 +333,7 @@ class _Writer:
     # A letter
 
     def letter(self, paper: LetterPaper) -> None:
-        self._word.add_heading(_neat(f"Application for {paper.job}"), 1)
+        self._word.add_heading(_neat(paper.subject), 1)
         to = self._row()
         to.add_run(_neat(paper.company)).bold = True
         self._quietly(to, f"\t{paper.date}")
@@ -362,7 +361,8 @@ class _Writer:
             # LibreOffice would leave some room around it.
             picture._inline.set(f"dist{side}", "0")
         # What it is, for whoever has the letter read to them.
-        picture._inline.docPr.set("descr", f"Signature of {self._paper.sender.name}")
+        words = words_of(self._paper, self._design)
+        picture._inline.docPr.set("descr", f"{words.signature} {self._paper.sender.name}")
 
     def _text(self, lines: list[str]) -> Paragraph:
         paragraph = self._word.add_paragraph()

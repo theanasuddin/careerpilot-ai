@@ -94,6 +94,14 @@ export function skillCounts(skills: number): Option<`${number}` | "all">[] {
   return [{ value: "all", label: "All" }, ...fewer.map((count) => ({ value: `${count}` as const, label: `${count}` }))];
 }
 
+/** What the headings of a CV can be in. */
+export const LANGUAGES: Option<DesignPage["language"]>[] = [
+  { value: "en", label: "English" },
+  { value: "fi", label: "Finnish" },
+  { value: "sv", label: "Swedish" },
+  { value: "de", label: "German" },
+];
+
 /** The headings of the CV. */
 export const PART_NAMES: Record<CvPart, string> = {
   skills: "Skills",

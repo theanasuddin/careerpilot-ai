@@ -54,7 +54,7 @@ export function toApiError(status: number, body: unknown): ApiError {
   return new ApiError(status, code, message, readFields(payload.error?.fields));
 }
 
-type FetchResult<T> = { data?: T; error?: unknown; response: Response };
+export type FetchResult<T> = { data?: T; error?: unknown; response: Response };
 
 /** Await an openapi-fetch call and return its data, or throw an ApiError. */
 export async function call<T>(request: Promise<FetchResult<T>>): Promise<T> {

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Problem } from "@/components/ui/problem";
-import type { FileFormat } from "@/lib/save-file";
+import type { FileFormat } from "@/lib/api/files";
 
 const FORMATS: { format: FileFormat; label: string; long: string }[] = [
   { format: "pdf", label: "PDF", long: "Download PDF" },

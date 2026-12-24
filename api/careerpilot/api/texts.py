@@ -96,6 +96,7 @@ def _out(
         ],
         words=found.words,
         chars=len(text.body),
+        checked=found.checked,
         in_doubt=found.in_doubt,
         could_be_plainer=found.could_be_plainer,
         misspelt=found.misspelt,

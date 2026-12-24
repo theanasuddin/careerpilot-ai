@@ -9,7 +9,6 @@ import { useApplications } from "@/lib/api/applications";
 import type { Application, CvStanding } from "@/lib/api/client";
 import { useDownloadCv } from "@/lib/api/cvs";
 import { useProfile } from "@/lib/api/queries";
-import { cvName } from "@/lib/cv";
 import { postedPhrase } from "@/lib/jobs";
 
 import { FileButtons } from "./file-buttons";
@@ -30,7 +29,7 @@ function Standing({ cv: { state, at } }: { cv: CvStanding }) {
 export function CvList() {
   const { data: applications } = useApplications();
   const { data: profile } = useProfile();
-  const download = useDownloadCv(null, cvName(profile?.full_name ?? null));
+  const download = useDownloadCv(null);
   if (!applications || !profile || !(profile.items.length || profile.skills.length)) return null;
   const cvs = applications.items
     .filter((application): application is WithCv => application.cv !== null)

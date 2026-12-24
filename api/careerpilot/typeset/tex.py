@@ -7,7 +7,8 @@ from functools import cache
 from pathlib import Path
 from textwrap import fill
 
-from careerpilot.cv.document import CvEntry, CvSection
+from careerpilot.cv.document import CvEntry
+from careerpilot.cv.wording import WORDINGS
 from careerpilot.typeset.design import (
     COLOURS,
     TYPEFACES,
@@ -19,19 +20,22 @@ from careerpilot.typeset.design import (
 from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.paper import (
     CvPaper,
+    CvPart,
     Languages,
     LetterPaper,
     Line,
     Paper,
     Sender,
     Skills,
+    Summary,
     bare,
-    paragraphs,
     parts_of,
     roles_in,
     sentence,
     takes_a_line_each,
     takes_two_lines,
+    whose_page,
+    words_of,
 )
 from careerpilot.typeset.words import latex, link, unprintable
 
@@ -55,14 +59,16 @@ HEAD = r"""\documentclass{article}
 
 
 def as_tex(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> str:
-    title, name = latex(paper.title), latex(paper.sender.name)
+    title, name, code = latex(paper.title), latex(paper.sender.name), WORDINGS[paper.written].code
     ink = paper.ink if isinstance(paper, LetterPaper) and design.signature else None
     return "\n".join(
         [
             _ABOUT.format(title=" ".join(paper.title.split())) + HEAD,
             preamble(design, squeeze),
-            rf"\hypersetup{{pdftitle={{{title}}}, pdfauthor={{{name}}}, pdflang={{en}}}}",
-            rf"\cvfoot{{{f'{name}, page' if name else 'Page'}}}",
+            rf"\hypersetup{{pdftitle={{{title}}}, pdfauthor={{{name}}}, pdflang={{{code}}}}}",
+            rf"\cvfoot{{{latex(whose_page(paper, design))}}}{{{words_of(paper, design).of}}}",
+            # Only English has a wider space after a full stop, and not everywhere.
+            *([r"\frenchspacing"] if paper.written != "en" else []),
             *([_signature(ink)] if ink else []),
             r"\begin{document}",
             _header(paper.sender, paper.headline),
@@ -168,29 +174,24 @@ def _side_by_side(ways: list[str]) -> str:
 
 
 def _cv(paper: CvPaper, design: Design, *, together: bool) -> str:
-    body: list[str] = []
-    if summary := _paragraphs(paragraphs(paper.cv.summary.text)):
-        texts = [rf"\cvtext{{{paragraph}}}" for paragraph in summary]
-        body.append("\\cvsection{Summary}\n" + "\n\\cvskip{3pt}\n".join(texts))
-    body += [_part(part, together) for part in parts_of(paper.cv, design)]
-    return "\n\n".join(body) + "\n"
+    return "\n\n".join(_part(part, together) for part in parts_of(paper.cv, design)) + "\n"
 
 
-def _part(part: Skills | CvSection | Languages, together: bool) -> str:
-    if isinstance(part, Languages):
-        heading, lines = "Languages", [rf"\cvtext{{{_listed(part.names)}}}"]
+def _part(part: CvPart, together: bool) -> str:
+    if isinstance(part, Summary):
+        texts = [rf"\cvtext{{{paragraph}}}" for paragraph in _paragraphs(part.paragraphs)]
+        lines = ["\n\\cvskip{3pt}\n".join(texts)]
+    elif isinstance(part, Languages):
+        lines = [rf"\cvtext{{{_listed(part.names)}}}"]
     elif isinstance(part, Skills):
-        heading = "Skills"
         lines = [_run_on(part)] if together else [_skills(line) for line in part.lines]
+    elif takes_a_line_each(part):
+        lines = [_short(entry) for entry in part.entries]
+    elif takes_two_lines(part):
+        lines = [_entry(entry) for entry in part.entries]
     else:
-        heading = latex(part.heading)
-        if takes_a_line_each(part):
-            lines = [_short(entry) for entry in part.entries]
-        elif takes_two_lines(part):
-            lines = [_entry(entry) for entry in part.entries]
-        else:
-            lines = [_small(entry, together) for entry in part.entries]
-    return "\n".join([rf"\cvsection{{{heading}}}", *lines])
+        lines = [_small(entry, together) for entry in part.entries]
+    return "\n".join([rf"\cvsection{{{latex(part.heading)}}}", *lines])
 
 
 def _skills(line: Line) -> str:
@@ -248,7 +249,7 @@ def _letter(paper: LetterPaper, design: Design) -> str:
         text[-1] = before + (line and between) + name
     return "\n".join(
         [
-            rf"\cvsection{{Application for {latex(paper.job)}}}",
+            rf"\cvsection{{{latex(paper.subject)}}}",
             rf"\cvto{{{latex(paper.company)}}}{{{latex(paper.place)}}}{{{paper.date}}}",
             "\\begin{cvletter}\n" + "\n\n".join(text) + "\n\\end{cvletter}",
         ]

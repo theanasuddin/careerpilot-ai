@@ -1,6 +1,5 @@
 import { countOf } from "@/lib/agent";
 import type { CvChange, CvForJob, CvStanding } from "@/lib/api/client";
-import { paperName } from "@/lib/paper";
 
 const ORDERS: CvChange["kind"][] = ["skills", "points", "projects"];
 
@@ -85,9 +84,4 @@ export function suggestionsLabel(open: number): string {
 
 export function changesLabel(accepted: number): string {
   return `${countOf(accepted, "change")} for this job`;
-}
-
-/** What someone's CV is called as a file: "Mira Lind, CV, Tulva". */
-export function cvName(person: string | null, company: string | null = null): string {
-  return paperName(person, "CV", company);
 }

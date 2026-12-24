@@ -21,6 +21,7 @@ from careerpilot.applications.board import Outcome, Stage
 from careerpilot.applications.nudges import Kind as NudgeKind
 from careerpilot.core.steps import StepKind
 from careerpilot.cv.changes import ChangeKind, ChangeState, PartKind, TextKind
+from careerpilot.cv.wording import PaperLanguage
 from careerpilot.db.usage import Share
 from careerpilot.documents.draft import Draft
 from careerpilot.documents.extract import FileKind
@@ -1072,6 +1073,9 @@ class TextOut(BaseModel):
     lines: list[TextLineOut]
     words: int
     chars: int
+    # Whether the ad and the profile can say if it's true. They can't for what only the person
+    # knows, and our checks only read English.
+    checked: bool
     # How many sentences have an open question about what they claim, about how they sound, and
     # about a typo.
     in_doubt: int
@@ -1221,6 +1225,9 @@ class CvDocumentOut(BaseModel):
     sections: list[CvSectionOut]
     # "English (C1)"
     languages: list[str]
+    # What stands above these two on paper, in the language of the CV.
+    skills_heading: str
+    languages_heading: str
 
 
 class CvOut(BaseModel):
@@ -1239,6 +1246,8 @@ class CvOut(BaseModel):
     gaps: list[str]
     # Whether there's anything on the profile yet.
     can_write: bool
+    # Whether a model may suggest other words. It writes English, so the CV has to be in it.
+    new_wordings: bool
     steps: list[WritingStepOut]
     made_by: str | None
     problem: Problem | None
@@ -1306,6 +1315,8 @@ class DesignOut(BaseModel):
     parts: list[CvPart]
     # How many skills there are to choose from.
     skills: int
+    # What they wrote their profile in, as far as we can tell.
+    language: PaperLanguage
     # The one they drew, if they did.
     signature: Ink | None
 

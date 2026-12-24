@@ -69,6 +69,17 @@ def mira_parts(*items: Any, skills: Iterable[str] = SKILLS) -> ProfileParts:
     return parts(skills=skills, languages={"fi": "b1", "en": "c1"}, jobs=(), more=chosen)
 
 
+def in_finnish() -> ProfileParts:
+    """The points of a job, so that the one the ad asks about comes last."""
+    points = [
+        "Siirsin raportit Excelistä Power BI:hin yhdessä myynnin kanssa.",
+        "Opetin kolme työkaveria lukemaan omia lukujaan.",
+        "Ajan joka yö 40 putkea, jotka täyttävät myynnin raportit Airflow\u2019lla ja Pythonilla.",
+    ]
+    job = item("experience", "Data-insinööri", "2024-03", None, highlights=points)
+    return mira_parts(job, skills=[*SKILLS, "GitHub Actions"])
+
+
 def sides(
     *,
     must: Sequence[str] = MUST,

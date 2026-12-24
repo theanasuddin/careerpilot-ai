@@ -37,6 +37,7 @@ from careerpilot.core.errors import ApiError
 from careerpilot.core.live import Live
 from careerpilot.cv import store
 from careerpilot.cv.changes import TEXTS, Change, diff
+from careerpilot.cv.document import language_written
 from careerpilot.cv.noticed import notices
 from careerpilot.cv.typos import correct
 from careerpilot.db import repositories
@@ -79,6 +80,7 @@ async def _out(session: SessionDep, application: Application, found: store.Look)
         skills_left_out=found.skills_left_out,
         gaps=list(found.gaps),
         can_write=found.can_write,
+        new_wordings=found.new_wordings,
         steps=[WritingStepOut(**step) for step in row.steps] if row else [],
         made_by=row.made_by if row else None,
         problem=row.problem if row else None,  # type: ignore[arg-type]
@@ -203,7 +205,7 @@ async def read_notices(user: CurrentUserDep, session: SessionDep) -> NoticesOut:
     parts = await read_parts(session, user.id)
     if not parts.items and not parts.skills:
         return NoticesOut(notices=[])
-    design = (await read_choices(session, user.id)).design()
+    design = (await read_choices(session, user.id)).design(language_written(profile, parts))
     found = notices(profile, parts, design, await board.today_for(session, user.id))
     left = (await repositories.get_preferences(session, user.id)).cv_left_as_is
     return NoticesOut(
@@ -240,8 +242,8 @@ async def correct_typo(body: TypoIn, user: CurrentUserDep, session: SessionDep) 
 @router.get("/applications/{application_id}/cv/length", responses={**NONE, **LIMIT})
 async def measure_cv(application: Mine, session: SessionDep) -> CvLengthOut:
     """How many pages the PDF takes. Only LaTeX can tell, so it's set in type to find out."""
-    design = (await read_choices(session, application.user_id)).design()
     paper = await cv_for(session, application)
+    design = (await read_choices(session, application.user_id)).design(paper.written)
     fitted = await set_in_type(session, application.user_id, paper, design)
     return CvLengthOut(pages=fitted.printed.pages, at_most=design.pages)
 

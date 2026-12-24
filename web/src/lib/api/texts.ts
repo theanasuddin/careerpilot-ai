@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { fileName, saveFile, type FileFormat } from "@/lib/save-file";
-
 import {
   getApi,
   type LetterInput,
@@ -11,6 +9,7 @@ import {
   type WrittenTexts,
 } from "./client";
 import { call } from "./errors";
+import { download, type FileFormat } from "./files";
 import { follow, isFollowed } from "./follow";
 import { applicationKey, applicationsKey, designPreviewsKey, textsKey } from "./keys";
 
@@ -204,25 +203,19 @@ export function useText(applicationId: string, id: string) {
 export type TextActions = ReturnType<typeof useText>;
 
 /** Saves an approved letter as a file. */
-export function useDownloadText(id: string, name: string) {
+export function useDownloadText(id: string) {
   return useMutation({
-    mutationFn: async (format: FileFormat) => {
-      const file = await call(
+    mutationFn: (format: FileFormat) =>
+      download(
         getApi().GET("/texts/{text_id}/{format}", { params: { path: { text_id: id, format } }, parseAs: "blob" }),
-      );
-      saveFile(file as Blob, fileName(name, format));
-    },
+      ),
   });
 }
 
 /** Saves an approved letter in one PDF with the CV for the same job. */
-export function useDownloadWithCv(id: string, name: string) {
+export function useDownloadWithCv(id: string) {
   return useMutation({
-    mutationFn: async () => {
-      const file = await call(
-        getApi().GET("/texts/{text_id}/with-cv", { params: { path: { text_id: id } }, parseAs: "blob" }),
-      );
-      saveFile(file as Blob, fileName(name, "pdf"));
-    },
+    mutationFn: () =>
+      download(getApi().GET("/texts/{text_id}/with-cv", { params: { path: { text_id: id } }, parseAs: "blob" })),
   });
 }

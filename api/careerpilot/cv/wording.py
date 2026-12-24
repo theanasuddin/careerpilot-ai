@@ -1,0 +1,292 @@
+"""The words that CareerPilot puts on a CV or a letter by itself, such as the headings. They're in
+the language of the rest.
+
+They follow the guides to CVs in Finland, Sweden and Germany, and so do the dates.
+docs/decisions/0013-cvs-in-other-languages.md has the links.
+"""
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date
+from typing import Literal
+
+from careerpilot.profile.shapes import ItemKind
+from careerpilot.reading.language_names import (
+    LANGUAGE_NAMES,
+    NAMES_IN_FINNISH,
+    NAMES_IN_GERMAN,
+    NAMES_IN_SWEDISH,
+    LanguageCode,
+)
+from careerpilot.reading.spelling import is_english
+
+PaperLanguage = Literal["en", "fi", "sv", "de"]
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+@dataclass(frozen=True)
+class Wording:
+    # The language and the country, for whatever checks the spelling.
+    code: str
+    summary: str
+    skills: str
+    languages: str
+    headings: Mapping[ItemKind, str]
+    # "Programming: Python, SQL". Those that aren't here keep their name from the catalog.
+    kinds: Mapping[str, str]
+    # Of the languages, and what their level is called when it's the first one.
+    names: Mapping[LanguageCode, str]
+    native: str
+    # "Aug 2024" or "8/2024".
+    month: Callable[[int, int], str]
+    # What still goes on has this after its dash, or alone when nobody knows since when.
+    still: str
+    now: str
+    # "24 December 2026", on a letter.
+    day: Callable[[date], str]
+    # "page 2 of 3"
+    page: str
+    of: str
+    # "Application for Data Engineer"
+    application: str
+    # What a file is: a letter, and a letter with the CV behind it.
+    letter: str
+    both: str
+    # "Signature of Mira Lind", for people who have a picture read to them.
+    signature: str
+
+    def dates(self, start: str | None, end: str | None, is_current: bool) -> str:
+        """ "Jan 2022 - Present", the way CVs and the systems that read them write it."""
+        first, last = self._month(start), self._month(end)
+        if is_current:
+            return f"{first} \u2013 {self.still}".rstrip() if first else self.now
+        return f"{first} \u2013 {last}" if first and last and first != last else last or first
+
+    def _month(self, value: str | None) -> str:
+        year, _, month = (value or "").partition("-")
+        return self.month(int(month), int(year)) if month else year
+
+    def language(self, code: str, level: str) -> str:
+        """ "English (C1)" """
+        name = self.names.get(code, code)  # type: ignore[call-overload]
+        return f"{name} ({self.native if level == 'native' else level.upper()})"
+
+    def kind(self, group: str) -> str:
+        return self.kinds.get(group, group)
+
+
+def _in_numbers(month: int, year: int) -> str:
+    return f"{month}/{year}"
+
+
+_SWEDISH_MONTHS = (
+    "januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september",
+    "oktober", "november", "december",
+)  # fmt: skip
+_GERMAN_MONTHS = (
+    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
+    "Oktober", "November", "Dezember",
+)  # fmt: skip
+
+WORDINGS: dict[PaperLanguage, Wording] = {
+    "en": Wording(
+        code="en-GB",
+        summary="Summary",
+        skills="Skills",
+        languages="Languages",
+        headings={
+            "experience": "Work experience",
+            "project": "Projects",
+            "education": "Education",
+            "certificate": "Certificates",
+            "publication": "Publications",
+            "volunteering": "Volunteering",
+        },
+        kinds={
+            "Programming languages": "Programming",
+            "AI and machine learning": "AI and ML",
+            "Embedded and hardware": "Embedded",
+            "Languages": "Languages",
+        },
+        names=LANGUAGE_NAMES,
+        native="native",
+        month=lambda month, year: f"{MONTHS[month - 1]} {year}",
+        still="Present",
+        now="Present",
+        day=lambda day: f"{day.day} {day:%B %Y}",
+        page="page",
+        of=" of ",
+        application="Application for",
+        letter="cover letter",
+        both="application",
+        signature="Signature of",
+    ),
+    "fi": Wording(
+        code="fi-FI",
+        summary="Profiili",
+        skills="Taidot",
+        languages="Kielitaito",
+        headings={
+            "experience": "Työkokemus",
+            "project": "Projektit",
+            "education": "Koulutus",
+            "certificate": "Sertifikaatit",
+            "publication": "Julkaisut",
+            "volunteering": "Luottamustehtävät ja vapaaehtoistyö",
+        },
+        kinds={
+            "Programming languages": "Ohjelmointi",
+            "Web and mobile": "Web ja mobiili",
+            "Data": "Data",
+            "AI and machine learning": "Tekoäly",
+            "Databases": "Tietokannat",
+            "Cloud and DevOps": "Pilvi ja DevOps",
+            "Testing": "Testaus",
+            "Security": "Tietoturva",
+            "Ways of working": "Työtavat",
+            "Design and product": "Muotoilu ja tuotekehitys",
+            "Business tools": "Yritysohjelmistot",
+            "Embedded and hardware": "Sulautetut järjestelmät",
+            "Other": "Muut",
+            "Languages": "Kielet",
+        },
+        names=NAMES_IN_FINNISH,
+        native="äidinkieli",
+        month=_in_numbers,
+        still="",
+        now="nykyinen",
+        day=lambda day: f"{day.day}.{day.month}.{day.year}",
+        page="sivu",
+        of="/",
+        application="Hakemus:",
+        letter="hakemuskirje",
+        both="hakemus",
+        signature="Allekirjoitus:",
+    ),
+    "sv": Wording(
+        code="sv-SE",
+        summary="Profil",
+        skills="Kompetenser",
+        languages="Språkkunskaper",
+        headings={
+            "experience": "Arbetslivserfarenhet",
+            "project": "Projekt",
+            "education": "Utbildning",
+            "certificate": "Certifikat",
+            "publication": "Publikationer",
+            "volunteering": "Förtroendeuppdrag och frivilligarbete",
+        },
+        kinds={
+            "Programming languages": "Programmering",
+            "Web and mobile": "Webb och mobil",
+            "Data": "Data",
+            "AI and machine learning": "AI och ML",
+            "Databases": "Databaser",
+            "Cloud and DevOps": "Moln och DevOps",
+            "Testing": "Testning",
+            "Security": "Säkerhet",
+            "Ways of working": "Arbetssätt",
+            "Design and product": "Design och produkt",
+            "Business tools": "Affärssystem",
+            "Embedded and hardware": "Inbyggda system",
+            "Other": "Övrigt",
+            "Languages": "Språk",
+        },
+        names=NAMES_IN_SWEDISH,
+        native="modersmål",
+        month=_in_numbers,
+        still="",
+        now="pågående",
+        day=lambda day: f"{day.day} {_SWEDISH_MONTHS[day.month - 1]} {day.year}",
+        page="sida",
+        of=" av ",
+        application="Ansökan:",
+        letter="personligt brev",
+        both="ansökan",
+        signature="Underskrift:",
+    ),
+    "de": Wording(
+        code="de-DE",
+        summary="Profil",
+        skills="Kenntnisse",
+        languages="Sprachkenntnisse",
+        headings={
+            "experience": "Berufserfahrung",
+            "project": "Projekte",
+            "education": "Ausbildung",
+            "certificate": "Zertifikate",
+            "publication": "Veröffentlichungen",
+            "volunteering": "Ehrenamt",
+        },
+        kinds={
+            "Programming languages": "Programmierung",
+            "Web and mobile": "Web und Mobile",
+            "Data": "Daten",
+            "AI and machine learning": "KI und ML",
+            "Databases": "Datenbanken",
+            "Cloud and DevOps": "Cloud und DevOps",
+            "Testing": "Testen",
+            "Security": "Sicherheit",
+            "Ways of working": "Arbeitsweisen",
+            "Design and product": "Design und Produkt",
+            "Business tools": "Unternehmenssoftware",
+            "Embedded and hardware": "Eingebettete Systeme",
+            "Other": "Sonstiges",
+            "Languages": "Sprachen",
+        },
+        names=NAMES_IN_GERMAN,
+        native="Muttersprache",
+        month=lambda month, year: f"{month:02}/{year}",
+        still="heute",
+        now="heute",
+        day=lambda day: f"{day.day}. {_GERMAN_MONTHS[day.month - 1]} {day.year}",
+        page="Seite",
+        of=" von ",
+        application="Bewerbung als",
+        letter="Anschreiben",
+        both="Bewerbung",
+        signature="Unterschrift:",
+    ),
+}
+
+# Small words that are common in one language and rare in the others, and what points begin with. We
+# have no headings for the last three. Their CVs share some of the words, and aren't one of ours.
+_TELLS = {
+    language: frozenset(words.split())
+    for language, words in {
+        "fi": """
+            ja on oli olen olin ovat sekä että myös tai joka jotka jossa jolla kanssa mukaan kuin
+            kun eri noin yli osana avulla kautta aikana jälkeen lisäksi uuden oman kehitin
+            toteutin suunnittelin rakensin vastasin tein siirsin ohjasin johdin testasin opetin
+            autoin ylläpidin tehtävät työtehtävät vastuualueet kuului
+            """,
+        "sv": """
+            och att är som för med av på till jag från även samt har inom
+            genom vid också ett den det var över utvecklade byggde ansvarade skrev ledde
+            arbetade ansvarig hjälpte undervisade planerade
+            """,
+        "de": """
+            und der die das mit für von auf zu im des den dem ein eine einer als sowie durch
+            bei zur zum ist ich nach aus wurde entwicklung verantwortlich aufbau leitung betreuung
+            planung umsetzung konzeption unterstützung
+            """,
+        "da": "og af av til på som med for den det jeg har fra ved ikke",
+        "nl": "en een het de van voor met die als is te bij door ik naar aan",
+        "et": "ning kui ka või et mis see oma koos aasta",
+    }.items()
+}
+# At least so many of a text's words, and at least two.
+_ENOUGH = 0.03
+
+
+def language_of(text: str) -> PaperLanguage:
+    """The language of someone's CV or letter. It's English unless enough of it says otherwise."""
+    if is_english(text):
+        return "en"
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    hits = {language: sum(word in tells for word in words) for language, tells in _TELLS.items()}
+    *_, second, first = sorted(hits, key=lambda language: hits[language])
+    sure = hits[first] >= max(2, _ENOUGH * len(words)) and hits[first] > hits[second]
+    return first if sure and first in WORDINGS else "en"

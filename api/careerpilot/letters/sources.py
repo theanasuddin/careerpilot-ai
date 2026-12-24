@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from careerpilot.cv.wording import PaperLanguage
 from careerpilot.db.models import (
     Application,
     Job,
@@ -58,9 +59,11 @@ class BothSides:
     person: Person
     profile: Profile
     parts: ProfileParts
-    # How many pages and skills their CV may have, when they've said so.
+    # How many pages and skills their CV may have, and what its headings are in, when they've
+    # said so.
     pages: int | None = None
     most_skills: int | None = None
+    language: PaperLanguage | None = None
 
     @cached_property
     def grounds(self) -> Grounds:
@@ -78,6 +81,7 @@ async def read_both_sides(session: AsyncSession, application: Application) -> Bo
     return BothSides(
         job, found or JobRequirements(must=[], nice=[]), person, profile, parts,
         pages=design.get("pages"), most_skills=design.get("most_skills"),
+        language=design.get("language"),
     )  # fmt: skip
 
 

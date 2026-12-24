@@ -101,7 +101,7 @@ def typos_in(text: str, known: Collection[str] = (), kind: Kind = "text") -> lis
 
 def is_english(text: str) -> bool:
     """Whether it has English words, or none in small letters that would tell."""
-    small = _in_small_letters(text)
+    small = _in_small_letters(_NOT_WORDS.sub(" ", text))
     return sum(map(_is_listed, small)) >= MOST * len(small)
 
 

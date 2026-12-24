@@ -82,6 +82,8 @@ class ReviewedLine:
 class Review:
     lines: tuple[ReviewedLine, ...]
     words: int
+    # Whether anything held it to the ad and the profile.
+    checked: bool = True
 
     @property
     def sentences(self) -> list[Sentence]:
@@ -163,7 +165,8 @@ def review(
 
 
 def unchecked(text: str, grounds: Grounds) -> Review:
-    """For what only the person can know. There's nothing to hold it to, but for its typos."""
+    """For what only the person can know, where there's nothing to hold it to but the spelling. And
+    for other languages than English: the checks would take every German noun for a name."""
     typos = _Typos(text, grounds)
     lines = [
         ReviewedLine(
@@ -173,7 +176,7 @@ def unchecked(text: str, grounds: Grounds) -> Review:
         )
         for line in lines_of(text)
     ]
-    return Review(tuple(lines), words_in(text))
+    return Review(tuple(lines), words_in(text), checked=False)
 
 
 class _Typos:
@@ -216,6 +219,6 @@ def advice_on(found: Review, *, letter: bool) -> list[str]:
             f"It has {found.words} words, so there's room for more. Why you want this job is "
             "something only you can tell."
         )
-    if not any(sentence.rests_on.ad for sentence in found.sentences):
+    if found.checked and not any(sentence.rests_on.ad for sentence in found.sentences):
         said.append("Nothing in it is about this job yet. Name something from the ad.")
     return said

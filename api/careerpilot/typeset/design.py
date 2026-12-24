@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
+from careerpilot.cv.wording import PaperLanguage
 from careerpilot.profile.shapes import ItemKind
 
 StyleName = Literal["classic", "pilot", "plain", "timeline", "compact"]
@@ -68,6 +69,9 @@ class Design:
     signature: bool
     # None leaves it to the CV: students begin with their studies.
     order: tuple[Part, ...] | None = None
+    # What the headings, dates and names of languages on a CV are in. None is the language of
+    # the rest. Letters always go by their text.
+    language: PaperLanguage | None = None
 
 
 TYPEFACES: dict[TypefaceName, Typeface] = {
@@ -122,6 +126,14 @@ STYLES: dict[StyleName, Design] = {
     ),
     "compact": replace(_USUAL, style="compact", typeface="plex_sans", size=-1, headings="capitals"),
 }
+
+
+def styles_for(written: PaperLanguage) -> dict[StyleName, Design]:
+    """The styles for a text in that language. Finnish, Swedish and German have long words, and we
+    cut none of them in two. With two straight edges they'd leave gaps between the others."""
+    if written == "en":
+        return STYLES
+    return {name: replace(style, justified=False) for name, style in STYLES.items()}
 
 
 @dataclass(frozen=True)
@@ -223,6 +235,8 @@ class Choices(BaseModel):
     paper: Paper | None = None
     signature: bool | None = None
     order: Annotated[tuple[Part, ...] | None, AfterValidator(_each_once)] = None
+    language: PaperLanguage | None = None
 
-    def design(self) -> Design:
-        return replace(STYLES[self.style], **self.model_dump(exclude_none=True))
+    def design(self, written: PaperLanguage) -> Design:
+        """For a text in that language."""
+        return replace(styles_for(written)[self.style], **self.model_dump(exclude_none=True))

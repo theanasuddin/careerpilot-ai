@@ -15,7 +15,6 @@ import type { Design, DesignPreview, DesignPreviewInput } from "@/lib/api/client
 import { useDownloadCv } from "@/lib/api/cvs";
 import { cn } from "@/lib/cn";
 import type { Shown } from "@/lib/design";
-import { paperName } from "@/lib/paper";
 
 /** How wide the paper is for its height. */
 const RATIOS: Record<Design["paper"], number> = { a4: 210 / 297, letter: 8.5 / 11 };
@@ -126,7 +125,7 @@ export function TakeAlong({
   wanted: DesignPreviewInput;
 }) {
   const { show } = wanted;
-  const download = useDownloadCv(application, paperName(title));
+  const download = useDownloadCv(application);
   if (example) {
     return show === "cv" ? (
       <p>

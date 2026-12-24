@@ -13,9 +13,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from careerpilot.cv.document import MONTHS
 from careerpilot.cv.entries import Entry, entries
 from careerpilot.cv.typos import misspelt
+from careerpilot.cv.wording import MONTHS
 from careerpilot.db.models import Profile, ProfileItem
 from careerpilot.letters.style import worn_out
 from careerpilot.letters.text import words_in

@@ -36,11 +36,13 @@ describe("choices", () => {
   });
 
   it("about the look can be undone without losing what's about the CV", () => {
-    const choices = { style: "classic" as const, size: 1, typeface: "charter" as const, colour: "red" as const, pages: 1 };
+    const choices = {
+      style: "classic" as const, size: 1, typeface: "charter" as const, colour: "red" as const, pages: 1, language: "sv" as const,
+    };
     expect(changedLook(styles, choices)).toBe("the typeface, the colour and the text size");
     const plain = withoutChanges(choices);
     expect(changedLook(styles, plain)).toBe("");
-    expect(designOf(styles, plain)).toMatchObject({ size: 0, pages: 1 });
+    expect(designOf(styles, plain)).toMatchObject({ size: 0, pages: 1, language: "sv" });
   });
 });
 

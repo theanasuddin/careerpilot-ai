@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { fileName, saveFile, type FileFormat } from "@/lib/save-file";
-
 import { getApi, type CvChange, type CvForJob, type CvWording } from "./client";
 import { call } from "./errors";
+import { download, type FileFormat } from "./files";
 import { follow, isFollowed } from "./follow";
 import { applicationKey, applicationsKey, cvKey, cvLengthKey, designPreviewsKey } from "./keys";
 
@@ -122,18 +121,16 @@ export function useStartCvOver(applicationId: string) {
 }
 
 /** Saves a CV as a file: the one for a job, or their profile when there's no job. */
-export function useDownloadCv(applicationId: string | null, name: string) {
+export function useDownloadCv(applicationId: string | null) {
   return useMutation({
-    mutationFn: async (format: FileFormat) => {
-      const file = await (applicationId === null
-        ? call(getApi().GET("/profile/cv/{format}", { params: { path: { format } }, parseAs: "blob" }))
-        : call(
-            getApi().GET("/applications/{application_id}/cv/{format}", {
+    mutationFn: (format: FileFormat) =>
+      download(
+        applicationId === null
+          ? getApi().GET("/profile/cv/{format}", { params: { path: { format } }, parseAs: "blob" })
+          : getApi().GET("/applications/{application_id}/cv/{format}", {
               params: { path: { application_id: applicationId, format } },
               parseAs: "blob",
             }),
-          ));
-      saveFile(file as Blob, fileName(name, format));
-    },
+      ),
   });
 }

@@ -10,7 +10,6 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/client";
-import { useMe } from "@/lib/api/queries";
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
 import { goTo } from "@/lib/go-to";
 
@@ -35,7 +34,6 @@ function Letters({
   titleId: string;
   card: RefObject<HTMLElement | null>;
 }) {
-  const { data: me } = useMe();
   const write = useWriteLetter(application.id);
   const own = useSaveOwnLetter(application.id);
   const [mode, setMode] = useState<Mode>("letter");
@@ -109,12 +107,7 @@ function Letters({
     return (
       <div className="space-y-5">
         <TextView key={there.id} applicationId={application.id} text={there} title={heading} onNew={startNew}>
-          <Exports
-            applicationId={application.id}
-            letter={there}
-            person={me?.profile.full_name ?? null}
-            company={application.job.company.name}
-          />
+          <Exports applicationId={application.id} letter={there} />
         </TextView>
         {problem}
         {texts.better_writer && !there.approved_at && !there.problem ? (

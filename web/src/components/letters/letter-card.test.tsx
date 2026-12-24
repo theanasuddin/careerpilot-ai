@@ -7,7 +7,6 @@ import { LetterCard } from "./letter-card";
 
 const action = vi.hoisted(() => () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }));
 let texts: WrittenTexts;
-vi.mock("@/lib/api/queries", () => ({ useMe: () => ({ data: { profile: { full_name: "Mira Lind" } } }) }));
 vi.mock("@/lib/api/texts", () => ({
   useTexts: () => ({ data: texts }),
   useWriteLetter: action,
@@ -23,7 +22,7 @@ const LETTER: WrittenText = {
   id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, earlier: null,
   own_words: null, short: false, status: "draft", body: "The letter.",
   lines: [{ kind: "text", gap: false, sentences: [{ text: "The letter.", doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [], profile: [] }] }],
-  words: 2, chars: 11, in_doubt: 0, could_be_plainer: 0, misspelt: 0, advice: [], steps: [], made_by: "gpt-oss-120b on Cloudflare",
+  words: 2, chars: 11, checked: true, in_doubt: 0, could_be_plainer: 0, misspelt: 0, advice: [], steps: [], made_by: "gpt-oss-120b on Cloudflare",
   problem: null, retry_at: null, has_previous: false, approved_at: null, updated_at: "2026-12-22T10:00:00Z",
 };
 

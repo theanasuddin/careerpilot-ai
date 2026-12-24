@@ -9587,6 +9587,23 @@
               }
             ],
             "title": "Order"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fi",
+                  "sv",
+                  "de"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -9937,6 +9954,14 @@
             },
             "type": "array",
             "title": "Languages"
+          },
+          "skills_heading": {
+            "type": "string",
+            "title": "Skills Heading"
+          },
+          "languages_heading": {
+            "type": "string",
+            "title": "Languages Heading"
           }
         },
         "type": "object",
@@ -9946,7 +9971,9 @@
           "skills",
           "skills_change",
           "sections",
-          "languages"
+          "languages",
+          "skills_heading",
+          "languages_heading"
         ],
         "title": "CvDocumentOut",
         "description": "Someone's profile as a CV. Their name and how to reach them come from the profile."
@@ -10106,6 +10133,10 @@
             "type": "boolean",
             "title": "Can Write"
           },
+          "new_wordings": {
+            "type": "boolean",
+            "title": "New Wordings"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/WritingStepOut"
@@ -10183,6 +10214,7 @@
           "skills_left_out",
           "gaps",
           "can_write",
+          "new_wordings",
           "steps",
           "made_by",
           "problem",
@@ -10531,6 +10563,23 @@
               }
             ],
             "title": "Order"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fi",
+                  "sv",
+                  "de"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -10652,6 +10701,16 @@
             "type": "integer",
             "title": "Skills"
           },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "fi",
+              "sv",
+              "de"
+            ],
+            "title": "Language"
+          },
           "signature": {
             "anyOf": [
               {
@@ -10672,6 +10731,7 @@
           "usual_order",
           "parts",
           "skills",
+          "language",
           "signature"
         ],
         "title": "DesignOut",
@@ -16892,6 +16952,10 @@
             "type": "integer",
             "title": "Chars"
           },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
           "in_doubt": {
             "type": "integer",
             "title": "In Doubt"
@@ -16995,6 +17059,7 @@
           "lines",
           "words",
           "chars",
+          "checked",
           "in_doubt",
           "could_be_plainer",
           "misspelt",

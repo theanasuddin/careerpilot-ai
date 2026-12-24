@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CvChange } from "@/lib/api/client";
 
-import { cvName, keysOf, movedUp, paragraphsOf, settledWords, suggestionWords, sureOnes } from "./cv";
+import { keysOf, movedUp, paragraphsOf, settledWords, suggestionWords, sureOnes } from "./cv";
 
 function change(more: Partial<CvChange> = {}): CvChange {
   return {
@@ -62,12 +62,6 @@ describe("a decision", () => {
 });
 
 describe("the CV", () => {
-  it("has a name as a file", () => {
-    expect(cvName("Mira Lind", "Tulva")).toBe("Mira Lind, CV, Tulva");
-    expect(cvName(null, 'A/B: "Data"')).toBe("CV, A B Data");
-    expect(cvName("Mira Lind")).toBe("Mira Lind, CV");
-  });
-
   it("tells entries apart that look the same", () => {
     expect(keysOf(["a", "b", "a", "a"])).toEqual(["a", "b", "a-1", "a-2"]);
   });

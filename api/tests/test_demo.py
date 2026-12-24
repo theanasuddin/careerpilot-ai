@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -40,7 +41,8 @@ from careerpilot.letters.store import look_over, read_grounds
 from careerpilot.letters.write import problems_of
 from careerpilot.matching.meaning import embed_ads
 from careerpilot.tasks.tick import run_tick
-from tests.agent_helpers import FERRIES, PIPELINES, SAUNAS, Opening, add_openings
+from tests.agent_helpers import FERRIES, PIPELINES, Opening, add_openings
+from tests.agent_helpers import SAUNAS as THREE_DAYS_OLD
 from tests.conftest import TokenFactory, auth
 from tests.letter_helpers import BUSY, code, sentence
 from tests.letter_helpers import Letters as Browser
@@ -48,6 +50,8 @@ from tests.matching_helpers import EMBEDDINGS, vectors_reply
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
+# She saved this one in the evening three days ago, and late at night an ad of three days is newer.
+SAUNAS = replace(THREE_DAYS_OLD, days_old=4)
 # The one that visitors get to settle.
 IN_DOUBT = "I've led a team of five developers."
 

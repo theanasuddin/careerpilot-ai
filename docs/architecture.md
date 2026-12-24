@@ -333,6 +333,9 @@ can approve a letter while a claim in it is open, and only an approved one can b
 The greeting, the goodbye and what stands at the top come from code. A person has 8 letters, 12
 answers and 40 sentences a day.
 
+Models write letters in English, whatever the language of the ad. People can write their own in any
+language. The checks only know English, so another language gets no marks, and the page says so.
+
 ### Questions from application forms
 
 An answer is written, checked and approved like a letter, in the same table. It differs in this:
@@ -380,6 +383,9 @@ what was accepted. Both come from the same function, so they can't say different
 A person can look for changes 8 times a day. Without a job, `/profile/cv/pdf` gives the whole profile
 as a CV.
 
+A CV that isn't in English only gets the changes from `rules.py`, because a model would write its lines
+in English (decision 13).
+
 `GET /profile/cv/noticed` says what a recruiter would miss in the CV, or stumble over
 (`cv/noticed.py`). Only rules look at it, and each finding names the field on the profile page where it
 can change. Decision 11 has the reasons and the guides they follow. Typos are among the findings
@@ -424,6 +430,8 @@ flowchart LR
   narrower margins, smaller type, and in the last three the skills run on in one paragraph. A CV gets
   the first one that takes no more pages than the person wants, and a letter always tries for one page.
   A last page that's nearly empty is saved without asking, if the first four steps can do it.
+- Headings, dates and the names of languages come in the language of the CV or the letter: English,
+  Finnish, Swedish or German (`cv/wording.py`, decision 13). A design can ask for another one.
 - `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
   pages the one they uploaded had, and how long they've worked.
 - A design can limit how many skills a CV names. `cv/skills.py` picks them: first those that the job asks

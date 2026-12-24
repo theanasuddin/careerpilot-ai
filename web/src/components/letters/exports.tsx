@@ -8,22 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Problem } from "@/components/ui/problem";
 import type { WrittenText } from "@/lib/api/client";
 import { useDownloadText, useDownloadWithCv } from "@/lib/api/texts";
-import { applicationName, letterName } from "@/lib/letters";
 
 /** Ways to take an approved letter to where it's needed. */
-export function Exports({
-  applicationId,
-  letter,
-  person,
-  company,
-}: {
-  applicationId: string;
-  letter: WrittenText;
-  person: string | null;
-  company: string;
-}) {
-  const download = useDownloadText(letter.id, letterName(person, company));
-  const both = useDownloadWithCv(letter.id, applicationName(person, company));
+export function Exports({ applicationId, letter }: { applicationId: string; letter: WrittenText }) {
+  const download = useDownloadText(letter.id);
+  const both = useDownloadWithCv(letter.id);
   return (
     <div className="space-y-2">
       <FileButtons primary download={download} text={letter.body}>

@@ -1,6 +1,7 @@
 """CVs and letters as files to take along: a PDF, a Word file, or the LaTeX behind the PDF."""
 
 import logging
+import re
 import uuid
 from dataclasses import replace
 from typing import Literal
@@ -43,7 +44,7 @@ async def file_of(
     session: AsyncSession, user_id: uuid.UUID, paper: Paper, format: FileFormat
 ) -> Response:
     """It looks the way they chose. Commits."""
-    design = (await read_choices(session, user_id)).design()
+    design = (await read_choices(session, user_id)).design(paper.written)
     if format == "word":
         # It takes a moment to load, and few requests need it.
         from careerpilot.typeset.word import as_word
@@ -59,17 +60,19 @@ async def letter_with_cv(
     session: AsyncSession, user_id: uuid.UUID, letter: LetterPaper, cv: CvPaper
 ) -> Response:
     """Both in one PDF, for the many forms and emails with room for one file. Commits."""
-    design = (await read_choices(session, user_id)).design()
-    letter = replace(letter, called="application")
+    choices = await read_choices(session, user_id)
+    letter = replace(letter, with_cv=True)
     first, second = [
-        (await set_in_type(session, user_id, paper, design)).printed.pdf for paper in (letter, cv)
+        (await set_in_type(session, user_id, paper, choices.design(paper.written))).printed.pdf
+        for paper in (letter, cv)
     ]
     return _download(await in_one(first, second), letter.title, "pdf")
 
 
 def _download(data: bytes, title: str, format: FileFormat) -> Response:
     kind, ending = _KINDS[format]
-    name = quote(f"{title}.{ending}")
+    # Windows takes none of these in a name.
+    name = quote(re.sub(r'[\\/:*?"<>|\s]+', " ", title).strip(" .") + f".{ending}")
     return Response(
         data,
         media_type=kind,

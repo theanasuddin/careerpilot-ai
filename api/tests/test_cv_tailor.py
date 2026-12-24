@@ -26,6 +26,7 @@ from tests.tailor_helpers import (
     SEARCH,
     TESTS,
     change,
+    in_finnish,
     sides,
     tailored,
     wordings,
@@ -259,6 +260,18 @@ async def test_what_they_have_settled_is_left_alone(
     assert steps[0].title == "Wrote a summary and 1 clearer line"
     [question] = asked(groq)
     assert question.endswith(f"\n\nSETTLED\nThe headline and line {CHECK} of the CV")
+
+
+async def test_the_wording_of_a_cv_in_finnish_stays(
+    session: AsyncSession, settings: Settings
+) -> None:
+    groq = respx.post(GROQ).mock(return_value=tailored(HEADLINE))
+    both = sides(of=in_finnish(), headline="Data-insinööri")
+    found, steps = await look(session, settings, both)
+    assert {each.kind for each in found.values()} == {"skills", "points"}
+    why = "New lines would come in English, and your CV isn't in it."
+    assert said(steps) == [("Left your wording alone", why)]
+    assert not groq.called
 
 
 async def test_the_rules_found_something_when_no_model_answers(

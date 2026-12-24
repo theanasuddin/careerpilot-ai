@@ -31,7 +31,7 @@ from careerpilot.cv.changes import (
     new_id,
     place_of,
 )
-from careerpilot.cv.document import Cv, compose
+from careerpilot.cv.document import Cv, compose, written_on
 from careerpilot.cv.rules import gaps, those_asked_for
 from careerpilot.cv.skills import best_of
 from careerpilot.cv.tailor import MAX_SECONDS, Tailor
@@ -40,6 +40,7 @@ from careerpilot.db.usage import give_back, use_one
 from careerpilot.letters.sources import BothSides, read_both_sides
 from careerpilot.letters.store import QUIET, EmptyProfile, LimitReached, Problem, StillWriting
 from careerpilot.llm.router import NoModelAvailable
+from careerpilot.reading.spelling import is_english
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +65,8 @@ class Look:
     # What the ad insists on and the profile doesn't show.
     gaps: Sequence[str]
     can_write: bool
+    # Whether a model may suggest other words. It writes English, so the CV has to be in it.
+    new_wordings: bool
 
     def count(self, state: ChangeState) -> int:
         return sum(change.state == state for change in self.changes)
@@ -118,7 +121,7 @@ def look_at(row: ApplicationCv | None, sides: BothSides) -> Look:
     changes = _changes_of(row)
 
     def cv(*, marked: bool) -> Cv:
-        found = compose(sides.profile, sides.parts, changes, marked=marked)
+        found = compose(sides.profile, sides.parts, changes, marked=marked, language=sides.language)
         return replace(found, asked=those_asked_for(sides.found, found.skills))
 
     marked = cv(marked=True)
@@ -132,6 +135,7 @@ def look_at(row: ApplicationCv | None, sides: BothSides) -> Look:
         skills_left_out=len(marked.skills) - len(on_paper),
         gaps=gaps(sides.found, sides.person),
         can_write=bool(sides.parts.items),
+        new_wordings=is_english(written_on(sides.profile, sides.parts)),
     )
 
 

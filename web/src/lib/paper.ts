@@ -12,13 +12,3 @@ export function contactLine({ city, country, phone, email, links }: Contact): st
   const place = [city, country].filter(Boolean).join(", ") || null;
   return [place, phone, email, ...links.map(bareLink)].filter((way) => way !== null);
 }
-
-/** What a file is called: "Mira Lind, CV, Tulva". */
-export function paperName(...parts: (string | null)[]): string {
-  const name = parts
-    .filter(Boolean)
-    .join(", ")
-    .replace(/[\\/:*?"<>|\s]+/g, " ")
-    .trim();
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}

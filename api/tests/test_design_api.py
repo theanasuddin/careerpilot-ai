@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
+from urllib.parse import unquote
 
 import docx
 import httpx
@@ -12,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.db.models import DailyUsage, Document, Preferences, Profile, ProfileItem
+from careerpilot.db.models import DailyUsage, Document, Job, Preferences, Profile, ProfileItem
 from careerpilot.db.usage import DAILY_LIMITS
 from careerpilot.documents.extract import extract
 from careerpilot.typeset import fit
@@ -223,6 +224,21 @@ async def test_letter_and_cv_in_one_file(desk: Desk) -> None:
     assert code(await desk.ask("GET", f"/texts/{uuid.uuid4()}/with-cv")) == (404, "not_found")
 
 
+async def test_the_name_of_a_file(desk: Desk, app: FastAPI, client: httpx.AsyncClient) -> None:
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Profile).values(full_name=None))
+        await session.execute(update(Job).values(company_name='A/B: "Labs" Inc.'))
+        await session.commit()
+    letter = await desk.own(LETTER)
+    await desk.done("POST", f"/texts/{letter['id']}/approve")
+    # The page comes from another address, and may read the name all the same.
+    client.headers["Origin"] = "http://localhost:3000"
+    headers = (await desk.ask("GET", f"/texts/{letter['id']}/latex")).headers
+    name = unquote(headers["content-disposition"].partition("''")[2])
+    assert name == "Cover letter, A B Labs Inc.tex"
+    assert headers["access-control-expose-headers"] == "Content-Disposition"
+
+
 async def test_what_software_reads(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
     async def read(**body: Any) -> tuple[dict[str, tuple[int, int]], str, str]:
         seen = await desk.done("POST", "/design/reading", **{"show": "cv"} | body)
@@ -271,3 +287,35 @@ async def test_when_latex_fails(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> 
     answer = await desk.ask("GET", "/profile/cv/pdf")
     assert code(answer) == (500, "not_set")
     assert "wrong" not in answer.json()["error"]["message"]
+
+
+async def test_a_cv_in_finnish(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
+    async with app.state.sessionmaker() as session:
+        await session.execute(
+            update(Profile)
+            .where(Profile.user_id == user_id)
+            .values(
+                headline="Datainsinööri",
+                summary="Rakennan tietovarastoja ja raportteja, joita koko yritys käyttää. Olen "
+                "kehittänyt niitä kolme vuotta yhdessä myynnin kanssa.",
+            )
+        )
+        await session.execute(
+            update(ProfileItem)
+            .where(ProfileItem.user_id == user_id)
+            .values(title="Datainsinööri", highlights=["Siirsin raportit uuteen järjestelmään"])
+        )
+        await session.commit()
+    mine = f"/applications/{desk.application}/cv"
+    page = await desk.done("GET", "/design")
+    assert page["language"] == "fi"
+    # Long words would leave gaps.
+    assert page["styles"]["classic"]["justified"] is False
+    assert (await desk.done("GET", mine))["cv"]["skills_heading"] == "Taidot"
+    assert "Taidot" in (await desk.done("POST", "/design/reading", show="cv"))["text"].title()
+
+    await desk.choose(style="pilot", language="sv")
+    for path in ("/profile/cv/pdf", f"{mine}/pdf"):
+        text = await desk.text_of(path)
+        assert "Arbetslivserfarenhet" in text and "Siirsin raportit" in text
+    assert (await desk.done("GET", mine))["cv"]["skills_heading"] == "Kompetenser"

@@ -195,10 +195,14 @@ export function TextView({
                 {toSettle === 1 ? "Look at it" : "Go through them"}
               </Button>
             </div>
-          ) : text.approved_at ? null : (
+          ) : text.approved_at || text.only_you ? null : text.checked ? (
             <p role="status" className="flex items-start gap-1.5 text-sm text-fg-muted">
               <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
               Every sentence rests on the ad, your profile or your word. Click one to see on what.
+            </p>
+          ) : (
+            <p role="status" className="text-sm text-fg-muted">
+              The checks only know English, so go over this one yourself. Is everything in it true?
             </p>
           )}
 
@@ -213,7 +217,7 @@ export function TextView({
                 onDecide={decide}
                 onCorrect={correct}
                 // No model gets to write what only they can know.
-                onSayAgain={text.only_you ? undefined : sayAgain}
+                onSayAgain={text.checked ? sayAgain : undefined}
                 onClose={() => setOpen(null)}
               />
             ) : null}

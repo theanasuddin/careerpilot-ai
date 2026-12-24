@@ -265,7 +265,7 @@ function Skills({ cv, leftOut }: { cv: CvDocument; leftOut: number }) {
     </p>
   );
   return (
-    <Part title="Skills">
+    <Part title={cv.skills_heading}>
       <Spot>
         {open ? (
           <Suggestion change={change}>
@@ -353,8 +353,9 @@ export function CvSheet({
           <ProfileSection key={section.kind} section={section} />
         ))}
         {languages.length ? (
-          <Part title="Languages">
-            <p>{languages.join(", ")}</p>
+          <Part title={cv.cv.languages_heading}>
+            {/* Finnish and Swedish write them small. */}
+            <p className="first-letter:uppercase">{languages.join(", ")}</p>
           </Part>
         ) : null}
       </article>

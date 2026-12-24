@@ -40,7 +40,7 @@ function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
   return {
     id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, earlier: null,
     own_words: null, short: false, status: "draft", body: "The letter.",
-    lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11,
+    lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11, checked: true,
     in_doubt: sentences.filter(({ doubts, vouched }) => doubts.length && !vouched).length,
     could_be_plainer: sentences.filter(({ habits, kept }) => habits.length && !kept).length,
     misspelt: sentences.filter(({ typos, kept }) => typos.length && !kept).length,
@@ -53,7 +53,7 @@ const answer = (sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
   letter(sentences, { kind: "answer", question: "Why us?", body: "The answer.", max_chars: 500, ...changes });
 const view = (shown: WrittenText) => (
   <TextView applicationId="b" text={shown} title={<h2>{shown.question ?? "Cover letter"}</h2>} onNew={vi.fn()}>
-    <Exports applicationId="b" letter={shown} person="Mira Lind" company="Tulva" />
+    <Exports applicationId="b" letter={shown} />
   </TextView>
 );
 const panel = () => screen.queryByRole("region", { name: "About this sentence" });
@@ -202,7 +202,7 @@ describe("TextView", () => {
 
   it("has nothing to check about what only they can know", () => {
     render(view(answer([sentence("5,000 euros a month.")], {
-      only_you: "Only you know what you'd like to earn.", made_by: null, max_chars: null,
+      only_you: "Only you know what you'd like to earn.", checked: false, made_by: null, max_chars: null,
       status: "approved", approved_at: "2026-12-22T10:00:00Z",
     })));
     expect(screen.getByText("Yours, 11 characters.")).toBeTruthy();
@@ -210,9 +210,18 @@ describe("TextView", () => {
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
   });
 
+  it("leaves a letter in another language to them", () => {
+    render(view(letter([sentence("Rakensin saman saunavuoroille.")], { checked: false, made_by: null })));
+    expect(screen.getByText(/^The checks only know English/)).toBeTruthy();
+    expect(screen.queryByText(/^Every sentence rests on/)).toBeNull();
+    // There's nothing to show about a sentence.
+    expect(screen.queryByRole("button", { name: "Rakensin saman saunavuoroille." })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve" }).disabled).toBe(false);
+  });
+
   it("still shows a typo in it, and leaves the writing to them", () => {
     render(view(answer([sentence("From March."), RECIEVED], {
-      only_you: "Only you know when you can start.", made_by: null, max_chars: null,
+      only_you: "Only you know when you can start.", checked: false, made_by: null, max_chars: null,
       status: "approved", approved_at: "2026-12-22T10:00:00Z",
     })));
     expect(screen.queryByRole("button", { name: "From March." })).toBeNull();

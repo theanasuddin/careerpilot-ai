@@ -23,17 +23,17 @@ from careerpilot.api.schemas import (
 from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
-from careerpilot.cv.document import kinds_in_order
+from careerpilot.cv.document import kinds_in_order, language_written
 from careerpilot.db import repositories
 from careerpilot.profile.store import read_parts
 from careerpilot.typeset import store
 from careerpilot.typeset.design import (
     COLOURS,
-    STYLES,
     TYPEFACES,
     Choices,
     Part,
     measures,
+    styles_for,
 )
 from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import NEARLY_EMPTY
@@ -50,14 +50,15 @@ router = APIRouter(prefix="/design", tags=["design"], responses=ERROR_RESPONSES)
 @router.get("")
 async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
     """What they chose, and what the styles have when they choose nothing else."""
-    await repositories.get_or_create_profile(session, user.id, user.email)
+    profile = await repositories.get_or_create_profile(session, user.id, user.email)
     today = await board.today_for(session, user.id)
     parts = await read_parts(session, user.id)
     has = {item.kind for item in parts.items}
     order: list[Part] = ["skills", *kinds_in_order(parts, today), "languages"]
+    written = language_written(profile, parts)
     return DesignOut(
         choices=await store.read_choices(session, user.id),
-        styles=STYLES,
+        styles=styles_for(written),
         typefaces={
             name: TypefaceOut(size=face.size, small_caps=face.small_caps)
             for name, face in TYPEFACES.items()
@@ -67,6 +68,7 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         # Everyone has skills and languages, sooner or later.
         parts=[part for part in order if part in has or part in ("skills", "languages")],
         skills=len(parts.skills),
+        language=written,
         signature=await store.read_signature(session, user.id),
     )
 
@@ -98,7 +100,7 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
     """Their CV or letter as it'd be with these choices, without saving them. Someone who has
     none yet sees the made-up person's."""
     paper, application, example = await _paper(session, user, body)
-    design = body.choices.design()
+    design = body.choices.design(paper.written)
     fitted = await set_in_type(session, user.id, paper, design)
     printed = fitted.printed
     asks = body.show == "cv" and not example and design.pages is None and printed.pages > 1
@@ -120,7 +122,7 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
 async def reading(body: ReadingIn, user: CurrentUserDep, session: SessionDep) -> ReadingOut:
     """What software gets out of the PDF, and whether everything on it comes through."""
     paper, _, _ = await _paper(session, user, body)
-    design = (body.choices or await store.read_choices(session, user.id)).design()
+    design = (body.choices or await store.read_choices(session, user.id)).design(paper.written)
     pdf = (await set_in_type(session, user.id, paper, design)).printed.pdf
     read = await asyncio.to_thread(read_back, pdf, paper, design)
     return ReadingOut(text=read.text, parts=read.parts, plain=as_text(paper, design))

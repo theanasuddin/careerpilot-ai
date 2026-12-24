@@ -98,6 +98,18 @@ describe("DesignView", () => {
     await waitFor(() => expect(kept().order).toBeNull());
   });
 
+  it("has the headings in the language of the profile, until they pick another", async () => {
+    await show({}, {}, { language: "fi" });
+    expect(radio("Finnish").checked).toBe(true);
+    // No word is cut in two, and Finnish has long ones.
+    expect(screen.getByText(/Long words can leave gaps then/)).toBeTruthy();
+    fireEvent.click(radio("English"));
+    expect(radio("English").checked).toBe(true);
+    await waitFor(() => expect(kept().language).toBe("en"));
+    fireEvent.click(radio("Finnish"));
+    await waitFor(() => expect(kept().language).toBeNull());
+  });
+
   it("turns to the letter for what only letters have", async () => {
     const turned = vi.spyOn(window.history, "replaceState");
     await show();

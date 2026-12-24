@@ -27,6 +27,7 @@ from tests.tailor_helpers import (
     SKILLS,
     TESTS,
     change,
+    in_finnish,
     mira,
     mira_parts,
     sides,
@@ -174,6 +175,17 @@ def test_skills_that_the_ad_names_come_first() -> None:
         "Apache Airflow) and CI/CD (comes with GitHub Actions at Loimu)."
     )
     assert [str(line) for line in skills.ad] == ["Must have: Strong Python and SQL"]
+
+
+def test_a_cv_in_finnish_gets_no_english_words() -> None:
+    changes = suggested(sides(of=in_finnish(), headline="Data-insinööri"))
+    # It isn't told that Airflow makes "Data pipelines", and CI/CD is CI/CD in Finnish, too.
+    assert changes["skills"].after[:4] == ("Python", "SQL", "CI/CD", "Apache Airflow")
+    assert changes["skills"].why == (
+        "The ad names Python, SQL and Apache Airflow. New on the list: CI/CD (comes with GitHub "
+        "Actions)."
+    )
+    assert changes["points"].after[0].startswith("Ajan joka yö 40 putkea")
 
 
 def test_skills_in_the_right_order_stay_as_they_are() -> None:

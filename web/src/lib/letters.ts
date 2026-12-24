@@ -1,5 +1,4 @@
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
-import { paperName } from "@/lib/paper";
 
 /** A claim that nothing backs up, and that the person hasn't vouched for. */
 export function isInDoubt({ doubts, vouched }: Pick<CheckedSentence, "doubts" | "vouched">): boolean {
@@ -53,16 +52,6 @@ export function openLabel({ in_doubt, could_be_plainer, misspelt }: OpenCounts):
     });
   const last = said.pop() ?? "";
   return said.length ? `${said.join(", ")}, and ${last}.` : `${last}.`;
-}
-
-/** What someone's letter is called as a file: "Mira Lind, cover letter, Tulva". */
-export function letterName(person: string | null, company: string): string {
-  return paperName(person, "cover letter", company);
-}
-
-/** The letter and the CV in one file. */
-export function applicationName(person: string | null, company: string): string {
-  return paperName(person, "application", company);
 }
 
 /** Words the way the API counts them, for a text that's still being typed. */

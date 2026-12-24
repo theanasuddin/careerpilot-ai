@@ -78,7 +78,7 @@ def test_another_language() -> None:
     assert is_english("I'd like to recieve a prize.")
     assert not is_english("Voy a la sede a pie.")
     # Nothing in small letters tells.
-    assert is_english("Python, SQL")
+    assert is_english("Python, SQL") and is_english("https://github.com/mira")
     assert not is_english("Rakensin haun Pythonilla ja kirjoitin testit.")
     assert seen("Ich habe die Suche in Python gebaut und Tests geschriben.") == {}
 

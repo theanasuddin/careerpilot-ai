@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 
 from careerpilot.cv.changes import Change, new_id, place_of
-from careerpilot.cv.document import Cv, CvEntry, compose, without
+from careerpilot.cv.document import Cv, CvEntry, compose, without, written_on
 from careerpilot.cv.skills import best_of
 from careerpilot.db.models import JobRequirements, Profile
 from careerpilot.llm.grounding import Line, skills_in
@@ -22,9 +22,11 @@ from careerpilot.reading.skills import (
     catalog,
     find_skills,
     in_a_sentence,
+    needs_translating,
     skill_named,
     with_implied,
 )
+from careerpilot.reading.spelling import is_english
 
 # What a skill weighs, depending on where the ad names it.
 MUST, NICE, MENTIONED = 3, 2, 1
@@ -109,7 +111,7 @@ def suggest(
     cv = compose(profile, parts, [change for change in settled if change.kind == "left_out"])
     cv = replace(cv, skills=best_of(cv, most_skills))
     changes = [
-        *_skills_first(asked, person, parts),
+        *_skills_first(asked, parts, _not_listed(asked, person, profile, parts)),
         *_points_first(asked, cv),
         *_projects_first(asked, cv),
         *_leave_out(asked, cv, pages),
@@ -138,12 +140,13 @@ def _weights(asked: Asked, slugs: Mapping[str, str]) -> dict[str, float]:
     return weights
 
 
-def _skills_first(asked: Asked, person: Person, parts: ProfileParts) -> Iterable[Change]:
+def _skills_first(
+    asked: Asked, parts: ProfileParts, new: Mapping[str, tuple[int, str]]
+) -> Iterable[Change]:
     now = [skill.name for skill in parts.skills]
     if not now:
         return
     weights = _weights(asked, {skill.name: skill.slug for skill in parts.skills})
-    new = _not_listed(asked, person, parts)
     weights |= {name: weight for name, (weight, _) in new.items()}
     answering = [name for name in [*now, *new] if weights[name] > 0]
     answering.sort(key=lambda name: -weights[name])
@@ -165,11 +168,16 @@ def _skills_first(asked: Asked, person: Person, parts: ProfileParts) -> Iterable
     )
 
 
-def _not_listed(asked: Asked, person: Person, parts: ProfileParts) -> dict[str, tuple[int, str]]:
+def _not_listed(
+    asked: Asked, person: Person, profile: Profile, parts: ProfileParts
+) -> dict[str, tuple[int, str]]:
     """Skills that the ad names, that someone has, and that aren't on their list: what each
-    weighs, and how we know."""
+    weighs, and how we know. Our names for them are English, so a CV in another language only
+    gets those that are the same there."""
     listed = {skill.slug for skill in parts.skills}
     known = catalog().skills
+    if not is_english(written_on(profile, parts)):
+        known = {slug: skill for slug, skill in known.items() if not needs_translating(skill.name)}
     shown: dict[str, str] = {}
     behind: dict[str, str] = {}
     for skill in parts.skills:

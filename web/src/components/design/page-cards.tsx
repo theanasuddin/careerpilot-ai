@@ -9,7 +9,16 @@ import { CheckNote } from "@/components/ui/check-note";
 import { Switch } from "@/components/ui/switch";
 import type { CvPart, Design, DesignPage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { inPages, movePart, PAGE_COUNTS, PAPERS, PART_NAMES, partsOf, skillCounts } from "@/lib/design";
+import {
+  inPages,
+  LANGUAGES,
+  movePart,
+  PAGE_COUNTS,
+  PAPERS,
+  PART_NAMES,
+  partsOf,
+  skillCounts,
+} from "@/lib/design";
 
 import { ChoiceRow } from "./choice-row";
 import { LettersCard } from "./letters-card";
@@ -67,6 +76,14 @@ export function PageCards({
             hint="A line for programming, one for databases and so on, with your languages below. Otherwise they're all in one list."
             checked={design.skills_by_kind}
             onChange={(event) => set("skills_by_kind", event.target.checked)}
+          />
+          <ChoiceRow
+            name="language"
+            label="Headings in"
+            hint="The language of your profile, unless you pick another. Dates and the names of languages go with it."
+            options={LANGUAGES}
+            value={design.language ?? page.language}
+            onChange={(value) => set("language", value === page.language ? null : value)}
           />
           <PartOrder page={page} design={design} onChange={(order) => set("order", order)} />
         </div>

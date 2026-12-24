@@ -172,11 +172,11 @@ def test_characters_no_typeface_has() -> None:
 
 def test_choices_stay_when_the_style_changes() -> None:
     chosen = Choices(style="pilot", typeface="charter", size=2)
-    assert chosen.design() == replace(STYLES["pilot"], typeface="charter", size=2)
-    assert chosen.model_copy(update={"style": "plain"}).design() == replace(
+    assert chosen.design("en") == replace(STYLES["pilot"], typeface="charter", size=2)
+    assert chosen.model_copy(update={"style": "plain"}).design("en") == replace(
         STYLES["plain"], typeface="charter", size=2
     )
-    assert Choices().design() == STYLES["classic"]
+    assert Choices().design("en") == STYLES["classic"]
 
 
 @pytest.mark.parametrize(
@@ -270,7 +270,7 @@ def test_points_end_alike(points: list[str], alike: list[str]) -> None:
     [jobs, *_] = CV.cv.sections
     entry = replace(jobs.entries[0], lines=tuple(map(CvText, points)))
     cv = replace(CV.cv, skills=(), sections=(replace(jobs, entries=(entry,)),), languages=())
-    [section] = parts_of(cv, STYLES["classic"])
+    [_, section] = parts_of(cv, STYLES["classic"])
     assert isinstance(section, CvSection)
     assert [line.text for line in section.entries[0].lines] == alike
 
@@ -419,7 +419,7 @@ async def test_room_for_a_signature() -> None:
 
 
 async def test_a_letter_with_the_cv_behind_it() -> None:
-    letter = replace(LETTER, sender=replace(LETTER.sender, links=()), called="application")
+    letter = replace(LETTER, sender=replace(LETTER.sender, links=()), with_cv=True)
     cv = replace(CV, sender=replace(CV.sender, email=""))
     design = STYLES["pilot"]
     first, second = (await fit(letter, design)).printed, (await fit(cv, design)).printed

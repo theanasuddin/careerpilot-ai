@@ -100,8 +100,81 @@ LANGUAGE_NAMES: dict[LanguageCode, str] = {
     "zu": "Zulu",
 }
 
+# The same in the other languages that a CV of ours can be in. They come from Unicode's CLDR.
+NAMES_IN_FINNISH: dict[LanguageCode, str] = {
+    "af": "afrikaans", "am": "amhara", "ar": "arabia", "az": "azeri", "be": "valkovenäjä",
+    "bg": "bulgaria", "bn": "bengali", "bs": "bosnia", "ca": "katalaani", "cs": "tšekki",
+    "cy": "kymri", "da": "tanska", "de": "saksa", "el": "kreikka", "en": "englanti",
+    "es": "espanja", "et": "viro", "eu": "baski", "fa": "persia", "fi": "suomi", "fil": "filipino",
+    "fr": "ranska", "ga": "iiri", "gl": "galicia", "gu": "gudžarati", "ha": "hausa", "he": "heprea",
+    "hi": "hindi", "hr": "kroatia", "hu": "unkari", "hy": "armenia", "id": "indonesia",
+    "ig": "igbo", "is": "islanti", "it": "italia", "ja": "japani", "ka": "georgia", "kk": "kazakki",
+    "km": "khmer", "kn": "kannada", "ko": "korea", "ku": "kurdi", "ky": "kirgiisi",
+    "lb": "luxemburg", "lo": "lao", "lt": "liettua", "lv": "latvia", "mk": "makedonia",
+    "ml": "malajalam", "mn": "mongoli", "mr": "marathi", "ms": "malaiji", "mt": "malta",
+    "my": "burma", "ne": "nepali", "nl": "hollanti", "no": "norja", "pa": "pandžabi", "pl": "puola",
+    "ps": "paštu", "pt": "portugali", "ro": "romania", "ru": "venäjä", "rw": "ruanda",
+    "se": "pohjoissaame", "si": "sinhala", "sk": "slovakki", "sl": "sloveeni", "so": "somali",
+    "sq": "albania", "sr": "serbia", "sv": "ruotsi", "sw": "swahili", "ta": "tamili",
+    "te": "telugu", "th": "thai", "ti": "tigrinja", "tr": "turkki", "uk": "ukraina", "ur": "urdu",
+    "uz": "uzbekki", "vi": "vietnam", "xh": "xhosa", "yo": "joruba", "zh": "kiina", "zu": "zulu",
+}  # fmt: skip
+NAMES_IN_SWEDISH: dict[LanguageCode, str] = {
+    "af": "afrikaans", "am": "amhariska", "ar": "arabiska", "az": "azerbajdzjanska",
+    "be": "belarusiska", "bg": "bulgariska", "bn": "bengali", "bs": "bosniska", "ca": "katalanska",
+    "cs": "tjeckiska", "cy": "walesiska", "da": "danska", "de": "tyska", "el": "grekiska",
+    "en": "engelska", "es": "spanska", "et": "estniska", "eu": "baskiska", "fa": "persiska",
+    "fi": "finska", "fil": "filippinska", "fr": "franska", "ga": "iriska", "gl": "galiciska",
+    "gu": "gujarati", "ha": "hausa", "he": "hebreiska", "hi": "hindi", "hr": "kroatiska",
+    "hu": "ungerska", "hy": "armeniska", "id": "indonesiska", "ig": "igbo", "is": "isländska",
+    "it": "italienska", "ja": "japanska", "ka": "georgiska", "kk": "kazakiska", "km": "khmer",
+    "kn": "kannada", "ko": "koreanska", "ku": "kurdiska", "ky": "kirgiziska", "lb": "luxemburgiska",
+    "lo": "laotiska", "lt": "litauiska", "lv": "lettiska", "mk": "makedonska", "ml": "malayalam",
+    "mn": "mongoliska", "mr": "marathi", "ms": "malajiska", "mt": "maltesiska", "my": "burmesiska",
+    "ne": "nepalesiska", "nl": "nederländska", "no": "norska", "pa": "punjabi", "pl": "polska",
+    "ps": "pashto", "pt": "portugisiska", "ro": "rumänska", "ru": "ryska", "rw": "kinjarwanda",
+    "se": "nordsamiska", "si": "singalesiska", "sk": "slovakiska", "sl": "slovenska",
+    "so": "somaliska", "sq": "albanska", "sr": "serbiska", "sv": "svenska", "sw": "swahili",
+    "ta": "tamil", "te": "telugu", "th": "thailändska", "ti": "tigrinja", "tr": "turkiska",
+    "uk": "ukrainska", "ur": "urdu", "uz": "uzbekiska", "vi": "vietnamesiska", "xh": "xhosa",
+    "yo": "yoruba", "zh": "kinesiska", "zu": "zulu",
+}  # fmt: skip
+NAMES_IN_GERMAN: dict[LanguageCode, str] = {
+    "af": "Afrikaans", "am": "Amharisch", "ar": "Arabisch", "az": "Aserbaidschanisch",
+    "be": "Belarussisch", "bg": "Bulgarisch", "bn": "Bengalisch", "bs": "Bosnisch",
+    "ca": "Katalanisch", "cs": "Tschechisch", "cy": "Walisisch", "da": "Dänisch", "de": "Deutsch",
+    "el": "Griechisch", "en": "Englisch", "es": "Spanisch", "et": "Estnisch", "eu": "Baskisch",
+    "fa": "Persisch", "fi": "Finnisch", "fil": "Filipino", "fr": "Französisch", "ga": "Irisch",
+    "gl": "Galicisch", "gu": "Gujarati", "ha": "Haussa", "he": "Hebräisch", "hi": "Hindi",
+    "hr": "Kroatisch", "hu": "Ungarisch", "hy": "Armenisch", "id": "Indonesisch", "ig": "Igbo",
+    "is": "Isländisch", "it": "Italienisch", "ja": "Japanisch", "ka": "Georgisch",
+    "kk": "Kasachisch", "km": "Khmer", "kn": "Kannada", "ko": "Koreanisch", "ku": "Kurdisch",
+    "ky": "Kirgisisch", "lb": "Luxemburgisch", "lo": "Laotisch", "lt": "Litauisch",
+    "lv": "Lettisch", "mk": "Mazedonisch", "ml": "Malayalam", "mn": "Mongolisch", "mr": "Marathi",
+    "ms": "Malaiisch", "mt": "Maltesisch", "my": "Birmanisch", "ne": "Nepalesisch",
+    "nl": "Niederländisch", "no": "Norwegisch", "pa": "Punjabi", "pl": "Polnisch", "ps": "Paschtu",
+    "pt": "Portugiesisch", "ro": "Rumänisch", "ru": "Russisch", "rw": "Kinyarwanda",
+    "se": "Nordsamisch", "si": "Singhalesisch", "sk": "Slowakisch", "sl": "Slowenisch",
+    "so": "Somali", "sq": "Albanisch", "sr": "Serbisch", "sv": "Schwedisch", "sw": "Suaheli",
+    "ta": "Tamil", "te": "Telugu", "th": "Thailändisch", "ti": "Tigrinya", "tr": "Türkisch",
+    "uk": "Ukrainisch", "ur": "Urdu", "uz": "Usbekisch", "vi": "Vietnamesisch", "xh": "Xhosa",
+    "yo": "Yoruba", "zh": "Chinesisch", "zu": "Zulu",
+}  # fmt: skip
+
+# What Finnish calls both a language and its country, and English the country. In an address these
+# would be mistaken for a language.
+_COUNTRIES = {
+    "albania", "armenia", "bosnia", "bulgaria", "burma", "georgia", "indonesia", "korea", "latvia",
+    "malta", "persia", "romania", "serbia",
+}  # fmt: skip
 # Other names CVs use, in English and in the languages of the CVs we expect most.
 OTHER_NAMES: dict[str, LanguageCode] = {
+    **{
+        name.casefold(): code
+        for names in (NAMES_IN_FINNISH, NAMES_IN_SWEDISH, NAMES_IN_GERMAN)
+        for code, name in names.items()
+        if name not in _COUNTRIES
+    },
     "bangla": "bn",
     "cantonese": "zh",
     "castilian": "es",
@@ -112,58 +185,15 @@ OTHER_NAMES: dict[str, LanguageCode] = {
     "sámi": "se",
     "tagalog": "fil",
     "slovene": "sl",
-    # Finnish
-    "arabia": "ar",
-    "englanti": "en",
-    "espanja": "es",
-    "hollanti": "nl",
-    "italia": "it",
-    "japani": "ja",
-    "kiina": "zh",
-    "norja": "no",
-    "portugali": "pt",
-    "puola": "pl",
-    "ranska": "fr",
-    "ruotsi": "sv",
-    "saksa": "de",
-    "suomi": "fi",
-    "tanska": "da",
-    "ukraina": "uk",
-    "venäjä": "ru",
-    "viro": "et",
-    "vietnam": "vi",
-    # Swedish, Danish and Norwegian
-    "arabiska": "ar",
-    "danska": "da",
+    # Danish and Norwegian
     "dansk": "da",
-    "engelska": "en",
     "engelsk": "en",
-    "finska": "fi",
     "finsk": "fi",
-    "franska": "fr",
     "fransk": "fr",
-    "norska": "no",
     "norsk": "no",
-    "ryska": "ru",
-    "spanska": "es",
     "spansk": "es",
-    "svenska": "sv",
     "svensk": "sv",
-    "tyska": "de",
     "tysk": "de",
-    # German
-    "arabisch": "ar",
-    "deutsch": "de",
-    "englisch": "en",
-    "finnisch": "fi",
-    "französisch": "fr",
-    "italienisch": "it",
-    "niederländisch": "nl",
-    "polnisch": "pl",
-    "russisch": "ru",
-    "schwedisch": "sv",
-    "spanisch": "es",
-    "türkisch": "tr",
 }
 
 LANGUAGE_CODES: frozenset[str] = frozenset(get_args(LanguageCode))

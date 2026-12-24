@@ -276,6 +276,23 @@ async def test_busy_models_leave_what_the_rules_found(cvs: Cvs, models: respx.Ro
     ]
 
 
+async def test_a_cv_in_finnish_keeps_its_wording(
+    cvs: Cvs, app: FastAPI, models: respx.Route
+) -> None:
+    """The models write English. What to put first doesn't depend on that."""
+    assert (await cvs.cv())["new_wordings"] is True
+    async with app.state.sessionmaker() as session:
+        lines = ["Rakensin raportit myynnin kanssa", "Siirsin putket Pythonilla ja Sparkilla"]
+        await session.execute(update(ProfileItem).values(title="Kehittäjä", highlights=lines))
+        await session.execute(update(Profile).values(headline="Datainsinööri"))
+        await session.commit()
+    done = await cvs.suggest()
+    assert (done["new_wordings"], done["status"], done["problem"]) == (False, "ready", None)
+    assert [change["kind"] for change in done["changes"]] == ["skills"]
+    assert done["steps"][-1]["title"] == "Left your wording alone"
+    assert not models.called
+
+
 async def test_what_cannot_be_done_now(
     cvs: Cvs, app: FastAPI, user_id: uuid.UUID, client: httpx.AsyncClient, make_token: TokenFactory
 ) -> None:

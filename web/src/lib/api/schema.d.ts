@@ -2040,6 +2040,8 @@ export interface components {
             signature?: boolean | null;
             /** Order */
             order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[] | null;
+            /** Language */
+            language?: ("en" | "fi" | "sv" | "de") | null;
         };
         /** CompanyIn */
         CompanyIn: {
@@ -2156,6 +2158,10 @@ export interface components {
             sections: components["schemas"]["CvSectionOut"][];
             /** Languages */
             languages: string[];
+            /** Skills Heading */
+            skills_heading: string;
+            /** Languages Heading */
+            languages_heading: string;
         };
         /** CvEntryIn */
         CvEntryIn: {
@@ -2214,6 +2220,8 @@ export interface components {
             gaps: string[];
             /** Can Write */
             can_write: boolean;
+            /** New Wordings */
+            new_wordings: boolean;
             /** Steps */
             steps: components["schemas"]["WritingStepOut"][];
             /** Made By */
@@ -2380,6 +2388,8 @@ export interface components {
             signature: boolean;
             /** Order */
             order?: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[] | null;
+            /** Language */
+            language?: ("en" | "fi" | "sv" | "de") | null;
         };
         /**
          * DesignOut
@@ -2405,6 +2415,11 @@ export interface components {
             parts: ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages")[];
             /** Skills */
             skills: number;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "fi" | "sv" | "de";
             signature: components["schemas"]["Ink"] | null;
         };
         /**
@@ -4295,6 +4310,8 @@ export interface components {
             words: number;
             /** Chars */
             chars: number;
+            /** Checked */
+            checked: boolean;
             /** In Doubt */
             in_doubt: number;
             /** Could Be Plainer */

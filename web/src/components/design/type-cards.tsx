@@ -95,7 +95,7 @@ export function TypeCards({ page, design, set }: { page: DesignPage; design: Des
           />
           <Switch
             label="Straight right edge"
-            hint="Every line is as long as the others, as in a book."
+            hint={`Every line is as long as the others, as in a book.${page.language === "en" ? "" : " Long words can leave gaps then."}`}
             checked={design.justified}
             onChange={(event) => set("justified", event.target.checked)}
           />

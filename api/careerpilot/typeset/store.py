@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.applications import board
 from careerpilot.cv import store as cvs
 from careerpilot.cv.document import compose
+from careerpilot.cv.wording import language_of
 from careerpilot.db import repositories
 from careerpilot.db.models import (
     Application,
@@ -98,6 +99,7 @@ async def letter_for(
         company=job.company_name,
         place=job.location_text or "",
         on=await board.today_for(session, application.user_id),
+        written=language_of(letter.body),
         ink=await read_signature(session, application.user_id),
     )
 

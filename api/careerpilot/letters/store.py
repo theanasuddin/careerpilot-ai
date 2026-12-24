@@ -31,6 +31,7 @@ from careerpilot.letters.text import lines_of, names_of
 from careerpilot.letters.write import MAX_SECONDS, Writer, Written
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.router import ROUTES, NoModelAvailable
+from careerpilot.reading.spelling import is_english
 from careerpilot.sources.text import fold
 
 log = logging.getLogger(__name__)
@@ -130,7 +131,7 @@ async def read_grounds(session: AsyncSession, application: Application) -> Groun
 
 def look_over(text: ApplicationText, grounds: Grounds) -> Review:
     """Both checks, with what the person has decided so far."""
-    if text.question and only_they_know(text.question):
+    if (text.question and only_they_know(text.question)) or not is_english(text.body):
         return unchecked(text.body, grounds)
     return review(
         text.body,

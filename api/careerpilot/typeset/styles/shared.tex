@@ -23,13 +23,13 @@
   \def\cvspaces{\spaceskip=\fontdimen2\font\relax}\cvspaces}
 \newcommand{\cvspaces}{}
 
-% From the second page on, a quiet line at the foot says whose page it is
+% From the second page on, a quiet line at the foot says whose page it is: \cvfoot{page}{ of }
 \makeatletter
-\newcommand{\cvfoot}[1]{\pagestyle{empty}%
+\newcommand{\cvfoot}[2]{\pagestyle{empty}%
   \def\@oddfoot{\ifnum\value{page}>1
     \hfil %?centre
     {\cvfont{.85}\color{quiet}#1 \thepage
-    \ifnum\@abspage@last=\maxdimen\else\ of \number\@abspage@last\fi}\hfil\fi}}
+    \ifnum\@abspage@last=\maxdimen\else#2\number\@abspage@last\fi}\hfil\fi}}
 \makeatother
 
 % Something on the left and something on the right. What's too long on the left goes on in

@@ -17,6 +17,7 @@ const CLASSIC: Design = {
   paper: "a4",
   signature: false,
   order: null,
+  language: null,
 };
 const PILOT: Design = {
   ...CLASSIC,
@@ -43,6 +44,7 @@ export const DESIGN_PAGE: DesignPage = {
   ],
   parts: ["skills", "experience", "education", "languages"],
   skills: 12,
+  language: "en",
   signature: null,
 };
 

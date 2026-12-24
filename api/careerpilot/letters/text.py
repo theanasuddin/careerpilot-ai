@@ -14,12 +14,16 @@ from careerpilot.sources.text import fold
 LineKind = Literal["greeting", "text", "closing"]
 
 _GREETING = re.compile(
-    r"^(?:dear|hi|hello|hey|hei|moi|hej|good (?:morning|day|afternoon)|to whom)\b[^.?]{0,80}$", re.I
+    r"^(?:dear|hi|hello|hey|good (?:morning|day|afternoon)|to whom|"
+    r"hei|moi|hyvä|arvoisa|hej|bästa|hallo|liebe[rs]?|sehr geehrte[rs]?)\b[^.?]{0,80}$",
+    re.I,
 )
 _CLOSING = re.compile(
     r"^(?:(?:with )?(?:kind|best|warm|warmest|many|all the)?\s*(?:regards|wishes|thanks|best)|"
     r"(?:yours )?(?:sincerely|truly|faithfully)(?: yours)?|cheers|thank you|"
-    r"yst\u00e4v\u00e4llisin terveisin|terveisin)[,.!]?$",
+    r"(?:ystävällisin |parhain )?terveisin|ystävällisesti|"
+    r"(?:med )?(?:vänlig |vänliga |bästa )?hälsning(?:ar)?|"
+    r"(?:mit freundlichen|freundliche|viele|beste|herzliche) grüßen?)[,.!]?$",
     re.I,
 )
 MAX_CLOSING_LINES = 5

@@ -5,21 +5,16 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from careerpilot.cv.document import Cv, CvSection
+from careerpilot.cv.document import Cv, CvSection, in_language
 from careerpilot.cv.skills import best_of
+from careerpilot.cv.wording import WORDINGS, PaperLanguage, Wording
 from careerpilot.db.models import Profile
 from careerpilot.reading.skills import skill_named
 from careerpilot.typeset.design import Design
 from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.points import ending_alike
 
-# Kinds of skills that have a longer name in the catalog.
-_KINDS = {
-    "Programming languages": "Programming",
-    "AI and machine learning": "AI and ML",
-    "Embedded and hardware": "Embedded",
-}
-_OTHER = "Other"
+_OTHER, _SPOKEN = "Other", "Languages"
 # With so many kinds that have only one skill, they share a line.
 _LONELY = 3
 
@@ -58,7 +53,11 @@ class CvPaper:
 
     @property
     def title(self) -> str:
-        return ", ".join(filter(None, [self.sender.name, "CV", self.company]))
+        return _title(self.sender.name, "CV", self.company)
+
+    @property
+    def written(self) -> PaperLanguage:
+        return self.cv.written
 
 
 @dataclass(frozen=True)
@@ -70,18 +69,29 @@ class LetterPaper:
     company: str
     place: str
     on: date
-    # With the CV behind it in the same file, it's an application.
-    called: str = "cover letter"
+    # What it's written in. The line above it and the date are in that language, too.
+    written: PaperLanguage = "en"
+    # Whether the CV comes behind it in the same file.
+    with_cv: bool = False
     # Their signature, if they drew one.
     ink: Ink | None = None
 
     @property
+    def words(self) -> Wording:
+        return WORDINGS[self.written]
+
+    @property
     def title(self) -> str:
-        return ", ".join(filter(None, [self.sender.name, self.called, self.company]))
+        called = self.words.both if self.with_cv else self.words.letter
+        return _title(self.sender.name, called, self.company)
+
+    @property
+    def subject(self) -> str:
+        return f"{self.words.application} {self.job}"
 
     @property
     def date(self) -> str:
-        return f"{self.on.day} {self.on:%B %Y}"
+        return self.words.day(self.on)
 
     @property
     def paragraphs(self) -> list[list[str]]:
@@ -89,7 +99,19 @@ class LetterPaper:
         return paragraphs(self.text)
 
 
+def _title(*parts: str) -> str:
+    title = ", ".join(filter(None, parts))
+    return title[0].upper() + title[1:]
+
+
 type Paper = CvPaper | LetterPaper
+
+
+@dataclass(frozen=True)
+class Summary:
+    heading: str
+    # With the lines of each.
+    paragraphs: list[list[str]]
 
 
 @dataclass(frozen=True)
@@ -102,12 +124,17 @@ class Line:
 
 @dataclass(frozen=True)
 class Skills:
+    heading: str
     lines: tuple[Line, ...]
 
 
 @dataclass(frozen=True)
 class Languages:
+    heading: str
     names: tuple[str, ...]
+
+
+type CvPart = Summary | Skills | CvSection | Languages
 
 
 def sender_of(profile: Profile) -> Sender:
@@ -120,15 +147,35 @@ def sender_of(profile: Profile) -> Sender:
     )
 
 
-def parts_of(cv: Cv, design: Design) -> Iterator[Skills | CvSection | Languages]:
-    """What comes after the summary, in the order someone wants it in."""
+def words_of(paper: Paper, design: Design) -> Wording:
+    if isinstance(paper, LetterPaper):
+        return paper.words
+    return in_words_of(paper.cv, design).words
+
+
+def whose_page(paper: Paper, design: Design) -> str:
+    """ "Mira Lind, page", for the foot of every page but the first."""
+    name, page = paper.sender.name, words_of(paper, design).page
+    return f"{name}, {page}" if name else page.capitalize()
+
+
+def in_words_of(cv: Cv, design: Design) -> Cv:
+    """The CV with its headings in the language that someone chose for them, if they did."""
+    return in_language(cv, design.language) if design.language else cv
+
+
+def parts_of(cv: Cv, design: Design) -> Iterator[CvPart]:
+    """What comes below the top, in the order someone wants it in. The summary is the first."""
+    cv = in_words_of(cv, design)
+    if said := paragraphs(cv.summary.text):
+        yield Summary(cv.words.summary, said)
     skills = best_of(cv, design.most_skills)
     by_kind = design.skills_by_kind and bool(skills)
-    lines = _by_kind(skills, cv.languages) if by_kind else (Line("", skills),) if skills else ()
+    lines = _by_kind(skills, cv) if by_kind else (Line("", skills),) if skills else ()
     parts = {
-        "skills": Skills(lines) if lines else None,
+        "skills": Skills(cv.words.skills, lines) if lines else None,
         **{section.kind: section for section in ending_alike(cv.sections)},
-        "languages": Languages(cv.languages) if cv.languages and not by_kind else None,
+        "languages": _spoken(cv) if cv.languages and not by_kind else None,
     }
     order = design.order or ("skills", *(section.kind for section in cv.sections), "languages")
     for part in order:
@@ -136,7 +183,13 @@ def parts_of(cv: Cv, design: Design) -> Iterator[Skills | CvSection | Languages]
             yield found
 
 
-def _by_kind(skills: Sequence[str], languages: Sequence[str]) -> tuple[Line, ...]:
+def _spoken(cv: Cv) -> Languages:
+    """Finnish and Swedish write them small, but a line begins with a capital."""
+    first, *others = cv.languages
+    return Languages(cv.words.languages, (first[:1].upper() + first[1:], *others))
+
+
+def _by_kind(skills: Sequence[str], cv: Cv) -> tuple[Line, ...]:
     kinds: dict[str, list[str]] = {}
     for skill in skills:
         kinds.setdefault(_kind_of(skill), []).append(skill)
@@ -146,13 +199,13 @@ def _by_kind(skills: Sequence[str], languages: Sequence[str]) -> tuple[Line, ...
         kinds[_OTHER] = others + kinds.get(_OTHER, [])
     # What doesn't belong anywhere goes last, and the languages people speak close the list.
     kinds[_OTHER] = kinds.pop(_OTHER, [])
-    kinds["Languages"] = list(languages)
-    return tuple(Line(kind, tuple(names)) for kind, names in kinds.items() if names)
+    kinds[_SPOKEN] = list(cv.languages)
+    return tuple(Line(cv.words.kind(kind), tuple(names)) for kind, names in kinds.items() if names)
 
 
 def _kind_of(skill: str) -> str:
     known = skill_named(skill)
-    return _KINDS.get(known.group, known.group) if known else _OTHER
+    return known.group if known else _OTHER
 
 
 def takes_a_line_each(section: CvSection) -> bool:

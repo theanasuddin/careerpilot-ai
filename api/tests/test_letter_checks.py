@@ -55,6 +55,20 @@ def test_a_text_without_greeting_or_closing_is_all_text() -> None:
 
 
 @pytest.mark.parametrize(
+    ("greeting", "closing"),
+    [
+        ("Hei Tulvan väki,", "Ystävällisin terveisin,"),
+        ("Hej Tulva,", "Med vänliga hälsningar,"),
+        ("Sehr geehrte Frau Berg,", "Mit freundlichen Grüßen"),
+        ("Liebes Tulva-Team,", "Viele Grüße,"),
+    ],
+)
+def test_greetings_in_other_languages(greeting: str, closing: str) -> None:
+    lines = lines_of(f"{greeting}\n\nI build data pipelines.\n\n{closing}\nMira Lind")
+    assert [line.kind for line in lines] == ["greeting", "text", "closing", "closing"]
+
+
+@pytest.mark.parametrize(
     ("line", "count"),
     [
         ("I used tools such as dbt, i.e. SQL with tests. It worked.", 2),

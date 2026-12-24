@@ -73,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origin_regex=settings.cors_allowed_origin_regex,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        # The name of a file.
+        expose_headers=["Content-Disposition"],
         max_age=600,
     )
     app.add_middleware(SafeHeaders)

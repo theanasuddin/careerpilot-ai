@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 
-import { applicationName, charsLabel, checkedSentences, countChars, countWords, isOpen, letterName, nextOpen, openLabel, placedLines } from "./letters";
+import { charsLabel, checkedSentences, countChars, countWords, isOpen, nextOpen, openLabel, placedLines } from "./letters";
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
   return { text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
@@ -56,14 +56,6 @@ describe("the lines of a letter", () => {
   it("counts only the sentences that were checked", () => {
     expect(checkedSentences({ lines: LINES })).toEqual([fine, doubt, habit]);
     expect(placedLines({ lines: LINES }).map(({ first }) => first)).toEqual([0, 0, 2, 3]);
-  });
-});
-
-describe("a letter as a file", () => {
-  it("has a name that says whose it is and who it's for", () => {
-    expect(letterName("Mira Lind", "Tulva Payments")).toBe("Mira Lind, cover letter, Tulva Payments");
-    expect(letterName(null, "A/B: Labs?")).toBe("Cover letter, A B Labs");
-    expect(applicationName("Mira Lind", "Tulva Payments")).toBe("Mira Lind, application, Tulva Payments");
   });
 });
 

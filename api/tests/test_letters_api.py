@@ -232,6 +232,21 @@ async def test_a_word_that_only_looks_like_a_typo(letters: Letters) -> None:
     assert letter["misspelt"] == 0 and sentence(letter, odd)["typos"]
 
 
+async def test_a_letter_in_german(letters: Letters) -> None:
+    """The checks would take every noun for a name that's neither in the ad nor on the profile."""
+    said = (
+        "Liebes Tulva-Team,\n\nBei Kuura betreibe ich vierzig Pipelines, die jede Nacht die "
+        "Berichte des Vertriebs füllen. Wenn eine Zahl falsch aussieht, hält der Lauf an.\n\n"
+        "Viele Grüße,\nMira Lind"
+    )
+    letter = await letters.own(said)
+    assert (letter["checked"], letter["in_doubt"], letter["could_be_plainer"]) == (False, 0, 0)
+    assert not any("about this job" in advice for advice in letter["advice"])
+    approved = await letters.done("POST", f"/texts/{letter['id']}/approve")
+    assert approved["status"] == "approved"
+    assert (await letters.own("Dear Tulva team,\n\nI run 40 pipelines."))["checked"] is True
+
+
 async def test_an_approved_letter_that_changes(letters: Letters) -> None:
     assert await letters.standing() is None
     letter = await letters.own(LETTER)

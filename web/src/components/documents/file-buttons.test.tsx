@@ -9,13 +9,10 @@ import { FileButtons } from "./file-buttons";
 
 const get = vi.fn();
 vi.mock("@/lib/api/client", () => ({ getApi: () => ({ GET: get }) }));
-vi.mock("@/lib/save-file", async (original) => ({
-  ...(await original<typeof import("@/lib/save-file")>()),
-  saveFile: vi.fn(),
-}));
+vi.mock("@/lib/save-file", () => ({ saveFile: vi.fn() }));
 
 function Cv({ applicationId }: { applicationId: string | null }) {
-  return <FileButtons download={useDownloadCv(applicationId, "Mira Lind, CV")} />;
+  return <FileButtons download={useDownloadCv(applicationId)} />;
 }
 const show = (applicationId: string | null) =>
   render(
@@ -28,15 +25,16 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 it.each([
-  ["Download PDF", "pdf", "Mira Lind, CV.pdf"],
-  ["Download for Word", "word", "Mira Lind, CV.docx"],
-  ["Download LaTeX", "latex", "Mira Lind, CV.tex"],
-])("saves a CV with “%s”", async (name, format, file) => {
+  ["Download PDF", "pdf"],
+  ["Download for Word", "word"],
+  ["Download LaTeX", "latex"],
+])("saves a CV with “%s”", async (name, format) => {
   const blob = new Blob(["x"]);
-  get.mockResolvedValue({ data: blob, response: new Response() });
+  const headers = { "content-disposition": "attachment; filename*=UTF-8''Mira%20Lind%2C%20CV" };
+  get.mockResolvedValue({ data: blob, response: new Response(null, { headers }) });
   show(null);
   fireEvent.click(screen.getByRole("button", { name }));
-  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, file));
+  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Mira Lind, CV"));
   expect(get).toHaveBeenCalledExactlyOnceWith("/profile/cv/{format}", {
     params: { path: { format } },
     parseAs: "blob",
