@@ -1,0 +1,37 @@
+title = "Senior Platform Engineer"
+company = "Suopursu Systems"
+listed = 2026-12-01
+html = """
+<p>Over a hundred Finnish municipalities plan their streets and grant their building permits with our software. When it's down, nobody in Kouvola gets a sauna approved.</p>
+<h3>About the role</h3>
+<p>You'll be the fourth person in the platform team. The other three want fewer alarms and shorter deployments, and they'd like your opinion on how.</p>
+<h3>Our stack</h3>
+<p>Google Cloud, Argo CD, GitHub Actions, Prometheus and Grafana. The services themselves are in Kotlin.</p>
+<h3>Skills and experience</h3>
+<ul>
+<li data-is="must">Deep knowledge of Kubernetes, and a story about the time it went wrong</li>
+<li data-is="must">Infrastructure as code with Terraform or Pulumi</li>
+<li data-is="must">Hands-on experience with at least one public cloud (GCP, AWS or Azure)</li>
+<li data-is="must">You write scripts and small tools in Go, Python or Bash</li>
+<li data-is="must">6+ years in operations, platform or software development</li>
+<li data-is="must">Professional English. Finnish helps when you talk with the municipalities, but it isn't a requirement</li>
+</ul>
+<h3>Good to know</h3>
+<ul>
+<li>Because of the data we handle, you'll go through a security clearance by the Finnish Security and Intelligence Service</li>
+<li>We can't sponsor work permits for this position</li>
+<li>You'll be on call one week in five, for extra pay</li>
+</ul>
+"""
+
+[expected]
+must_skills = [
+    "Platform engineering", "Kubernetes", "Infrastructure as code", "Terraform", "Pulumi",
+    "Google Cloud", "AWS", "Azure", "Go", "Python", "Bash",
+]
+languages = ["en required", "fi plus"]
+finnish = "plus"
+years = 6
+seniority = "senior"
+conditions = ["clearance", "no_support"]
+roles = ["cloud"]

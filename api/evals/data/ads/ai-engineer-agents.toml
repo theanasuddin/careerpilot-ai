@@ -1,0 +1,33 @@
+# "Not required" as a heading.
+title = "AI Engineer, Agents and LLMs"
+company = "Hiillos Data"
+listed = 2026-12-16
+html = """
+<h3>The short version</h3>
+<p>We're teaching a model to answer the questions that heating companies send us by email. It works on Tuesdays. We'd like it to work every day, and that's where you come in.</p>
+<h3>What you'll be doing</h3>
+<ul><li>Building tools for the agent and deciding what it may do alone</li><li>Reading a lot of its answers, and fixing what makes you sigh</li></ul>
+<h3>Is this you?</h3>
+<ul>
+<li data-is="must">You've put something built on large language models in front of real users</li>
+<li data-is="must">You know why RAG fails, and how to measure that it did</li>
+<li data-is="must">Solid Python, plus either TypeScript or a wish to learn it</li>
+<li data-is="must">You read a model provider's changelog the way others read the news</li>
+</ul>
+<h3>Not required, but we'd notice</h3>
+<ul>
+<li data-is="nice">LangGraph or the OpenAI Agents SDK</li>
+<li data-is="nice">Experience with LLM evaluation, for example in Langfuse</li>
+<li data-is="nice">A degree in something, anything</li>
+</ul>
+<h3>Practicalities</h3>
+<p>Remote within Finland is fine. We speak English at work and don't expect Finnish.</p>
+"""
+
+[expected]
+must_skills = ["Large language models", "RAG", "Python", "TypeScript"]
+nice_skills = ["LangGraph", "OpenAI Agents SDK", "LLM evaluation", "Langfuse"]
+languages = ["en required", "fi not_required"]
+finnish = "not_required"
+degree = { level = "any", required = false, or_experience = false }
+roles = ["ml"]

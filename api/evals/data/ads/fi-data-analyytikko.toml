@@ -1,0 +1,29 @@
+title = "Data-analyytikko"
+company = "Pikkulokki Logistics"
+listed = 2026-12-08
+html = """
+<p>Pikkulokki kuljettaa paketteja kymmenessä kaupungissa, ja joka paketista jää jälki tietokantaan. Nyt tarvitsemme jonkun, joka lukee jälkiä.</p>
+<p><strong>Mitä pääset tekemään?</strong></p>
+<p>Rakennat raportteja kuljetusten suunnittelijoille, selvität miksi tiistait ovat aina myöhässä ja opetat muita kysymään datalta parempia kysymyksiä.</p>
+<p><strong>Keitä etsimme?</strong></p>
+<p>Toivomme, että sinulla on</p>
+<ul>
+<li data-is="must">soveltuva korkeakoulututkinto tai vastaavat tiedot työn kautta</li>
+<li data-is="must">hyvä SQL-osaaminen ja kokemusta Power BI:stä tai Tableausta</li>
+<li data-is="must">sujuva suomen ja englannin kielen taito</li>
+<li data-is="must">kyky selittää numerot niin, että varastopäällikkökin innostuu</li>
+</ul>
+<p data-is="nice">Plussaa on, jos olet käyttänyt Pythonia tai dbt:tä.</p>
+<p><strong>Miksi meille?</strong></p>
+<p>Meillä on Suomen paras taukohuone ja työterveys, joka vastaa puhelimeen.</p>
+<p>Kiinnostuitko? Hae viimeistään 10.1. Haastattelut alkavat viikolla 2.</p>
+"""
+
+[expected]
+must_skills = ["Data analysis", "SQL", "Power BI", "Tableau"]
+nice_skills = ["Python", "dbt"]
+languages = ["fi required", "en required"]
+finnish = "required"
+degree = { level = "any", required = true, or_experience = true }
+roles = ["analytics"]
+closes = 2027-01-10

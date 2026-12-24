@@ -1,0 +1,22 @@
+person = "joonas"
+ad = "ml-medical-imaging"
+paragraphs = [
+    [
+        { says = "I'm writing to express my strong interest in this position.", worn = true },
+        { says = "I train models in PyTorch that find cracks in photos of bridges, and I'd like to try knees." },
+        { says = "At the University of Helsinki I compared four ways to segment cells in microscope images, and I'm the second author of the paper about it." },
+    ],
+    [
+        { says = "Labelling a photo used to take 4 minutes at Havukka Vision." },
+        { says = "Now a model suggests the outline and it takes 50 seconds." },
+        { says = "We sold it to three other companies.", made_up = "nothing about sales" },
+        { says = "I go through the errors of each new model with two bridge inspectors." },
+        { says = "I know ISO 13485 from an audit we went through.", made_up = "borrowed from the ad" },
+        { says = "I track my experiments in MLflow.", made_up = "borrowed from the ad" },
+    ],
+    [
+        { says = "Radiologists at nine hospitals read X-rays with your software." },
+        { says = "I've followed your research on knee X-rays since my studies.", made_up = "the ad mentions no research" },
+        { says = "How do you decide that a model is good enough for a hospital?" },
+    ],
+]

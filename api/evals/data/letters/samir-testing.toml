@@ -1,0 +1,21 @@
+person = "samir"
+ad = "testing-distributed-systems"
+paragraphs = [
+    [
+        { says = "No board leaves Rautatähti Instruments before a Python script of mine has tested it." },
+        { says = "The scripts have found 300 broken boards so far.", made_up = "no such number" },
+        { says = "Your turbines have to talk to each other even when the connection is bad." },
+        { says = "I'd start by pulling cables." },
+    ],
+    [
+        { says = "I know Linux, networking and Kubernetes.", made_up = "only Linux is on the profile" },
+        { says = "I haven't used Go." },
+        { says = "At home a Raspberry Pi waters 40 tomato plants when the soil gets dry, and the program on it is in Rust." },
+        { says = "I managed the test lab at Rautatähti Instruments for a year.", made_up = "nothing about a lab, or managing" },
+        { says = "My thesis at Aalto University was about measuring vibration in bridges." },
+    ],
+    [
+        { says = "I am confident that my robust skill set makes me a perfect fit for your dynamic team.", worn = true },
+        { says = "Two weeks a year on a bus is fine by me." },
+    ],
+]

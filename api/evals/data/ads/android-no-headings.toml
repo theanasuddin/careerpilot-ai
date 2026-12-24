@@ -1,0 +1,18 @@
+# No headings either. "As iOS comes next" is about later, not something they ask for.
+title = "Android Developer"
+company = "Pikkulokki Logistics"
+listed = 2026-12-12
+html = """
+<p>Our couriers scan forty thousand parcels a day with an app that started as a summer project. It still shows.</p>
+<p>We're looking for an Android developer to rebuild it with us over the next year. <span data-is="must">You know Kotlin and Jetpack Compose, and you've published an app that people kept on their phones.</span> <span data-is="must">You've worked with offline data, because lift shafts and basements have no signal.</span> <span data-is="nice">Experience with Kotlin Multiplatform would be great, as iOS comes next.</span></p>
+<p>You'll work with a designer and two backend developers in Vantaa, and ride along with a courier at least once a month. <span data-is="must">The team speaks English, but most couriers speak Finnish, so you need at least a working knowledge of Finnish.</span></p>
+<p>Interested? Send us a few lines and a link to something you've made before 15 January.</p>
+"""
+
+[expected]
+must_skills = ["Android development", "Kotlin", "Jetpack Compose"]
+nice_skills = ["Kotlin Multiplatform"]
+languages = ["en required", "fi required"]
+finnish = "required"
+roles = ["mobile"]
+closes = 2027-01-15

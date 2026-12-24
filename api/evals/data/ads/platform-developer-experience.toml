@@ -1,0 +1,31 @@
+title = "Software Engineer, Platform (Developer Experience)"
+company = "Hiillos Data"
+listed = 2026-12-11
+html = """
+<p><strong>In short:</strong> 60 engineers wait for our builds. You make the wait shorter.</p>
+<h3>What we're looking for</h3>
+<ul>
+<li data-is="must">6+ years of engineering, some of them in a team that builds tools for other teams (o11y, CI/CD, test tooling and so on)</li>
+<li data-is="must">You know your way around Docker and Kubernetes, and what goes wrong with them</li>
+<li data-is="must">You keep promises to people who can walk to your desk</li>
+<li data-is="nice">Having built something with AI agents is a plus.</li>
+<li data-is="must">You live near Oulu or are ready to move, because we work in the same room three days a week</li>
+</ul>
+<h3>What you'll do</h3>
+<ul>
+<li>Own the build from the first commit to production</li>
+<li>Find out what slows people down, and stop it</li>
+</ul>
+<h3>Our tech stack</h3>
+<ul><li>Backend: Go and Rust</li><li>Cloud: GCP, Terraform, Grafana</li></ul>
+<h3>About your application</h3>
+<ul><li>Please write it in English, because it's our company language.</li></ul>
+"""
+
+[expected]
+must_skills = ["Platform engineering", "Observability", "CI/CD", "Docker", "Kubernetes"]
+nice_skills = ["AI agents"]
+languages = ["en required"]
+finnish = "not_mentioned"
+years = 6
+roles = ["software", "cloud"]

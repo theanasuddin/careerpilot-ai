@@ -1,0 +1,33 @@
+title = "Systemutvecklare .NET"
+company = "Kaarnavene Labs"
+listed = 2026-12-11
+html = """
+<p>Kaarnavene Labs bygger system för hamnar och rederier runt Östersjön. Nu växer vi i Stockholm och behöver en systemutvecklare till ett team på sex personer.</p>
+<p><strong>Om rollen</strong></p>
+<p>Du bygger vidare på vårt bokningssystem i C# och .NET, från databasen till det som hamnkaptenen ser på sin skärm. Du bestämmer själv hur, tillsammans med teamet.</p>
+<p><strong>Vi söker dig som har</strong></p>
+<ul>
+<li data-is="must">minst fem års erfarenhet av systemutveckling i C# och .NET</li>
+<li data-is="must">goda kunskaper i SQL Server och Entity Framework</li>
+<li data-is="must">vana att arbeta agilt och med Git</li>
+<li data-is="must">en högskoleutbildning inom data/IT eller motsvarande erfarenhet</li>
+<li data-is="must">goda kunskaper i svenska och engelska, i tal och skrift</li>
+</ul>
+<p><strong>Det är meriterande om du har</strong></p>
+<ul>
+<li data-is="nice">arbetat i Azure</li>
+<li data-is="nice">byggt gränssnitt i React</li>
+</ul>
+<p><strong>Ansökan</strong></p>
+<p>Sista ansökningsdag är den 20 januari. Vi intervjuar löpande, så vänta inte för länge.</p>
+"""
+
+[expected]
+must_skills = ["C#", ".NET", "SQL Server", "Entity Framework", "Agile", "Git"]
+nice_skills = ["Azure", "React"]
+languages = ["sv required", "en required"]
+finnish = "not_mentioned"
+years = 5
+degree = { level = "any", required = true, or_experience = true }
+roles = ["software"]
+closes = 2027-01-20

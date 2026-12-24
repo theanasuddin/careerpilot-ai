@@ -1,0 +1,32 @@
+title = "Test Engineer, Distributed Systems"
+company = "Tuulikello Energy"
+listed = 2026-12-03
+html = """
+<p>Our turbines talk to each other over bad connections, in the dark, at minus thirty. You find out what happens when they stop.</p>
+<p><strong>What we are looking for in you</strong></p>
+<ul>
+<li data-is="must">Solid background in test strategies for systems that never sleep</li>
+<li data-is="must">Python or Go, and object oriented design</li>
+<li data-is="must">Source control and continuous integration, for instance GitHub Actions or Jenkins</li>
+<li data-is="must">Linux and networking basics</li>
+<li data-is="must">Two weeks of travel a year, mostly by bus</li>
+</ul>
+<p><strong>Nice-to-have skills</strong></p>
+<ul>
+<li data-is="nice">Running data platforms: key-value stores, relational or document databases, an event bus</li>
+<li data-is="nice">Collecting measurements, and the analytics skills to make sense of them</li>
+<li data-is="nice">Kubernetes and Terraform</li>
+</ul>
+"""
+
+[expected]
+must_skills = [
+    "Quality assurance", "Python", "Go", "Object-oriented programming", "Git", "CI/CD",
+    "GitHub Actions", "Jenkins", "Linux", "Networking", "Test automation", "Distributed systems",
+]
+nice_skills = [
+    "Data platforms", "NoSQL", "Relational databases", "Event-driven architecture",
+    "Data analysis", "Kubernetes", "Terraform",
+]
+finnish = "not_mentioned"
+roles = ["testing"]

@@ -1,0 +1,46 @@
+# Tove Hallgrund, a nurse in Turku who became a web developer
+headline = "Web developer"
+city = "Turku"
+country = "Finland"
+summary = "I was a nurse for six years. Now I build pages that tired people can use at three in the morning."
+skills = [
+    "JavaScript", "TypeScript", "React", "Next.js", "HTML", "CSS", "Web accessibility",
+    "Supabase", "Playwright", "Git",
+]
+languages = { sv = "native", fi = "c1", en = "c1" }
+
+[[experience]]
+title = "Web Developer"
+organization = "Saariston Verkkopaja"
+location = "Turku"
+start_date = "2025-09"
+is_current = true
+highlights = [
+    "Build pages for small shops and museums in React and TypeScript.",
+    "Made a museum's ticket page usable with a keyboard and a screen reader.",
+]
+
+[[experience]]
+title = "Nurse"
+organization = "Auranlaakso Hospital"
+location = "Turku"
+start_date = "2017-06"
+end_date = "2023-08"
+highlights = [
+    "Worked nights in the emergency department.",
+    "Trained six new nurses.",
+]
+
+[[project]]
+title = "Shift swap"
+start_date = "2024"
+highlights = [
+    "An app where 45 nurses of my old ward trade shifts, with Next.js and Supabase.",
+    "Tested with Playwright on every commit.",
+]
+
+[[education]]
+title = "Web Development"
+organization = "Turku University of Applied Sciences"
+start_date = "2023"
+end_date = "2025"

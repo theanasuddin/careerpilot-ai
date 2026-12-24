@@ -1,0 +1,26 @@
+title = "Product Manager, Payments"
+company = "Hopeahauki Payments"
+listed = 2026-12-15
+html = """
+<p><strong>About us</strong></p>
+<p>Hopeahauki moves money for 900 small shops and one very large ice cream stand.</p>
+<p><strong>What you'll own</strong></p>
+<p>Refunds, from the first complaint to the day nobody mentions them any more. After that, disputes.</p>
+<p><strong>About you</strong></p>
+<ul>
+<li data-is="must">You've spent 4+ years as a product manager, and some of that on something people pay with</li>
+<li data-is="must">You can read SQL and don't wait for an analyst to get a number</li>
+<li data-is="must">You write short documents that end arguments</li>
+<li data-is="must">You know the basics of PSD2 and card schemes, or you learn fast</li>
+<li data-is="must">Excellent English; Finnish or Swedish is a plus, since many of our merchants are local</li>
+</ul>
+<p>We hire for the long run, so take your time: the deadline is 14 February 2027.</p>
+"""
+
+[expected]
+must_skills = ["Product management", "SQL"]
+languages = ["en required", "fi|sv plus"]
+finnish = "plus"
+years = 4
+roles = ["product"]
+closes = 2027-02-14

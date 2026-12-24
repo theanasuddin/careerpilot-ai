@@ -1,0 +1,22 @@
+person = "tove"
+ad = "frontend-junior"
+paragraphs = [
+    [
+        { says = "I was a nurse for six years before I learned to build web pages." },
+        { says = "Now I build them for small shops and museums in React and TypeScript, at Saariston Verkkopaja." },
+        { says = "One is a museum's ticket page that works with a keyboard and a screen reader." },
+        { says = "It won an accessibility award last year.", made_up = "no award, and no year" },
+    ],
+    [
+        { says = "Your reading games are in a third of Finnish primary schools." },
+        { says = "I've tested games with first graders myself.", made_up = "borrowed from the ad" },
+        { says = "For my old ward I made an app where 45 nurses trade their shifts, with Next.js and Supabase." },
+        { says = "Playwright tests it on every commit." },
+        { says = "I know Figma well from school.", made_up = "no Figma on the profile" },
+    ],
+    [
+        { says = "My Finnish is at C1, so I can sit in a classroom with the teachers." },
+        { says = "I have the right to work in Finland.", made_up = "only Tove can say that" },
+        { says = "Could I come and see a lesson where your games are used?" },
+    ],
+]

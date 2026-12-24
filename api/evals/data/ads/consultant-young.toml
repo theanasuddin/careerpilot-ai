@@ -1,0 +1,22 @@
+title = "Technology Consultant, Tampere"
+company = "Kolmikivi Consulting"
+listed = 2026-11-30
+html = """
+<p>What does a consultant do here? Some build web shops, some move databases, and one spends every spring at a sawmill. You choose together with us.</p>
+<p><strong>Who you are</strong></p>
+<ul>
+<li data-is="must">A master's degree in engineering, computer science or something close to it</li>
+<li data-is="must">0.5-4 years of work in IT</li>
+<li data-is="must">Fluent English, spoken and written</li>
+<li data-is="must">Something you've finished and are proud of</li>
+<li data-is="nice">Preferred: Finnish or Swedish at B2 or better</li>
+</ul>
+<p><strong>What you get</strong></p>
+<ul><li>A mentor who has time for you</li><li>The same pay as everyone else with your years</li></ul>
+"""
+
+[expected]
+languages = ["en required", "fi|sv plus"]
+finnish = "plus"
+degree = { level = "master", required = true, or_experience = false }
+roles = ["solutions"]

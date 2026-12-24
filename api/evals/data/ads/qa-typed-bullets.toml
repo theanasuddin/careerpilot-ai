@@ -1,0 +1,20 @@
+# The lists are typed, with a line break after each point.
+title = "QA Engineer, Test Automation"
+company = "Saunavuoro Oy"
+listed = 2026-12-09
+html = """
+<p>We're looking for a QA engineer who likes to break things on purpose.</p>
+<p><b>What you'll be doing:</b><br>• Write and look after our automated tests<br>• Try new features before residents do<br>• Talk with developers early, not at the end</p>
+<p><b>What you need:</b><br>• <span data-is="must">2+ years of experience in software testing</span><br>• <span data-is="must">Playwright or Cypress, and enough TypeScript to write tests that last</span><br>• <span data-is="must">An eye for the odd case: two bookings in the same second, a name with 60 letters</span><br>• <span data-is="must">English at a good level</span></p>
+<p><b>Nice to have:</b><br>• <span data-is="nice">Load testing with k6</span><br>• <span data-is="nice">Experience with mobile testing (Appium)</span><br>• <span data-is="nice">Basic Finnish</span></p>
+<p>Applications close on 6 January 2027.</p>
+"""
+
+[expected]
+must_skills = ["Quality assurance", "Test automation", "Playwright", "Cypress", "TypeScript"]
+nice_skills = ["Load testing", "Appium"]
+languages = ["en required", "fi plus"]
+finnish = "plus"
+years = 2
+roles = ["testing"]
+closes = 2027-01-06

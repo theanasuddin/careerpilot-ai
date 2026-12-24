@@ -1,0 +1,29 @@
+# "Free Finnish lessons" is something they give, not something they ask for.
+title = "Technical Support Engineer (German-speaking)"
+company = "Kelopuu Health"
+listed = 2026-12-07
+html = """
+<p>Our software reads X-rays in nine hospitals, and soon in six more in Germany and Austria. When it won't start on a Monday morning, they'll call you.</p>
+<h3>In this role you will</h3>
+<ul><li>Solve problems with hospital IT over the phone and by email</li><li>Turn the tenth identical question into a help page</li></ul>
+<h3>You bring</h3>
+<ul>
+<li data-is="must">German at C1 level or higher, and good English</li>
+<li data-is="must">1-2 years in technical support, IT or a similar job</li>
+<li data-is="must">Patience, also on Monday mornings</li>
+<li data-is="must">Basic knowledge of Linux and computer networks</li>
+</ul>
+<h3>Great if you have it, and we can teach you if you don't</h3>
+<ul><li data-is="nice">SQL</li><li data-is="nice">Experience with Zendesk or Jira</li><li data-is="nice">Knowledge of DICOM or hospital IT</li></ul>
+<h3>We offer</h3>
+<ul><li>A relocation package if you move to Finland</li><li>Free Finnish lessons</li></ul>
+"""
+
+[expected]
+must_skills = ["Linux", "Networking"]
+nice_skills = ["SQL", "Zendesk", "Jira"]
+languages = ["de required", "en required"]
+finnish = "not_mentioned"
+years = 1
+conditions = ["support"]
+roles = ["it"]

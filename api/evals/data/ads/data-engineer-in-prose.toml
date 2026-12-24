@@ -1,0 +1,24 @@
+# No lists at all: what they ask for is in sentences.
+title = "Data Engineer"
+company = "Hiillos Data"
+listed = 2026-12-07
+html = """
+<p>Hiillos Data cleans and joins energy data for forty district heating companies. Last winter our pipelines handled 3 billion meter readings, and next winter it'll be twice that.</p>
+<p>We need a second data engineer. The first one, Oona, will show you around and then gladly hand you half of it.</p>
+<h2>What the work is like</h2>
+<p>Most weeks you'll write dbt models in Snowflake, fix what broke in Airflow, and sit down with a customer to find out why their numbers look odd. Every third week you're on call, which has meant one call a month so far.</p>
+<h2>What we hope you bring</h2>
+<p><span data-is="must">You have a few years of data engineering behind you and you write SQL that others can read.</span> <span data-is="must">You know Python, Scala or another language well enough to build a data pipeline with tests.</span> <span data-is="must">You've used one of the big clouds; ours is Azure.</span> <span data-is="must">You can explain a data problem to someone who has never heard of a join.</span></p>
+<p data-is="nice">If you've worked with time series or with meter data, all the better.</p>
+<p data-is="must">We work in English, and half the customers prefer Finnish, so Finnish is a big plus.</p>
+<h2>How to apply</h2>
+<p>Write to Oona by the end of January. Tell her about a pipeline you're proud of, or one you'd rather forget.</p>
+"""
+
+[expected]
+must_skills = ["Data engineering", "SQL", "Python", "Scala", "Data pipelines", "Azure"]
+nice_skills = ["Time series"]
+languages = ["en required", "fi plus"]
+finnish = "plus"
+roles = ["data_engineering"]
+closes = 2027-01-31

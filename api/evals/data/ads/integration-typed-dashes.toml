@@ -1,0 +1,23 @@
+title = "Integration Developer (Azure)"
+company = "Pikkulokki Logistics"
+listed = 2026-12-03
+html = """
+<p>Location: Turku or Vantaa<br>Start: as soon as possible<br>Contract: permanent</p>
+<p>Our systems talk to 40 others, from customs to web shops. Some of them answer in a format from 1998. You'll make sure that they understand each other.</p>
+<p>Requirements:</p>
+<p>- <span data-is="must">Experience in building integrations with Azure Logic Apps, Functions or Service Bus</span></p>
+<p>- <span data-is="must">Good command of C# or JavaScript</span></p>
+<p>- <span data-is="must">REST APIs, SOAP, JSON and XML</span></p>
+<p>- <span data-is="must">Native-level Finnish, fluent English</span></p>
+<p>Nice to have:</p>
+<p>- <span data-is="nice">Experience with SAP or another ERP system</span></p>
+<p>- <span data-is="nice">BizTalk</span></p>
+<p>Please send your application through the form below.</p>
+"""
+
+[expected]
+must_skills = ["System integrations", "Azure", "C#", "JavaScript", "REST APIs"]
+nice_skills = ["SAP", "ERP"]
+languages = ["fi required", "en required"]
+finnish = "required"
+roles = ["software"]

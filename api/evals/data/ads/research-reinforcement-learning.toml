@@ -1,0 +1,28 @@
+title = "Research Scientist, Reinforcement Learning"
+company = "Kaarnavene Labs"
+listed = 2026-12-02
+html = """
+<p>Kaarnavene Labs teaches boats to find their own way between islands. Two of them already do, on a good day.</p>
+<p><strong>What you will work on</strong></p>
+<p>Policies that are learned in simulation and still work when the wind turns. You'll publish what you find, and once a month you'll get wet.</p>
+<p><strong>What we're looking for</strong></p>
+<ul>
+<li data-is="must">PhD in machine learning, robotics, control theory or a similar field, completed or close to completed</li>
+<li data-is="must">First-author papers at venues such as NeurIPS, ICML, CoRL or ICRA</li>
+<li data-is="must">Strong programming skills in Python, and experience with JAX or PyTorch</li>
+<li data-is="must">Experience with reinforcement learning in simulation or on real hardware</li>
+</ul>
+<p><strong>What would make us even happier</strong></p>
+<ul><li data-is="nice">ROS 2</li><li data-is="nice">C++ that you'd trust on a boat</li></ul>
+<p><strong>Practical things</strong></p>
+<p>This is a two-year position in Espoo. We don't sponsor visas at the moment, so you need to be allowed to work in Finland already. English is the only language you need.</p>
+"""
+
+[expected]
+must_skills = ["Reinforcement learning", "Python", "JAX", "PyTorch"]
+nice_skills = ["ROS", "C++"]
+languages = ["en required"]
+finnish = "not_mentioned"
+degree = { level = "doctor", required = true, or_experience = false }
+conditions = ["no_support"]
+roles = ["research", "ml"]

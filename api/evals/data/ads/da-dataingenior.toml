@@ -1,0 +1,27 @@
+title = "Dataingeniør"
+company = "Pikkulokki Logistics"
+listed = 2026-12-09
+html = """
+<p>Pikkulokki kører pakker ud i ti byer i Norden, og hver pakke efterlader et spor i vores database. Vi mangler en til at holde styr på sporene i Aarhus.</p>
+<p><strong>Dine opgaver</strong></p>
+<ul><li>Du bygger og passer de datastrømme, som planlæggerne bruger hver morgen</li><li>Du finder ud af, hvorfor tallene fra i går ikke passer</li></ul>
+<p><strong>Vi forestiller os, at du</strong></p>
+<ul>
+<li data-is="must">har erfaring med SQL og Python</li>
+<li data-is="must">har arbejdet med Airflow, Dagster eller lignende værktøjer</li>
+<li data-is="must">har en relevant uddannelse eller tilsvarende erfaring</li>
+<li data-is="must">taler og skriver dansk og engelsk</li>
+</ul>
+<p><strong>Det er en fordel, hvis du også</strong></p>
+<ul><li data-is="nice">kender til Snowflake og dbt</li><li data-is="nice">har prøvet Terraform</li></ul>
+<p>Ansøgningsfrist: 15. januar 2027. Vi holder samtaler løbende.</p>
+"""
+
+[expected]
+must_skills = ["Data engineering", "SQL", "Python", "Apache Airflow", "Dagster"]
+nice_skills = ["Snowflake", "dbt", "Terraform"]
+languages = ["da required", "en required"]
+finnish = "not_mentioned"
+degree = { level = "any", required = true, or_experience = true }
+roles = ["data_engineering"]
+closes = 2027-01-15

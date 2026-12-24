@@ -56,7 +56,7 @@ ignore = ["S101"]
 "tests/test_reading.py" = ["E501"]
 
 [tool.pyright]
-include = ["careerpilot", "tests"]
+include = ["careerpilot", "evals", "tests"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
 venvPath = "."

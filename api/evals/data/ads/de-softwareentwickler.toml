@@ -1,0 +1,30 @@
+title = "Softwareentwickler (m/w/d) C++ / Qt"
+company = "Tuulikello Energy"
+listed = 2026-12-08
+html = """
+<p>Tuulikello Energy baut Steuerungen für kleine Windräder, die auch bei minus dreißig Grad laufen. In Hamburg entsteht gerade unser zweiter Standort.</p>
+<h3>Deine Aufgaben</h3>
+<ul><li>Du entwickelst die Bedienoberfläche unserer Steuerungen weiter</li><li>Du sprichst mit den Leuten, die sie im Regen bedienen müssen</li></ul>
+<h3>Das bringst du mit</h3>
+<ul>
+<li data-is="must">Abgeschlossenes Studium der Informatik oder Elektrotechnik oder eine vergleichbare Qualifikation</li>
+<li data-is="must">Mindestens drei Jahre Berufserfahrung in der Entwicklung mit C++</li>
+<li data-is="must">Erfahrung mit Qt und CMake</li>
+<li data-is="must">Sehr gute Deutschkenntnisse und gute Englischkenntnisse</li>
+</ul>
+<h3>Von Vorteil</h3>
+<ul><li data-is="nice">Kenntnisse in Python</li><li data-is="nice">Erfahrung mit Embedded Linux oder Yocto</li></ul>
+<h3>Wir bieten</h3>
+<ul><li>30 Tage Urlaub und ein Fahrrad</li><li>Zwei Wochen im Jahr im Büro in Vaasa, wenn du möchtest</li></ul>
+<p>Bitte bewirb dich bis zum 31. Januar 2027.</p>
+"""
+
+[expected]
+must_skills = ["C++", "Qt", "CMake"]
+nice_skills = ["Python", "Embedded Linux", "Yocto"]
+languages = ["de required", "en required"]
+finnish = "not_mentioned"
+years = 3
+degree = { level = "any", required = true, or_experience = true }
+roles = ["software"]
+closes = 2027-01-31

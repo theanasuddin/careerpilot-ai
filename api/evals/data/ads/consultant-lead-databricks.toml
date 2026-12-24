@@ -1,0 +1,31 @@
+title = "Lead Data Consultant (Databricks)"
+company = "Kolmikivi Consulting"
+listed = 2026-12-05
+html = """
+<h1>Lead Data Consultant (Databricks)</h1>
+<p>Kolmikivi is a consultancy of 35 people. We help factories and hospitals find out what they already know. Consultants here pick their own projects and see what the customer pays for them.</p>
+<h2>What makes you a good fit</h2>
+<ul>
+<li data-is="must">7 or more years in data engineering or data architecture</li>
+<li data-is="must">You've led projects from the first workshop to production</li>
+<li data-is="must">Databricks, Spark and Python are your everyday tools</li>
+<li data-is="must">Data modelling in more than one style, Data Vault included</li>
+<li data-is="must">You're at home in a customer's meeting room, in both Finnish and English</li>
+</ul>
+<h2>Extra credit</h2>
+<ul><li data-is="nice">Databricks or Azure certifications</li><li data-is="nice">Swedish</li></ul>
+<h2>What we offer</h2>
+<p>A share of what you bill, a yearly budget for learning, and a cabin in Kuusamo that anyone can book.</p>
+"""
+
+[expected]
+must_skills = [
+    "Databricks", "Data engineering", "Data architecture", "Apache Spark", "Python",
+    "Data modelling", "Data Vault",
+]
+nice_skills = ["Azure"]
+languages = ["fi required", "en required", "sv plus"]
+finnish = "required"
+years = 7
+seniority = "lead"
+roles = ["solutions", "data_engineering"]

@@ -1,0 +1,26 @@
+title = "Full-stack Developer (TypeScript, React, Node.js)"
+company = "Mustikkapolku Learning"
+listed = 2026-12-13
+html = """
+<p>🫐 <strong>Hi, we're Mustikkapolku!</strong> We make reading games for first and second graders.</p>
+<p><strong>🚀 What you'll do</strong></p>
+<p>👉 Build features end to end, from the database to the button<br>👉 Sit in a classroom once a month and see what the children do with them</p>
+<p><strong>🙌 What we expect from you</strong></p>
+<p>✅ <span data-is="must">3+ years of full-stack work with TypeScript</span><br>✅ <span data-is="must">React and Node.js in production</span><br>✅ <span data-is="must">PostgreSQL or another relational database</span><br>✅ <span data-is="must">You finish things</span></p>
+<p><strong>✨ Extra points for</strong></p>
+<p>⭐ <span data-is="nice">Experience with GraphQL</span><br>⭐ <span data-is="nice">Having worked with children, teachers or games</span><br>⭐ <span data-is="nice">Finnish, even a little</span></p>
+<p><strong>💌 How to apply</strong></p>
+<p>Send your application by Sunday 24.1.2027 and tell us which game you played as a child.</p>
+"""
+
+[expected]
+must_skills = [
+    "Full-stack development", "TypeScript", "React", "Node.js", "PostgreSQL",
+    "Relational databases",
+]
+nice_skills = ["GraphQL"]
+languages = ["fi plus"]
+finnish = "plus"
+years = 3
+roles = ["fullstack"]
+closes = 2027-01-24

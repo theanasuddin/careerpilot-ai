@@ -1,0 +1,26 @@
+# "The last two years" are years of study, and only the first of the two dates is for the reader.
+title = "Data Science Trainee (spring 2027)"
+company = "Tuulikello Energy"
+listed = 2026-12-14
+html = """
+<p>Four hundred small wind turbines send us a reading every second. Most of the readings say that everything is fine. We'd like you to look at the others.</p>
+<h2>What you'll learn here</h2>
+<p>How to go from a strange curve to a technician with the right spare part, and how to say "I don't know yet" with a chart.</p>
+<h2>Who we're hoping for</h2>
+<ul>
+<li data-is="must">You're in the last two years of a master's degree in data science, physics, statistics or something close to it</li>
+<li data-is="must">You've used Python with pandas and scikit-learn for more than one course</li>
+<li data-is="must">You're curious about weather, machines or both</li>
+<li data-is="must">English is enough. If you also speak Finnish, the technicians will tell you more</li>
+</ul>
+<p>The traineeship runs from March to August, and you can write your thesis with us. Apply by 10 January, and we'll get back to everyone by 20 January.</p>
+"""
+
+[expected]
+must_skills = ["Data science", "Python", "pandas", "scikit-learn"]
+languages = ["en required", "fi plus"]
+finnish = "plus"
+seniority = "intern"
+degree = { level = "master", required = true, or_experience = false }
+roles = ["data_science"]
+closes = 2027-01-10

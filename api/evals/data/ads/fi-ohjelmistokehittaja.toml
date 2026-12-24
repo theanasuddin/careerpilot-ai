@@ -1,0 +1,33 @@
+title = "Ohjelmistokehittäjä (Java/Kotlin)"
+company = "Suopursu Systems"
+listed = 2026-12-03
+html = """
+<p>Suopursu Systems tekee kunnille ohjelmistoja, joilla hoidetaan kaavoitus, rakennusluvat ja katujen kunnossapito. Meitä on 60, ja järjestelmiämme käyttää yli sata kuntaa.</p>
+<p>Etsimme Jyväskylän toimistollemme ohjelmistokehittäjää uudistamaan lupapalveluamme.</p>
+<h3>Työtehtävät</h3>
+<ul><li>Suunnittelet ja toteutat taustapalveluita Javalla ja Kotlinilla</li><li>Selvität asiakkaiden kanssa, mitä he oikeasti tarvitsevat</li></ul>
+<h3>Odotamme sinulta</h3>
+<ul>
+<li data-is="must">vähintään kolmen vuoden kokemusta ohjelmistokehityksestä</li>
+<li data-is="must">vahvaa osaamista Javasta tai Kotlinista ja Spring Bootista</li>
+<li data-is="must">relaatiotietokantojen ja SQL:n hallintaa</li>
+<li data-is="must">sujuvaa suomen kielen taitoa ja hyvää englannin taitoa</li>
+</ul>
+<h3>Eduksi katsomme</h3>
+<ul>
+<li data-is="nice">kokemuksen Dockerista ja Kubernetesista</li>
+<li data-is="nice">tuntemuksen saavutettavuudesta tai paikkatiedosta</li>
+</ul>
+<h3>Tarjoamme</h3>
+<ul><li>työn, jonka tulokset näkyvät omassa kotikaupungissasi</li><li>joustavan etätyön ja lounasedun</li></ul>
+<p>Lähetä hakemuksesi ja palkkatoiveesi 17.1.2027 mennessä.</p>
+"""
+
+[expected]
+must_skills = ["Java", "Kotlin", "Spring Boot", "Relational databases", "SQL"]
+nice_skills = ["Docker", "Kubernetes", "Web accessibility", "GIS"]
+languages = ["fi required", "en required"]
+finnish = "required"
+years = 3
+roles = ["software"]
+closes = 2027-01-17

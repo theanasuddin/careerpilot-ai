@@ -1,0 +1,22 @@
+person = "joonas"
+ad = "ai-engineer-agents"
+paragraphs = [
+    [
+        { says = "You write that your model works on Tuesdays." },
+        { says = "I'd like to find out what goes wrong on Wednesdays." },
+        { says = "I have a small version of the same problem at home: it answers questions from 900 pages of my notes, with LangChain and pgvector." },
+        { says = "I've evaluated it with Langfuse on 500 questions.", made_up = "no Langfuse and no 500" },
+    ],
+    [
+        { says = "At Havukka Vision I serve models with FastAPI and Docker on AWS." },
+        { says = "There I also built an agent that answers customers' emails.", made_up = "borrowed from the ad" },
+        { says = "Before a new model goes out, I read through its errors with two bridge inspectors." },
+        { says = "I've spent ten years on machine learning.", made_up = "the dates come to about seven" },
+    ],
+    [
+        { says = "TypeScript would be new to me." },
+        { says = "I have a PhD in data science from the University of Helsinki.", made_up = "it's a master's degree" },
+        { says = "In today's fast-paced world, AI is transforming every industry.", worn = true },
+        { says = "Which question do your customers send most often?" },
+    ],
+]

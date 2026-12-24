@@ -73,6 +73,28 @@ These are the answers of one person, and I picked the embedding model on the sam
 the numbers will probably drop a little when other people rate their jobs. Everyone who uses
 the app can do that at `/jobs/rate` and gets the same report about their own scores.
 
+## How good are the rules?
+
+Rules read each ad for what the job asks for, and rules hold each sentence of a letter to the ad and
+the profile. CI measures both with every change, on made-up ads in five languages and made-up letters
+whose answers are written by hand:
+
+<!-- evals: summary -->
+
+| What we measure | Now | On the first try |
+| --- | --- | --- |
+| Answers about ads that are right | 347 of 348 (99%) | 229 of 288 (79%) |
+| Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
+| Made-up sentences in letters that get a mark | 40 of 40 (100%) | 34 of 40 (85%) |
+| Fine sentences that are left alone | 67 of 69 (97%) | 61 of 70 (87%) |
+| Worn-out sentences that get a mark | 8 of 8 (100%) | 6 of 6 (100%) |
+
+<!-- end -->
+
+The first try says more about an ad or a letter they've never seen. Ten real ads, picked at random
+and answered by hand first, came to 100 of 120 (83%), with all ten right about Finnish.
+`docs/evals.md` has the details and what's still wrong.
+
 ## Run it locally
 
 You need Node 24 with pnpm, Python 3.13 with uv, and a Supabase project for sign-in.
@@ -109,6 +131,7 @@ the rest, add a Groq or Cloudflare key to `api/.env`.
 
 ```bash
 cd api && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
+cd api && uv run python -m evals --check
 cd web && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 

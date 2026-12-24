@@ -1,0 +1,36 @@
+title = "Embedded Software Engineer"
+company = "Tuulikello Energy"
+listed = 2026-12-02
+html = """
+<p>Tuulikello builds the controllers that keep small wind turbines turning in the Finnish archipelago, at minus thirty and in salt spray.</p>
+<h2>Your role</h2>
+<ul><li>Write firmware in C for our controller boards</li><li>Find out on site why a turbine stops when it shouldn't</li></ul>
+<h2>Requirements</h2>
+<ul>
+<li data-is="must">Bachelor's degree in electrical engineering or embedded systems, or equivalent work experience</li>
+<li data-is="must">Minimum 4 years of experience with C or C++ on microcontrollers</li>
+<li data-is="must">Experience with an RTOS such as FreeRTOS or Zephyr</li>
+<li data-is="must">You can read a schematic and aren't afraid of an oscilloscope</li>
+<li data-is="must">Working proficiency in Finnish or Swedish, and English</li>
+<li data-is="must">A driving licence (category B)</li>
+</ul>
+<h2>Desirable</h2>
+<ul>
+<li data-is="nice">CAN bus and Modbus</li>
+<li data-is="nice">Rust</li>
+<li data-is="nice">Python for test scripts</li>
+</ul>
+<p>A security screening is done for the person we choose.</p>
+<p>Closing date for applications: 8 January 2027</p>
+"""
+
+[expected]
+must_skills = ["Embedded systems", "C", "C++", "Firmware", "RTOS"]
+nice_skills = ["CAN bus", "Rust", "Python"]
+languages = ["fi|sv required", "en required"]
+finnish = "required"
+years = 4
+degree = { level = "bachelor", required = true, or_experience = true }
+conditions = ["clearance"]
+roles = ["embedded"]
+closes = 2027-01-08

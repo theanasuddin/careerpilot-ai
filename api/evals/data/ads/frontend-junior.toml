@@ -1,0 +1,32 @@
+title = "Junior Frontend Developer"
+company = "Mustikkapolku Learning"
+listed = 2026-12-04
+html = """
+<p><strong>Who we are</strong></p>
+<p>Mustikkapolku makes reading games for first and second graders. A third of Finnish primary schools use them.</p>
+<p><strong>The job</strong></p>
+<p>You'll join a team of five and build the parts that pupils and teachers see. In your first month you'll ship something small every week, with a senior developer next to you.</p>
+<p><strong>You might be the person we need if you</strong></p>
+<ul>
+<li><p data-is="must">have built something with React, at work, at school or for yourself</p></li>
+<li><p data-is="must">write HTML and CSS that works with a keyboard and a screen reader, or want to learn how</p></li>
+<li><p data-is="must">know JavaScript well and have tried TypeScript</p></li>
+<li><p data-is="must">speak Finnish well enough to sit in a classroom with the teachers who use our games (B2 or better)</p></li>
+</ul>
+<p><strong>A plus, but not a must</strong></p>
+<ul>
+<li><p data-is="nice">Figma</p></li>
+<li><p data-is="nice">Tests in Playwright or Jest</p></li>
+</ul>
+<p>We don't ask for a degree. You need to have the right to work in Finland.</p>
+<p>The position is open until we find the right person.</p>
+"""
+
+[expected]
+must_skills = ["React", "HTML", "CSS", "JavaScript", "TypeScript", "Front-end development"]
+nice_skills = ["Figma", "Playwright", "Jest"]
+languages = ["fi required"]
+finnish = "required"
+seniority = "junior"
+conditions = ["right_to_work"]
+roles = ["frontend"]

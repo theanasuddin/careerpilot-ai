@@ -1,0 +1,40 @@
+title = "Senior Backend Engineer (Python)"
+company = "Saunavuoro Oy"
+listed = 2026-12-01
+html = """
+<p>Saunavuoro runs the booking systems behind shared saunas, laundry rooms and gyms in 2,000 Finnish housing companies. We're 24 people in Tampere and we've made a profit every year since 2021.</p>
+<h3>What you'll do</h3>
+<ul>
+<li>Own the booking API, which is written in Python and FastAPI and runs on AWS</li>
+<li>Plan and run the move from nightly jobs to Kafka</li>
+<li>Review code and help two junior developers grow</li>
+</ul>
+<h3>What we're looking for</h3>
+<ul>
+<li data-is="must">At least five years of professional backend development, most of it in Python</li>
+<li data-is="must">You've designed databases that other people had to live with, ideally in PostgreSQL</li>
+<li data-is="must">Comfortable with Docker and with running your own code in production</li>
+<li data-is="must">Fluent English. We speak Finnish at lunch, but you don't need it for the work</li>
+</ul>
+<h3>It doesn't hurt if</h3>
+<ul>
+<li data-is="nice">You've worked with event streaming before</li>
+<li data-is="nice">You know your way around Terraform</li>
+</ul>
+<h3>What you get</h3>
+<ul>
+<li>A salary between 5,200 and 6,400 euros a month</li>
+<li>A lunch benefit and a commuter ticket</li>
+</ul>
+<p>Send us your CV by 17 January 2027. We read applications as they come in.</p>
+"""
+
+[expected]
+must_skills = ["Python", "Back-end development", "Docker"]
+nice_skills = ["PostgreSQL", "Stream processing", "Terraform"]
+languages = ["en required", "fi not_required"]
+finnish = "not_required"
+years = 5
+seniority = "senior"
+roles = ["backend"]
+closes = 2027-01-17

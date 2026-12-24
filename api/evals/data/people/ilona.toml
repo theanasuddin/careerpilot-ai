@@ -1,0 +1,44 @@
+# Ilona Raitalampi, a data engineer in Oulu
+headline = "Data engineer"
+city = "Oulu"
+country = "Finland"
+summary = "I keep numbers arriving on time, and I like finding out why they don't."
+skills = [
+    "Python", "SQL", "Airflow", "dbt", "Snowflake", "PostgreSQL", "Power BI", "Docker", "Git",
+    "scikit-learn",
+]
+languages = { fi = "native", en = "c1", sv = "a2" }
+
+[[experience]]
+title = "Data Engineer"
+organization = "Lumikello Foods"
+location = "Oulu"
+start_date = "2023-04"
+is_current = true
+highlights = [
+    "Look after 30 nightly pipelines in Airflow and dbt that feed the sales and stock reports.",
+    "Moved the warehouse from one PostgreSQL server to Snowflake together with two colleagues.",
+    "Wrote checks in Python that stop a pipeline when yesterday's numbers look wrong.",
+]
+
+[[experience]]
+title = "BI Developer"
+organization = "Kauppahalli Digital"
+location = "Oulu"
+start_date = "2020-08"
+end_date = "2023-03"
+highlights = [
+    "Built 25 Power BI reports for store managers.",
+    "Taught SQL to a dozen colleagues in finance.",
+]
+
+[[project]]
+title = "Ice on the river"
+start_date = "2022"
+highlights = ["Guesses when the ice leaves the Oulujoki from 60 years of weather data, with Python and scikit-learn."]
+
+[[education]]
+title = "BSc Information Processing Science"
+organization = "University of Oulu"
+start_date = "2016"
+end_date = "2020"

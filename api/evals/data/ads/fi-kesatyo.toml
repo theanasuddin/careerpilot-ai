@@ -1,0 +1,24 @@
+title = "Kesätyöntekijä, ohjelmistokehitys (kesä 2027)"
+company = "Kaarnavene Labs"
+listed = 2026-12-10
+html = """
+<p>Kaarnavene Labs hakee kesäksi 2027 kahta kesätyöntekijää ohjelmistokehitykseen Ouluun.</p>
+<p>Kesän aikana teet samaa työtä kuin mekin: koodaat, testaat ja julkaiset. Saat oman ohjaajan, ja elokuussa esittelet työsi satamassa kahvin ja pullan kanssa.</p>
+<h3>Sopisitko joukkoomme?</h3>
+<ul>
+<li data-is="must">Opiskelet tietotekniikkaa tai vastaavaa alaa yliopistossa tai ammattikorkeakoulussa</li>
+<li data-is="must">Olet ohjelmoinut kursseilla tai omaksi iloksesi, esimerkiksi Pythonilla tai JavaScriptillä</li>
+<li data-is="must">Pärjäät suomeksi ja englanniksi</li>
+</ul>
+<p data-is="nice">Reactin tai Gitin tuntemus on etu, mutta ne ehtii oppia myös täällä.</p>
+<p>Hakuaika päättyy 31.1.2027. Kesätyö kestää toukokuusta elokuuhun, ja siitä maksetaan 2 600 euroa kuussa.</p>
+"""
+
+[expected]
+must_skills = ["Python", "JavaScript"]
+nice_skills = ["React", "Git"]
+languages = ["fi required", "en required"]
+finnish = "required"
+seniority = "intern"
+roles = ["software"]
+closes = 2027-01-31

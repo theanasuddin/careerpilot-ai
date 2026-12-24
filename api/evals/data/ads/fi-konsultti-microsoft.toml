@@ -1,0 +1,34 @@
+title = "Kokenut konsultti, Microsoft-ratkaisut (Power Platform, Azure)"
+company = "Kolmikivi Consulting"
+listed = 2026-12-09
+html = """
+<p>Kolmikivi on 35 hengen konsulttitalo. Autamme tehtaita ja sairaaloita ottamaan irti siitä, mitä ne ovat jo ostaneet.</p>
+<h2>Mitä tulet tekemään</h2>
+<ul>
+<li>Suunnittelet ja rakennat asiakkaille sovelluksia, joita he oikeasti käyttävät</li>
+<li>Kerrot suoraan, milloin valmis ohjelmisto on parempi kuin oma</li>
+</ul>
+<h2>Millainen ihminen menestyy meillä?</h2>
+<p data-is="must">Sinulla on usean vuoden kokemus Microsoft-ratkaisuista asiakkaiden projekteissa.</p>
+<p data-is="must">Taustasi voi olla Power Platformissa, Copilot Studiossa tai Azuressa.</p>
+<p>Toivomme myös, että:</p>
+<ul>
+<li data-is="must">osaat puhua tekniikasta niin, että talousjohtajakin pysyy mukana</li>
+<li data-is="must">teet töitä sujuvasti suomeksi</li>
+<li data-is="nice">sinulle on kertynyt kokemusta myynnin tukemisesta; se on hyödyksi, mutta sen oppii täälläkin</li>
+</ul>
+<p data-is="nice">Ruotsin kielen taito katsotaan eduksi.</p>
+<h2>Kehitä osaamistasi</h2>
+<p>Saat vuodessa kymmenen päivää opiskeluun, ja maksamme sertifikaatit.</p>
+<h2>Miten hakuprosessi etenee</h2>
+<p>Osa asiakkaistamme vaatii turvallisuusselvityksen. Hakuaika jatkuu tammikuun loppuun.</p>
+"""
+
+[expected]
+must_skills = ["Power Platform", "Copilot Studio", "Azure"]
+languages = ["fi required", "sv plus"]
+finnish = "required"
+seniority = "senior"
+conditions = ["clearance"]
+roles = ["solutions", "cloud"]
+closes = 2027-01-31

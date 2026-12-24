@@ -1,0 +1,31 @@
+title = "Gameplay Programmer"
+company = "Räntäsade Games"
+listed = 2026-11-27
+html = """
+<p>We're a studio of 18 people making a slow, kind game about a lighthouse keeper and her cat.</p>
+<h2>As a gameplay programmer you'll</h2>
+<ul><li>Make walking, climbing and rowing feel right</li><li>Build tools that let our level designers work without you</li></ul>
+<h2>We'd love to hear from you if you</h2>
+<ul>
+<li data-is="must">have shipped at least one game, big or small</li>
+<li data-is="must">know C# and Unity inside out</li>
+<li data-is="must">care about how a jump feels</li>
+<li data-is="must">can work from our studio in Kallio, Helsinki, at least three days a week</li>
+</ul>
+<h2>And if you also</h2>
+<ul>
+<li data-is="nice">know some OpenGL or Vulkan</li>
+<li data-is="nice">have used Blender</li>
+<li data-is="nice">play the accordion (we need one for the soundtrack)</li>
+</ul>
+<h2>The small print</h2>
+<p>The working language is English. We'll help you with the move and the visa.</p>
+"""
+
+[expected]
+must_skills = ["C#", "Unity"]
+nice_skills = ["Computer graphics", "Blender"]
+languages = ["en required"]
+finnish = "not_mentioned"
+conditions = ["support"]
+roles = ["games"]

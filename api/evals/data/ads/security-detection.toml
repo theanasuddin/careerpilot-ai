@@ -1,0 +1,31 @@
+title = "Security Engineer, Detection and Response"
+company = "Kivilukko Security"
+listed = 2026-12-14
+html = """
+<p><b>Location:</b> Espoo, on site. <b>Type:</b> Permanent, full-time.</p>
+<p>Kivilukko watches over the networks of power companies and waterworks. If we do our job, nobody hears about us.</p>
+<h4>The work</h4>
+<p>You'll write detection rules, look into alerts and lead the response when something is real.</p>
+<h4>Must-haves</h4>
+<ul>
+<li data-is="must">Experience from a SOC or an incident response team</li>
+<li data-is="must">A SIEM you know well, such as Splunk</li>
+<li data-is="must">Networking basics that you could explain on a whiteboard</li>
+<li data-is="must">Scripting in Python or PowerShell</li>
+<li data-is="must">Fluent Finnish and good English</li>
+<li data-is="must">Finnish citizenship, because our customers ask for it</li>
+</ul>
+<h4>Bonus</h4>
+<ul><li data-is="nice">Certificates such as OSCP or GCIH</li><li data-is="nice">You've worked with industrial control systems</li></ul>
+<p>Before you start, you'll go through a security clearance. Send us your application on January 31st at the latest.</p>
+"""
+
+[expected]
+must_skills = [
+    "Cybersecurity", "Incident response", "SIEM", "Splunk", "Networking", "Python", "PowerShell",
+]
+languages = ["fi required", "en required"]
+finnish = "required"
+conditions = ["citizenship", "clearance"]
+roles = ["security"]
+closes = 2027-01-31

@@ -1,0 +1,45 @@
+# Joonas Vaskivuo, a machine learning engineer in Helsinki
+headline = "Machine learning engineer"
+city = "Helsinki"
+country = "Finland"
+summary = "I train models on pictures and then find out where they're wrong."
+skills = [
+    "Python", "PyTorch", "scikit-learn", "Computer vision", "Docker", "FastAPI", "AWS", "SQL",
+    "LangChain", "RAG", "Git", "Linux",
+]
+languages = { fi = "native", en = "c2" }
+
+[[experience]]
+title = "Machine Learning Engineer"
+organization = "Havukka Vision"
+location = "Helsinki"
+start_date = "2022-01"
+is_current = true
+highlights = [
+    "Train models in PyTorch that find cracks in photos of bridges.",
+    "Cut the time to label a photo from 4 minutes to 50 seconds with a model that suggests the outline.",
+    "Serve the models with FastAPI and Docker on AWS.",
+    "Review the errors of each new model with two bridge inspectors.",
+]
+
+[[experience]]
+title = "Research Assistant"
+organization = "University of Helsinki"
+location = "Helsinki"
+start_date = "2020-02"
+end_date = "2021-12"
+highlights = [
+    "Compared four ways to segment cells in microscope images.",
+    "Second author of a paper about it.",
+]
+
+[[project]]
+title = "Ask my notes"
+start_date = "2025"
+highlights = ["Answers questions from 900 pages of my notes, with LangChain and pgvector."]
+
+[[education]]
+title = "MSc Data Science"
+organization = "University of Helsinki"
+start_date = "2018"
+end_date = "2021"

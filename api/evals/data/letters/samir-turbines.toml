@@ -1,0 +1,21 @@
+person = "samir"
+ad = "embedded-turbines"
+paragraphs = [
+    [
+        { says = "For five years I've written firmware in C and C++ for the scales that weigh trucks in harbours." },
+        { says = "One of the boards used 40 mA, and I got it down to 6 mA." },
+        { says = "That doubled the life of its battery.", made_up = "nothing about a battery" },
+    ],
+    [
+        { says = "I helped move two of our products from FreeRTOS to Zephyr, so I know my way around both." },
+        { says = "CAN bus and Modbus are part of my daily work.", made_up = "borrowed from the ad" },
+        { says = "I've soldered and measured prototype boards myself." },
+        { says = "I also wrote the Python scripts that test each board before it leaves the factory." },
+        { says = "I have a driving licence (category B).", made_up = "borrowed from the ad" },
+    ],
+    [
+        { says = "A turbine that stops when it shouldn't is the kind of puzzle I like." },
+        { says = "My English is at C1 and my Finnish at B2." },
+        { says = "I could start in January.", made_up = "only Samir can promise that" },
+    ],
+]

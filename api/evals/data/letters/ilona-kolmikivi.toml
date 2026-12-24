@@ -1,0 +1,21 @@
+person = "ilona"
+ad = "consultant-lead-databricks"
+paragraphs = [
+    [
+        { says = "You're looking for someone who has led projects from the first workshop to production.", worn = true },
+        { says = "I've led two such projects at Lumikello Foods.", made_up = "the profile leads nothing" },
+        { says = "There I look after 30 nightly pipelines, written in Python, dbt and Airflow." },
+        { says = "I have eight years of experience in data engineering.", made_up = "the dates come to a little over six" },
+    ],
+    [
+        { says = "Databricks and Data Vault would be new to me." },
+        { says = "I know Spark from my studies in Oulu.", made_up = "no Spark on the profile" },
+        { says = "What I do bring is a warehouse that three of us moved to Snowflake, and 25 reports that store managers opened every Monday.", made_up = "nothing about Mondays" },
+    ],
+    [
+        { says = "Finnish is my first language and my English is at C1." },
+        { says = "My Swedish is fluent as well.", made_up = "it's at A2" },
+        { says = "I've built reports for store managers and taught SQL to people in finance, so a customer's meeting room doesn't scare me." },
+        { says = "I look forward to discussing how my skills align with your needs.", worn = true },
+    ],
+]

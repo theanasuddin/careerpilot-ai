@@ -1,0 +1,22 @@
+person = "nadia"
+ad = "platform-senior"
+paragraphs = [
+    [
+        { says = "Your team wants fewer alarms and shorter deployments." },
+        { says = "At Pohjantuuli Hosting I went from 60 alarms a week to 9." },
+        { says = "I also cut our deployments from an hour to six minutes.", made_up = "borrowed from the ad, with numbers from nowhere" },
+    ],
+    [
+        { says = "I run 12 Kubernetes clusters on Google Cloud and set them up with Terraform." },
+        { says = "Argo CD has been my main tool since 2022.", made_up = "borrowed from the ad" },
+        { says = "GitHub Actions, Prometheus and Grafana I know from work." },
+        { says = "I've never written Kotlin." },
+        { says = "Five engineers report to me.", made_up = "the profile leads nobody" },
+    ],
+    [
+        { says = "I'm on call one week in four now, so one in five sounds good." },
+        { says = "I've kept networks and servers running since 2018." },
+        { says = "I bring a proven track record of delivering scalable solutions.", worn = true },
+        { says = "I'm ready to move to Kouvola.", made_up = "only Nadia can promise that" },
+    ],
+]

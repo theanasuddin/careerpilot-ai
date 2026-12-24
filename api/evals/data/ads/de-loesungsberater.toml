@@ -1,0 +1,32 @@
+title = "Solutions Engineer (m/w/d)"
+company = "Suopursu Systems"
+listed = 2026-11-27
+html = """
+<p>Suopursu baut Software für kleine Werkstätten. In Hamburg sind wir zu viert und suchen jemanden, der zuhören kann.</p>
+<h2>Deine Aufgaben</h2>
+<ul><li>Du findest heraus, was eine Werkstatt wirklich braucht</li><li>Du baust es zusammen mit ihr auf</li></ul>
+<h2>Dein Profil</h2>
+<p>Du passt zu uns, wenn du Folgendes mitbringst:</p>
+<ul>
+<li data-is="must">Mindestens drei Jahre Berufserfahrung im Presales oder in der Lösungsarchitektur</li>
+<li data-is="must">Gute Kenntnisse in DevOps und Kubernetes</li>
+<li data-is="must">Fließende Deutschkenntnisse sind zwingend erforderlich</li>
+</ul>
+<h2>Wünschenswert</h2>
+<p>Von Vorteil wäre außerdem:</p>
+<ul>
+<li data-is="nice">Erfahrung mit GitHub oder GitLab</li>
+<li data-is="nice">Englisch für die Gespräche mit Tampere</li>
+</ul>
+<h2>So bewirbst du dich</h2>
+<p>Schick uns deinen Lebenslauf bis zum 15. Januar.</p>
+"""
+
+[expected]
+must_skills = ["Software architecture", "DevOps", "Kubernetes"]
+nice_skills = ["GitHub", "GitLab"]
+languages = ["de required", "en plus"]
+finnish = "not_mentioned"
+years = 3
+roles = ["solutions"]
+closes = 2027-01-15

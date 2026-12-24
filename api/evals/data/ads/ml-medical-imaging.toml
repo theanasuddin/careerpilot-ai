@@ -1,0 +1,35 @@
+title = "Machine Learning Engineer, Medical Imaging"
+company = "Kelopuu Health"
+listed = 2026-11-30
+html = """
+<div>Kelopuu Health helps radiologists read knee and hip X-rays faster. Our software is in use at nine hospitals in Finland, Estonia and Sweden.</div>
+<div><br></div>
+<div><b>Your responsibilities</b></div>
+<ul><li>Train and evaluate segmentation models on images from several hospitals</li><li>Take models from a notebook to a CE-marked product together with our quality team</li><li>Write down what you tried, so the next person doesn't have to try it again</li></ul>
+<div><b>Qualifications</b></div>
+<ul>
+<li data-is="must">MSc or PhD in computer science, biomedical engineering or a related field</li>
+<li data-is="must">3-5 years of experience in machine learning, of which at least one with medical images</li>
+<li data-is="must">Strong skills in Python and PyTorch</li>
+<li data-is="must">Experience with Docker, Git and Linux</li>
+<li data-is="must">Good written English, since much of our work ends up in documents for regulators</li>
+</ul>
+<div><b>Preferred qualifications</b></div>
+<ul>
+<li data-is="nice">Peer-reviewed publications on computer vision</li>
+<li data-is="nice">Knowledge of ISO 13485 or IEC 62304</li>
+<li data-is="nice">Experience with MLflow or similar tools</li>
+</ul>
+<div><b>What we offer</b></div>
+<ul><li>Relocation assistance and help with the residence permit</li><li>Five weeks of holiday from the first summer</li><li>A bicycle benefit</li></ul>
+"""
+
+[expected]
+must_skills = ["Machine learning", "Python", "PyTorch", "Docker", "Git", "Linux"]
+nice_skills = ["Computer vision", "MLflow"]
+languages = ["en required"]
+finnish = "not_mentioned"
+years = 3
+degree = { level = "master", required = true, or_experience = false }
+conditions = ["support"]
+roles = ["ml"]

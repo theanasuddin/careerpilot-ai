@@ -1,0 +1,40 @@
+# Nadia Berglind, who keeps servers running in Tampere
+headline = "Site reliability engineer"
+city = "Tampere"
+country = "Finland"
+summary = "I like quiet nights, so I spend my days getting rid of alarms."
+skills = [
+    "Kubernetes", "Terraform", "Google Cloud", "Prometheus", "Grafana", "Splunk", "Python",
+    "Bash", "Linux", "Networking", "GitHub Actions",
+]
+languages = { sv = "native", fi = "b2", en = "c1" }
+
+[[experience]]
+title = "Site Reliability Engineer"
+organization = "Pohjantuuli Hosting"
+location = "Tampere"
+start_date = "2021-03"
+is_current = true
+highlights = [
+    "Run 12 Kubernetes clusters on Google Cloud, set up with Terraform.",
+    "Went from 60 alarms a week to 9 by deleting the ones nobody acted on.",
+    "On call one week in four.",
+    "Took part in the response to a break-in in 2024, and wrote the report for the customers.",
+]
+
+[[experience]]
+title = "Network Technician"
+organization = "Tornihaukka Broadband"
+location = "Tampere"
+start_date = "2018-06"
+end_date = "2021-02"
+highlights = [
+    "Watched the network with Splunk and fixed what broke, on site when needed.",
+    "Automated the setup of new routers with Python.",
+]
+
+[[education]]
+title = "Vocational Qualification in Information and Communications Technology"
+organization = "Tredu"
+start_date = "2015"
+end_date = "2018"

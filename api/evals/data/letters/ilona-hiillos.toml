@@ -1,0 +1,22 @@
+person = "ilona"
+ad = "data-engineer-in-prose"
+paragraphs = [
+    [
+        { says = "Every night 30 pipelines fill the sales and stock reports at Lumikello Foods, and I'm the one who finds out why when one of them doesn't." },
+        { says = "I've written them in Airflow and dbt since 2023." },
+        { says = "Your pipelines handled 3 billion meter readings last winter, and next winter it'll be twice that." },
+    ],
+    [
+        { says = "With two colleagues I moved our warehouse from PostgreSQL to Snowflake." },
+        { says = "The move halved what the company pays for storage.", made_up = "nothing about costs" },
+        { says = "I also wrote checks in Python that stop a pipeline when yesterday's numbers look wrong." },
+        { says = "At Kauppahalli Digital I ran Airflow too.", made_up = "Airflow was at Lumikello Foods" },
+    ],
+    [
+        { says = "I haven't used Azure." },
+        { says = "I've worked with time series from energy meters for years.", made_up = "borrowed from the ad" },
+        { says = "Finnish is my first language, which should help with the customers who prefer it." },
+        { says = "I once taught SQL to a dozen people in finance, so I'm used to explaining what a join is." },
+        { says = "How do you and Oona plan to split the work?" },
+    ],
+]

@@ -1,0 +1,43 @@
+# Samir Kuusela, an embedded engineer in Espoo
+headline = "Embedded software engineer"
+city = "Espoo"
+country = "Finland"
+summary = "I write firmware for things that have to work outdoors."
+skills = [
+    "C", "C++", "Zephyr", "FreeRTOS", "Python", "Rust", "Linux", "Git", "GitLab CI",
+    "Raspberry Pi",
+]
+languages = { en = "c1", fi = "b2", ar = "native" }
+
+[[experience]]
+title = "Embedded Software Engineer"
+organization = "Rautatähti Instruments"
+location = "Espoo"
+start_date = "2021-06"
+is_current = true
+highlights = [
+    "Write firmware in C and C++ for the scales that weigh trucks at 40 harbours.",
+    "Brought the power use of a sensor board down from 40 mA to 6 mA.",
+    "Helped move two products from FreeRTOS to Zephyr.",
+    "Wrote Python scripts that test each board before it leaves the factory.",
+]
+
+[[experience]]
+title = "Trainee"
+organization = "Rautatähti Instruments"
+location = "Espoo"
+start_date = "2020-05"
+end_date = "2020-08"
+highlights = ["Soldered and measured prototype boards."]
+
+[[project]]
+title = "Greenhouse watch"
+start_date = "2022"
+highlights = ["Waters 40 tomato plants when the soil gets dry, with a Raspberry Pi and Rust."]
+
+[[education]]
+title = "MSc Electronics"
+organization = "Aalto University"
+start_date = "2019"
+end_date = "2021"
+highlights = ["Thesis on measuring vibration in bridges."]

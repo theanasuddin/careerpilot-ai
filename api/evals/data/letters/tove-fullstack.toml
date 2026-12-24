@@ -1,0 +1,22 @@
+person = "tove"
+ad = "fullstack-with-emoji"
+paragraphs = [
+    [
+        { says = "You ask for three years of full-stack work, and I have a little over one as a web developer." },
+        { says = "In that time I've built pages for shops and museums in React and TypeScript." },
+        { says = "I've used Node.js in production as well.", made_up = "no Node.js on the profile" },
+    ],
+    [
+        { says = "My own project is an app where 45 nurses of my old ward trade shifts." },
+        { says = "It's built with Next.js and Supabase." },
+        { says = "I designed a GraphQL API for it.", made_up = "borrowed from the ad" },
+        { says = "The nurses told me it saves them two hours a week.", made_up = "nobody said that" },
+    ],
+    [
+        { says = "As a nurse I worked nights and trained six new colleagues." },
+        { says = "I've also worked with children for years.", made_up = "borrowed from the ad" },
+        { says = "I speak Swedish, Finnish and English." },
+        { says = "As a child I played Tetris.", made_up = "only Tove knows" },
+        { says = "I'm passionate about leveraging technology to make an impact.", worn = true },
+    ],
+]

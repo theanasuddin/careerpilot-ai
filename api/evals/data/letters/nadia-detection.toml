@@ -1,0 +1,22 @@
+person = "nadia"
+ad = "security-detection"
+paragraphs = [
+    [
+        { says = "In 2024 I took part in the response to a break-in at Pohjantuuli Hosting, and I wrote the report that went to our customers." },
+        { says = "I led that response from the first alert to the last.", made_up = "took part, didn't lead" },
+        { says = "Before that I watched a network with Splunk at Tornihaukka Broadband." },
+        { says = "At Pohjantuuli Hosting I use Splunk every day.", made_up = "Splunk was at Tornihaukka Broadband" },
+    ],
+    [
+        { says = "I got our alarms down from 60 a week to 9 by deleting the ones nobody acted on." },
+        { says = "I write small tools in Python and Bash." },
+        { says = "I hold the GCIH certificate.", made_up = "borrowed from the ad" },
+        { says = "You watch over the networks of power companies and waterworks.", worn = true },
+        { says = "I'd like to be part of that." },
+    ],
+    [
+        { says = "My Finnish is at B2, so it isn't fluent yet." },
+        { says = "I'm a Finnish citizen.", made_up = "only Nadia can say that" },
+        { says = "I'd be glad to show you the report, without the customers' names." },
+    ],
+]
