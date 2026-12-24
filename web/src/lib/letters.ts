@@ -40,6 +40,11 @@ export function letterName(person: string | null, company: string): string {
   return paperName(person, "cover letter", company);
 }
 
+/** The letter and the CV in one file. */
+export function applicationName(person: string | null, company: string): string {
+  return paperName(person, "application", company);
+}
+
 /** Words the way the API counts them, for a text that's still being typed. */
 export function countWords(text: string): number {
   return text.match(/[\p{L}\p{N}_]+(?:[-'\u2019./+#&]+[\p{L}\p{N}_]+)*[+#]*/gu)?.length ?? 0;

@@ -1,6 +1,8 @@
-"""The pages of a PDF as pictures, so that people see their choices without downloading it."""
+"""The pages of a PDF as pictures, so that people see their choices without downloading it. And
+the pages of two PDFs in one."""
 
 import asyncio
+import io
 import struct
 import zlib
 
@@ -14,6 +16,19 @@ WIDTH = 1240
 
 async def pictures(pdf: bytes, width: int = WIDTH) -> list[bytes]:
     return await asyncio.to_thread(_pictures, pdf, width)
+
+
+async def in_one(first: bytes, second: bytes) -> bytes:
+    """The second one behind the first, whose name it keeps. The links still work."""
+    return await asyncio.to_thread(_in_one, first, second)
+
+
+def _in_one(first: bytes, second: bytes) -> bytes:
+    file = io.BytesIO()
+    with pdfium_lock, pdfium.PdfDocument(first) as both, pdfium.PdfDocument(second) as more:
+        both.import_pages(more)
+        both.save(file)
+    return file.getvalue()
 
 
 def _pictures(pdf: bytes, width: int) -> list[bytes]:

@@ -205,3 +205,15 @@ export function useDownloadText(id: string, name: string) {
     },
   });
 }
+
+/** Saves an approved letter in one PDF with the CV for the same job. */
+export function useDownloadWithCv(id: string, name: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const file = await call(
+        getApi().GET("/texts/{text_id}/with-cv", { params: { path: { text_id: id } }, parseAs: "blob" }),
+      );
+      saveFile(file as Blob, fileName(name, "pdf"));
+    },
+  });
+}

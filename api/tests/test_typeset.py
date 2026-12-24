@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import pypdfium2 as pdfium
 import pytest
 from docx import Document
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
@@ -35,7 +36,7 @@ from careerpilot.typeset.design import (
 from careerpilot.typeset.engine import FOLDER, run
 from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import STEPS, fit
-from careerpilot.typeset.pages import WIDTH, pictures
+from careerpilot.typeset.pages import WIDTH, in_one, pictures
 from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper
 from careerpilot.typeset.tex import HEAD, as_tex, left_out
 from careerpilot.typeset.word import as_word
@@ -377,6 +378,22 @@ async def test_room_for_a_signature() -> None:
     without = (await fit(LETTER, STYLES["classic"])).printed.last_page
     signed = (await fit(LETTER, replace(STYLES["classic"], signature=True))).printed.last_page
     assert 0.03 < signed - without < 0.06
+
+
+async def test_a_letter_with_the_cv_behind_it() -> None:
+    letter = replace(LETTER, sender=replace(LETTER.sender, links=()), called="application")
+    cv = replace(CV, sender=replace(CV.sender, email=""))
+    design = STYLES["pilot"]
+    first, second = (await fit(letter, design)).printed, (await fit(cv, design)).printed
+    both = extract(await in_one(first.pdf, second.pdf))
+    assert both.pages == 2
+    assert both.text == f"{extract(first.pdf).text}\n{extract(second.pdf).text}"
+    # The links of both work, and it's called what it is.
+    assert [link.url for link in both.links] == ["mailto:mira@example.com", *CV.sender.links]
+    with pdfium.PdfDocument(await in_one(first.pdf, second.pdf)) as document:
+        about = document.get_metadata_dict()
+    assert about["Title"] == "Mira Lind, application, Tuulikello Energy"
+    assert about["Author"] == "Mira Lind"
 
 
 async def test_pages_as_pictures() -> None:

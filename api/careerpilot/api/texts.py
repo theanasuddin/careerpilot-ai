@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
 
-from careerpilot.api.files import A_FILE, FileFormat, file_of
+from careerpilot.api.files import A_FILE, FileFormat, file_of, letter_with_cv
 from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
@@ -38,7 +38,7 @@ from careerpilot.letters.claims import Grounds
 from careerpilot.letters.questions import WHY_ONLY_YOU, only_they_know, to_tell_first
 from careerpilot.letters.review import Sentence, advice_on
 from careerpilot.llm.grounding import Line
-from careerpilot.typeset.store import letter_for
+from careerpilot.typeset.store import cv_for, letter_for
 
 router = APIRouter(tags=["letters"], responses=ERROR_RESPONSES)
 
@@ -332,22 +332,38 @@ async def approve_text(text_id: uuid.UUID, user: CurrentUserDep, session: Sessio
     return await _now(session, text, application)
 
 
-@router.get(
-    "/texts/{text_id}/{format}",
-    response_class=Response,
-    responses={**NONE, **NOT_NOW, **LIMIT, **A_FILE},
-)
-async def letter_as_file(
-    text_id: uuid.UUID, format: FileFormat, user: CurrentUserDep, session: SessionDep
-) -> Response:
-    """An approved letter."""
+async def _approved(
+    text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep
+) -> tuple[ApplicationText, Application]:
+    """A letter that may leave the app."""
     with in_plain_words():
         text, application = await store.find(session, user.id, text_id)
         if text.kind != "letter":
             raise store.NoSuchText
     if text.status != "approved":
         raise ApiError(409, "not_approved", "Approve it first, and then you can download it.")
-    return await file_of(session, user.id, await letter_for(session, application, text), format)
+    return text, application
+
+
+type Approved = Annotated[tuple[ApplicationText, Application], Depends(_approved)]
+_FILE = {**NONE, **NOT_NOW, **LIMIT, **A_FILE}
+
+
+# Before the one with a format, or it would be taken for one.
+@router.get("/texts/{text_id}/with-cv", response_class=Response, responses=_FILE)
+async def letter_with_the_cv(found: Approved, session: SessionDep) -> Response:
+    """An approved letter in one PDF with the CV for the same job, for forms that take one file."""
+    text, application = found
+    letter, cv = await letter_for(session, application, text), await cv_for(session, application)
+    return await letter_with_cv(session, application.user_id, letter, cv)
+
+
+@router.get("/texts/{text_id}/{format}", response_class=Response, responses=_FILE)
+async def letter_as_file(format: FileFormat, found: Approved, session: SessionDep) -> Response:
+    """An approved letter."""
+    text, application = found
+    letter = await letter_for(session, application, text)
+    return await file_of(session, application.user_id, letter, format)
 
 
 @router.post("/texts/{text_id}/previous", responses={**NONE, **NOT_NOW})

@@ -67,10 +67,12 @@ class LetterPaper:
     company: str
     place: str
     on: date
+    # With the CV behind it in the same file, it's an application.
+    called: str = "cover letter"
 
     @property
     def title(self) -> str:
-        return ", ".join(filter(None, [self.sender.name, "cover letter", self.company]))
+        return ", ".join(filter(None, [self.sender.name, self.called, self.company]))
 
     @property
     def date(self) -> str:

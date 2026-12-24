@@ -56,6 +56,9 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     expect(pdf.content.subarray(0, 5).toString()).toBe("%PDF-");
     const word = await fileFrom(page, letter.getByRole("button", { name: "Download for Word" }));
     expect(word.name).toMatch(/\.docx$/);
+    const both = await fileFrom(page, letter.getByRole("button", { name: "Letter and CV in one PDF" }));
+    expect(both.name).toMatch(/^Mira Lind, application, .+\.pdf$/);
+    expect(both.content.length).toBeGreaterThan(pdf.content.length);
     await letter.getByRole("link", { name: "Change the design" }).click();
   });
 

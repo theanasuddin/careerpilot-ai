@@ -208,6 +208,21 @@ async def test_files_look_the_way_they_chose(desk: Desk, app: FastAPI) -> None:
     assert (await desk.ask("GET", "/profile/cv/odt")).status_code == 422
 
 
+async def test_letter_and_cv_in_one_file(desk: Desk) -> None:
+    letter = await desk.own(LETTER)
+    path = f"/texts/{letter['id']}/with-cv"
+    assert code(await desk.ask("GET", path)) == (409, "not_approved")
+    await desk.done("POST", f"/texts/{letter['id']}/approve")
+    response = await desk.ask("GET", path)
+    assert response.headers["content-type"] == "application/pdf"
+    name = "Test%20Person%2C%20application%2C%20Acme.pdf"
+    assert response.headers["content-disposition"].endswith(f"''{name}")
+    both = extract(response.content)
+    assert both.pages == 2
+    assert both.text.index("Dear Acme team,") < both.text.index("Work experience")
+    assert code(await desk.ask("GET", f"/texts/{uuid.uuid4()}/with-cv")) == (404, "not_found")
+
+
 async def test_what_software_reads(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
     async def read(**body: Any) -> tuple[dict[str, tuple[int, int]], str, str]:
         seen = await desk.done("POST", "/design/reading", **{"show": "cv"} | body)

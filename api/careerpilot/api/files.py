@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from dataclasses import replace
 from typing import Literal
 from urllib.parse import quote
 
@@ -15,7 +16,8 @@ from careerpilot.documents.extract import MIME_TYPES
 from careerpilot.typeset.design import Design, Squeeze
 from careerpilot.typeset.engine import LatexFailed
 from careerpilot.typeset.fit import Fitted, fit
-from careerpilot.typeset.paper import CvPaper, Paper
+from careerpilot.typeset.pages import in_one
+from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper
 from careerpilot.typeset.store import read_choices
 
 log = logging.getLogger(__name__)
@@ -50,8 +52,24 @@ async def file_of(
     else:
         fitted = await set_in_type(session, user_id, paper, design)
         data = fitted.printed.pdf if format == "pdf" else fitted.tex.encode()
+    return _download(data, paper.title, format)
+
+
+async def letter_with_cv(
+    session: AsyncSession, user_id: uuid.UUID, letter: LetterPaper, cv: CvPaper
+) -> Response:
+    """Both in one PDF, for the many forms and emails with room for one file. Commits."""
+    design = (await read_choices(session, user_id)).design()
+    letter = replace(letter, called="application")
+    first, second = [
+        (await set_in_type(session, user_id, paper, design)).printed.pdf for paper in (letter, cv)
+    ]
+    return _download(await in_one(first, second), letter.title, "pdf")
+
+
+def _download(data: bytes, title: str, format: FileFormat) -> Response:
     kind, ending = _KINDS[format]
-    name = quote(f"{paper.title}.{ending}")
+    name = quote(f"{title}.{ending}")
     return Response(
         data,
         media_type=kind,

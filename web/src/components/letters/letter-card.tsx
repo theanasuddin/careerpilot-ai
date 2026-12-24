@@ -11,7 +11,6 @@ import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/client";
 import { useMe } from "@/lib/api/queries";
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
-import { letterName } from "@/lib/letters";
 
 import { BeingWritten, WritingProblem } from "./being-written";
 import { Exports } from "./exports";
@@ -103,7 +102,8 @@ function Letters({
           <Exports
             applicationId={application.id}
             letter={there}
-            name={letterName(me?.profile.full_name ?? null, application.job.company.name)}
+            person={me?.profile.full_name ?? null}
+            company={application.job.company.name}
           />
         </TextView>
         {problem}

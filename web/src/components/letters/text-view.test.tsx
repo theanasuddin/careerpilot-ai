@@ -14,6 +14,7 @@ const actions = {
 vi.mock("@/lib/api/texts", () => ({
   useText: () => actions,
   useDownloadText: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+  useDownloadWithCv: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
 const copied = vi.fn(() => Promise.resolve());
 Object.defineProperty(navigator, "clipboard", { value: { writeText: copied }, configurable: true });
@@ -48,7 +49,7 @@ const answer = (sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
   letter(sentences, { kind: "answer", question: "Why us?", body: "The answer.", max_chars: 500, ...changes });
 const view = (shown: WrittenText) => (
   <TextView applicationId="b" text={shown} title={<h2>{shown.question ?? "Cover letter"}</h2>} onNew={vi.fn()}>
-    <Exports applicationId="b" letter={shown} name="Cover letter" />
+    <Exports applicationId="b" letter={shown} person="Mira Lind" company="Tulva" />
   </TextView>
 );
 const panel = () => screen.queryByRole("region", { name: "About this sentence" });

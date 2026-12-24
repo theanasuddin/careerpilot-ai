@@ -5445,14 +5445,14 @@
         }
       }
     },
-    "/texts/{text_id}/{format}": {
+    "/texts/{text_id}/with-cv": {
       "get": {
         "tags": [
           "letters"
         ],
-        "summary": "Letter As File",
-        "description": "An approved letter.",
-        "operationId": "letter_as_file_texts__text_id___format__get",
+        "summary": "Letter With The Cv",
+        "description": "An approved letter in one PDF with the CV for the same job, for forms that take one file.",
+        "operationId": "letter_with_the_cv_texts__text_id__with_cv_get",
         "security": [
           {
             "HTTPBearer": []
@@ -5468,7 +5468,94 @@
               "format": "uuid",
               "title": "Text Id"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PDF, a Word file, or a LaTeX file",
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+              "application/x-tex": {}
+            }
           },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/texts/{text_id}/{format}": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Letter As File",
+        "description": "An approved letter.",
+        "operationId": "letter_as_file_texts__text_id___format__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
           {
             "name": "format",
             "in": "path",
@@ -5481,6 +5568,16 @@
               ],
               "type": "string",
               "title": "Format"
+            }
+          },
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
             }
           }
         ],

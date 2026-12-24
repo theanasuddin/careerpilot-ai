@@ -407,6 +407,8 @@ flowchart LR
   upload, and counts how many skills, jobs and other parts are in it (`typeset/reading.py`). For forms
   that want text instead of a file it returns that as well, with every point in one line
   (`typeset/plain.py`).
+- `GET /texts/{id}/with-cv` puts the CV for a job behind its approved letter, in one PDF
+  (`typeset/pages.py`). Many forms and emails have room for a single file.
 - Fitting (`typeset/fit.py`) has eight steps, each a little closer than the one before: less space,
   narrower margins, smaller type, and in the last three the skills run on in one paragraph. A CV gets
   the first one that takes no more pages than the person wants, and a letter always tries for one page.
