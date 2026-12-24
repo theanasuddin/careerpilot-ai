@@ -245,13 +245,13 @@ browser's console. Both should be in Sentry within a minute.
 
 The API turns an address away after 600 requests in a minute. Each of those still counts as a call
 on Vercel's free plan, which has a million a month. A rule in Vercel's firewall stops a flood
-earlier. The free plan has room for one per project.
+earlier. The free plan has room for one per project, and the live API has this one.
 
-1. Open the `careerpilot-api` project > Firewall > Configure > New Rule, and call it `Floods`.
+1. Open the `careerpilot-api` project > Firewall > Rules > Add Rule, and call it `Floods`.
 2. If: Request Path, Starts with, `/`.
-3. Then: Rate Limit, Fixed Window, 10 minutes, 2,000 requests, by IP address. Leave the action at
+3. Then: Rate Limit, Fixed Window, 600 seconds, 2000 requests, by IP address. Leave the action at
    Too Many Requests (429).
-4. Save Rule > Review Changes > Publish.
+4. Add Rule, then Publish. It counts right away, without a new deployment.
 
 ## 9. Check the agent
 

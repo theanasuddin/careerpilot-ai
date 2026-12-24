@@ -549,12 +549,12 @@ Everything runs on free plans, so a few limits keep one person or one script fro
   its own and starts from nothing.
 - One address gets ten copies of the demo an hour, and each copy takes 500 changes.
 
-Vercel's firewall can stop a flood before it reaches the API at all. `docs/deploy.md` says how to
-switch that on.
+Vercel's firewall stops a flood before it reaches the API at all: whoever sends more than 2,000
+requests in ten minutes has to wait. `docs/deploy.md` says how that's set up.
 
 Neither app can be shown inside another site. Pages load scripts from their own address only, and talk
-to nobody but our API and Supabase (`web/next.config.ts`). So if something in an ad ever got past both
-rounds of cleaning, it couldn't load more code or send anything away.
+to nobody but our API, Supabase and Sentry (`web/next.config.ts`). So if something in an ad ever got past
+both rounds of cleaning, it couldn't load more code or send anything away.
 
 ## What comes later
 
