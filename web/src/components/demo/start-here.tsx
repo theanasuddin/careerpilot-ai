@@ -26,7 +26,9 @@ export function StartHere() {
   const { data: best } = useBestMatches();
   const { data: applications } = useApplications();
 
-  const job = picks?.jobs[0]?.job ?? best?.items[0];
+  // The one that fits best has the most to show.
+  const byFit = picks?.jobs.map((pick) => pick.job).toSorted((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0));
+  const job = byFit?.[0] ?? best?.items[0];
   const draft = applications?.items.find(({ letter }) => letter?.state === "draft");
   const ideas: Idea[] = [
     {

@@ -103,7 +103,8 @@ def what_you_lack(row: JobRow, fit: Fit, desk: Desk) -> str:
         said.append(explain_limit(fit.limits[0], fit))
     if too_few:
         want = "a year" if asked == 1 else f"{asked} years"
-        said.append(f"They ask for {want} of experience, and you have {years_label(years)}.")
+        have = years_label(years).removesuffix(" years")
+        said.append(f"They ask for {want} of experience, and you have {have}.")
     person = desk.viewer.matcher.person if desk.viewer.matcher else None
     if row.found and person:
         said.append(_not_on_your_profile(missing_skills(row.found, person)))

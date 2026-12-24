@@ -5,7 +5,9 @@ import { StartHere } from "./start-here";
 
 let letter: { state: string } | null;
 vi.mock("@/lib/api/queries", () => ({
-  usePicks: () => ({ data: { jobs: [{ job: { id: 7 } }] } }),
+  usePicks: () => ({
+    data: { jobs: [{ job: { id: 3, match: { score: 64 } } }, { job: { id: 7, match: { score: 81 } } }] },
+  }),
   useBestMatches: () => ({ data: undefined }),
 }));
 vi.mock("@/lib/api/applications", () => ({
