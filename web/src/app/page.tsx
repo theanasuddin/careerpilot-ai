@@ -17,6 +17,7 @@ const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hove
 
 export const metadata: Metadata = {
   title: { absolute: "CareerPilot: find the jobs worth applying to" },
+  robots: { index: true, follow: true },
 };
 
 function Author() {

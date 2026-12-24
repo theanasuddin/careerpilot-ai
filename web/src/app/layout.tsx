@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description:
     "A job search agent for software, data and AI roles in Finland and Europe. It finds openings, explains how well each one fits and helps you apply.",
   openGraph: { type: "website", siteName: "CareerPilot", locale: "en" },
-  // Invite-only while in testing. Search engines can index it after launch.
+  // Most of it needs an account. The pages that anyone may find say so themselves.
   robots: { index: false, follow: false },
 };
 

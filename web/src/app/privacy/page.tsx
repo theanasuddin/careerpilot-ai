@@ -9,6 +9,7 @@ import { Glow } from "@/components/ui/glow";
 export const metadata: Metadata = {
   title: "Privacy",
   description: "What CareerPilot keeps about you, who gets to see it, and how to have it deleted.",
+  robots: { index: true, follow: true },
 };
 
 const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hover:text-accent-text";

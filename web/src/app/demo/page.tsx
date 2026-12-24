@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: "Demo",
   description:
     "Look around CareerPilot as Mira Lind, a made-up backend developer in Tampere. The open jobs are real, and you don't need an account.",
+  robots: { index: true, follow: true },
 };
 
 const FACTS = [
