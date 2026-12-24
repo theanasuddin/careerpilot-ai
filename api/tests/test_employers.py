@@ -313,7 +313,7 @@ async def test_a_job_on_the_employers_own_site(
 @pytest.mark.parametrize(
     ("token", "ad", "name"),
     [
-        ("n8n", "<p>n8n is a tool. Write to jobs@n8n.io.</p>", "n8n"),
+        ("n8n", "<p>n8n is a tool. Write to n8n@example.com.</p>", "n8n"),
         ("grafanalabs", "<p>Grafana Labs is remote. www.grafanalabs.com</p>", "Grafana Labs"),
         ("jetbrains", "<p>JetBrains makes tools. At JetBrains, code matters.</p>", "JetBrains"),
         ("supermetricsoy", "<p>Supermetrics moves data.</p>", "Supermetrics"),

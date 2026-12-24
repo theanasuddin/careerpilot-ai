@@ -199,7 +199,7 @@ def test_a_finnish_cv() -> None:
 @pytest.mark.parametrize(
     ("lines", "expected"),
     [
-        (["English (fluent, C1, IELTS 7.0), Bengali (native)"], {"en": "c1", "bn": "native"}),
+        (["French (fluent, C1, DALF 2023), Greek (native)"], {"fr": "c1", "el": "native"}),
         (["Finnish", "Limited working proficiency"], {"fi": "b1"}),
         (["German: B1.2, Swedish: A1"], {"de": "b1", "sv": "a1"}),
         (["Fluent Finnish"], {"fi": "c1"}),

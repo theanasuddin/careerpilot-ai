@@ -15,7 +15,7 @@ AD = (
 PROFILE = (
     Line("Software Engineer, Some Company (2021-05 to 2024-10)"),
     Line("Tuned PostgreSQL queries for 40 customers.", "Software Engineer, Some Company"),
-    Line("Owned test strategy and automation, about 500 tests.", "Course project"),
+    Line("Looked after test strategy and automation, some 340 tests.", "Course project"),
     Line("MSc Computer Science, Some University (2019 to 2021)"),
     Line("Python, PostgreSQL, Docker", "Skills"),
 )
@@ -54,7 +54,7 @@ def test_words_from_the_other_side_are_found(sentence: str, borrowed: tuple[str,
         ("You worked as a software engineer at Some Company.", [1]),
         ("You were at Some Company from 2021-05 to 2024.", [1]),
         # Another form of the same words.
-        ("You wrote about 500 automated tests and owned the test strategy.", [3]),
+        ("You wrote some 340 automated tests and looked after the test strategy.", [3]),
         ("You have a master's degree in computer science.", [4]),
     ],
 )
@@ -64,7 +64,7 @@ def test_what_the_lines_say_holds_up(sentence: str, lines: list[int]) -> None:
 
 def test_a_line_the_model_forgot_is_added() -> None:
     assert about_person("You tuned PostgreSQL queries and know Docker.", 2) == [2, 5]
-    assert about_person("You have a course project with 500 tests.", 1) == [1, 3]
+    assert about_person("You have a course project with 340 tests.", 1) == [1, 3]
 
 
 def test_skills_that_no_line_shows_can_still_be_known() -> None:
