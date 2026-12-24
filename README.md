@@ -1,44 +1,58 @@
 # CareerPilot
 
-A job search agent for software, data and AI roles in Finland and Europe. It collects
-openings from public company job feeds, scores each one against your CV and preferences,
-explains the score, drafts cover letters in your voice and keeps track of your
-applications.
+CareerPilot looks for the jobs worth applying to. It reads the job boards of 47 employers in Finland and
+the rest of Europe every four hours, scores each opening against your CV, and tells you why it fits or
+doesn't. When one looks right, it helps you write the application. It's made for software, data and AI
+roles.
 
-The project is being built in milestones (see `docs/`). Right now you can upload a CV, check
-what CareerPilot read from it and save it as your profile. The Jobs page has openings from
-the career sites of 47 employers, read every four hours, with the best fit first. Each job
-shows how its score is made and what on your profile answers each requirement, and a language
-model can put the match in words. You decide how much each part of the score counts. You can
-add ads from other sites by link or by pasting them in.
+[Try the demo](https://careerpilot-web-chi.vercel.app/demo) without an account. You get a copy of a
+made-up person's job search over the real jobs, and it's yours for a day. The app itself is by
+invitation, because it runs on free plans only.
 
-You can also give the agent a goal, such as "find new backend jobs in Tampere that don't need
-Finnish and shortlist five". It searches, reads the ads, and shows every step as it happens. It
-can also draft a letter for a job, suggest changes to your CV, and tell you which applications
-need a follow-up. It asks before it saves a job, updates an application or changes your
-preferences, and it never sends anything to anyone.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
+  <img src="docs/images/letter-dark.png" alt="A cover letter in CareerPilot. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
+</picture>
 
-Jobs you save go on a board, from saved to offer. For each one you can have a cover letter
-written. A model drafts it, and rules hold every sentence to the ad and your profile: a skill
-you don't have, a number from nowhere or "led" where you helped gets a mark, and so does a phrase
-that sounds like a machine. You settle what's marked and approve the letter, and then you can
-download it for Word or print it. Questions from the application form get answers the same way, cut
-to fit the box. Your salary request and your start date stay yours to answer.
+## What it does
 
-The CV gets ready for each job too. What the ad asks for goes on top, and a model suggests a
-headline, a summary and a few clearer lines. Every suggestion stands in its place on the CV, with
-what was there before and the reason for it. You say yes or no, or write the line yourself, and
-download the result for Word or save it as a PDF. Your profile stays as it is.
+You upload a CV, check what the app read from it, and save it as your profile. From then on every job
+has a score, made by rules you can look into: what the ad asks for, line by line, and what on your
+profile answers it. You decide how much each part counts. No model sets a score, but one can put the
+match in words.
 
-Once a day CareerPilot looks through the new jobs for you, picks five at most and says why. You get
-them by email and on the Today page, with what's coming up on your board and what you've left lying,
-such as a letter that's ready or an employer who never answered. A new job that fits very well gets an
-email of its own. You choose the hour, or switch the emails off.
+Once a day the app picks five new jobs at most and says why. You find them on the Today page and in your
+inbox, with what's coming up and what you've left lying, such as a letter that's ready or an employer
+who never answered. A new job that fits very well gets an email of its own.
 
-It runs at https://careerpilot-web-chi.vercel.app (invite only). The API answers at
-https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
+You can also give the agent a goal, such as "find new backend jobs in Tampere that don't need Finnish
+and shortlist five". It searches, reads the ads, and shows every step as it happens. It asks before it
+saves a job, updates an application or changes your preferences.
+
+For a job you like, a model drafts the letter, answers the questions in the form and suggests changes to
+your CV. Rules hold every sentence to the ad and your profile. A skill you don't have, a number from
+nowhere or "led" where you helped gets a mark, and so does a phrase that sounds like a machine. You
+settle what's marked, approve the text, and download it for Word or as a PDF. Your salary request and
+your start date stay yours to answer, and nothing is ever sent for you.
+
+A board keeps track of your applications, from saved to offer. The Insights page shows what the jobs
+within your reach ask for, which skill would bring you more of them, and how long employers take to
+answer. In Settings you can download everything the app keeps about you, or delete your account.
 
 ## How it's put together
+
+```mermaid
+flowchart LR
+  you([You]) --> web[Next.js app]
+  web --> api[FastAPI service]
+  boards[Job boards] -->|every four hours| api
+  cron[Supabase Cron] -->|every minute| api
+  api <--> db[(Postgres with pgvector)]
+  api -->|one question at a time| models[Free models in turn]
+  models -->|a draft| rules[Rules hold it to its sources]
+  rules --> api
+  api -->|once a day| inbox[Your inbox]
+```
 
 | Part | What it is | Runs on |
 | --- | --- | --- |
@@ -47,9 +61,21 @@ https://careerpilot-api-topaz.vercel.app, with a health check at `/health`.
 | Database, sign-in, files | Postgres with pgvector, Supabase Auth, Supabase Storage | Supabase (Free), Ireland |
 | Language models | gpt-oss and Qwen, with Gemma for translations | Groq (Free), Cloudflare Workers AI (Free) |
 
-Everything runs on free plans. `docs/architecture.md` explains how the pieces talk to
-each other, `docs/decisions/` records the bigger choices, and `docs/deploy.md` walks
-through setting up Supabase, GitHub and Vercel.
+Nothing here costs money. When one model is used up, the next one answers, and when all are, the work
+waits. `docs/architecture.md` explains each part, and `docs/deploy.md` walks through setting up
+Supabase, GitHub and Vercel.
+
+These are the choices that shaped it, each with the options we turned down:
+
+1. [Run everything on free plans](docs/decisions/0001-zero-cost-stack.md)
+2. [Collect jobs from public ATS feeds](docs/decisions/0002-job-collection.md)
+3. [Rules read job ads, free models read CVs](docs/decisions/0003-models-and-rules.md)
+4. [Arithmetic makes the scores, models compare and explain](docs/decisions/0004-scores.md)
+5. [One agent with ten tools, which asks before it changes anything](docs/decisions/0005-agent.md)
+6. [Models write letters, rules check them, and the person decides](docs/decisions/0006-letters.md)
+7. [A CV for one job is the profile and a list of changes](docs/decisions/0007-cv-changes.md)
+8. [The app comes to people once a day, with a few jobs and by email](docs/decisions/0008-daily-round.md)
+9. [Anyone can try the app, on a copy of a made-up person's search](docs/decisions/0009-the-demo.md)
 
 ## How good are the scores?
 

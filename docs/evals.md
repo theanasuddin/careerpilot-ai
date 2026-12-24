@@ -136,8 +136,9 @@ a made-up sentence without one could cost them the job, so in doubt it asks.
 
 ## What isn't measured here
 
-- **The scores.** Only a person can say which jobs they'd apply to. The app asks at `/jobs/rate`, and
-  the README has the numbers for the first 40 jobs.
-- **What the models write.** The keys are on the live site only, so that's where the agent, the
-  letters and the CV changes are tried, with made-up people and real ads. `docs/deploy.md` has the
-  commands, and `docs/decisions/` says what each round of trying changed.
+The scores are one thing. Only a person can say which jobs they'd apply to, so the app asks at
+`/jobs/rate`, and the README has the numbers for the first 40 jobs.
+
+The other is what the models write. The keys are on the live site only, so that's where the agent, the
+letters and the CV changes are tried, with made-up people and real ads. `docs/deploy.md` has the
+commands, and `docs/decisions/` says what each round of trying changed.

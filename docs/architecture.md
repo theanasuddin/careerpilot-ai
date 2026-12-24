@@ -14,6 +14,7 @@ flowchart LR
   api -->|CVs, ads and goals, without contact details| models[Groq, then Cloudflare]
   api -->|ads and profiles, for vectors| embeddings[Cloudflare Workers AI]
   api -->|daily emails and alerts| mail[A Gmail account]
+  browser & api -->|errors, without anything personal| sentry[Sentry]
 ```
 
 ## Web app (`web/`)
@@ -26,6 +27,10 @@ that decides who may see what.
 `src/proxy.ts` runs before each app page. It refreshes the Supabase session cookies and
 sends signed-out visitors to `/sign-in`. It is a convenience: the API checks the token on
 every request whatever the proxy decides.
+
+`/` is for people who don't know the app yet. It says what the app does and what it never does, shows
+one match as an example, counts the open jobs (`/numbers`) and has a button for the demo. Whoever is
+signed in goes on to `/today`.
 
 Sign-in links land on `/auth/confirm`, which handles both Supabase link styles: a
 `token_hash` (from our email templates, works in any browser) and a `code` (GitHub
@@ -107,11 +112,14 @@ person who added it and nobody else sees it.
 
 Rules in `api/careerpilot/reading/` read every ad after it's stored. They split it into
 sections by its headings, sort the lines into must-haves and nice-to-haves, find skills
-from a catalog of 467, and work out which languages, years of experience and permits the
+from a catalog of about 470, and work out which languages, years of experience and permits the
 employer wants. Each finding keeps the line it came from. The result lives in
 `job_requirements`, and `READER_VERSION` marks which rules read an ad: raising it makes the
 scheduler read them all again. `NORMALIZER_VERSION` in `jobs/ingest.py` does the same for how
 titles, places and ad texts are cleaned, the next time each board is read.
+
+CI measures how often these rules are right, on ads whose answers are written by hand. The numbers
+are in `docs/evals.md`, and so are those about the checks for letters.
 
 About one ad in fifty names the last day to apply. `reading/closing.py` finds it in English,
 Finnish, Swedish, Danish and German, and fills in the year when the ad leaves it out. Many of
@@ -398,6 +406,57 @@ saved jobs that close within three days, and the next steps. Without a pick, a s
 last day to apply that's close, there's none. People choose the hour and the score in Settings. The
 link that stops the emails carries a token of their own and opens a page with a button.
 
+## Insights
+
+The Insights page (`insights/`) says what the job market asks of someone, and how their own
+applications are going. No model takes part.
+
+`market.py` looks at the jobs within reach: in the person's places and line of work, at their level and
+in languages they speak. A skill they lack doesn't put a job out of reach, because those skills are what
+the page is about. For each one it has the scorer count again as if they knew it, and tells how many
+more strong matches there would be. It does the same for languages. When someone asks the agent what
+to learn next, the answer comes from here too.
+
+`progress.py` goes by the history of each application. One that got an interview and then a no counts
+as an interview. It also tells how many days employers usually took to answer, and which application
+has waited longest.
+
+Each number links to the list of jobs or applications it counts, made by the same rules.
+
+## The demo
+
+Anyone can look around without an account. `/demo` hands out a copy of a made-up person's job search
+over the real jobs (`demo/`). Decision 9 has the reasons.
+
+- Mira Lind builds backends in Tampere. Her profile, the employers she wrote to, none of which exist,
+  and how far she got with each are in `story.py`, in days counted back from today. The scheduler puts
+  it all in place every night (`stage.py`). The real jobs are scored for her like for anyone, and she
+  has a daily round.
+- A visitor gets a copy of all that and a token for it, for a day (`visitors.py`). They can move cards,
+  settle a sentence in a letter, change the profile and download everything. There's room for 80 copies.
+  When it's full, the oldest one goes, if it has had an hour.
+- No model works for a visitor. What the agent does there is a recording of a real run on Mira's search,
+  played back step by step (`reel.py`). When they say yes to a list of jobs, those land on their own
+  board. `ahead.py` has the recordings made, one at a time and when the models have room.
+- Whatever needs a model, a file or an address answers with what to do instead (`not_in_the_demo` in
+  `core/auth.py`).
+
+## Someone's own data
+
+In Settings people can download everything we keep about them, or delete their account.
+
+`account/export.py` goes by the tables themselves, so a new table is in the file without anyone having
+to think of it. What stays out is named there, such as the vectors and the token that turns emails off.
+
+`account/deletion.py` begins with the files. Only the Storage API can delete those, with the person's own
+token. If that fails, nothing else is deleted and they can try again. Then their row in Supabase's own
+`auth.users` goes, and with it every row of theirs, because each table points at it. A token is good for
+up to an hour longer, so the API also looks up whether the person is still there and answers 401 when
+they aren't.
+
+A job that closed 90 days ago is deleted with all we worked out about it, unless it's on someone's board
+(`jobs/cleanup.py`). The free database has room for about a year of ads.
+
 ## When something goes wrong
 
 A page that breaks says so, and the menu around it still works. A request that ends in an error we
@@ -461,4 +520,5 @@ rounds of cleaning, it couldn't load more code or send anything away.
 | M5 (done) | The agent: OpenAI Agents SDK over the same models, with every step streamed to the browser, asking before it changes anything |
 | M6 (live) | The applications board, cover letters, answers to forms and CV changes for one job, with Word files and PDFs. The agent can use all of it |
 | M7 (live) | The daily round, emails and alerts, last days to apply, next steps on Today, and word to the owner when something keeps failing |
-| M8 and M9 | Insights, error tracking, the public demo and launch |
+| M8 (live) | Insights, the demo, someone's own data, limits, error reports, evals in CI and the first page |
+| M9 | What the first testers find, a short video, and the code in public |
