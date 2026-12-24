@@ -6,6 +6,7 @@
 - `paper.py`: what goes on paper, whatever it will look like.
 - `tex.py`, `words.py` and `styles/`: the LaTeX for it. `shared.tex` belongs to every style.
 - `engine.py`, `fit.py` and `pages.py`: running pdfTeX, fitting pages, and pictures of them for the preview.
+- `reading.py` and `plain.py`: what software finds in the PDF, and the same words as plain text.
 - `advice.py`: how many pages we'd suggest to someone.
 - `example.py`: a made-up person's CV and letter, for people who don't have their own yet.
 - `tex/`: pdfTeX and the 400 files our documents need.

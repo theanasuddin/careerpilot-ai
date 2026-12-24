@@ -55,6 +55,7 @@ from careerpilot.typeset.design import (
     TypefaceName,
 )
 from careerpilot.typeset.design import Part as CvPart
+from careerpilot.typeset.reading import Found
 
 Seniority = Literal["junior", "mid", "senior", "lead"]
 
@@ -1245,12 +1246,22 @@ class DesignOut(BaseModel):
     parts: list[CvPart]
 
 
-class PreviewIn(BaseModel):
-    choices: Choices
+class PaperIn(BaseModel):
+    """One of their documents."""
+
     show: Literal["cv", "letter"] = "cv"
     # The CV or the letter for this job. Without it, their profile or the letter they worked on
     # last.
     application: uuid.UUID | None = None
+
+
+class PreviewIn(PaperIn):
+    choices: Choices
+
+
+class ReadingIn(PaperIn):
+    # Without any, it's the design they saved.
+    choices: Choices | None = None
 
 
 class PreviewOut(BaseModel):
@@ -1274,6 +1285,14 @@ class PreviewOut(BaseModel):
     application: uuid.UUID | None
     # It's the made-up person's, because they have none yet.
     example: bool
+
+
+class ReadingOut(BaseModel):
+    # What software gets out of the PDF, and how much of what's on paper is in that.
+    text: str
+    parts: list[Found]
+    # The same document for a form that wants text, with every point in one line.
+    plain: str
 
 
 class CvDecisionIn(BaseModel):

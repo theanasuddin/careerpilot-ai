@@ -12,7 +12,7 @@ import {
 } from "./client";
 import { call } from "./errors";
 import { follow, isFollowed } from "./follow";
-import { applicationKey, applicationsKey, textsKey } from "./keys";
+import { applicationKey, applicationsKey, designPreviewsKey, textsKey } from "./keys";
 
 /** The letter and the answers of an application, with what the checks make of them now. */
 export function useTexts(applicationId: string) {
@@ -27,8 +27,10 @@ export function useTexts(applicationId: string) {
   });
 }
 
-/** Put a text where it was, or a new question after the others. */
+/** Put a text where it was, or a new question after the others. A letter looks different on paper
+ * now, too. */
 function textChanged(queryClient: QueryClient, applicationId: string, text: WrittenText) {
+  if (text.kind === "letter") void queryClient.invalidateQueries({ queryKey: designPreviewsKey });
   queryClient.setQueryData<WrittenTexts>(textsKey(applicationId), (texts) => {
     if (!texts) return texts;
     if (text.kind === "letter") return { ...texts, letter: text };

@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { FileButtons } from "@/components/documents/file-buttons";
+import { ReadingButton } from "@/components/documents/reading";
 import { DialogPanel } from "@/components/ui/dialog";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
 import { useOnLeave } from "@/components/ui/use-on-leave";
-import type { Design, DesignPreview } from "@/lib/api/client";
+import type { Design, DesignPreview, DesignPreviewInput } from "@/lib/api/client";
 import { useDownloadCv } from "@/lib/api/cvs";
 import { cn } from "@/lib/cn";
 import type { Shown } from "@/lib/design";
@@ -117,11 +118,13 @@ export function Pages({
 /** Whose it is, and where it goes from here. */
 export function TakeAlong({
   preview: { application, example, title },
-  show,
+  wanted,
 }: {
   preview: DesignPreview;
-  show: Shown;
+  /** What the preview shows. */
+  wanted: DesignPreviewInput;
 }) {
+  const { show } = wanted;
   const download = useDownloadCv(application, paperName(title));
   if (example) {
     return show === "cv" ? (
@@ -142,13 +145,22 @@ export function TakeAlong({
       </p>
     );
   }
-  if (show === "cv") return <FileButtons download={download} />;
+  if (show === "cv") {
+    return (
+      <FileButtons download={download}>
+        <ReadingButton paper={wanted} />
+      </FileButtons>
+    );
+  }
   return (
-    <p>
-      {title}.{" "}
-      <Link href={`/applications/${application}`} className={linkClasses}>
-        Go to this letter
-      </Link>
-    </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p>
+        {title}.{" "}
+        <Link href={`/applications/${application}`} className={linkClasses}>
+          Go to this letter
+        </Link>
+      </p>
+      <ReadingButton paper={wanted} />
+    </div>
   );
 }

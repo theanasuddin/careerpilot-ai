@@ -395,6 +395,7 @@ flowchart LR
   squeeze --> tex
   pdftex --> pdf[PDF]
   pdf --> pictures[Pictures for the preview]
+  pdf --> text[What software reads]
   paper --> word[Word file]
 ```
 
@@ -402,6 +403,10 @@ flowchart LR
   column of their preferences, so exports, deletion and copies of the demo take it along.
 - `POST /design/preview` sets the person's own CV or letter with choices that aren't saved yet, and
   returns each page as a picture. Somebody without a CV sees the made-up person's.
+- `POST /design/reading` takes the text out of the PDF again, with the reader for the CVs that people
+  upload, and counts how many skills, jobs and other parts are in it (`typeset/reading.py`). For forms
+  that want text instead of a file it returns that as well, with every point in one line
+  (`typeset/plain.py`).
 - Fitting (`typeset/fit.py`) has eight steps, each a little closer than the one before: less space,
   narrower margins, smaller type, and in the last three the skills run on in one paragraph. A CV gets
   the first one that takes no more pages than the person wants, and a letter always tries for one page.

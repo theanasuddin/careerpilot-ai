@@ -208,6 +208,34 @@ async def test_files_look_the_way_they_chose(desk: Desk, app: FastAPI) -> None:
     assert (await desk.ask("GET", "/profile/cv/odt")).status_code == 422
 
 
+async def test_what_software_reads(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
+    async def read(**body: Any) -> tuple[dict[str, tuple[int, int]], str, str]:
+        seen = await desk.done("POST", "/design/reading", **{"show": "cv"} | body)
+        parts = {part["part"]: (part["found"], part["of"]) for part in seen["parts"]}
+        return parts, seen["text"], seen["plain"]
+
+    parts, text, plain = await read()
+    assert list(parts) == ["contact", "skills", "languages", "experience", "education"]
+    assert all(found == of for found, of in parts.values())
+    assert text.startswith("Test Person\n") and "\nWork experience\n" in text
+    assert plain.startswith("Test Person\n") and "\n\nWORK EXPERIENCE\n" in plain
+
+    # It follows the design they saved, or the one on their screen.
+    await desk.choose(headings="capitals")
+    assert "\nWORK EXPERIENCE\n" in (await read())[1]
+    assert "\nWork experience\n" in (await read(choices={"headings": "written"}))[1]
+
+    # A letter with a sign that no typeface has.
+    await desk.own(LETTER)
+    parts, text, plain = await read(show="letter", application=desk.application)
+    assert parts == {"contact": (parts["contact"][1],) * 2, "letter": (3, 3)}
+    assert "\U0001f680" not in text and plain == LETTER
+    async with app.state.sessionmaker() as session:
+        assert await session.scalar(select(DailyUsage.used)) == 4
+    unknown = await desk.ask("POST", "/design/reading", application=str(uuid.uuid4()))
+    assert code(unknown) == (404, "not_found")
+
+
 async def test_only_so_many_a_day(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
     await desk.preview()
     async with app.state.sessionmaker() as session:

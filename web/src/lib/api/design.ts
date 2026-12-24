@@ -1,8 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getApi, type DesignChoices, type DesignPage, type DesignPreviewInput } from "./client";
+import {
+  getApi,
+  type DesignChoices,
+  type DesignPage,
+  type DesignPreviewInput,
+  type DesignReadingInput,
+} from "./client";
 import { call } from "./errors";
-import { cvLengthsKey, designKey, designPreviewsKey } from "./keys";
+import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey } from "./keys";
 
 /** What someone's CV and letters look like. */
 export function useDesign() {
@@ -21,6 +27,7 @@ export function useSaveDesign() {
     onSuccess: (choices) => {
       queryClient.setQueryData<DesignPage>(designKey, (page) => (page ? { ...page, choices } : page));
       void queryClient.invalidateQueries({ queryKey: cvLengthsKey });
+      void queryClient.invalidateQueries({ queryKey: designReadingsKey });
     },
   });
 }
@@ -31,5 +38,13 @@ export function useDesignPreview(wanted: DesignPreviewInput) {
     queryKey: [...designPreviewsKey, wanted],
     queryFn: ({ signal }) => call(getApi().POST("/design/preview", { body: wanted, signal })),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** What software gets out of the PDF. Without any choices, it's the design they saved. */
+export function useDesignReading(wanted: DesignReadingInput) {
+  return useQuery({
+    queryKey: [...designReadingsKey, wanted],
+    queryFn: ({ signal }) => call(getApi().POST("/design/reading", { body: wanted, signal })),
   });
 }

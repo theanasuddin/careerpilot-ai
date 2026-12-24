@@ -1,4 +1,4 @@
-import type { CvPart, Design, DesignChoices, DesignPage, DesignPreview } from "@/lib/api/client";
+import type { CvPart, Design, DesignChoices, DesignPage, DesignPreview, DesignReading } from "@/lib/api/client";
 import { countOf } from "@/lib/agent";
 
 type Option<T extends string> = { value: T; label: string };
@@ -99,6 +99,21 @@ export const PART_NAMES: Record<CvPart, string> = {
   volunteering: "Volunteering",
   languages: "Languages",
 };
+
+type ReadPart = DesignReading["parts"][number]["part"];
+
+/** What software can find in a CV or a letter. */
+const READ_PARTS: Record<ReadPart, string> = {
+  ...PART_NAMES,
+  contact: "Contact details",
+  summary: "Summary",
+  letter: "The letter",
+};
+
+/** "Skills, 21 of 22". Where nobody would count, the numbers only show when something's missing. */
+export function readLabel({ part, found, of }: DesignReading["parts"][number]): string {
+  return part in PART_NAMES || found !== of ? `${READ_PARTS[part]}, ${found} of ${of}` : READ_PARTS[part];
+}
 
 /** Half points around the usual size of a typeface. */
 export const SMALLEST = -4;

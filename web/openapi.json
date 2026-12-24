@@ -6813,6 +6813,93 @@
         ]
       }
     },
+    "/design/reading": {
+      "post": {
+        "tags": [
+          "design"
+        ],
+        "summary": "Reading",
+        "description": "What software gets out of the PDF, and whether everything on it comes through.",
+        "operationId": "reading_design_reading_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/agent": {
       "get": {
         "tags": [
@@ -11304,6 +11391,29 @@
         "title": "FinnishSplitOut",
         "description": "How many jobs need Finnish, call it a plus or don't ask for it."
       },
+      "Found": {
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/ReadPart"
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found"
+          },
+          "of": {
+            "type": "integer",
+            "title": "Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part",
+          "found",
+          "of"
+        ],
+        "title": "Found",
+        "description": "How many things of a kind are in the text, and how many there should be."
+      },
       "FoundCompanyOut": {
         "properties": {
           "name": {
@@ -13875,9 +13985,6 @@
       },
       "PreviewIn": {
         "properties": {
-          "choices": {
-            "$ref": "#/components/schemas/Choices"
-          },
           "show": {
             "type": "string",
             "enum": [
@@ -13898,6 +14005,9 @@
               }
             ],
             "title": "Application"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/Choices"
           }
         },
         "type": "object",
@@ -14618,6 +14728,94 @@
         },
         "type": "object",
         "title": "ReadIn"
+      },
+      "ReadPart": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "contact",
+              "summary",
+              "letter"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "skills",
+              "experience",
+              "education",
+              "project",
+              "certificate",
+              "publication",
+              "volunteering",
+              "languages"
+            ]
+          }
+        ]
+      },
+      "ReadingIn": {
+        "properties": {
+          "show": {
+            "type": "string",
+            "enum": [
+              "cv",
+              "letter"
+            ],
+            "title": "Show",
+            "default": "cv"
+          },
+          "application": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application"
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Choices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ReadingIn"
+      },
+      "ReadingOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Found"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "plain": {
+            "type": "string",
+            "title": "Plain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "parts",
+          "plain"
+        ],
+        "title": "ReadingOut"
       },
       "ReplyIn": {
         "properties": {

@@ -1,5 +1,6 @@
 """What someone's CV and letters look like, with a preview of their own."""
 
+import asyncio
 import uuid
 from base64 import b64encode
 from datetime import UTC, datetime
@@ -8,7 +9,16 @@ from fastapi import APIRouter
 
 from careerpilot.api.files import set_in_type
 from careerpilot.api.problems import LIMIT, NONE, in_plain_words
-from careerpilot.api.schemas import ERROR_RESPONSES, DesignOut, PreviewIn, PreviewOut, TypefaceOut
+from careerpilot.api.schemas import (
+    ERROR_RESPONSES,
+    DesignOut,
+    PaperIn,
+    PreviewIn,
+    PreviewOut,
+    ReadingIn,
+    ReadingOut,
+    TypefaceOut,
+)
 from careerpilot.applications import board
 from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
@@ -28,6 +38,8 @@ from careerpilot.typeset.example import example_cv, example_letter
 from careerpilot.typeset.fit import NEARLY_EMPTY
 from careerpilot.typeset.pages import pictures
 from careerpilot.typeset.paper import Paper
+from careerpilot.typeset.plain import as_text
+from careerpilot.typeset.reading import read_back
 from careerpilot.typeset.tex import left_out
 
 router = APIRouter(prefix="/design", tags=["design"], responses=ERROR_RESPONSES)
@@ -66,11 +78,7 @@ async def save_design(body: Choices, user: CurrentUserDep, session: SessionDep) 
 async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) -> PreviewOut:
     """Their CV or letter as it'd be with these choices, without saving them. Someone who has
     none yet sees the made-up person's."""
-    paper, application = await _own(session, user, body)
-    example = paper is None
-    if paper is None:
-        today = datetime.now(UTC).date()
-        paper = example_cv(today) if body.show == "cv" else example_letter(today)
+    paper, application, example = await _paper(session, user, body)
     design = body.choices.design()
     fitted = await set_in_type(session, user.id, paper, design)
     printed = fitted.printed
@@ -89,8 +97,29 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
     )
 
 
+@router.post("/reading", responses={**NONE, **LIMIT})
+async def reading(body: ReadingIn, user: CurrentUserDep, session: SessionDep) -> ReadingOut:
+    """What software gets out of the PDF, and whether everything on it comes through."""
+    paper, _, _ = await _paper(session, user, body)
+    design = (body.choices or await store.read_choices(session, user.id)).design()
+    pdf = (await set_in_type(session, user.id, paper, design)).printed.pdf
+    read = await asyncio.to_thread(read_back, pdf, paper, design)
+    return ReadingOut(text=read.text, parts=read.parts, plain=as_text(paper, design))
+
+
+async def _paper(
+    session: SessionDep, user: CurrentUserDep, wanted: PaperIn
+) -> tuple[Paper, uuid.UUID | None, bool]:
+    """With the application it's for, and whether it's the made-up person's."""
+    paper, application = await _own(session, user, wanted)
+    if paper:
+        return paper, application, False
+    today = datetime.now(UTC).date()
+    return example_cv(today) if wanted.show == "cv" else example_letter(today), None, True
+
+
 async def _own(
-    session: SessionDep, user: CurrentUserDep, wanted: PreviewIn
+    session: SessionDep, user: CurrentUserDep, wanted: PaperIn
 ) -> tuple[Paper | None, uuid.UUID | None]:
     """What they have to show, and which application it's for."""
     if wanted.show == "letter":

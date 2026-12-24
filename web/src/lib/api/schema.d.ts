@@ -1344,6 +1344,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/design/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reading
+         * @description What software gets out of the PDF, and whether everything on it comes through.
+         */
+        post: operations["reading_design_reading_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent": {
         parameters: {
             query?: never;
@@ -2705,6 +2725,17 @@ export interface components {
             not_asked: number;
         };
         /**
+         * Found
+         * @description How many things of a kind are in the text, and how many there should be.
+         */
+        Found: {
+            part: components["schemas"]["ReadPart"];
+            /** Found */
+            found: number;
+            /** Of */
+            of: number;
+        };
+        /**
          * FoundCompanyOut
          * @description A job board we don't read yet.
          */
@@ -3427,7 +3458,6 @@ export interface components {
         };
         /** PreviewIn */
         PreviewIn: {
-            choices: components["schemas"]["Choices"];
             /**
              * Show
              * @default cv
@@ -3436,6 +3466,7 @@ export interface components {
             show: "cv" | "letter";
             /** Application */
             application?: string | null;
+            choices: components["schemas"]["Choices"];
         };
         /** PreviewOut */
         PreviewOut: {
@@ -3637,6 +3668,28 @@ export interface components {
              * @enum {string}
              */
             method: "model" | "rules";
+        };
+        ReadPart: ("contact" | "summary" | "letter") | ("skills" | "experience" | "education" | "project" | "certificate" | "publication" | "volunteering" | "languages");
+        /** ReadingIn */
+        ReadingIn: {
+            /**
+             * Show
+             * @default cv
+             * @enum {string}
+             */
+            show: "cv" | "letter";
+            /** Application */
+            application?: string | null;
+            choices?: components["schemas"]["Choices"] | null;
+        };
+        /** ReadingOut */
+        ReadingOut: {
+            /** Text */
+            text: string;
+            /** Parts */
+            parts: components["schemas"]["Found"][];
+            /** Plain */
+            plain: string;
         };
         /**
          * ReplyIn
@@ -9127,6 +9180,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reading_design_reading_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */

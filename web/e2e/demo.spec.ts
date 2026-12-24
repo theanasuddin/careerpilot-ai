@@ -68,6 +68,14 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await expect(page.getByRole("status").filter({ hasText: /^(Saved)?1 page/ })).toBeVisible();
   });
 
+  await test.step("what software reads in the CV", async () => {
+    await page.getByRole("radiogroup", { name: "What to look at" }).getByText("CV", { exact: true }).click();
+    await expect(page.getByRole("img", { name: "The CV" })).toBeVisible();
+    await page.getByRole("button", { name: "What software reads" }).click();
+    await expect(page.getByText("All of it comes through.")).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
   await test.step("a card on the board", async () => {
     await goTo("Applications");
     await page.getByRole("button", { name: /^Move or remove Backend Developer \(Python\)/ }).click();

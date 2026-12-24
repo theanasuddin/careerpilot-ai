@@ -69,11 +69,8 @@ function Designer({ page, application }: { page: DesignPage; application: string
   const [saved, flashSaved] = useSavedFlash();
   const show: Shown = useSearchParams().get("show") === "letter" ? "letter" : "cv";
   const settled = useSettled(choices);
-  const { data, error, isFetching, isPlaceholderData, refetch } = useDesignPreview({
-    choices: settled,
-    show,
-    application,
-  });
+  const wanted = { choices: settled, show, application };
+  const { data, error, isFetching, isPlaceholderData, refetch } = useDesignPreview(wanted);
 
   const design = designOf(page.styles, choices);
   const working = settled !== choices || isPlaceholderData || (isFetching && !data);
@@ -133,7 +130,7 @@ function Designer({ page, application }: { page: DesignPage; application: string
             </div>
             {data ? (
               <div className="space-y-3 text-sm leading-relaxed text-fg-muted max-lg:my-6">
-                <TakeAlong preview={data} show={show} />
+                <TakeAlong preview={data} wanted={wanted} />
                 {done?.advice ? <Suggestion advice={done.advice} onTake={(pages) => set("pages", pages)} /> : null}
                 {done ? notesOn(page, design, done, show).map((note) => <p key={note}>{note}</p>) : null}
               </div>

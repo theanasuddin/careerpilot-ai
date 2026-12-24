@@ -4,6 +4,7 @@ import { Check, ChevronRight, CircleCheck, LoaderCircle, Pencil } from "lucide-r
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Problem } from "@/components/ui/problem";
 import { UndoNote } from "@/components/ui/undo-note";
@@ -16,7 +17,6 @@ import { momentLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { charsLabel, checkedSentences, nextOpen, openLabel } from "@/lib/letters";
 
-import { CopyButton } from "./exports";
 import { Legend, MarkedText } from "./marked-text";
 import { SentencePanel } from "./sentence-panel";
 import { TextEditor } from "./text-editor";

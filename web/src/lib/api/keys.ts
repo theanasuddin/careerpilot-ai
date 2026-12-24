@@ -40,6 +40,7 @@ export const cvLengthKey = (applicationId: string) => [...cvLengthsKey, applicat
 export const designKey = ["design"] as const;
 /** Under the CVs, because a change on the profile changes them too. */
 export const designPreviewsKey = [...cvsKey, "preview"] as const;
+export const designReadingsKey = [...designPreviewsKey, "reading"] as const;
 export const insightsKey = ["insights"] as const;
 export const ratingsKey = ["ratings"] as const;
 export const ratingReportKey = ["rating-report"] as const;

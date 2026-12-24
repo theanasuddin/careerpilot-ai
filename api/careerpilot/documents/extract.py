@@ -61,7 +61,7 @@ class Extracted:
 def extract(data: bytes) -> Extracted:
     """Read a CV. The file's first bytes decide what it is, not its name."""
     kind = _kind_of(data)
-    result = _read_pdf(data) if kind == "pdf" else _read_docx(data)
+    result = read_pdf(data) if kind == "pdf" else _read_docx(data)
     if sum(char.isalpha() for char in result.text) < MIN_LETTERS:
         raise UnreadableFile(
             "We found almost no text in this file, so it's probably a scan or a picture. "
@@ -95,7 +95,8 @@ def _kind_of(data: bytes) -> FileKind:
 pdfium_lock = threading.Lock()
 
 
-def _read_pdf(data: bytes) -> Extracted:
+def read_pdf(data: bytes) -> Extracted:
+    """However little there is in it."""
     with pdfium_lock:
         try:
             document = pdfium.PdfDocument(data)

@@ -49,6 +49,11 @@ number of pages as well: they get the step that leaves 8% of the pages free in L
 for 250 made-up CVs and letters in all styles and ten of the typefaces. The LaTeX can be downloaded,
 too. It's one file, and it works on Overleaf.
 
+Many employers' systems take the text out of a PDF and never see how it looks. Nobody has to take our
+word for it that ours comes through: "What software reads" shows the text that our own CV reader finds
+in their PDF, and says which parts are missing something. In 330 made-up documents, in all styles and
+typefaces, nothing was. The same page copies a CV as plain text, for forms that want that.
+
 ## Options we turned down
 
 - A service that compiles LaTeX. Someone's CV would leave our servers.
