@@ -12,7 +12,7 @@ permissions: {}
 
 env:
   API: https://careerpilot-api-topaz.vercel.app
-  WEB: https://careerpilot-web-chi.vercel.app
+  WEB: https://careerpilot-fi.vercel.app
 
 jobs:
   look:

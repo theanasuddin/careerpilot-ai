@@ -18,7 +18,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
-    baseURL: process.env.WEB_URL ?? "https://careerpilot-web-chi.vercel.app",
+    baseURL: process.env.WEB_URL ?? "https://careerpilot-fi.vercel.app",
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     trace: "on-first-retry",

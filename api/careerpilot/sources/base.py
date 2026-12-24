@@ -21,7 +21,7 @@ WorkMode = Literal["onsite", "hybrid", "remote"]
 EmploymentType = Literal["full_time", "part_time", "contract", "internship", "thesis"]
 
 # Honest identification: who we are and where to read about it.
-USER_AGENT = f"CareerPilot/{__version__} (+https://careerpilot-web-chi.vercel.app)"
+USER_AGENT = f"CareerPilot/{__version__} (+https://careerpilot-fi.vercel.app)"
 TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 

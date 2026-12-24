@@ -1,7 +1,7 @@
 /** What's in the film besides the app: a title, the words under the picture, and where to find it. */
 import type { Browser } from "@playwright/test";
 
-export const SITE = "careerpilot-web-chi.vercel.app";
+export const SITE = "careerpilot-fi.vercel.app";
 export const FRAME = { width: 1920, height: 1080 };
 /** The strip under the picture. */
 export const STRIP = 96;

@@ -5,7 +5,7 @@ the rest of Europe every four hours, scores each opening against your CV, and te
 doesn't. When one looks right, it helps you write the application. It's made for software, data and AI
 roles.
 
-[Try the demo](https://careerpilot-web-chi.vercel.app/demo) without an account. You get a copy of a
+[Try the demo](https://careerpilot-fi.vercel.app/demo) without an account. You get a copy of a
 made-up person's job search over the real jobs, and it's yours for a day. The app itself is by
 invitation, because it runs on free plans only.
 

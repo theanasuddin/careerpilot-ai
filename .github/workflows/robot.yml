@@ -21,7 +21,7 @@ permissions:
   statuses: read
 
 env:
-  WEB_URL: https://careerpilot-web-chi.vercel.app
+  WEB_URL: https://careerpilot-fi.vercel.app
   API_URL: https://careerpilot-api-topaz.vercel.app
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
