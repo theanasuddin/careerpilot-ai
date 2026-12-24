@@ -3,7 +3,7 @@
 import { Briefcase, LoaderCircle, Plus, Search, SearchX, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -35,6 +35,7 @@ import { AddJobDialog } from "./add-job-dialog";
 import { JOB_BACK_KEY } from "./back-link";
 import { LinkedFilter, MultiFilterMenu, PlacesToggle, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
+import { KeysMenu, useJobKeys, useKeysOn } from "./job-keys";
 
 /**
  * The search box keeps its own draft and sends it 300 ms after typing stops. When the address
@@ -152,6 +153,12 @@ export function JobsView() {
   useEffect(() => {
     sessionStorage.setItem(JOB_BACK_KEY, `/jobs${search ? `?${search}` : ""}`);
   }, [search]);
+
+  const list = useRef<HTMLUListElement>(null);
+  const keysOn = useKeysOn();
+  useJobKeys(list, keysOn, () => {
+    if (jobs.hasNextPage && !jobs.isFetchingNextPage) void jobs.fetchNextPage();
+  });
 
   const apply = useMemo(
     () => (next: JobFilters) => router.replace(`${pathname}${filtersToSearch(next)}`, { scroll: false }),
@@ -315,11 +322,14 @@ export function JobsView() {
               <LoaderCircle className="size-4 animate-spin text-fg-muted" aria-label="Updating" />
             ) : null}
             {latest && items.length ? (
-              <SortMenu
-                options={sorts.map((value) => ({ value, label: SORT_LABELS[value] }))}
-                value={latest.sort}
-                onChange={(sort) => apply({ ...filters, sort })}
-              />
+              <>
+                <KeysMenu />
+                <SortMenu
+                  options={sorts.map((value) => ({ value, label: SORT_LABELS[value] }))}
+                  value={latest.sort}
+                  onChange={(sort) => apply({ ...filters, sort })}
+                />
+              </>
             ) : null}
           </div>
         </div>
@@ -360,7 +370,7 @@ export function JobsView() {
           )
         ) : (
           <>
-            <ul className={cn("space-y-3", jobs.isPlaceholderData && "opacity-60 transition-opacity")}>
+            <ul ref={list} className={cn("space-y-3", jobs.isPlaceholderData && "opacity-60 transition-opacity")}>
               {items.map((job) => (
                 <JobCard
                   key={job.id}

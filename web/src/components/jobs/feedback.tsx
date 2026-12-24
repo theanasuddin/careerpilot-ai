@@ -34,6 +34,7 @@ export function FeedbackIcons({
           <button
             key={verdict}
             type="button"
+            data-key={verdict === "bad" ? "x" : undefined}
             aria-pressed={chosen}
             aria-label={`${LABELS[verdict]}: ${job.title}`}
             title={LABELS[verdict]}

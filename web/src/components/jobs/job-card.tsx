@@ -82,13 +82,18 @@ export function JobCard({
   const save = useSaveJob(job.id);
   if (job.feedback === "bad" && !showTurnedDown) return <TurnedDown job={job} feedback={feedback} />;
   return (
-    <li className="group relative rounded-xl bg-surface/50 p-4 ring-1 ring-line transition-colors hover:bg-surface hover:ring-hue/50 md:px-5">
+    // The keys on the Jobs page find their way by `data-job` and `data-key`.
+    <li
+      data-job={job.id}
+      className="group relative scroll-my-6 rounded-xl bg-surface/50 p-4 ring-1 ring-line transition-colors hover:bg-surface hover:ring-hue/50 md:px-5"
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <h3 className="font-semibold leading-snug text-fg group-hover:text-accent-text">
             {/* The link covers the whole card, and the buttons lie on top of it. */}
             <Link
               href={href}
+              data-key="enter"
               className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-hue"
             >
               {job.title}

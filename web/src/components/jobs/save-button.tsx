@@ -35,6 +35,7 @@ export function SaveIcon({ job, save }: { job: JobSummary; save: Save }) {
   return (
     <button
       type="button"
+      data-key="s"
       aria-pressed={saved}
       aria-label={`Save: ${job.title}`}
       title={saved ? "Saved" : "Save"}
