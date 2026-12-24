@@ -26,30 +26,47 @@ env:
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
-  visit:
-    name: Visit the demo
+  wait:
+    name: Wait for Vercel
     # A push deploys even when a check failed. CI that was cancelled made way for a newer push.
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: web
+    timeout-minutes: 15
+    outputs:
+      online: ${{ steps.wait.outputs.online }}
     steps:
-      - name: Wait until Vercel has put this version online
-        working-directory: ${{ github.workspace }}
+      # Vercel may never get to a version when the next one follows at once. That one has a run of
+      # its own, so this one makes way.
+      - id: wait
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           for _ in $(seq 40); do
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+            if [ "$newest" != "$SHA" ]; then
+              echo "There's a newer version: $newest"
+              exit 0
+            fi
             state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq .state)
             [ "$state" = pending ] || break
             sleep 15
           done
           echo "Vercel says: $state"
           [ "$state" = success ]
+          echo "online=true" >> "$GITHUB_OUTPUT"
+
+  visit:
+    name: Visit the demo
+    needs: wait
+    if: needs.wait.outputs.online == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
