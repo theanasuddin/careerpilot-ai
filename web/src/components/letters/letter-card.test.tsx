@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApplicationDetail, WrittenText, WrittenTexts } from "@/lib/api/client";
 
@@ -37,6 +37,10 @@ function show(changes: Partial<WrittenText> = {}) {
 }
 const newDraft = () => screen.queryByRole("button", { name: "Write a new draft" });
 
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
+});
 afterEach(cleanup);
 
 describe("LetterCard", () => {
@@ -46,6 +50,7 @@ describe("LetterCard", () => {
     fireEvent.click(newDraft()!);
     expect(screen.getByRole("heading", { name: "A new draft" })).toBeTruthy();
     expect(screen.getByText(/^The letter you have stays/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: /^Why this job/ }));
   });
 
   it("leaves a letter alone that they're happy with, or that needs something else first", () => {

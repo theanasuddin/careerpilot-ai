@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/client";
 import { useMe } from "@/lib/api/queries";
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
+import { goTo } from "@/lib/go-to";
 
 import { BeingWritten, BetterWriter, WritingProblem } from "./being-written";
 import { Exports } from "./exports";
@@ -26,10 +28,12 @@ function Letters({
   application,
   texts,
   titleId,
+  card,
 }: {
   application: ApplicationDetail;
   texts: WrittenTexts;
   titleId: string;
+  card: RefObject<HTMLElement | null>;
 }) {
   const { data: me } = useMe();
   const write = useWriteLetter(application.id);
@@ -41,6 +45,12 @@ function Letters({
 
   function start(wanted: LetterInput) {
     write.mutate(wanted, { onSuccess: () => setMode("letter") });
+  }
+
+  /** The form is a lot shorter than a letter, so what they see would be further down the page. */
+  function startNew() {
+    flushSync(() => setMode("new"));
+    goTo(card.current?.querySelector("textarea"), card.current);
   }
 
   const heading = (
@@ -98,7 +108,7 @@ function Letters({
   if (there && mode === "letter") {
     return (
       <div className="space-y-5">
-        <TextView key={there.id} applicationId={application.id} text={there} title={heading} onNew={() => setMode("new")}>
+        <TextView key={there.id} applicationId={application.id} text={there} title={heading} onNew={startNew}>
           <Exports
             applicationId={application.id}
             letter={there}
@@ -108,7 +118,7 @@ function Letters({
         </TextView>
         {problem}
         {texts.better_writer && !there.approved_at && !there.problem ? (
-          <BetterWriter onNew={() => setMode("new")} />
+          <BetterWriter onNew={startNew} />
         ) : null}
       </div>
     );
@@ -158,13 +168,14 @@ function Letters({
 /** The cover letter for one application, from an empty page to one that's ready to send. */
 export function LetterCard({ application }: { application: ApplicationDetail }) {
   const titleId = useId();
+  const card = useRef<HTMLElement>(null);
   const { data: texts, error, refetch } = useTexts(application.id);
   // Before the letter is there, the page is too short to bring it to the top.
   useScrollToHash(texts !== undefined);
   return (
-    <Card id="letter" aria-labelledby={titleId} className="scroll-mt-24">
+    <Card ref={card} id="letter" aria-labelledby={titleId} className="scroll-mt-24">
       {texts ? (
-        <Letters application={application} texts={texts} titleId={titleId} />
+        <Letters application={application} texts={texts} titleId={titleId} card={card} />
       ) : (
         <>
           <CardHeader id={titleId} title="Cover letter" />
