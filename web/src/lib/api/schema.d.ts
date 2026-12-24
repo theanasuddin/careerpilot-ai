@@ -1242,6 +1242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/cv/length": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measure Cv
+         * @description How many pages the PDF takes. Only LaTeX can tell, so it's set in type to find out.
+         */
+        get: operations["measure_cv_applications__application_id__cv_length_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/cv/{format}": {
         parameters: {
             query?: never;
@@ -2033,6 +2053,16 @@ export interface components {
             left_out: string | null;
         };
         /**
+         * CvLengthOut
+         * @description How long the CV for one job is, with what was accepted and the way they like it to look.
+         */
+        CvLengthOut: {
+            /** Pages */
+            pages: number;
+            /** At Most */
+            at_most: number | null;
+        };
+        /**
          * CvOut
          * @description The CV for one job, with what to change on it.
          */
@@ -2049,8 +2079,6 @@ export interface components {
             open: number;
             /** Accepted */
             accepted: number;
-            /** Pages */
-            pages: number;
             /** Gaps */
             gaps: string[];
             /** Can Write */
@@ -8775,6 +8803,73 @@ export interface operations {
             };
             /** @description Some fields need fixing */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    measure_cv_applications__application_id__cv_length_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLengthOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

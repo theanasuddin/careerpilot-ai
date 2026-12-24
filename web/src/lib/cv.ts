@@ -63,11 +63,6 @@ export function paragraphsOf(text: string): string[] {
     .filter(Boolean);
 }
 
-/** "about 1.5 pages" */
-export function pagesLabel(pages: number): string {
-  return `about ${pages === 1 ? "1 page" : `${pages} pages`}`;
-}
-
 /** Suggestions that can be accepted without a question. The others ask for what only the person
  * can tell. */
 export function sureOnes({ changes }: Pick<CvForJob, "changes">): number {

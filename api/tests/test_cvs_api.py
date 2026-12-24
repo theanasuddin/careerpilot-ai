@@ -116,7 +116,7 @@ def lines(cv: Any) -> list[str]:
 
 async def test_before_anyone_asks_it_is_the_profile(cvs: Cvs) -> None:
     now = await cvs.cv()
-    assert (now["status"], now["changes"], now["open"], now["pages"]) == ("none", [], 0, 1)
+    assert (now["status"], now["changes"], now["open"]) == ("none", [], 0)
     assert (now["left"], now["a_day"], now["can_write"]) == (8, 8, True)
     assert now["gaps"] == ["Apache Kafka", "Data quality"]
     assert now["cv"]["headline"] == {"text": "Data engineer", "change": None}
@@ -374,6 +374,33 @@ async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID)
     assert general.headers["content-disposition"].endswith("''Test%20Person%2C%20CV.docx")
     assert ("Normal", "Data engineer") in paper(general)
     assert ("List Bullet", LINE) in paper(general)
+
+
+async def test_how_many_pages_it_takes(cvs: Cvs, app: FastAPI, user_id: uuid.UUID) -> None:
+    assert await cvs.cv(path="/length") == {"pages": 1, "at_most": None}
+    async with app.state.sessionmaker() as session:
+        session.add_all(
+            ProfileItem(
+                user_id=user_id,
+                kind="experience",
+                position=place,
+                title=f"Developer {place}",
+                start_date=f"{2020 - place}-01",
+                end_date=f"{2020 - place}-12",
+                highlights=[f"Built part {part} of it." for part in range(12)],
+            )
+            for place in range(8)
+        )
+        await session.commit()
+    assert await cvs.cv(path="/length") == {"pages": 3, "at_most": None}
+    await cvs.done("PUT", "/design", pages=1)
+    assert await cvs.cv(path="/length") == {"pages": 3, "at_most": 1}
+
+    # The first two jobs are the ones they had before.
+    [experience, *_] = (await cvs.cv())["cv"]["sections"]
+    for entry in experience["entries"][4:]:
+        await cvs.cv("PUT", f"/entries/{entry['key']}", left_out=True)
+    assert await cvs.cv(path="/length") == {"pages": 1, "at_most": 1}
 
 
 # The check with real models, on a made-up person

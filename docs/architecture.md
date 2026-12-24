@@ -408,6 +408,8 @@ flowchart LR
   A last page that's nearly empty is saved without asking, if the first four steps can do it.
 - `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
   pages the one they uploaded had, and how long they've worked.
+- `GET /applications/{id}/cv/length` counts the pages of the CV for one job. The pages of an application
+  ask for it after every change, and show it when it's there.
 - pdfTeX comes with the API, because Vercel's servers have no TeX. It gets 20 seconds, an empty folder
   and none of our keys, and it can't start other programs.
 - 300 previews and PDFs a day are plenty for a person, and too few to keep a server busy. A Word file

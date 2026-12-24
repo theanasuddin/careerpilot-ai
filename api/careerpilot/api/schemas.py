@@ -1204,8 +1204,6 @@ class CvOut(BaseModel):
     changes: list[CvChangeOut]
     open: int
     accepted: int
-    # About how many pages it takes with what was accepted.
-    pages: float
     # What the ad insists on and the profile doesn't show.
     gaps: list[str]
     # Whether there's anything on the profile yet.
@@ -1217,6 +1215,14 @@ class CvOut(BaseModel):
     left: int
     a_day: int
     updated_at: datetime | None
+
+
+class CvLengthOut(BaseModel):
+    """How long the CV for one job is, with what was accepted and the way they like it to look."""
+
+    pages: int
+    # As many as they want, when they've said so. It takes more when that can't be done.
+    at_most: int | None
 
 
 class TypefaceOut(BaseModel):

@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { getApi, type DesignChoices, type DesignPage, type DesignPreviewInput } from "./client";
 import { call } from "./errors";
-import { designKey, designPreviewsKey } from "./keys";
+import { cvLengthsKey, designKey, designPreviewsKey } from "./keys";
 
 /** What someone's CV and letters look like. */
 export function useDesign() {
@@ -18,8 +18,10 @@ export function useSaveDesign() {
   return useMutation({
     scope: { id: "design" },
     mutationFn: (body: DesignChoices) => call(getApi().PUT("/design", { body })),
-    onSuccess: (choices) =>
-      queryClient.setQueryData<DesignPage>(designKey, (page) => (page ? { ...page, choices } : page)),
+    onSuccess: (choices) => {
+      queryClient.setQueryData<DesignPage>(designKey, (page) => (page ? { ...page, choices } : page));
+      void queryClient.invalidateQueries({ queryKey: cvLengthsKey });
+    },
   });
 }
 

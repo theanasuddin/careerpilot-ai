@@ -5,7 +5,7 @@ import { fileName, saveFile, type FileFormat } from "@/lib/save-file";
 import { getApi, type CvChange, type CvForJob, type CvWording } from "./client";
 import { call } from "./errors";
 import { follow, isFollowed } from "./follow";
-import { applicationKey, applicationsKey, cvKey } from "./keys";
+import { applicationKey, applicationsKey, cvKey, cvLengthKey, designPreviewsKey } from "./keys";
 
 const pathOf = (applicationId: string) => ({ path: { application_id: applicationId } });
 /** One CV is written at a time for each application. */
@@ -21,8 +21,20 @@ export function useCv(applicationId: string) {
   });
 }
 
-/** A CV that's ready shows in the application's history and on the board too. */
-function standingChanged(queryClient: QueryClient, applicationId: string) {
+/** How many pages the finished CV takes. It has to be set in type for that, so it comes a little later. */
+export function useCvLength(applicationId: string, finished: boolean) {
+  return useQuery({
+    queryKey: cvLengthKey(applicationId),
+    queryFn: () => call(getApi().GET("/applications/{application_id}/cv/length", { params: pathOf(applicationId) })),
+    enabled: finished,
+  });
+}
+
+/** It looks different on paper now. A CV that's ready shows in the application's history and on
+ * the board too. */
+function cvChanged(queryClient: QueryClient, applicationId: string) {
+  void queryClient.invalidateQueries({ queryKey: cvLengthKey(applicationId) });
+  void queryClient.invalidateQueries({ queryKey: designPreviewsKey });
   void queryClient.invalidateQueries({ queryKey: applicationKey(applicationId) });
   void queryClient.invalidateQueries({ queryKey: applicationsKey });
 }
@@ -43,7 +55,7 @@ export function useSuggestCv(applicationId: string) {
           // A stream that broke off isn't the end of the work.
           onEnd: () => {
             again();
-            standingChanged(queryClient, applicationId);
+            cvChanged(queryClient, applicationId);
           },
         },
       ),
@@ -60,7 +72,7 @@ function useChangingCv<Said>(applicationId: string, say: (said: Said) => Promise
     mutationFn: say,
     onSuccess: (cv) => {
       queryClient.setQueryData(cvKey(applicationId), cv);
-      standingChanged(queryClient, applicationId);
+      cvChanged(queryClient, applicationId);
     },
     // Another tab may have changed it, or the profile.
     onError: () => void queryClient.invalidateQueries({ queryKey: cvKey(applicationId) }),

@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useId, useRef } from "react";
 
 import { Card, CardHeader } from "@/components/ui/card";
+import { CheckNote } from "@/components/ui/check-note";
 import { Chip } from "@/components/ui/chip";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApplication } from "@/lib/api/applications";
 import type { ApplicationDetail, CvForJob, Profile } from "@/lib/api/client";
-import { useCv } from "@/lib/api/cvs";
+import { useCv, useCvLength } from "@/lib/api/cvs";
 import { useMe } from "@/lib/api/queries";
-import { cvName, pagesLabel } from "@/lib/cv";
+import { cvName } from "@/lib/cv";
+import { inPages } from "@/lib/design";
 
 import { CvExports } from "./cv-exports";
 import { CvSheet } from "./cv-sheet";
@@ -20,14 +22,20 @@ import { SuggestionsCard } from "./suggestions-card";
 
 function TakeIt({ application, cv, profile }: { application: ApplicationDetail; cv: CvForJob; profile: Profile }) {
   const titleId = useId();
+  const { data: length } = useCvLength(application.id, cv.status !== "writing");
   const { open } = cv;
   return (
     <Card aria-labelledby={titleId}>
       <CardHeader
         id={titleId}
         title="Take it with you"
-        description={`One column and plain headings, so the employer's system can read it. It's ${pagesLabel(cv.pages)}.`}
+        description={`One column and plain headings, so the employer's system can read it.${length ? ` It takes ${inPages(length.pages)}.` : ""}`}
       />
+      {length?.at_most && length.pages > length.at_most ? (
+        <CheckNote className="mb-4">
+          You want {inPages(length.at_most)} at most, and it doesn&apos;t fit. Leave out what this job doesn&apos;t need.
+        </CheckNote>
+      ) : null}
       <CvExports applicationId={application.id} name={cvName(profile.full_name, application.job.company.name)} />
       {open ? (
         <p className="mt-3 text-sm leading-relaxed text-fg-muted">

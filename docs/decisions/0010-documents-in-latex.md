@@ -67,5 +67,6 @@ downloaded as well. It's one file, and it works on Overleaf.
   the sign itself, pdfTeX can't start programs, and it runs in an empty folder without our keys.
 - The typefaces have Latin letters only. A sign they don't have is left out, and the page says which one.
 - `paper.py` decides what goes on paper, for LaTeX and for Word. A new part goes there first.
-- The number of pages on the page of a CV is still an estimate, made for the Classic style. The design
-  page knows the real one.
+- Only LaTeX knows how many pages a CV takes, so whatever says it has to set the CV in type first. The
+  suggestions for one job go by an estimate for the Classic style, because they try out one change after
+  the other.

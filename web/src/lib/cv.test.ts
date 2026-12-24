@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CvChange } from "@/lib/api/client";
 
-import { cvName, keysOf, movedUp, pagesLabel, paragraphsOf, settledWords, suggestionWords, sureOnes } from "./cv";
+import { cvName, keysOf, movedUp, paragraphsOf, settledWords, suggestionWords, sureOnes } from "./cv";
 
 function change(more: Partial<CvChange> = {}): CvChange {
   return {
@@ -66,11 +66,6 @@ describe("the CV", () => {
     expect(cvName("Mira Lind", "Tulva")).toBe("Mira Lind, CV, Tulva");
     expect(cvName(null, 'A/B: "Data"')).toBe("CV, A B Data");
     expect(cvName("Mira Lind")).toBe("Mira Lind, CV");
-  });
-
-  it("says about how long it is", () => {
-    expect(pagesLabel(1)).toBe("about 1 page");
-    expect(pagesLabel(1.5)).toBe("about 1.5 pages");
   });
 
   it("tells entries apart that look the same", () => {

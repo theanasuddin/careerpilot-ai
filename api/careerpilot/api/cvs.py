@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
 
-from careerpilot.api.files import A_FILE, FileFormat, file_of
+from careerpilot.api.files import A_FILE, FileFormat, file_of, set_in_type
 from careerpilot.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
@@ -15,6 +15,7 @@ from careerpilot.api.schemas import (
     CvDecisionIn,
     CvDocumentOut,
     CvEntryIn,
+    CvLengthOut,
     CvOut,
     CvWordingIn,
     DiffPartOut,
@@ -30,7 +31,7 @@ from careerpilot.cv.changes import TEXTS, Change, diff
 from careerpilot.db import repositories
 from careerpilot.db.models import Application
 from careerpilot.db.usage import DAILY_LIMITS, left_today
-from careerpilot.typeset.store import cv_for, own_cv
+from careerpilot.typeset.store import cv_for, own_cv, read_choices
 
 router = APIRouter(tags=["cvs"], responses=ERROR_RESPONSES)
 
@@ -60,7 +61,6 @@ async def _out(session: SessionDep, application: Application, found: store.Look)
         changes=[_change(change) for change in found.changes],
         open=found.count("open"),
         accepted=found.count("accepted"),
-        pages=found.final.pages,
         gaps=list(found.gaps),
         can_write=found.can_write,
         steps=[WritingStepOut(**step) for step in row.steps] if row else [],
@@ -178,6 +178,15 @@ async def start_over(application: MineToChange, session: SessionDep) -> CvOut:
 
 
 # On paper
+
+
+@router.get("/applications/{application_id}/cv/length", responses={**NONE, **LIMIT})
+async def measure_cv(application: Mine, session: SessionDep) -> CvLengthOut:
+    """How many pages the PDF takes. Only LaTeX can tell, so it's set in type to find out."""
+    design = (await read_choices(session, application.user_id)).design()
+    paper = await cv_for(session, application)
+    fitted = await set_in_type(session, application.user_id, paper, design)
+    return CvLengthOut(pages=fitted.printed.pages, at_most=design.pages)
 
 
 @router.get(

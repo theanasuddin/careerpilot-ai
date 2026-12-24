@@ -60,7 +60,7 @@ function cv(changes: CvChange[] = [], more: Partial<CvForJob> = {}): CvForJob {
     },
     changes, open: changes.filter(({ state }) => state === "open").length,
     accepted: changes.filter(({ state }) => state === "accepted").length,
-    pages: 1, gaps: [], can_write: true,
+    gaps: [], can_write: true,
     steps: [{ kind: "read", title: "Read the ad and your CV", status: "done", found: null, changes: [], made_by: null, milliseconds: 10 }],
     made_by: null, problem: null, retry_at: null, left: 7, a_day: 8, updated_at: null, ...more,
   };

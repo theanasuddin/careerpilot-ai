@@ -6334,6 +6334,95 @@
         }
       }
     },
+    "/applications/{application_id}/cv/length": {
+      "get": {
+        "tags": [
+          "cvs"
+        ],
+        "summary": "Measure Cv",
+        "description": "How many pages the PDF takes. Only LaTeX can tell, so it's set in type to find out.",
+        "operationId": "measure_cv_applications__application_id__cv_length_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLengthOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{application_id}/cv/{format}": {
       "get": {
         "tags": [
@@ -9337,6 +9426,32 @@
         ],
         "title": "CvEntryOut"
       },
+      "CvLengthOut": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "at_most": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Most"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "at_most"
+        ],
+        "title": "CvLengthOut",
+        "description": "How long the CV for one job is, with what was accepted and the way they like it to look."
+      },
       "CvOut": {
         "properties": {
           "status": {
@@ -9365,10 +9480,6 @@
           "accepted": {
             "type": "integer",
             "title": "Accepted"
-          },
-          "pages": {
-            "type": "number",
-            "title": "Pages"
           },
           "gaps": {
             "items": {
@@ -9455,7 +9566,6 @@
           "changes",
           "open",
           "accepted",
-          "pages",
           "gaps",
           "can_write",
           "steps",
