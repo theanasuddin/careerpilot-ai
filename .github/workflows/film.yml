@@ -1,0 +1,43 @@
+name: Film
+
+# Films a walk through the live demo and leaves the video to download, with its words as
+# subtitles. Start it by hand once the app looks different: Actions > Film > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  film:
+    name: Film the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg fonts-inter fonts-jetbrains-mono
+      - run: pnpm film careerpilot.mp4
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: film
+          # A picture of where it stopped, if it did.
+          path: |
+            web/careerpilot.mp4
+            web/careerpilot.vtt
+            web/careerpilot.png
+          retention-days: 30

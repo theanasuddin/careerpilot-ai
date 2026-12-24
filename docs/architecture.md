@@ -501,6 +501,11 @@ It searches, sends the agent off, settles a sentence in a letter, moves a card a
 with everything in it, and then looks at each page the size of a phone. Anything the browser complains
 about counts as a failure too. The script is in `web/e2e`.
 
+The video of the demo is made by a script as well (`web/film`). It walks through the live demo in a
+browser and takes one picture after the other. In between it stops the page's clock, so the film runs
+smoothly on a slow machine too. Someone starts it by hand on GitHub (`film.yml`) when the app looks
+different from the last one.
+
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
