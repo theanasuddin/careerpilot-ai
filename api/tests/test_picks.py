@@ -132,3 +132,21 @@ async def test_new_ones_first_and_plain_hyphens(app: FastAPI) -> None:
         (ids[SAUNAS], False),
     ]
     assert "You built data-pipelines, in Python." in picked.notes[0].text
+
+
+@respx.mock
+async def test_a_pick_without_a_reason_is_none(app: FastAPI) -> None:
+    hardware = Opening("System Engineer", ("Firmware", "VMware or Kubernetes"), HELSINKI)
+    user_id = uuid.uuid4()
+    ids = await set_up(app, user_id, SAUNAS, hardware)
+    desk = await desk_of(app, user_id)
+    async with desk.sessions() as session:
+        rows = await read_jobs(session, desk.viewer, ids.values())
+    desk.saw(rows)
+    # Nothing they have is in the second ad, and the model can't name anything that's true.
+    why = "They assemble hardware for ground stations. You ran VMware at Some Company."
+    chosen = [{"job": ids[hardware], "why": why}, {"job": ids[SAUNAS], "why": WORK}]
+    respx.post(GROQ).mock(return_value=model_reply({"plan": "New", "picks": chosen}))
+    async with desk.sessions() as session:
+        picked = await pick(session, desk, rows, new=ids.values())
+    assert [note.job_id for note in picked.notes] == [ids[SAUNAS]]

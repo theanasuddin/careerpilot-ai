@@ -22,7 +22,7 @@ from careerpilot.jobs.search import JobRow, with_details
 from careerpilot.llm.plain import tidy_line
 from careerpilot.llm.router import Model, ask
 from careerpilot.matching.score import STRONG
-from careerpilot.scout.notes import finish
+from careerpilot.scout.notes import finish, has_a_reason
 
 MOST_PICKS = 5
 # How many jobs our own rules pick when every model is busy.
@@ -41,6 +41,7 @@ lately, and up to eight open jobs: what each ad asks for, and what the person ha
 Pick the ones worth their time today, the best first, and {MOST_PICKS} at most.
 - A job is worth it when they could do the work with what they've done so far, and when it's \
 the kind of work they look for. The fit is a start. It doesn't know what the work is like.
+- If nothing they've done comes close to the work, leave the job out, also when it's new.
 - What they turned down, and why, says what they don't want. Don't bring them more of it.
 - Three good ones beat five so-so ones. When none is worth it, pick none.
 
@@ -114,11 +115,12 @@ async def pick(
         seconds=MAX_SECONDS,
         models=models,
     )
-    there = {row.job.id for row in rows}
+    there = {row.job.id: row for row in rows}
     texts = {each.job: each.why for each in reversed(answer.value.picks) if each.job in there}
     best = [job_id for job_id in dict.fromkeys(each.job for each in answer.value.picks)]
     named = [(job_id, texts[job_id]) for job_id in best if job_id in there][:MOST_PICKS]
     notes, _ = await check_notes(desk, named)
+    notes = [note for note in notes if has_a_reason(note, there[note.job_id], desk)]
     took = ModelAnswer(
         answer.model.label, answer.input_tokens, 0, answer.output_tokens, answer.milliseconds
     )

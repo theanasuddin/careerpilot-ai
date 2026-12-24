@@ -21,7 +21,8 @@ At the hour someone likes, which is 7:00 unless they change it, the scheduler ma
    better.
 2. A model gets one question: which of these are worth this person's time today, and why? It hears what
    they took up and turned down lately. It can name five, or none.
-3. Every reason is held to the ad and the profile, like the agent's answers (decision 5).
+3. Every reason is held to the ad and the profile, like the agent's answers (decision 5). A pick for
+   which nobody can say what the person has done for it is dropped.
 
 When no model has time, the round waits for one, up to an hour and twice at most. After that our own
 rules pick the best three on paper and say which requirements they meet.

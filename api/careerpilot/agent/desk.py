@@ -28,6 +28,8 @@ _IN_ANY_TITLE = {
     "a", "an", "and", "at", "developer", "engineer", "for", "in", "job", "junior", "lead", "of",
     "position", "role", "senior", "software", "the", "to", "work", "with",
 }  # fmt: skip
+# How many characters may stand between a job's title and its employer in a text.
+CLOSE_BY = 40
 
 
 @dataclass(frozen=True)
@@ -103,6 +105,37 @@ class Desk:
         }
         most = max(points.values(), default=0.0)
         return [job_id for job_id, got in points.items() if got == most] if most >= 0.5 else []
+
+    def named_in(self, text: str) -> list[int]:
+        """The jobs that a text names by title, with the employer close by. In its order."""
+        said = f" {fold(text)} "
+        titles: dict[str, list[int]] = {}
+        employers = {job_id: f" {fold(job.company)} " for job_id, job in self.seen.items()}
+        # Two ads can have the same title and employer. The one on their board is meant then.
+        for job_id in sorted(self.seen, key=lambda job_id: job_id not in self.stands):
+            title = f" {fold(self.seen[job_id].title)} "
+            if title.strip() and employers[job_id].strip():
+                titles.setdefault(title, []).append(job_id)
+
+        def apart(job_id: int, begin: int, end: int) -> int:
+            employer = employers[job_id]
+            after, before = said.find(employer, end - 1), said.rfind(employer, 0, begin + 1)
+            gaps = [after - end] if after >= 0 else []
+            gaps += [begin - before - len(employer)] if before >= 0 else []
+            return min(gaps, default=CLOSE_BY + 1)
+
+        places: dict[int, int] = {}
+        # "Senior Data Engineer" isn't the job that's called "Data Engineer".
+        for title in sorted(titles, key=len, reverse=True):
+            begin = said.find(title)
+            while begin >= 0:
+                end = begin + len(title)
+                closest = min(titles[title], key=lambda job_id: apart(job_id, begin, end))
+                if apart(closest, begin, end) <= CLOSE_BY:
+                    places.setdefault(closest, begin)
+                said = f"{said[:begin]}{' ' * len(title)}{said[end:]}"
+                begin = said.find(title)
+        return sorted(places, key=lambda job_id: places[job_id])
 
     def saw(self, rows: Iterable[JobRow]) -> list[int]:
         """Remember these jobs, and how it stands with them. Returns their IDs."""

@@ -15,7 +15,7 @@ from careerpilot.agent.answer import (
     now_saved,
     without_saving,
 )
-from careerpilot.agent.desk import Desk
+from careerpilot.agent.desk import Desk, SeenJob
 from careerpilot.llm.plain import has_link, tidy_line, without_marks
 from tests.agent_helpers import (
     BERLIN,
@@ -274,6 +274,45 @@ async def test_what_may_be_said_around_the_jobs(
         assert (answer.text, answer.dropped) == (NOTHING_LEFT, (sentence,))
     else:
         assert answer.text == (sentence if kept is True else kept)
+
+
+@pytest.mark.db
+async def test_jobs_named_in_passing_get_a_card(desk: Desk, ids: dict[Opening, int]) -> None:
+    said = (
+        "Ask at Borealis about the Backend Engineer role first, then #{ferries}. "
+        "The other Backend Engineer job isn't close."
+    )
+    answer = await check_answer(desk, said.format(ferries=ids[FERRIES]), GOAL)
+    assert [note.job_id for note in answer.jobs] == [ids[SAUNAS], ids[FERRIES]]
+    assert not any(note.by_model for note in answer.jobs)
+
+    # It has a line for the jobs it means.
+    lines = f"Not like Backend Engineer at Borealis.\n#{ids[FERRIES]}: You know Docker."
+    assert [note.job_id for note in (await check_answer(desk, lines, GOAL)).jobs] == [ids[FERRIES]]
+
+
+@pytest.mark.db
+async def test_the_jobs_that_a_text_names(desk: Desk) -> None:
+    jobs = (
+        ("Data Engineer", "Oura"),
+        ("Data Engineer", "Wolt"),
+        ("Senior Data Engineer", "Oura"),
+        ("\u6570\u636e", "\u5fae"),
+        ("Senior Data Engineer", "Oura"),
+    )
+    desk.seen = {number: SeenJob(*job, score=80) for number, job in enumerate(jobs, 1)}
+    # The same title and employer twice, and one of the two is on their board.
+    desk.stands = {5: "saved"}
+    for text, named in {
+        "Data Engineer at Wolt, and Senior Data Engineer at Oura": [2, 5],
+        "Oura's Senior Data Engineer job, or Wolt, where they want a data engineer": [5, 2],
+        "The Data Engineer role (Helsinki, hybrid) at Oura": [1],
+        "Data Engineer jobs are rare. I looked in the whole country, and also at Wolt.": [],
+        "Data Engineer": [],
+        "Wolt": [],
+        "": [],
+    }.items():
+        assert desk.named_in(text) == named, text
 
 
 @pytest.mark.db

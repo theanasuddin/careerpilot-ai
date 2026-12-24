@@ -77,7 +77,8 @@ _ADVICE = re.compile(
 # "No missing skills" is easy to say. The ad and the profile know better.
 _NOTHING_MISSING = re.compile(
     r"\b(?:no|nothing|without|zero) (?:[\w-]+ ){0,2}?(?:missing|gaps?|lacking)\b|"
-    r"\bno (?:[\w-]+ ){0,2}?(?:skills?|requirements?) (?:is |are )?(?:missing|lacking)\b|"
+    r"\bno (?:[\w-]+ ){0,2}?(?:skills?|requirements?) (?:is |are )?"
+    r"(?:missing|lacking|needed|required)\b|"
     r"\byou (?:\w+ )?(?:meet|have|match|cover|tick) (?:all|every|everything)\b",
     re.IGNORECASE,
 )
@@ -222,6 +223,8 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
                 dropped.append(line.strip())
         elif len(named) < MAX_JOBS:
             named.setdefault(int(found[1]), found[2])
+    if not named:
+        named = dict.fromkeys(_named_in_passing(desk, lines), "")
     rows = await _open_jobs(desk, named)
     notes, left_out = _check_notes(desk, rows, named)
     text, also_out = _check_text(desk, lines, goal, rows)
@@ -236,8 +239,25 @@ async def check_answer(desk: Desk, said: str, goal: str) -> Answer:
         if all(row.application and row.application.stage != "saved" for row in rows):
             text = "This is how they stand."
     older = None if _SAYS_OLD.search(text) else _how_old(rows, goal)
-    text = " ".join(filter(None, [text, older, undone])) or NOTHING_LEFT
+    text = _and_then(text, older, undone) or NOTHING_LEFT
     return Answer(text, tuple(notes), said, tuple([*dropped, *left_out, *also_out]))
+
+
+def _and_then(text: str, *more: str | None) -> str:
+    """With what we have to add. After that, "Here are five:" doesn't lead to the jobs any more."""
+    also = " ".join(filter(None, more))
+    if also and text.endswith(":"):
+        text = f"{text[:-1]}."
+    return " ".join(filter(None, [text, also]))
+
+
+def _named_in_passing(desk: Desk, lines: Sequence[str]) -> list[int]:
+    """The jobs that an answer names in its text, when none has a line of its own. Without a card
+    there'd be no way to them. What the agent did something for has a link already."""
+    text = " ".join(lines)
+    linked = {job_id for step in desk.steps.all if step.kind in _DEEDS for job_id in step.jobs}
+    named = desk.named_in(_with_titles(text, desk) or text)
+    return [job_id for job_id in named if job_id not in linked][:MAX_JOBS]
 
 
 # "I haven't saved them yet. Shall I?"
@@ -263,7 +283,7 @@ def now_saved(answer: Answer, saved: int) -> Answer:
         also = "It's" if saved == 1 else "They're"
     else:
         also = "The one you picked is" if saved == 1 else f"The {saved} you picked are"
-    return replace(answer, text=f"{answer.text} {also} on your board now.")
+    return replace(answer, text=_and_then(answer.text, f"{also} on your board now."))
 
 
 NOTHING_LEFT = "I couldn't find an answer that I can back up. Try asking in another way."

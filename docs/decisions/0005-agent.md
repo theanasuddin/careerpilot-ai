@@ -52,7 +52,8 @@ this run or in the question before. Each sentence about a job is held to the ad 
 profile as in decision 4, and the rest of the answer to what the tools said. What it says about
 an application is held to the board, and what it says it did to the steps that are done. "I
 updated your application" stays only if that happened, and "I sent your application" never does.
-A sentence that says more is left out, and a job with nothing left gets a note from our rules.
+A sentence that says more is left out, and a job with nothing left gets a note from our rules. So does
+a job that the answer only names in passing, because without a card there'd be no way to it.
 
 A small model reads the goal while the agent begins. It decides whether the goal has anything to do
 with work, so a request for a recipe costs one short question and gets one sentence back. It also

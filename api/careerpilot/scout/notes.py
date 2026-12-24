@@ -48,13 +48,26 @@ def finish(note: JobNote, row: JobRow, desk: Desk, new: Collection[int]) -> JobN
     fit = desk.viewer.fit(row)
     if fit is None:
         return replace(note, new=row.job.id in new)
-    written = sentences_of(note.text) if note.by_model else ()
-    kept = [sentence for sentence in written if not _is_ours_to_say(sentence, desk)]
+    kept = _kept(note, desk)
     said = [*kept]
     if not any(map(_ABOUT_YOU.search, kept)):
         said.append(what_you_have(fit, desk))
     text = " ".join(filter(None, [*said, what_you_lack(row, fit, desk)]))
     return replace(note, text=text or note.text, by_model=bool(kept), new=row.job.id in new)
+
+
+def has_a_reason(note: JobNote, row: JobRow, desk: Desk) -> bool:
+    """Whether anything can be said for a job that's about the person. If all we know is what the
+    work is and what they lack for it, it isn't worth their time today."""
+    fit = desk.viewer.fit(row)
+    if fit is None or any(map(_ABOUT_YOU.search, _kept(note, desk))):
+        return True
+    return bool(what_you_have(fit, desk))
+
+
+def _kept(note: JobNote, desk: Desk) -> list[str]:
+    written = sentences_of(note.text) if note.by_model else ()
+    return [sentence for sentence in written if not _is_ours_to_say(sentence, desk)]
 
 
 def _is_ours_to_say(sentence: str, desk: Desk) -> bool:
