@@ -85,12 +85,12 @@ export function WorthLearning({ market }: { market: Market }) {
                   className="group flex items-center justify-between gap-4 py-3 text-sm"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-fg group-hover:text-accent-text">{skill}</span>
+                    <span className="block font-medium text-fg group-hover:text-accent-text">{skill}</span>
                     <span className="block text-xs text-fg-muted">
                       {jobsCount(asked_by)} {asked_by === 1 ? "asks" : "ask"} for it
                     </span>
                   </span>
-                  {opens ? <span className="shrink-0 text-right text-fg">{moreMatches(opens)}</span> : null}
+                  {opens ? <span className="shrink-0 text-right text-fg max-sm:max-w-28">{moreMatches(opens)}</span> : null}
                 </Link>
               </li>
             ))}

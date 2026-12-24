@@ -39,10 +39,10 @@ const SKILLS = ["Python", "FastAPI", "PostgreSQL", "Docker", "React", "7 more"];
 export function ProfilePicture() {
   return (
     <Picture label="A CV that has been read: two jobs, twelve skills and two languages." className="space-y-4">
-      <p className="flex items-center justify-between gap-4">
-        <span className="flex min-w-0 items-center gap-2 font-medium">
+      <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span className="flex items-center gap-2 font-medium">
           <FileText className="size-4 shrink-0 text-fg-muted" />
-          <span className="truncate">mira-lind-cv.pdf</span>
+          mira-lind-cv.pdf
         </span>
         <span className="shrink-0 text-xs text-fg-muted">Read, and yours to correct</span>
       </p>

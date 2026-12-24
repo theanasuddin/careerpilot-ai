@@ -35,8 +35,9 @@ NAMES: dict[TypefaceName, str] = {
 }
 # Three times as many dots as they're wide on the page, for the sharpest phones.
 WIDTH = 480
-# All names stand on the same line of a box of this size, so that one size of picture does.
-BOX, BASELINE = (170, 24), 17
+# All names stand on the same line of a box of this size, so that one size of picture does. The
+# longest one just fits in.
+BOX, BASELINE = (130, 24), 17
 # The day of the pictures. Another one would change the dates of the made-up person.
 TODAY = date(2026, 12, 24)
 

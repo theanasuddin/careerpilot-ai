@@ -35,7 +35,7 @@ export function TypeCards({ page, design, set }: { page: DesignPage; design: Des
           title="Typeface and colour"
           description="They all come with LaTeX, and an employer's system can read the text in every one of them."
         />
-        <div className="space-y-5">
+        <div className="@container space-y-5">
           <TypefacePicker value={design.typeface} onChange={(value) => set("typeface", value)} />
           <SizeSlider page={page} design={design} set={set} />
           <SingleChoiceChips

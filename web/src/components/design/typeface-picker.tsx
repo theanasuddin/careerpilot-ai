@@ -15,7 +15,7 @@ export function TypefacePicker({
   return TYPEFACES.map(({ legend, options }) => (
     <fieldset key={legend}>
       <legend className="mb-2 text-xs text-fg-muted">{legend}</legend>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 @md:grid-cols-3">
         {options.map((option) => {
           const checked = option.value === value;
           return (
@@ -35,8 +35,9 @@ export function TypefacePicker({
                 className="sr-only"
               />
               <span className="sr-only">{option.label}</span>
-              {/* Made by the API's design_pictures.py. Every name has the same box around it. */}
-              <svg viewBox="0 0 170 24" className="h-6 w-[10.625rem] shrink-0 fill-current" aria-hidden="true">
+              {/* Made by the API's design_pictures.py. Every name has the same box around it, so
+                  they all get smaller together on a small screen. */}
+              <svg viewBox="0 0 130 24" className="w-full max-w-[8.125rem] fill-current" aria-hidden="true">
                 <use href={`/design/typefaces.svg#${option.value}`} />
               </svg>
             </label>
