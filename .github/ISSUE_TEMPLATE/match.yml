@@ -1,0 +1,32 @@
+name: A score or a mark looks wrong
+description: The app misread an ad, or it doubts a sentence that's true
+labels: [rules]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rules read the ads and check the letters, so each mistake can be found and fixed, and a test keeps it fixed. Everyone can read this, so please leave out what's private.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What went wrong
+      options:
+        - It found something in an ad that isn't there
+        - It missed something the ad asks for
+        - The score is too high or too low
+        - It marked a sentence that's fine
+        - It let a sentence through that isn't true
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: The sentence, or a link to the ad
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it says, and what it should say
+    validations:
+      required: true

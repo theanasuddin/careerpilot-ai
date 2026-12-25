@@ -4,7 +4,7 @@ Date: 2026-12-21. Status: accepted. Decision 3 replaced the two model rows.
 
 ## Context
 
-CareerPilot is a portfolio project used by its author and a few invited testers. The
+Landswell is a portfolio project used by its author and a few invited testers. The
 budget is zero: no paid plans and no card on file anywhere. It still has to behave like a
 real product, with sign-in, a database, background jobs, email and an LLM.
 

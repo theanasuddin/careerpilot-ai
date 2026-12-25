@@ -4,7 +4,7 @@ Date: 2026-12-24. Status: accepted.
 
 ## Context
 
-CareerPilot is by invitation, because the free models answer about 100 questions a day each and the
+Landswell is by invitation, because the free models answer about 100 questions a day each and the
 free database holds 500 MB. But someone who gets the link from a friend, or finds it on a portfolio,
 should see what the app does before they ask for an invitation. An empty account shows little: the app
 gets interesting once there's a profile, scores, a letter and applications that are two weeks old.

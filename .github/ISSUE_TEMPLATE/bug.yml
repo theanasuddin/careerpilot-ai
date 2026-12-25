@@ -1,0 +1,38 @@
+name: Something doesn't work
+description: A page that breaks, a button that does nothing, a file that comes out wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this. Please leave out anything private, such as your CV or the employer you're writing to. With an account you can also send it from the app: your name at the bottom left, then "Send feedback".
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: And what you expected instead. A screenshot often says it best.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to get there
+      placeholder: |
+        1. Open the demo
+        2. Go to Documents
+        3. Press Download
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - In the demo
+        - With my own account
+        - In a copy that I run myself
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 146 on Windows

@@ -6,7 +6,7 @@ Date: 2026-12-24. Status: accepted.
 
 [Aalto University](https://www.aalto.fi/en/student-guide/writing-a-cv) and
 [Metropolia](https://opiskelijan.metropolia.fi/en/working-life/career-guide/tips-and-tools-for-job-searching/how-to-create-an-effective-cv-for-finnish-job-market)
-both tell people to check the spelling of their CV before they send it. In CareerPilot a typo costs
+both tell people to check the spelling of their CV before they send it. In Landswell a typo costs
 more than a good impression, because a skill called "Kuberntes" matches no job that asks for Kubernetes.
 
 A spell checker for everyone doubts "Terraform", "Metropolia" and half of the other names in a CV. After

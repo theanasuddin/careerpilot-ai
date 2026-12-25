@@ -1,67 +1,97 @@
-# CareerPilot
+<p align="center">
+  <a href="https://landswell.vercel.app">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.png">
+      <img src="docs/images/banner-dark.png" width="100%" alt="Landswell. Finds the jobs worth applying to, and helps you write the application.">
+    </picture>
+  </a>
+</p>
 
-CareerPilot looks for the jobs worth applying to. It reads the job boards of close to 50 employers in
+<p align="center">
+  <a href="https://landswell.vercel.app/demo"><b>Try the demo</b></a> &nbsp;·&nbsp;
+  <a href="https://landswell.vercel.app/film">Watch the film</a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">How it works</a> &nbsp;·&nbsp;
+  <a href="docs/evals.md">How well it works</a> &nbsp;·&nbsp;
+  <a href="https://github.com/theanasuddin/landswell/milestones">What comes next</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/theanasuddin/landswell/actions/workflows/ci.yml"><img src="https://github.com/theanasuddin/landswell/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/theanasuddin/landswell/actions/workflows/robot.yml"><img src="https://github.com/theanasuddin/landswell/actions/workflows/robot.yml/badge.svg?branch=main" alt="Robot"></a>
+  <a href="https://github.com/theanasuddin/landswell/releases/latest"><img src="https://img.shields.io/github/v/release/theanasuddin/landswell?label=release&color=ff2d2d" alt="Latest release"></a>
+  <a href="web"><img src="https://img.shields.io/badge/web-Next.js%2016-0f0f0f" alt="Web app: Next.js 16"></a>
+  <a href="api"><img src="https://img.shields.io/badge/api-FastAPI%2C%20Python%203.13-0f0f0f" alt="API: FastAPI on Python 3.13"></a>
+</p>
+
+Landswell looks for the jobs worth applying to. It reads the job boards of close to 50 employers in
 Finland and the rest of Europe every four hours, scores each opening against your CV, and tells you why
 it fits or doesn't. When one looks right, it helps you write the application. It's made for software,
 data and AI roles.
 
-[Try the demo](https://careerpilot-fi.vercel.app/demo) without an account. You get a copy of a
-made-up person's job search over the real jobs, and it's yours for a day. If you'd rather watch,
-[the film](https://careerpilot-fi.vercel.app/film) takes 100 seconds. The app itself is by invitation,
+[The demo](https://landswell.vercel.app/demo) needs no account. You get a copy of a made-up person's
+job search over the real jobs, and it's yours for a day. If you'd rather watch,
+[the film](https://landswell.vercel.app/film) takes 100 seconds. The app itself is by invitation,
 because it runs on free plans only.
 
-[![A still from the film: the jobs that CareerPilot picked today, each with its score and why it fits.](web/src/app/film/opengraph-image.jpg)](https://careerpilot-fi.vercel.app/film)
+You land a job, a good letter lands well, and the coast of Finland still rises out of the sea by almost
+a centimetre a year. That's where the name comes from.
 
 ## What it does
+
+### Finds jobs, and says why they fit
 
 You upload a CV, check what the app read from it, and save it as your profile. From then on every job
 has a score, made by rules you can look into: what the ad asks for, line by line, and what on your
 profile answers it. You decide how much each part counts. No model sets a score, but one can put the
-match in words. Filters you use often can stay on the Jobs page under a name, with the number of jobs
-that are new in each. If an employer you like is missing, add it by its name.
+match in words. If an employer you like is missing, add it by its name.
 
-Once a day the app picks five jobs at most, new ones first, and says why they fit and what you'd lack
-for them. The first picks come a minute or two after you've said which jobs and places you want. You
-find them on the Today page and in your inbox, with what's coming up and what you've left lying, such as
-a letter that's ready or an employer who never answered. A new job that fits very well gets an email of
-its own.
-
-You can also give the agent a goal, such as "find new backend jobs in Tampere that don't need Finnish
+You can also give an agent a goal, such as "find new backend jobs in Tampere that don't need Finnish
 and shortlist five". It searches, reads the ads, and shows every step as it happens. It asks before it
 saves a job, updates an application or changes your preferences.
+
+### Drafts the application, and checks every sentence
 
 For a job you like, a model drafts the letter, answers the questions in the form and suggests changes to
 your CV. Rules hold every sentence to the ad and your profile. A skill you don't have, a number from
 nowhere or "led" where you helped gets a mark, and so does a phrase that sounds like a machine. You
-settle what's marked and approve the text. Your salary request and your start date stay yours to answer,
-and nothing is ever sent for you.
+settle what's marked and approve the text. Your salary request and your start date stay yours to answer.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
-  <img src="docs/images/letter-dark.png" alt="A cover letter in CareerPilot. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
+  <img src="docs/images/letter-dark.png" alt="A cover letter in Landswell. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
 </picture>
 
-LaTeX sets your CV and your letters, in one of five styles. You can change the typeface, the colour, the
-spacing, the number of pages, the order of the parts and what their headings say, and a preview of your
-own CV follows every choice. When your CV is too long for the pages you want, CareerPilot says what could
-go and why, such as a job that ended more than ten years ago. What you take off stays on your profile,
-and when an ad asks for something that only an old job shows, the CV for that ad offers to put it back.
-If your profile is in Finnish, Swedish or German, so are the headings and dates on your CV. Interests,
-references and any other section with a heading of your own can go on it too, and no model gets to read
-those. Letters can end with your signature, which you draw or take from a photo. Download everything as a
-PDF, for Word, or as LaTeX to change by hand, or take the letter and the CV in one PDF. One more button
-shows what an employer's system reads in it, and a list beside your profile says what a recruiter would
-miss in it, such as your phone number or what you did in a job. It finds typos too, and one press puts
-"recieved" right everywhere.
+### Sets your documents in LaTeX
+
+There are five styles. You can change the typeface, the colour, the spacing, the number of pages, the
+order of the parts and what their headings say, and a preview of your own CV follows every choice.
+Download a PDF, a Word file or the LaTeX itself. The file has a name you can send as it is, such as
+`Mira-Lind-CV-Kaarnavene-Labs.pdf`.
+
+When your CV is too long for the pages you want, Landswell says what could go and why. It shows what an
+employer's system reads in the file, lists what a recruiter would miss in it, and finds typos. If your
+profile is in Finnish, Swedish or German, so are the headings and dates.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/design-light.png">
-  <img src="docs/images/design-dark.png" alt="The page where people choose the design of their documents. Pictures of the five styles, a list of typefaces, and beside them a whole CV in the style Pilot, with thin red lines that fade out.">
+  <img src="docs/images/design-dark.png" alt="The page where people choose the design of their documents. Pictures of the five styles, a list of typefaces, and beside them a whole CV in the style Shoreline, with thin red lines that fade out.">
 </picture>
 
-A board keeps track of your applications, from saved to offer. The Insights page shows what the jobs
-within your reach ask for, which skill would bring you more of them, and how long employers take to
-answer. In Settings you can download everything the app keeps about you, or delete your account.
+### Keeps track, and comes to you
+
+A board has your applications, from saved to offer. Every morning you get an email with the few new jobs
+worth your time and what's coming up. A new job that fits very well gets an email of its own, and so
+does a saved one that closes tomorrow. On Fridays you can read how your week went.
+
+The Insights page shows what the jobs within your reach ask for, which skill would bring you more of
+them, and how long employers take to answer. In Settings you can download everything the app keeps about
+you, or delete your account.
+
+## What it won't do
+
+- It never writes to an employer. Every application goes out from you.
+- It doesn't make up a past for you. What your CV doesn't say is left out of a letter or marked in it.
+- No model decides which job is a good one, and the agent changes nothing without your yes.
 
 ## How it's put together
 
@@ -80,16 +110,17 @@ flowchart LR
 
 | Part | What it is | Runs on |
 | --- | --- | --- |
-| `web/` | Next.js 16 app, the part people use | Vercel (Hobby) |
-| `api/` | FastAPI service: data, matching and the agent | Vercel Python function, Dublin |
+| [`web/`](web) | Next.js 16 app, the part people use | Vercel (Hobby) |
+| [`api/`](api) | FastAPI service: data, matching, documents and the agent | Vercel Python function, Dublin |
 | Database, sign-in, files | Postgres with pgvector, Supabase Auth, Supabase Storage | Supabase (Free), Ireland |
 | Language models | gpt-oss and Qwen, with Gemma for translations | Groq (Free), Cloudflare Workers AI (Free) |
 
 Nothing here costs money. When one model is used up, the next one answers, and when all are, the work
-waits. `docs/architecture.md` explains each part, and `docs/deploy.md` walks through setting up
-Supabase, GitHub and Vercel.
+waits. [The architecture](docs/architecture.md) explains each part, and
+[the deployment guide](docs/deploy.md) walks through setting up Supabase, GitHub and Vercel.
 
-These are the choices that shaped it, each with the options we turned down:
+<details>
+<summary>The choices that shaped it, each with the options we turned down</summary>
 
 1. [Run everything on free plans](docs/decisions/0001-zero-cost-stack.md)
 2. [Collect jobs from public ATS feeds](docs/decisions/0002-job-collection.md)
@@ -106,6 +137,8 @@ These are the choices that shaped it, each with the options we turned down:
 13. [A CV in Finnish has Finnish headings](docs/decisions/0013-cvs-in-other-languages.md)
 14. [People add sections of their own, and no model reads them](docs/decisions/0014-sections-of-ones-own.md)
 15. [A CV is a choice from the profile](docs/decisions/0015-what-stays-off-a-cv.md)
+
+</details>
 
 ## How good are the scores?
 
@@ -161,7 +194,7 @@ cd api
 uv sync
 copy .env.example .env        # macOS and Linux: cp .env.example .env
 uv run alembic upgrade head
-uv run uvicorn careerpilot.main:app --reload --port 8000
+uv run uvicorn landswell.main:app --reload --port 8000
 
 # Web app, in a second terminal
 cd web
@@ -170,29 +203,19 @@ copy .env.example .env.local  # macOS and Linux: cp .env.example .env.local
 pnpm dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. Nothing calls the scheduler on your own computer, so
+`uv run python -m landswell.scripts.tick` in `api` fills the Jobs page. Each run reads the boards that
+are due, for about 40 seconds.
 
-Locally nothing calls the scheduler, so run it by hand to fill the Jobs page. Each run
-reads the boards that are due, for about 40 seconds:
+CV reading works without any keys, but then only fills in skills, languages and links. For the rest, add
+a Groq or Cloudflare key to `api/.env`. [CONTRIBUTING.md](CONTRIBUTING.md) has the checks to run before a
+change, and how the code is laid out.
 
-```bash
-cd api
-uv run python -m careerpilot.scripts.tick
-```
+## Taking part
 
-CV reading works without any keys, but then only fills in skills, languages and links. For
-the rest, add a Groq or Cloudflare key to `api/.env`.
+Found something wrong, or miss an employer or a job board?
+[Open an issue](https://github.com/theanasuddin/landswell/issues/new/choose). Questions and ideas have a
+place in [Discussions](https://github.com/theanasuddin/landswell/discussions). If it's about security,
+please [write in private](SECURITY.md) first.
 
-## Checks
-
-```bash
-cd api && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
-cd api && uv run python -m evals --check
-cd web && pnpm lint && pnpm typecheck && pnpm test && pnpm build
-```
-
-The API tests that need a database run when `TEST_DATABASE_URL` points at a local
-Postgres. Never point it at a Supabase project: the tests empty the tables.
-
-`pnpm e2e` in `web` clicks through the live demo in your own Chrome, the way a visitor would.
-GitHub does the same after each deployment and once a day.
+Built by [Anas Uddin](https://anas-uddin.vercel.app) in Finland.

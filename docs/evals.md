@@ -1,6 +1,6 @@
 # Evals
 
-In CareerPilot rules read the ads, and rules hold each sentence of a letter to the ad and the
+In Landswell rules read the ads, and rules hold each sentence of a letter to the ad and the
 profile. No model marks another model's work. This page says how often the rules agree with answers
 written by hand.
 

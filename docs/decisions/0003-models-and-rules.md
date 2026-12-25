@@ -4,13 +4,13 @@ Date: 2026-12-22. Status: accepted. Replaces the two model rows in decision 1.
 
 ## Context
 
-CareerPilot has to show what each job asks for and turn a CV into a profile, still without
+Landswell has to show what each job asks for and turn a CV into a profile, still without
 paying or leaving a card anywhere. Mistral, the choice in decision 1, no longer lets its
 free plan use the API.
 
 Two providers have free plans that need no card. Groq allows 100 requests and 200,000
 tokens a day for each model, and 8,000 tokens a minute. Cloudflare Workers AI gives an
-account 10,000 "neurons" a day. CareerPilot follows about 1,400 open ads of 6,000
+account 10,000 "neurons" a day. Landswell follows about 1,400 open ads of 6,000
 characters on average, so reading each of them once with a Groq model would take two weeks.
 
 A CV is personal data. Its owner also has to recognise every line of it later, in a letter

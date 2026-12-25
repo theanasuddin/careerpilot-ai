@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A question
+    url: https://github.com/theanasuddin/landswell/discussions
+    about: How something works, how to run it yourself, or whether it could do something for you.
+  - name: Something about security
+    url: https://github.com/theanasuddin/landswell/security/advisories/new
+    about: Please write in private, so it can be fixed before others hear of it.

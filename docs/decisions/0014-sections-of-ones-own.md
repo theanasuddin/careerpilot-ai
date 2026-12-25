@@ -5,7 +5,7 @@ Date: 2026-12-24. Status: accepted.
 ## Context
 
 A profile had jobs, projects, studies, certificates, publications, volunteering, skills and languages.
-Interests, references, military service and a driving licence had no place in it. CareerPilot left them
+Interests, references, military service and a driving licence had no place in it. Landswell left them
 out when it read a CV, and whoever wanted them had to type them into the Word file each time.
 
 The guides for Finland leave most of this to the person. [Aalto University](https://www.aalto.fi/en/student-guide/writing-a-cv)

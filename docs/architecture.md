@@ -1,6 +1,6 @@
 # Architecture
 
-CareerPilot has two deployable parts and one hosted backend service.
+Landswell has two deployable parts and one hosted backend service.
 
 ```mermaid
 flowchart LR
@@ -31,6 +31,13 @@ every request whatever the proxy decides.
 `/` is for people who don't know the app yet. It says what the app does and what it never does, shows
 one match as an example, counts the open jobs (`/numbers`) and has a button for the demo and one for the
 film (`/film`). Whoever is signed in goes on to `/today`.
+
+Search engines get the pages that everyone can open (`PUBLIC_PAGES` in `src/lib/site.ts`): a sitemap,
+one address for each page, and what it's about in the form they read (`components/seo`). `llms.txt` says
+the same to assistants. The pages behind the sign-in ask not to be listed. The logo is drawn once
+(`web/brand/mark.mts`), and `pnpm brand` makes everything else from it: the icons, the banner of the
+README and the pictures that shared links show. `pnpm brand:screens` takes the README's pictures of the
+app, from the demo.
 
 Sign-in links land on `/auth/confirm`, which handles both Supabase link styles: a
 `token_hash` (from our email templates, works in any browser) and a `code` (GitHub
@@ -76,7 +83,7 @@ things, so the running version keeps working while a new one deploys.
 
 Jobs come from employers' public job boards on five applicant tracking systems:
 Greenhouse, Lever, Ashby, Recruitee and Teamtailor. Each has a feed that needs no key.
-`api/careerpilot/jobs/watchlist.py` lists the 47 boards CareerPilot started with, and anyone
+`api/landswell/jobs/watchlist.py` lists the 47 boards Landswell started with, and anyone
 signed in can add others.
 
 They do that in Settings, with the employer's name or the address of its careers page, or by
@@ -134,7 +141,7 @@ person who added it and nobody else sees it.
 
 ## What each ad asks for
 
-Rules in `api/careerpilot/reading/` read every ad after it's stored. They split it into
+Rules in `api/landswell/reading/` read every ad after it's stored. They split it into
 sections by its headings, sort the lines into must-haves and nice-to-haves, find skills
 from a catalog of about 470, and work out which languages, years of experience and permits the
 employer wants. Each finding keeps the line it came from. The result lives in
@@ -410,7 +417,7 @@ says how word lists find them.
 
 Every CV and letter can be downloaded as a PDF, a Word file or LaTeX, and all of them look the way the
 person chose at `/documents/design`. Decision 10 has the reasons, and
-`api/careerpilot/typeset/README.md` lists the files.
+`api/landswell/typeset/README.md` lists the files.
 
 ```mermaid
 flowchart LR
@@ -465,6 +472,9 @@ flowchart LR
 - Only Word knows how many pages its file takes. When someone wants a certain number, LaTeX looks for the
   step that leaves a little room on them, because Word's typefaces are wider. `typeset/word.py` has the
   sizes and spaces of every style, and a test compares them with the LaTeX.
+- A file is named so that people can send it as it is: `Mira-Lind-CV-Kaarnavene-Labs.pdf`
+  (`documents/naming.py`). It has plain letters, numbers and hyphens only, because some forms stumble
+  over anything else. A design says whether the employer and the job are in it.
 - 300 previews and PDFs a day are plenty for a person, and too few to keep a server busy. A Word file
   can be downloaded even after that.
 
@@ -507,19 +517,36 @@ asked for, 85 unless they change it. The same question to a model decides.
 
 ## Emails
 
-There are four kinds: the daily one, an alert, one to whoever looks after the app when something keeps
-failing, and feedback. `page.py` turns the same description into HTML and plain text, with tables and
-inline styles, because mail programs don't agree on much else. It looks like the app, in both themes.
+| Email | When it goes out | What's in it |
+| --- | --- | --- |
+| Welcome | once, after the first sign-in | what to do first: the CV, the jobs, the first picks |
+| Daily | in the morning, at the hour they like | the picks, what's planned for today and tomorrow, saved jobs that close soon, the next steps |
+| Alert | within the hour | a new job that fits very well |
+| Closing | the evening before a saved job closes | what's ready for it and what isn't |
+| Week | on Friday afternoon | what the week brought, what's still open, what comes next |
+
+Rules write all of them. A model has a part only in why a job was picked. Without anything to say
+there's no email: the daily one needs a pick, a step for today or a last day to apply that's close, and
+nobody gets a closing note about a job they've saved that same afternoon. Two more kinds go to whoever
+looks after the app: one when something keeps failing, and feedback.
+
+`page.py` turns the same description into HTML and plain text, with tables and inline styles, because
+mail programs don't agree on much else. It looks like the app, in both themes. The logo is one picture
+for everybody, so it doesn't tell us who has opened an email. A button only opens the app and never
+changes anything by itself, because some mail programs open every link to check it.
 
 An email is stored in `emails` before it's sent, under a key such as `daily:<person>:<day>`, so nobody
 gets one twice. A task of its own hands it to the mail server and tries again when that's down. After
 twelve hours it's old news and stays here. `send.py` tells a refused address, a refused password and a
 server out of reach apart, and Settings shows people why nothing came.
 
-The daily email is written with the round. It has the picks, what's planned for today and tomorrow,
-saved jobs that close within three days, and the next steps. Without a pick, a step for today or a
-last day to apply that's close, there's none. People choose the hour and the score in Settings. The
-link that stops the emails carries a token of their own and opens a page with a button.
+People choose the hour and the score in Settings, and each kind that comes back has a switch there. The
+link that stops an email carries a token of their own and opens a page with a button. Gmail and others
+show a button of their own, which stops that one kind with a single press (RFC 8058). It calls
+`/emails/stop/<token>` on the web app's address, which hands it on to the API.
+
+The two emails that Supabase sends, the invitation and the sign-in link, look the same
+(`emails/sign_in.py`). They're pasted into its settings, as `docs/deploy.md` says.
 
 People send feedback from their menu, with Ctrl+K or on a page that broke. It goes to `OWNER_EMAIL` with
 the page they were on, their browser and the size of its window, and an answer to that email reaches
@@ -591,7 +618,7 @@ didn't expect gets an answer in the usual form, without any details.
 The details go to Sentry, once it has an address (`docs/deploy.md`). By themselves its SDKs would also
 collect headers, variables and what was in each request, and here that's people's CVs. So both apps
 pick what leaves them: the error, the way through the code that led to it, the kind of page and the
-browser (`api/careerpilot/core/report.py`, `web/src/lib/sentry.ts`). Errors like to quote what they
+browser (`api/landswell/core/report.py`, `web/src/lib/sentry.ts`). Errors like to quote what they
 stumbled over, so what stands in quotes is left out unless it looks like a name in the code. In the
 browser Sentry's code loads after the page, and what goes wrong before that waits for it.
 
@@ -659,3 +686,18 @@ both rounds of cleaning, it couldn't load more code or send anything away.
 | M8 (live) | Insights, the demo, someone's own data, saved searches, adding an employer, limits, error reports, evals in CI and the first page |
 | M9 (live) | The film, invitations that ran out, messages to the owner, and what the first testers find |
 | M10 (live) | CVs and letters set in LaTeX, in five styles that people can change |
+
+Since then it goes by steps, each with a [milestone on GitHub](https://github.com/theanasuddin/landswell/milestones):
+
+| Step | Adds |
+| --- | --- |
+| 1 (live) | The name Landswell, new emails, names for files, what search engines need |
+| 2 | Any ad from anywhere: a link to any page, or its text, without filling in a form |
+| 3 | Preparing for an interview |
+| 4 | Letters that sound like the person who sends them, and a choice of model |
+| 5 | Certificates and other documents, and which of them to attach |
+| 6 | Knowing the employer before a letter gets written |
+| 7 | Every text an application needs: emails, motivation letters, answers to forms |
+| 8 | More places that jobs come from |
+| 9 | Safer and tougher |
+| 10 | Easy to find |

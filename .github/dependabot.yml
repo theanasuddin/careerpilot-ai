@@ -1,0 +1,32 @@
+# Once a month: one pull request with all small updates for each part, and one for each big step.
+# Security fixes come right away.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    labels: [dependencies, web]
+    groups:
+      web:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: uv
+    directory: /api
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    labels: [dependencies, api]
+    groups:
+      api:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+    groups:
+      actions:
+        patterns: ["*"]

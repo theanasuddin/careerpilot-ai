@@ -1,0 +1,25 @@
+name: An employer or a job board is missing
+description: Somewhere with software, data or AI jobs in Finland or the rest of Europe
+labels: [sources]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        With an account you can add most employers yourself, in Settings under "Employers". Landswell reads boards at Greenhouse, Lever, Ashby, Recruitee and Teamtailor today.
+  - type: input
+    id: name
+    attributes:
+      label: Its name
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: The address of its job page
+      placeholder: https://
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Which jobs you find there

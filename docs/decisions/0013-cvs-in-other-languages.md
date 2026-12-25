@@ -5,7 +5,7 @@ Date: 2026-12-24. Status: accepted.
 ## Context
 
 Aalto University has its guide to CVs in Finnish and in Swedish, because people here write theirs in
-both. CareerPilot put "Work experience", "Aug 2024 – Present" and "Finnish (native)" on those CVs all
+both. Landswell put "Work experience", "Aug 2024 – Present" and "Finnish (native)" on those CVs all
 the same. A letter in Finnish had "Application for" above it, and the Word file told Word that all of
 it was English.
 
@@ -14,7 +14,7 @@ a capital, the check took the nouns for names and doubted nearly every sentence.
 
 ## Decision
 
-Whatever CareerPilot writes on a CV or a letter itself comes in the language of the rest: headings,
+Whatever Landswell writes on a CV or a letter itself comes in the language of the rest: headings,
 dates, the names of languages, kinds of skills, page numbers, the line above a letter, and what the
 file is called. We have the words for Finnish, Swedish and German. All other languages get the English
 ones. What someone wrote is never translated.

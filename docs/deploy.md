@@ -1,9 +1,13 @@
 # Deploying
 
-Production runs on the `careerpilot-prod` Supabase project and two Vercel projects. Do
-sections 1 to 5 with the prod project. The `careerpilot-dev` project is for running the
+Production runs on the `landswell-prod` Supabase project and two Vercel projects. Do
+sections 1 to 5 with the prod project. The `landswell-dev` project is for running the
 app on your own computer. For it, do sections 1 and 2 only, with `http://localhost:3000`
 as the Site URL.
+
+If you run a copy of your own, put its address in two files first: `SITE` in
+`api/landswell/__init__.py` and in `web/src/lib/site.ts`. Links in emails lead there, the API
+takes calls from there, and search engines hear that this is where the app lives.
 
 Keys and passwords go straight from Supabase into Vercel or GitHub. Don't paste them into
 chat or commit them.
@@ -15,13 +19,12 @@ In the Supabase dashboard for the project:
 1. Authentication > Sign In / Providers: turn off "Allow new users to sign up". Email
    stays on. People can only get in with an invite.
 2. Authentication > URL Configuration:
-   - Site URL: the web app's address, for example `https://careerpilot-web.vercel.app`
-     (dev: `http://localhost:3000`).
-   - Redirect URLs: add `https://careerpilot-web.vercel.app/**` (dev:
-     `http://localhost:3000/**`).
+   - Site URL: the web app's address, `https://landswell.vercel.app` (dev:
+     `http://localhost:3000`).
+   - Redirect URLs: add `https://landswell.vercel.app/**` (dev: `http://localhost:3000/**`).
 3. Authentication > Emails > SMTP Settings: turn on custom SMTP and send from the Gmail
    account you made in step 5 of the setup checklist.
-   - Sender email: that Gmail address. Sender name: `CareerPilot`.
+   - Sender email: that Gmail address. Sender name: `Landswell`.
    - Host `smtp.gmail.com`, port `465`.
    - Username: the same Gmail address. Password: its 16-character app password.
 
@@ -31,10 +34,10 @@ In the Supabase dashboard for the project:
 4. Authentication > Emails > Templates. Copy the subject and body from
    `docs/email-templates/` into two templates. Their links go to `/auth/confirm` with a
    token hash, so a link opened on another device still signs you in. The bodies are made
-   from `api/careerpilot/emails/sign_in.py`. After a change there, write them again with
-   `uv run python -m careerpilot.scripts.email_templates` and paste them once more.
-   - Magic link or OTP: subject "Your CareerPilot sign-in link", body `magic-link.html`.
-   - Invite user: subject "You're invited to CareerPilot", body `invite.html`.
+   from `api/landswell/emails/sign_in.py`. After a change there, write them again with
+   `uv run python -m landswell.scripts.email_templates` and paste them once more.
+   - Magic link or OTP: subject "Your Landswell sign-in link", body `magic-link.html`.
+   - Invite user: subject "You're invited to Landswell", body `invite.html`.
 5. Authentication > Users > Add user > Send invitation: invite yourself. Testers come in
    the same way. The button in the email is good for an hour, and whoever comes later types
    their address on the sign-in page and gets a new link.
@@ -59,8 +62,8 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
 
 ## 3. Vercel: the API
 
-1. Add New > Project, import `theanasuddin/careerpilot-ai`.
-2. Project name `careerpilot-api`, Root Directory `api`. Vercel detects FastAPI.
+1. Add New > Project, import `theanasuddin/landswell`.
+2. Project name `landswell-api`, Root Directory `api`. Vercel detects FastAPI.
 3. Environment variables:
 
    | Name | Value |
@@ -68,11 +71,10 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `ENVIRONMENT` | `production` |
    | `DATABASE_URL` | transaction pooler string, port 6543 |
    | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
-   | `CORS_ALLOWED_ORIGINS` | the web app's address, for example `https://careerpilot-web.vercel.app` |
    | `GROQ_API_KEY` | console.groq.com > API Keys. First turn on Zero Data Retention under Settings > Data Controls |
    | `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com > Workers AI > Use REST API > Create a Workers AI API Token |
    | `CLOUDFLARE_ACCOUNT_ID` | the account ID on that same page |
-   | `SMTP_USERNAME` | the address of CareerPilot's Gmail account, the one from section 1 |
+   | `SMTP_USERNAME` | the address of the app's Gmail account, the one from section 1 |
    | `SMTP_PASSWORD` | its app password. Use the one Supabase has, or make another at myaccount.google.com/apppasswords. Spaces in it don't matter |
    | `OWNER_EMAIL` | where people's feedback goes, and where to write when something in the background keeps failing |
 
@@ -80,7 +82,8 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    only, ads in other languages stay as they are, and scores don't compare the meaning of
    texts. The other three are for emails. Without them nobody gets any, and today's picks are
    only in the app. For another mail provider add `SMTP_HOST` and `SMTP_PORT` (465 or 587;
-   Vercel blocks 25). A new variable counts from the next deployment.
+   Vercel blocks 25). `CORS_ALLOWED_ORIGINS` takes more addresses that may call the API, with
+   commas between them. A new variable counts from the next deployment.
 
 4. Deploy, then open `<api address>/health` and `<api address>/health/db`. Both should say
    `ok`.
@@ -88,7 +91,7 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
 ## 4. Vercel: the web app
 
 1. Add New > Project, import the same repository again.
-2. Project name `careerpilot-web`, Root Directory `web`. Vercel detects Next.js.
+2. Project name `landswell-web`, Root Directory `web`. Vercel detects Next.js.
 3. Environment variables:
 
    | Name | Value |
@@ -98,9 +101,8 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    | `NEXT_PUBLIC_API_URL` | the API's address from step 3 |
    | `NEXT_PUBLIC_GITHUB_SIGN_IN` | `false` until the GitHub provider is set up in Supabase |
 
-4. Deploy. The project page lists the address under Domains. If it differs from the one
-   you used above, update the Site URL and Redirect URLs in Supabase and
-   `CORS_ALLOWED_ORIGINS` in the API project, then redeploy the API.
+4. Deploy. Under Settings > Domains, add the address from the top of this page, and let any
+   other address lead there with a permanent redirect (308).
 
 ## 5. Check it
 
@@ -111,23 +113,23 @@ setup steps.
 ## 6. Supabase: switch on the scheduler
 
 Supabase Cron calls the API's `/internal/tick` every minute, and each call fetches the job
-boards that are due. Migration 0002 sets most of it up: it turns on the `pg_cron` and
-`pg_net` extensions, schedules a job called `careerpilot-tick`, and stores a random secret
+boards that are due. The migrations set most of it up: they turn on the `pg_cron` and
+`pg_net` extensions, schedule a job called `landswell-tick`, and store a random secret
 that the database sends and the API checks. Nobody needs to copy the secret anywhere.
 
 1. SQL Editor, run `select jobname, schedule, active from cron.job;`. You should see
-   `careerpilot-tick`, `* * * * *`, `true`. If the query fails or the row is missing, turn
+   `landswell-tick`, `* * * * *`, `true`. If the query fails or the row is missing, turn
    on `pg_cron` and `pg_net` under Database > Extensions and run:
 
    ```sql
-   select cron.schedule('careerpilot-tick', '* * * * *', 'select app.call_tick()');
+   select cron.schedule('landswell-tick', '* * * * *', 'select app.call_tick()');
    ```
 
 2. Point the job at the API. Until this is set, each run does nothing:
 
    ```sql
    update app.internal_settings
-   set value = 'https://careerpilot-api-topaz.vercel.app/internal/tick', updated_at = now()
+   set value = 'https://landswell-api.vercel.app/internal/tick', updated_at = now()
    where key = 'tick_url';
    ```
 
@@ -208,9 +210,10 @@ Each model should have about as many vectors as there are open jobs.
 
 ## Optional: preview deployments
 
-Both projects build a preview for every branch. To let web previews call the API, add
-`CORS_ALLOWED_ORIGIN_REGEX` to the API project, for example
-`https://careerpilot-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app`, and add
+Only `main` is deployed, because the free plan allows 100 deployments a day and every push makes two.
+To have previews of other branches, take `git` out of `web/vercel.json` and `api/vercel.json`. Then, to
+let web previews call the API, add `CORS_ALLOWED_ORIGIN_REGEX` to the API project, for example
+`https://landswell-web-[a-z0-9-]+-anas-uddins-projects-424c2cce\.vercel\.app`, and add
 `https://*-anas-uddins-projects-424c2cce.vercel.app/auth/confirm` to the Supabase Redirect URLs.
 
 ## Optional: errors to Sentry
@@ -218,11 +221,11 @@ Both projects build a preview for every branch. To let web previews call the API
 Without this, errors are only in Vercel's logs, and the free plan keeps those for an hour.
 
 1. Make an account at sentry.io with its data in the European Union, and two projects:
-   `careerpilot-web` for Next.js and `careerpilot-api` for FastAPI. Skip the steps it shows for
-   installing anything.
+   `landswell-web` for Next.js and `landswell-api` for FastAPI. Skip the steps it shows for
+   installing anything. The first name stands in `web/next.config.ts` too.
 2. Each project has a DSN under Settings > Client Keys. Add them in Vercel for Production, as
-   `NEXT_PUBLIC_SENTRY_DSN` in `careerpilot-web` and as `SENTRY_DSN` in `careerpilot-api`.
-3. Create an organization token under Settings > Auth Tokens, and add it to `careerpilot-web` as
+   `NEXT_PUBLIC_SENTRY_DSN` in `landswell-web` and as `SENTRY_DSN` in `landswell-api`.
+3. Create an organization token under Settings > Auth Tokens, and add it to `landswell-web` as
    `SENTRY_AUTH_TOKEN`. With it, errors from browsers name the line in our code.
 4. Change the date on the privacy page, which names Sentry from now on, and deploy both.
 
@@ -247,7 +250,7 @@ The API turns an address away after 600 requests in a minute. Each of those stil
 on Vercel's free plan, which has a million a month. A rule in Vercel's firewall stops a flood
 earlier. The free plan has room for one per project, and the live API has this one.
 
-1. Open the `careerpilot-api` project > Firewall > Rules > Add Rule, and call it `Floods`.
+1. Open the `landswell-api` project > Firewall > Rules > Add Rule, and call it `Floods`.
 2. If: Request Path, Starts with, `/`.
 3. Then: Rate Limit, Fixed Window, 600 seconds, 2000 requests, by IP address. Leave the action at
    Too Many Requests (429).
@@ -356,8 +359,19 @@ select kind, status, error, created_at, sent_at from app.emails order by created
 
 An empty `models` means that every model was busy, and that our own rules picked.
 
-Someone with a new job that scores high enough gets an email about it within a few minutes,
-between 8 and 21 on their own clock and at most every four hours. `kind` is `alert` for those.
+The `kind` says which email it was, and every hour is one on the person's own clock:
+
+| `kind` | When it goes out |
+| --- | --- |
+| `welcome` | A minute after someone has signed in for the first time. |
+| `daily` | At the hour they chose, when there's a pick or something is coming up. |
+| `alert` | Within minutes of a new job that scores high enough, from 8:00 to 21:00 and at most every four hours. |
+| `closing` | At 17:00 the evening before a job closes that they've saved. |
+| `week` | On Fridays at 16:00, when the week had something in it. |
+| `owner`, `message` | To `OWNER_EMAIL`: what keeps failing, and what people write to you. |
+
+Settings has a switch for each of the four in the middle. So does the page behind the link at the
+bottom of every email, and mail programs can stop a single kind by themselves.
 
 To see what the real models pick for the made-up person of section 9, post to `/check-picks`. It
 takes `"model"` and `"effort"`, and works like the other checks:
@@ -378,9 +392,9 @@ week. Mistakes in the code are in Sentry as well, if you've set that up.
 
 | It says | What to do |
 | --- | --- |
-| We can't read the jobs at an employer | Open their careers page. If they've moved to another job board, change their entry in `api/careerpilot/jobs/watchlist.py`. If they've no board we can read, take them off the list. |
+| We can't read the jobs at an employer | Open their careers page. If they've moved to another job board, change their entry in `api/landswell/jobs/watchlist.py`. If they've no board we can read, take them off the list. |
 | An email didn't go out | "Refused the address" is about one person, whose address has probably gone. |
-| A model gives no answers | The provider has probably taken it down. Ask `/check-models` (section 7), and change the model in `api/careerpilot/llm/router.py`. |
+| A model gives no answers | The provider has probably taken it down. Ask `/check-models` (section 7), and change the model in `api/landswell/llm/router.py`. |
 | CVs, rounds or looks failed | The error says where. The same moment in the Vercel logs has the rest of it. |
 | The database is almost full | Delete jobs that closed long ago, or move to a bigger plan. |
 
@@ -404,5 +418,6 @@ has Google's reason, and says so when `SMTP_PASSWORD` isn't an app password. Goo
 taken an app password back, for example after the account got a new password. Make another one at
 https://myaccount.google.com/apppasswords, put it in Vercel, and deploy again.
 
-If you put the app at another address, change it in `.github/workflows/watch.yml`. In a public
-repository GitHub switches such workflows off after 60 days without a commit, and tells you.
+If you put the app at another address, change it in `.github/workflows/watch.yml` and
+`.github/workflows/robot.yml` too. In a public repository GitHub switches such workflows off after
+60 days without a commit, and tells you.

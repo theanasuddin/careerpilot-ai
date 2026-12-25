@@ -4,7 +4,7 @@ Date: 2026-12-21. Status: accepted.
 
 ## Context
 
-CareerPilot needs a steady supply of real openings for software, data and AI roles in
+Landswell needs a steady supply of real openings for software, data and AI roles in
 Finland and the rest of Europe, at no cost and without breaking any site's terms. The
 background work has to run inside a Vercel function, which stops after 300 seconds, and a
 free Supabase project.

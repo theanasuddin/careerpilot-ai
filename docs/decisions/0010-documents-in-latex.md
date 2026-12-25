@@ -14,12 +14,12 @@ also want it to look like theirs.
 
 ## Decision
 
-pdfTeX runs in the API. The folder `api/careerpilot/typeset/tex` has the program and the 400 files our
+pdfTeX runs in the API. The folder `api/landswell/typeset/tex` has the program and the 400 files our
 documents open, 27 MB in all. A CV or a letter takes 0.1 to 0.3 seconds, so there's no queue and
 nothing to wait for.
 
 There are five styles. Classic is the default: the name in the middle, small capitals, thin lines and
-Latin Modern. Pilot looks like CareerPilot itself. Every style has one column, standard headings and
+Latin Modern. Shoreline looks like Landswell itself. Every style has one column, standard headings and
 real text in reading order, because an employer's system reads it before a person does. A test has our
 own CV reader go over each of them, and it has to find the name, the links, every skill and both
 languages.
@@ -83,7 +83,7 @@ typefaces, nothing was. The same page copies a CV as plain text, for forms that 
 ## What it means
 
 - `typeset/tex` is made by a script. Make it again when a style needs a package or a typeface that isn't
-  in it, and after a change to `HEAD` in `tex.py`. `api/careerpilot/typeset/README.md` says how, where
+  in it, and after a change to `HEAD` in `tex.py`. `api/landswell/typeset/README.md` says how, where
   everything comes from, and under which licences.
 - What people write is never a command. `words.py` turns every sign that means something to LaTeX into
   the sign itself, pdfTeX can't start programs, and it runs in an empty folder without our keys.
