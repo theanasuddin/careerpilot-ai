@@ -167,14 +167,11 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("every page fits", async ({ page }) => {
+  test("every page fits", async ({ page, context, request }) => {
     await openDemo(page);
-    const { items } = await page.evaluate(async (api) => {
-      const token = document.cookie.match(/cp-demo=([^;]+)/)![1];
-      const answer = await fetch(`${api}/applications`, { headers: { Authorization: `Bearer ${token}` } });
-      return answer.json();
-    }, API);
-    const [application] = items;
+    const key = (await context.cookies()).find(({ name }) => name === "cp-demo")!.value;
+    const board = await request.get(`${API}/applications`, { headers: { Authorization: `Bearer ${key}` } });
+    const [application] = (await board.json()).items;
     const pages = ["/today", "/jobs", `/jobs/${application.job.id}`, "/applications", `/applications/${application.id}`]
       .concat(["/documents", "/documents/design", "/profile", "/insights", "/agent", "/settings", "/privacy"]);
     for (const path of pages) {

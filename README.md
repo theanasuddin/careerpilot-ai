@@ -45,6 +45,11 @@ has a score, made by rules you can look into: what the ad asks for, line by line
 profile answers it. You decide how much each part counts. No model sets a score, but one can put the
 match in words. If an employer you like is missing, add it by its name.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/job-light.png">
+  <img src="docs/images/job-dark.png" alt="A job in Landswell: Backend Developer (Python) at the made-up Kaarnavene Labs scores 91, a strong match. Beside the ad, bars show what the score is made of, and a card says why the job fits, with the lines it's based on.">
+</picture>
+
 You can also give an agent a goal, such as "find new backend jobs in Tampere that don't need Finnish
 and shortlist five". It searches, reads the ads, and shows every step as it happens. It asks before it
 saves a job, updates an application or changes your preferences.

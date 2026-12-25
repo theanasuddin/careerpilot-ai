@@ -12,6 +12,10 @@ updates:
       web:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # These follow the version of Node that Vercel runs, and that's ours to choose.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
   - package-ecosystem: uv
     directory: /api
     schedule:
