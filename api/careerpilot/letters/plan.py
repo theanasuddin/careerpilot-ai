@@ -13,7 +13,7 @@ from functools import cached_property
 from typing import Any
 
 from careerpilot.letters.claims import CONFESSES, Entry, Gap, Grounds
-from careerpilot.llm.grounding import Line, skills_in, stems_of
+from careerpilot.llm.grounding import Line, all_skills, skills_in, stems_of
 from careerpilot.matching.explain import shortened
 from careerpilot.matching.related import nearest
 from careerpilot.reading.numbers import IN_DIGITS, IN_WORDS, changes_in
@@ -23,6 +23,7 @@ from careerpilot.reading.skills import (
     in_a_sentence,
     is_a_kind_of_work,
     is_plural,
+    skill_named,
 )
 
 # How much a skill counts, by the part of the ad that names it. The first line has the title.
@@ -121,10 +122,10 @@ class Plan:
         about this job: "I haven't used AI much yet"."""
         if not CONFESSES.search(sentence) or any(CONFESSES.search(line.text) for line in own):
             return False
-        gap = " ".join(self.gap.names) if self.gap else ""
-        said = " ".join([gap, *(line.text for line in own)])
-        same_words = stems_of(sentence).keys() & stems_of(gap).keys()
-        return not same_words and not skills_in(sentence) & skills_in(said)
+        names = self.gap.names if self.gap else ()
+        meant = {skill.slug for name in names if (skill := skill_named(name))} | all_skills(own)
+        same_words = stems_of(sentence).keys() & stems_of(" ".join(names)).keys()
+        return not same_words and not skills_in(sentence, frozenset(meant)) & meant
 
 
 def plan_for(grounds: Grounds, *, short: bool = False) -> Plan | None:
@@ -146,7 +147,9 @@ def plan_for(grounds: Grounds, *, short: bool = False) -> Plan | None:
 def _have_told(grounds: Grounds) -> bool:
     """Whether they've said something about the gap themselves: "I run Kubernetes at home"."""
     told = {
-        _in_a_letter(match.skill.name) for own in grounds.own for match in find_skills(own.text)
+        _in_a_letter(match.skill.name)
+        for own in grounds.own
+        for match in find_skills(own.text, about=grounds.about)
     }
     return grounds.gap is not None and not told.isdisjoint(grounds.gap.names)
 

@@ -26,7 +26,7 @@ from careerpilot.agent.stages import closing_label, next_step, tell_them
 from careerpilot.agent.steps import Step
 from careerpilot.cv.rules import listing
 from careerpilot.jobs.search import JobRow
-from careerpilot.llm.grounding import Line, basis_of, skills_in, unknown_names
+from careerpilot.llm.grounding import Line, all_skills, basis_of, unknown_names
 from careerpilot.llm.plain import has_link, without_marks
 from careerpilot.matching.explain import read_sources
 from careerpilot.matching.service import ad_of
@@ -641,8 +641,10 @@ def _may_say(
             if not _really_missing(clause, [*told, *profile], skills):
                 return False
         elif re.match(r"(?:\w+\s+)?you\b", clause, re.I) and not _ADVICE.search(clause):
-            named = {match.skill.slug for match in find_skills(clause)}
-            if not named <= skills.union(*(skills_in(str(line)) for line in profile)):
+            theirs = skills | all_skills(profile)
+            about = theirs | all_skills(told)
+            named = {match.skill.slug for match in find_skills(clause, about=about)}
+            if not named <= theirs:
                 return False
     return True
 
@@ -650,7 +652,8 @@ def _may_say(
 def _really_missing(clause: str, lines: Sequence[Line], skills: frozenset[str]) -> bool:
     """ "Kubernetes isn't on your profile" has to be about a skill that came up, and that the
     person doesn't have."""
-    named = {match.skill.slug for match in find_skills(clause)}
+    about = skills | all_skills(lines)
+    named = {match.skill.slug for match in find_skills(clause, about=about)}
     if named and named <= skills:
         return False
     return not basis_of(clause, [], lines, (), known_skills=skills).unfounded

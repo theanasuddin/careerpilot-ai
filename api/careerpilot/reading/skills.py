@@ -1,6 +1,7 @@
 """Finding known skills in text, whichever way they're written."""
 
 import re
+from collections.abc import Set
 from dataclasses import dataclass
 from functools import cache
 from typing import Literal
@@ -29,6 +30,8 @@ _FINNISH_ENDINGS = sorted(
     key=len,
     reverse=True,
 )
+# "Go is new to me", and "Go ahead".
+_SAYS_OF_IT = {"is", "was", "isn", "wasn", "would"}
 # Everyday phrases that hold a skill's name.
 _NOT_SKILLS = re.compile(
     r"\b(?i:go[- ]to[- ]market|too good to go|go[- ]live|go[- ]getter|on the go|series C|"
@@ -126,11 +129,18 @@ def catalog() -> _Catalog:
     )
 
 
-def find_skills(text: str, language: str | None = None, *, title: bool = False) -> list[Found]:
+def find_skills(
+    text: str,
+    language: str | None = None,
+    *,
+    title: bool = False,
+    about: Set[str] = frozenset(),
+) -> list[Found]:
     """Every known skill in the text, in order. The longest name wins: "React Native" is one.
 
     In a job title, any word about code vouches for "Go", "C" and "R", wherever it stands:
-    "Software Engineer (Go)"."""
+    "Software Engineer (Go)". So does what the text is about: in a letter to someone who asks for
+    Go, "I built it in Go" can't be anything else."""
     known = catalog()
     masked = _NOT_SKILLS.sub(lambda match: "\u00b7" * len(match.group()), text)
     tokens = [token for token in _tokens(masked) if token.group() != "-"]
@@ -172,7 +182,8 @@ def find_skills(text: str, language: str | None = None, *, title: bool = False) 
             for other, _, other_form in doubtful
         )
         vouched = following in _CODE_WORDS or paired or any(position in sure for position in near)
-        if about_code or vouched:
+        came_up = form.skill.slug in about and (index > 0 or following in _SAYS_OF_IT)
+        if about_code or vouched or came_up:
             start, end = tokens[index].start(), tokens[index + size - 1].end()
             found.append(Found(form.skill, start, end))
     return sorted(found, key=lambda item: item.start)

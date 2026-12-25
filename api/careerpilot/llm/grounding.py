@@ -8,7 +8,7 @@ they weren't taken from the other side.
 """
 
 import re
-from collections.abc import Iterable, Sequence, Set
+from collections.abc import Collection, Iterable, Sequence, Set
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -47,9 +47,11 @@ def basis_of(
     *,
     known_skills: frozenset[str] = frozenset(),
     also_plain: Set[str] = frozenset(),
+    about: frozenset[str] = frozenset(),
 ) -> Basis:
     """Look up a sentence on its own side. `known_skills` count even when no line has them, and
-    `also_plain` has stems of more words that nobody could have borrowed."""
+    `also_plain` has stems of more words that nobody could have borrowed. `about` are the skills
+    that have come up, for a short name such as Go: those of the lines when it's empty."""
     lines = list(dict.fromkeys(named))
     unfounded: list[str] = []
 
@@ -61,13 +63,14 @@ def basis_of(
             lines.append(lines_with[0])
 
     left = stems_of(sentence).copy()
-    for found in find_skills(sentence):
+    about = about or all_skills([*own, *other])
+    for found in find_skills(sentence, about=about):
         words = stems_of(sentence[found.start : found.end]).keys()
         # "Automated tests" is there when a line says "test strategy and automation".
         lines_with = [
             line
             for line in own
-            if found.skill.slug in skills_in(str(line))
+            if found.skill.slug in skills_in(str(line), about)
             or (len(words) > 1 and words <= stems_of(str(line)).keys())
         ]
         if lines_with or found.skill.slug not in known_skills:
@@ -127,10 +130,14 @@ def without_months(text: str) -> str:
 
 
 @lru_cache(maxsize=4096)
-def skills_in(text: str) -> frozenset[str]:
+def skills_in(text: str, about: frozenset[str] = frozenset()) -> frozenset[str]:
     """The skills a line shows, with what they bring along."""
-    found = {match.skill.slug for match in find_skills(text)} | {*title_skills(text)}
-    return frozenset(with_implied(found))
+    found = {match.skill.slug for match in find_skills(text, about=about)}
+    return frozenset(with_implied(found | {*title_skills(text)}))
+
+
+def all_skills(lines: Iterable[Line]) -> frozenset[str]:
+    return frozenset().union(*(skills_in(str(line)) for line in lines))
 
 
 # Words
@@ -156,6 +163,12 @@ def _stem(word: str) -> str:
 def stems_of(text: str) -> dict[str, str]:
     """The words of a text by their stems: {"operat": "operating"}."""
     return {_stem(word): word for word in fold(text).split() if len(word) > 2 and word.isalpha()}
+
+
+@lru_cache(maxsize=4096)
+def in_stems(text: str) -> str:
+    """All of its words in order, by their stems. "Fixing it" and "fix it" come out the same."""
+    return " ".join(map(_stem, fold(text).split()))
 
 
 def all_words(lines: Iterable[Line]) -> set[str]:
@@ -195,11 +208,17 @@ _COMMON_NAMES = frozenset(
 )
 
 
-def unknown_names(sentence: str, lines: Iterable[Line], company: str = "") -> list[str]:
+def unknown_names(
+    sentence: str,
+    lines: Collection[Line],
+    company: str = "",
+    about: frozenset[str] = frozenset(),
+) -> list[str]:
     """Names from the middle of a sentence that none of these lines has."""
     known = {word for line in lines for word in fold(str(line)).split()}
     known |= _COMMON_NAMES | set(fold(company).split())
-    skills = [(match.start, match.end) for match in find_skills(sentence)]
+    found = find_skills(sentence, about=about or all_skills(lines))
+    skills = [(match.start, match.end) for match in found]
     names: list[str] = []
     for match in _NAME.finditer(sentence):
         first = not re.search(r"[\w,;:)\u2019'\"]\s*$", sentence[: match.start()])

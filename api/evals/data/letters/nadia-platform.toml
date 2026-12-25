@@ -10,7 +10,8 @@ paragraphs = [
         { says = "I run 12 Kubernetes clusters on Google Cloud and set them up with Terraform." },
         { says = "Argo CD has been my main tool since 2022.", made_up = "borrowed from the ad" },
         { says = "GitHub Actions, Prometheus and Grafana I know from work." },
-        { says = "I've never written Kotlin." },
+        { says = "I've never written Kotlin, only Python and Bash." },
+        { says = "Since March 2021 I've kept Pohjantuuli Hosting online." },
         { says = "Five engineers report to me.", made_up = "the profile leads nobody" },
     ],
     [

@@ -31,6 +31,11 @@ The model gets this plan with the ad and the profile as numbered lines. It also 
 people with the letters that came of them, and writes plain text. Then rules look up every sentence and
 find the lines it rests on.
 
+A model takes over how the example letters are written, their mistakes included. One of them said "so I
+hear of it before anyone opens a report", which its plan didn't have, and the model wrote "so the page
+loads before the resident gives up" for someone who had never said so. The examples now say only what
+their plans say, and a test holds them to that.
+
 When there's no gap in the plan, the instructions say to leave out what they haven't done. Asked for the
 gap all the same, the model made one up: "I haven't used AI to improve my work yet." A sentence like that
 now goes back, unless the person said it about this job themselves. A short letter has one more thing
@@ -41,13 +46,20 @@ banks, I'd expect the checks I wrote to matter" has a part about the employer, a
 the person. What it says about the person has to be on their profile or in their own words, and what
 it says about the employer in the ad. The rules look for these:
 
-- skills, numbers and names that aren't there
+- skills, numbers and names that aren't there. "I built it in Go" counts as the language when the ad or
+  the profile is about Go
 - words from the ad that the profile doesn't have, such as "production"
+- work that neither side has a word of, such as contracts with suppliers
 - a skill put under the wrong job
-- more years than the dates add up to
+- more years than the dates add up to, and a month without the year it needs, such as "Since August" for
+  a job that began in August 2024
 - "led", "taught", "on my own", "halved" and prizes, unless a line about the same work says so
+- a guess at what came of their work, such as "so nobody has to wait"
 - a sum that comes out wrong, such as "ten times faster" for a search that went from 2 s to 300 ms
 - "I haven't used Kafka" from someone who has
+- what only they can know: a childhood, a nurse in the family, years with the employer's app, a visit to
+  the office, a day to start
+- praise and news about the employer, such as an award or "the largest", that the ad doesn't have
 
 The style check has the phrases from our writing guide and from the letters recruiters complain about,
 in groups with one piece of advice each. It also finds sentences over 32 words, three in a row that
@@ -70,9 +82,11 @@ Questions about a quarrel, a failure, a weakness, plans or hobbies ask the perso
 to ask when it has nothing, a model made up a quarrel all the same. Salary, start date and work permit
 never reach a model at all.
 
-The rules raise few false alarms. I tried 25 true sentences against 300 real ads, and 460 of the 7,500
-pairs got a mark. One sentence makes up 300 of them: "That check has saved us from sending out a wrong
-report more than once", on a profile that doesn't say so.
+The rules raise few false alarms. I put the profiles of four made-up people into sentences and held them
+to 120 real ads each, and none of the 3,286 pairs got a mark. True sentences in freer words did now and
+then: 5 of 45. The other way round, I had the same people say "I've used it at work" and "I know it well"
+about each skill that 150 real ads ask for and that isn't on their list. That makes 7,220 pairs, and only
+the 138 about something that a line of the profile does mention went without a mark.
 
 ## Options we turned down
 
@@ -98,6 +112,7 @@ report more than once", on a profile that doesn't say so.
 - Rules don't tell whether a letter is any good. I read seven letters and three answers by the real
   models before anyone else used this, and most of the checks above came from that. Seven more letters
   led to the plan, and the three after that to the rules about gaps that aren't in it and about saying
-  "you". I also read the plans for 700 real ads and four made-up people.
+  "you". The first letter recorded for the demo led to those about guesses, months and made-up lives. I
+  also read the plans for 700 real ads and four made-up people.
 - `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
   every change to the prompts or the models (section 10 of `docs/deploy.md`).

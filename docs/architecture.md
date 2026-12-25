@@ -327,8 +327,9 @@ Writing goes like this (`letters/write.py`):
    letter. The instructions show it two plans of other people, and the letters that came of them.
 4. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
    `claims.py` holds what it says about the person to the profile, and what it says about the employer
-   to the ad. `style.py` looks for the phrases that make a letter sound like a machine or like nobody
-   in particular.
+   to the ad. `private.py` finds what only the person can know, such as a childhood or a visit to the
+   office. `style.py` looks for the phrases that make a letter sound like a machine or like nobody in
+   particular.
 5. Only the sentences with a problem go to a model again, with the reason. The second time it's another
    model, and there's no third. A new sentence is kept when it has fewer problems than the old one. One
    that nothing backs up can also go.

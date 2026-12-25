@@ -79,13 +79,13 @@ class Fixes(BaseModel):
 _FIRST = """\
 1. One short sentence about what the reader's team builds or has to get right, with "you" or \
 "your" in it in place of the company's name. The next one leads over to the person's own work, \
-with something from IN BOTH or something that has to go right on both sides. Then comes CLOSEST: \
-where that was, what it was for, how they did it and what came of it."""
+with something from IN BOTH or something that has to go right on both sides. Then comes CLOSEST, \
+as far as the plan says it: where that was, what it was for, how they did it and what came of it."""
 # A question shows interest and can't claim anything. Asked for a reason instead, models came up
 # with "because I made a page faster".
 _START = """\
-what they'd like to start with, from the lines marked "The work", and the first question they'd \
-ask about it."""
+what they'd like to start with, from the lines marked "The work" but in other words, and the \
+first question they'd ask about it."""
 _GAP = 'GAP, in a plain sentence such as "I haven\'t used Kafka yet, only RabbitMQ." Then '
 # Asked for one all the same, a model said that it hadn't used AI much yet.
 _NO_GAP = " Nothing about what they haven't done."
@@ -100,7 +100,9 @@ _SHORT_SHAPE = f"""\
 The letter has 70 to 110 words. Two short paragraphs is what they asked for:
 {_FIRST}
 2. MORE. Then {_START}{{no_gap}}"""
-# Two, because a model with one example writes that one again.
+# Two, because a model with one example writes that one again. They say nothing that isn't in their
+# plans: with "so I hear of it before anyone opens a report" in one of them, a model came up with
+# "so the page loads before anyone gives up".
 _EXAMPLES = """\
 Here are two for other people and other jobs. Write like this, and take over none of their facts.
 
@@ -109,21 +111,23 @@ CLOSEST: Run forty pipelines a night in Airflow, which fill the reports that sal
 morning. Built checks that stop a run when a number looks wrong. (Data Engineer, Havu, since 2023)
 IN BOTH: Airflow
 MORE: Moved the oldest jobs from cron to dbt, one table at a time, from five hours to two. (Data \
-Engineer, Havu, since 2023) Cleaned sensor data in Python. (Trainee, Weather station, 2022)
+Engineer, Havu, since 2023) Cleaned ten years of sensor data in Python, for a map of where the \
+ground freezes. (Trainee, Weather station, 2022)
 GAP: I haven't worked with Snowflake yet, only with BigQuery.
 
 LETTER 1
 Airflow brings your shops their stock numbers before the doors open. At Havu it fills the reports \
-that sales reads in the morning, in forty pipelines a night that I run. When a number looks \
-wrong, the run stops, so I hear of it before anyone opens a report.
+that sales reads in the morning, in forty pipelines a night that I run. I built checks into them \
+too, and when a number looks wrong, the run stops.
 
-I also moved our oldest jobs from cron to dbt, one table at a time, and the night's work went from \
-five hours to two. Before Havu I cleaned sensor data for a weather station in Python.
+I also moved our oldest jobs from cron to dbt, one table at a time, and they went from five hours \
+to two. In 2022, before Havu, I was a trainee at a weather station and cleaned ten years of sensor \
+data in Python, for a map of where the ground freezes.
 
 I haven't used Snowflake yet, only BigQuery. I'd like to start with the pages your shop staff look \
 at, and the first thing I'd ask them is which number they check twice.
 
-If it helps, I could show you how I test a pipeline before it goes live.
+If it helps, I could show you one of those checks, and how it knows that a number looks wrong.
 
 PLAN 2
 CLOSEST: Built a page in Java and React where 900 students book rooms in the library. Made sure \
@@ -135,15 +139,15 @@ shared folder to S3. (Trainee, Kide, since June 2024)
 LETTER 2
 You plan shifts for nurses, and nobody can be in two places at once. A room can't be booked twice \
 either. For my thesis I built a page in Java and React where 900 students book rooms in our \
-library. Most of the work went into what happens when two people click at the same moment.
+library, and when two of them want the same one, only one gets it.
 
-Since June I've been a trainee at Kide, where I fix bugs in an invoicing service and write a test \
-for each of them. I also moved its nightly export from a shared folder to S3.
+Since June 2024 I've been a trainee at Kide, where I fix bugs in an invoicing service and write a \
+test for each of them. I also moved its nightly export from a shared folder to S3.
 
 The part I'd like to start with is the link to the hospitals' own calendars. I'd ask first which \
 of the two is right when they disagree, and who gets the call when a shift is left without a nurse.
 
-I'd be glad to walk you through the booking code and the bug that took me a week."""
+I'd be glad to walk you through the part of the code that decides who gets the room."""
 _SOUND = """\
 How it sounds:
 - Each sentence grows out of the one before it. What something was for comes with what it was, and \
@@ -157,14 +161,16 @@ reader sees it.
 thrilled, proven, extensive, strong, leverage, robust, seamless, ensure, impact, role, profile.
 - Commas and full stops only. No dashes, brackets, exclamation marks, lists or bold.
 - No "I am writing to apply", no thanks, no praise for anyone, and no conclusion hung on a comma, \
-such as ", which keeps the code reliable"."""
+such as ", which keeps the code reliable" or ", so nobody has to wait"."""
 _FACTS = """\
 Every sentence gets looked up in these lines afterwards, so say only what they say:
 - What it says about the person has to be in the profile. Keep numbers, names and dates as they \
 are there. "Helped" stays "helped", and a hobby project stays a hobby project. Don't add \
-results, reasons, habits, lessons, team sizes or users that aren't there. If you say when \
-something was, take the date from the profile, and never write "last year".
-- What it says about the employer has to be in the ad, but in your own words.
+results, reasons, habits, lessons, team sizes or users that aren't there. What came of their \
+work is a fact too: say it when a line does, and don't guess it. If you say when something was, \
+take the date from the profile with its year, "since June 2024", and never write "last year".
+- What it says about the employer has to be in the ad, but in your own words. "Building tools" \
+for "build tools" is still theirs.
 - The ad's words never describe the person. If the ad wants "production systems" and the profile \
 doesn't say it, you can't either."""
 SYSTEM = f"""\

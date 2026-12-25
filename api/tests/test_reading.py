@@ -385,6 +385,22 @@ def test_skills_in_text(text: str, names: list[str]) -> None:
     assert [found.skill.name for found in find_skills(text)] == names
 
 
+def test_short_names_in_a_text_about_them() -> None:
+    """In a letter to someone who asks for Go, "I built it in Go" can't be anything else."""
+
+    def named(text: str) -> list[str]:
+        about = frozenset({"go", "c"})
+        return [found.skill.name for found in find_skills(text, about=about)]
+
+    assert find_skills("I built it in Go") == []
+    assert named("I built it in Go") == ["Go"]
+    assert named("Go is new to me") == ["Go"]
+    assert named("Go ahead and ask, or go through it") == []
+    assert named("Too Good To Go asked me about C-level reports") == []
+    # Nobody has asked for R here.
+    assert named("I drew it in R") == []
+
+
 def test_skills_with_finnish_endings() -> None:
     text = (
         "Kokemusta Javalla, Kotlinilla, C#:lla tai Pythonilla sekä Azuressa, työkokemusta Robot "

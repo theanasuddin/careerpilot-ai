@@ -44,10 +44,10 @@ AD = (
 )
 
 
-def _entry(name: str, known_as: tuple[str, ...], when: str, ended: float, **more: Any) -> Entry:
+def _entry(name: str, known_as: tuple[str, ...], when: str, **more: Any) -> Entry:
     lines = tuple(line for line in PROFILE if line.where == name)
     title, _, place = name.partition(", ")
-    return Entry(name, known_as, lines, title=title, place=place, when=when, ended=ended, **more)
+    return Entry(name, known_as, lines, title=title, place=place, when=when, **more)
 
 
 def grounds(*own_words: str, company: str = "Tulva Payments Oy") -> Grounds:
@@ -61,9 +61,11 @@ def grounds(*own_words: str, company: str = "Tulva Payments Oy") -> Grounds:
         skills=skills_in(SKILLS),
         languages={"fi": "b1", "en": "c1"},
         entries=(
-            _entry(KUURA, ("Kuura Retail", "Kuura"), "since March 2024", 0.0, years=2.8),
-            _entry(LOIMU, ("Loimu",), "June 2021 to February 2024", 2.8, years=2.7),
-            _entry(MAP, (MAP,), "2023", 3.0, kind="project"),
+            _entry(KUURA, ("Kuura Retail", "Kuura"), "since March 2024", began=2.8, years=2.8),
+            _entry(
+                LOIMU, ("Loimu",), "June 2021 to February 2024", began=5.5, ended=2.8, years=2.7
+            ),
+            _entry(MAP, (MAP,), "2023", began=3.9, ended=3.0, kind="project"),
         ),
         years=5.0,
         company=company,

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from careerpilot.letters.claims import Entry, Gap, Grounds
+from careerpilot.letters.claims import Entry, Gap, Grounds, check_claims
 from careerpilot.letters.plan import gap_in, plan_for
 from careerpilot.llm.grounding import Line, skills_in
 from careerpilot.reading.skills import find_skills
@@ -199,6 +199,12 @@ def test_a_model_confesses_only_what_the_plan_says(sentence: str, is_its_own: bo
     assert plan and plan.has_no_such_gap(sentence) is is_its_own
 
 
+def test_a_gap_with_an_everyday_name() -> None:
+    plan = plan_for(asking(REPORTS, gap=Gap(("Go",), "I haven't worked with Go yet.")))
+    assert plan and not plan.has_no_such_gap("I haven't used Go yet, so I'd learn it first.")
+    assert plan.has_no_such_gap("I haven't used Kafka yet, so I'd learn it first.")
+
+
 @pytest.mark.parametrize(
     ("said", "is_its_own"),
     [
@@ -239,6 +245,23 @@ def test_a_gap_is_what_the_ad_insists_on() -> None:
     assert gap("Kubernetes", "Terraform", ad=("Our Terraform modules",)) == (
         "I haven't worked with Terraform yet."
     )
+
+
+def test_what_it_says_about_a_gap_gets_no_mark() -> None:
+    """The checks once told people that they do know BigQuery, and that nobody asked about Go."""
+    for asked, knows in (
+        ("Snowflake", "BigQuery"),
+        ("Go or Rust", "Python"),
+        ("You've worked with C or Rust", "Python"),
+        ("Machine learning", "Python and SQL"),
+        ("Azure or Google Cloud", "AWS"),
+    ):
+        said = gap(asked, knows=knows, any_of=" or " in asked)
+        assert said
+        ad = (Line("Developer at Tulva"), Line(asked, "Must have"))
+        mine = (Line(knows, "Skills"),)
+        known = Grounds(ad, ad, mine, mine, skills=skills_in(knows))
+        assert check_claims(said, known).doubts == ()
 
 
 def test_one_of_several_is_enough() -> None:

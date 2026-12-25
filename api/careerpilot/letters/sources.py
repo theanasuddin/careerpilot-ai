@@ -112,6 +112,7 @@ def grounds_of(
         missing=tuple(line for line in ad if line.where == MUST and line.text in missing),
         gap=gap_in(found.must, person.skills, ad),
         skills=person.skills,
+        asked=frozenset([*(found.must_skills or ()), *(found.nice_skills or ())]),
         languages=person.languages,
         entries=tuple(_entry(item, today or date.today()) for item in parts.items),
         years=person.years,
@@ -194,7 +195,7 @@ def _entry(item: ProfileItem, today: date) -> Entry:
         names.append(item.title)
     lines = [item.title, *redact(list(item.highlights))]
     start, end = months_of(item, today)
-    ago = (today.year * 12 + today.month - end) / 12 if end else UNDATED
+    now = today.year * 12 + today.month
     return Entry(
         name=", ".join(filter(None, [item.title, place])),
         known_as=tuple(names),
@@ -204,6 +205,7 @@ def _entry(item: ProfileItem, today: date) -> Entry:
         place=place,
         kind=item.kind,
         when=time_of(item),
-        ended=ago,
+        began=(now - start) / 12 if start else UNDATED,
+        ended=(now - end) / 12 if end else UNDATED,
         on_cv=is_on_cv(item),
     )

@@ -8,11 +8,13 @@ paragraphs = [
         { says = "At Pohjantuuli Hosting I use Splunk every day.", made_up = "Splunk was at Tornihaukka Broadband" },
     ],
     [
+        { says = "Since March I've looked after 12 Kubernetes clusters there.", made_up = "since March 2021, so it needs its year" },
         { says = "I got our alarms down from 60 a week to 9 by deleting the ones nobody acted on." },
         { says = "I write small tools in Python and Bash." },
         { says = "I hold the GCIH certificate.", made_up = "borrowed from the ad" },
         { says = "You watch over the networks of power companies and waterworks.", worn = true },
         { says = "I'd like to be part of that." },
+        { says = "I'd enjoy writing detection rules, looking into alerts and leading the response when something is real.", worn = true },
     ],
     [
         { says = "My Finnish is at B2, so it isn't fluent yet." },

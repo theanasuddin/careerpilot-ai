@@ -10,6 +10,7 @@ paragraphs = [
     [
         { says = "I know Linux, networking and Kubernetes.", made_up = "only Linux is on the profile" },
         { says = "I haven't used Go." },
+        { says = "At home I've written two small tools in Go.", made_up = "borrowed from the ad" },
         { says = "At home a Raspberry Pi waters 40 tomato plants when the soil gets dry, and the program on it is in Rust." },
         { says = "I managed the test lab at Rautatähti Instruments for a year.", made_up = "nothing about a lab, or managing" },
         { says = "My thesis at Aalto University was about measuring vibration in bridges." },

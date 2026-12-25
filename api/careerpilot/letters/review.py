@@ -20,6 +20,7 @@ from careerpilot.letters.plan import Plan
 from careerpilot.letters.sides import Side, only_about_them, speaks_past_them
 from careerpilot.letters.style import (
     ANOTHER_GAP,
+    GUESSES,
     LEADS_NOWHERE,
     MANY_GAPS,
     NOT_ASKED,
@@ -135,7 +136,8 @@ def review(
         side: Side | None = None
         found: list[Sentence] = []
         for index, sentence in enumerate(line.sentences):
-            claims = check_claims(sentence, grounds, side)
+            misspelt = typos.of(sentence)
+            claims = check_claims(_as_meant(sentence, misspelt), grounds, side)
             side = claims.side
             habits = habits_in(
                 sentence,
@@ -144,6 +146,9 @@ def review(
             )
             if index in in_a_row:
                 habits.append(SAME_START_HABIT)
+            if claims.guesses:
+                # That's a claim, which says more than a word on how it sounds.
+                habits = [habit for habit in habits if habit.say != GUESSES]
             if says_again(sentence, earlier):
                 habits.append(SAID_TWICE)
             # A letter may begin with the reader, and has to go on from there anywhere else.
@@ -154,7 +159,11 @@ def review(
                 habits.append(says_the_name(name))
             if plan and plan.has_no_such_gap(sentence, grounds.own):
                 habits.append(NOT_ASKED)
-            elif NOT_YET.search(sentence) and not in_a_form and (names := find_skills(sentence)):
+            elif (
+                NOT_YET.search(sentence)
+                and not in_a_form
+                and (names := find_skills(sentence, about=grounds.about))
+            ):
                 if told_a_gap:
                     habits.append(ANOTHER_GAP)
                 elif len(names) > MOST_GAPS:
@@ -168,7 +177,7 @@ def review(
                     doubts=claims.doubts,
                     vouched=sentence in vouched,
                     habits=tuple(habits),
-                    typos=typos.of(sentence),
+                    typos=misspelt,
                     kept=sentence in kept,
                     rests_on=RestsOn(
                         lines_behind(sentence, [*basis.ad, *claims.ad], grounds.theirs),
@@ -206,6 +215,14 @@ class _Typos:
 
     def of(self, sentence: str) -> tuple[Typo, ...]:
         return tuple(typos_in(sentence, self._known)) if self._english else ()
+
+
+def _as_meant(sentence: str, typos: Iterable[Typo]) -> str:
+    """A claim about "Kubernetse" is one about Kubernetes."""
+    for typo in sorted(typos, key=lambda typo: -typo.start):
+        after = sentence[typo.start + len(typo.word) :]
+        sentence = sentence[: typo.start] + typo.meant[0] + after
+    return sentence
 
 
 def lines_behind(sentence: str, named: Iterable[Line], every: Sequence[Line]) -> tuple[Line, ...]:

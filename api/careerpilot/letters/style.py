@@ -10,8 +10,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from careerpilot.letters.text import words_in
+from careerpilot.llm.grounding import in_stems
 from careerpilot.reading.skills import find_skills
-from careerpilot.sources.text import fold
 
 LONG = 32
 # As many words in a row as an ad and a letter share by accident.
@@ -259,6 +259,7 @@ _THREE = re.compile(
     re.IGNORECASE,
 )
 _WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)?")
+GUESSES = "This tail repeats or guesses. Cut it, or give it a sentence with a fact in it."
 
 
 def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ()) -> list[Habit]:
@@ -275,9 +276,7 @@ def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ())
         first = " ".join(match[0].split()[:2])
         found.append(Habit(_quoted(first), "Say what it is, and skip what it isn't."))
     if match := _TAIL.search(plain) or _SO_IT_IS.search(plain):
-        tail = f"{match[1]} \u2026"
-        say = "This tail repeats or guesses. Cut it, or give it a sentence with a fact in it."
-        found.append(Habit(_quoted(tail), say))
+        found.append(Habit(_quoted(f"{match[1]} \u2026"), GUESSES))
     if match := _THREE.search(plain):
         found.append(Habit(_quoted(match[0]), "Three words of praise in a row. Keep one."))
     if match := _ABOUT_THE_PROFILE.search(plain):
@@ -341,21 +340,22 @@ def says_the_name(company: str) -> Habit:
 
 
 def copied_from(sentence: str, ad: Iterable[str], own: Iterable[str] = ()) -> str | None:
-    """The longest run of words that's also in the ad, when it's too long to be chance. The
-    names of tools don't count: everyone writes those the same way."""
+    """The longest run of words that's also in the ad, when it's too long to be chance. "Finding
+    out why it's slow" is the ad's "find out why it's slow". The names of tools don't count:
+    everyone writes those the same way."""
     names = [(match.start, match.end) for match in find_skills(sentence)]
     words = [
         (match[0], not any(start <= match.start() < end for start, end in names))
         for match in _WORD.finditer(sentence)
     ]
-    folded = [fold(word) for word, _ in words]
-    lines = [f" {fold(line)} " for line in ad]
+    stems = [in_stems(word) for word, _ in words]
+    lines = [f" {in_stems(line)} " for line in ad]
     best: tuple[int, int] | None = None
     for start in range(len(words) - COPIED + 1):
         end = start + COPIED
         if best and end <= best[1]:
             continue
-        while end <= len(words) and _in_any(folded[start:end], lines):
+        while end <= len(words) and _in_any(stems[start:end], lines):
             own_words = sum(counts for _, counts in words[start:end])
             if own_words >= COPIED - 1 and (best is None or end - start > best[1] - best[0]):
                 best = (start, end)
@@ -363,10 +363,8 @@ def copied_from(sentence: str, ad: Iterable[str], own: Iterable[str] = ()) -> st
     if best is None:
         return None
     start, end = best
-    theirs = [f" {fold(line)} " for line in own]
-    if any(
-        _in_any(folded[at : at + THEIR_OWN], theirs) for at in range(start, end - THEIR_OWN + 1)
-    ):
+    theirs = [f" {in_stems(line)} " for line in own]
+    if any(_in_any(stems[at : at + THEIR_OWN], theirs) for at in range(start, end - THEIR_OWN + 1)):
         return None
     return " ".join(word for word, _ in words[start:end])
 

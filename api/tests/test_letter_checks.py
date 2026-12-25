@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from careerpilot.letters.claims import check_claims
+from careerpilot.letters.claims import Entry, Grounds, check_claims
 from careerpilot.letters.review import RestsOn, advice_on, review
 from careerpilot.letters.sides import only_about_them, parts_of, speaks_past_them
 from careerpilot.letters.style import habits_in, same_starts
@@ -19,7 +19,7 @@ from careerpilot.letters.text import (
 )
 from careerpilot.letters.write import SYSTEM
 from careerpilot.llm.grounding import Line, skills_in
-from tests.letter_helpers import AD, KUURA, PROFILE, grounds
+from tests.letter_helpers import AD, KUURA, LOIMU, PROFILE, grounds
 
 LETTER = """\
 Dear hiring team,
@@ -31,7 +31,7 @@ pipeline before anyone sees it.
 What drew me to Tulva is the line about agreeing with finance on what each number means. I \
 haven't used Kafka at work, but I'd like to learn it on your payment events.
 
-I live in Tampere and could come any day. The quality check is easy to show, and so are its tests.
+I live in Tampere and could come any day. The check is easy to show, and so are the reports.
 
 Kind regards,
 Mira Lind
@@ -208,6 +208,8 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "At Loimu I built REST APIs in Kotlin, and an index took a search from 900 ms to 200 ms.",
         "I haven't used Kafka or Terraform, but I'd like to learn them on your payment events.",
         "I haven't designed streaming pipelines yet.",
+        "I haven't worked with Snowflake yet, only with PostgreSQL.",
+        "I've only used PostgreSQL, so Snowflake is new to me.",
         "I have five years of related work behind me, almost three of them at Kuura Retail.",
         "My Finnish is at B1, and I use English every day.",
         "Your pipelines run on dbt and Airflow, which I use too.",
@@ -230,6 +232,14 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "The order search at Loimu is nearly 5x faster since I put an index in.",
         "Tulva runs card payments in sixteen countries.",
         "The definition of each number is something I'd like to agree on with finance.",
+        "I wrote a check in Python, so a pipeline stops when its numbers look wrong.",
+        "I put an index in, so the order search went from 900 ms to 200 ms.",
+        "I moved the reports to Power BI, so I know both sides of them.",
+        "My Finnish is at B1, so a meeting with your customers is still hard work.",
+        "I haven't used Kafka, so the payment events would be the new part.",
+        "I know what a double booking costs a courier.",
+        "Since March 2024 I've run the pipelines at Kuura Retail.",
+        "I built REST APIs at Loimu from June 2021 to February 2024.",
     ],
 )
 def test_true_sentences_pass(sentence: str) -> None:
@@ -265,6 +275,15 @@ def test_years_count_up_to_the_next_half(years: float, says: str, doubt: str | N
     assert checked.doubts == ((doubt,) if doubt else ())
 
 
+def test_the_years_of_something_else() -> None:
+    line = Line("Cleaned ten years of sensor data for a map of where the ground freezes.", LOIMU)
+    known = replace(grounds(), whole_profile=(*PROFILE, line))
+    said = "At Loimu I also cleaned 10 years of sensor data."
+    assert check_claims(said, known).doubts == ()
+    [doubt] = check_claims("I've worked with data for ten years.", known).doubts
+    assert doubt == "Your profile has about 5 years of related work."
+
+
 def test_words_that_say_nothing_are_no_claim() -> None:
     """The style check has something to say about them already."""
     ad = (*AD, Line("A proven track record and a passion for clean data", "Must have"))
@@ -294,6 +313,7 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("My Python certificate is new.", "doesn't mention this (\u201ccertificate\u201d)."),
         ("At Nokia I built dashboards.", "Neither the ad nor your profile mentions Nokia."),
         ("I haven't used Airflow yet.", "Your profile says you know Apache Airflow."),
+        ("I haven't used Snowflake yet, only BigQuery.", "Your profile doesn't mention BigQuery"),
         ("You use Kubernetes for all of it.", "The ad doesn't mention Kubernetes."),
         ("Tulva serves 200 banks.", "The ad doesn't mention 200."),
         ("Tulva serves fifty banks.", "The ad doesn't mention fifty banks."),
@@ -321,10 +341,46 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("I have the right to work in Finland.", "know this (\u201cright to work\u201d)."),
         ("I do it by keeping the API simple.", "say you work like this (\u201cby keeping\u201d)."),
         ("I always write the tests first.", "say you work like this (\u201cI always\u201d)."),
+        ("I cut the order search to 200 ms, so nobody closes the app.",
+         "say this came of it (\u201cso nobody closes the app\u201d)."),
+        ("I built a check in Python so that the sales team can trust every report.",
+         "say this came of it (\u201cso that the sales team can trust every report\u201d)."),
+        ("I moved the reports to Power BI, which made the mornings calmer.",
+         "say this came of it (\u201cwhich made the mornings calmer\u201d)."),
+        ("Since March I've run 40 pipelines a night.",
+         "Your profile says March 2024. Without the year it sounds like last March."),
+        ("I left Loimu in February.", "says February 2024. Without the year"),
+        ("In May I moved the reports to Power BI.", "Your profile doesn't say this was in May."),
     ],
 )  # fmt: skip
 def test_made_up_sentences_do_not(sentence: str, doubt: str) -> None:
     assert doubt in " ".join(check_claims(sentence, grounds()).doubts)
+
+
+def test_a_result_in_a_sentence_of_its_own() -> None:
+    letter = "I moved the reports from Excel to Power BI. That means the whole team sleeps well."
+    [_, second] = review(letter, grounds()).sentences
+    [doubt] = second.doubts
+    assert "(\u201cThat means the whole team sleeps well\u201d)" in doubt
+    letter = "I built a check in Python. It keeps a pipeline from running on wrong numbers."
+    assert review(letter, grounds()).in_doubt == 0
+
+
+@pytest.mark.parametrize(
+    ("when", "began", "doubted"),
+    [
+        ("since August 2026", 0.3, False),
+        ("since August 2025", 1.3, True),
+        ("August 2025 to October 2026", 1.3, True),
+        ("2025", 1.3, True),
+    ],
+)
+def test_a_month_of_this_year_needs_no_year(when: str, began: float, doubted: bool) -> None:
+    known = grounds()
+    [now, *before] = known.entries
+    known = replace(known, entries=(replace(now, when=when, began=began), *before))
+    said = "Since August I've run the pipelines at Kuura Retail."
+    assert bool(check_claims(said, known).doubts) == doubted
 
 
 def test_what_the_person_promises_is_theirs_to_promise() -> None:
@@ -449,13 +505,46 @@ def test_plain_sentences_are_left_alone() -> None:
     assert habits_in("At my last job I installed Robust on every server.") == []
 
 
+def _to_learn_from() -> list[tuple[str, str]]:
+    """The plans in the instructions, each with the letter that came of it."""
+    end = r"(?=\n\nPLAN|\n\nHow it sounds)"
+    return re.findall(rf"^PLAN \d\n(.+?)\n\nLETTER \d\n(.+?){end}", SYSTEM, re.M | re.S)
+
+
 def test_the_letters_a_model_learns_from_have_no_habits() -> None:
-    letters = re.findall(r"^LETTER \d\n(.+?)(?=\n\nPLAN|\n\nHow it sounds)", SYSTEM, re.M | re.S)
-    assert [100 < words_in(letter) < 200 for letter in letters] == [True, True]
+    letters = [letter for _, letter in _to_learn_from()]
+    assert [140 < words_in(letter) < 200 for letter in letters] == [True, True]
     for letter in letters:
         for line in lines_of(letter):
             for sentence in line.sentences:
                 assert habits_in(sentence) == [] and contracted(sentence) == sentence
+
+
+def test_the_letters_a_model_learns_from_keep_to_their_plans() -> None:
+    """A model takes over how they're written. With a guess in one of them, its letters had some
+    too."""
+    ads = (
+        ("Our Airflow brings the stock numbers to 80 shops before their doors open.",
+         "Build pages for the staff in the shops"),
+        ("We plan the shifts of nurses, and link our calendar with the hospitals' own.",
+         "Tell people when a shift has no nurse"),
+    )  # fmt: skip
+    for ad, (plan, letter) in zip(ads, _to_learn_from(), strict=True):
+        theirs = tuple(Line(text) for text in ad)
+        parts = [part.partition(": ")[2] for part in plan.split("\n")]
+        mine = [line for part in parts for line in re.split(r"(?<=[.)]) ", part)]
+        dated = re.findall(r"\(([^()]+), ((?:since )?(?:\w+ )?20\d\d)\)", plan)
+        known = Grounds(
+            ad=theirs,
+            whole_ad=theirs,
+            profile=tuple(map(Line, mine)),
+            whole_profile=tuple(map(Line, mine)),
+            skills=skills_in(plan) - skills_in("Snowflake"),
+            years=3.0,
+            entries=tuple(Entry(name, (), (), when=when, began=2.5) for name, when in dated),
+        )
+        found = [doubt for each in review(letter, known).sentences for doubt in each.doubts]
+        assert found == []
 
 
 def test_one_finding_for_one_phrase() -> None:
@@ -474,6 +563,10 @@ def test_sentences_that_repeat_the_ad() -> None:
         "I work with finance and compliance to agree what each number means.", ad=ad
     )
     assert habit.what == f"\u201c{ad[4].replace('Work', 'work')}\u201d"
+    # With other endings they're still the ad's.
+    said = "I'd like to begin by working with finance and compliance to agree what a number means."
+    [habit] = habits_in(said, ad=ad)
+    assert habit.what == "\u201cworking with finance and compliance to agree what\u201d"
     # Lists of tools look the same everywhere.
     assert habits_in("I know a data platform on AWS, with Snowflake, dbt and Airflow.", ad=ad) == []
     # What the profile says in the same words is the person's own.
@@ -492,7 +585,7 @@ def test_three_sentences_in_a_row_that_begin_with_i() -> None:
 
 def test_a_good_letter_passes_both_checks() -> None:
     found = review(LETTER, grounds())
-    assert (found.in_doubt, found.could_be_plainer, found.words) == (0, 0, 102)
+    assert (found.in_doubt, found.could_be_plainer, found.words) == (0, 0, 101)
     assert advice_on(found, letter=True) == []
 
 
@@ -604,6 +697,9 @@ def test_typos() -> None:
         for typo in sentence.typos
     ]
     assert (typo.word, typo.meant) == ("mornign", ("morning",))
+    # What it claims is looked up as it was meant.
+    [sentence] = review("I've run our jobs on Kubernets.", grounds()).sentences
+    assert sentence.doubts == ("Your profile doesn't mention Kubernetes.",)
     found = review("Every night I recieve numbers from sales.", grounds())
     assert (found.misspelt, found.in_doubt) == (1, 0)
     [settled] = review(found.sentences[0].text, grounds(), kept=[found.sentences[0].text]).sentences

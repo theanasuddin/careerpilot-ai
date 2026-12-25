@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from careerpilot.letters.text import names_of
+from careerpilot.reading.skills import skill_named
 
 Side = Literal["person", "employer"]
 
@@ -20,6 +21,12 @@ _THEIR_THINGS = r"(?:the|this) (?:role|job|position|ad|advert|opening|vacancy)"
 _FOR_YOU = re.compile(
     r"\b(?:show|tell|give|send|help|join|offer|bring|walk|take|teach|meet|call|talk|speak|with|to|"
     r"for|from|of|about)\s+$",
+    re.IGNORECASE,
+)
+# What an employer does, right after its name.
+_ACTS = re.compile(
+    r"\s+(?:\w+ly |also |still )?(?:is|was|has|had|can|will|does|did|makes?|made|runs?|builds?|"
+    r"built|shows?|needs?|wants?|uses?|works?|helps?|lets?|gives?|keeps?|sells?|offers?|serves?|asks?)\b",
     re.IGNORECASE,
 )
 # These always begin a new thought, and belong to it.
@@ -108,8 +115,9 @@ def speaks_past_them(sentence: str, company: str) -> str | None:
 
 def parts_of(sentence: str, company: str = "") -> list[Part]:
     plain = sentence.replace("\u2019", "'")
-    names = [re.escape(name) for name in names_of(company)]
-    theirs = "|".join(["you|your|yours", _THEIR_THINGS, *names])
+    names = names_of(company)
+    tools = {name.lower() for name in names if skill_named(name)}
+    theirs = "|".join(["you|your|yours", _THEIR_THINGS, *map(re.escape, names)])
     marks = re.compile(rf"\b(?:(?P<person>{_PERSON})|(?P<employer>{theirs}))\b", re.IGNORECASE)
     parts: list[Part] = []
     side: Side | None = None
@@ -136,6 +144,14 @@ def parts_of(sentence: str, company: str = "") -> list[Part]:
     for mark in marks.finditer(plain):
         found: Side = "person" if mark["person"] else "employer"
         if mark[0].lower() == "you" and _FOR_YOU.search(plain[: mark.start()]):
+            continue
+        # "I know Grafana well" is about the person, also in a letter to Grafana Labs.
+        if (
+            side == "person"
+            and mark[0].lower() in tools
+            and not _ACTS.match(plain, mark.end())
+            and not _CLAUSE.search(plain, after_mark, mark.start())
+        ):
             continue
         subject = re.fullmatch(rf"you|{_SUBJECTS}", mark[0], re.IGNORECASE) is not None
         # "I'd like to use my ten years of Kafka" ends in a claim.

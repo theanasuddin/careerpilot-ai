@@ -15,6 +15,7 @@ paragraphs = [
         { says = "I track my experiments in MLflow.", made_up = "borrowed from the ad" },
     ],
     [
+        { says = "My mother was a radiologist.", made_up = "only Joonas can know that" },
         { says = "Radiologists at nine hospitals read X-rays with your software." },
         { says = "I've followed your research on knee X-rays since my studies.", made_up = "the ad mentions no research" },
         { says = "How do you decide that a model is good enough for a hospital?" },

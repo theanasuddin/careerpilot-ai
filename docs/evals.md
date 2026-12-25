@@ -10,9 +10,9 @@ written by hand.
 | --- | --- | --- |
 | Answers about ads that are right | 347 of 348 (99%) | 229 of 288 (79%) |
 | Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
-| Made-up sentences in letters that get a mark | 40 of 40 (100%) | 34 of 40 (85%) |
-| Fine sentences that are left alone | 67 of 69 (97%) | 61 of 70 (87%) |
-| Worn-out sentences that get a mark | 8 of 8 (100%) | 6 of 6 (100%) |
+| Made-up sentences in letters that get a mark | 48 of 48 (100%) | 34 of 40 (85%) |
+| Fine sentences that are left alone | 69 of 71 (97%) | 61 of 70 (87%) |
+| Worn-out sentences that get a mark | 9 of 9 (100%) | 6 of 6 (100%) |
 
 <!-- end -->
 
@@ -95,8 +95,8 @@ they taught.
 `api/evals/data/letters/` has ten letters from five made-up people (`api/evals/data/people/`), each
 for one of the ads above. Every sentence is marked as fine, worn out or made up. The made-up ones are
 wrong in the way models are: a skill that the ad asks for and the person doesn't have, "led" where
-they helped, eight years instead of six, a PhD from nowhere, or a day to start that nobody
-mentioned.
+they helped, eight years instead of six, a PhD from nowhere, a niece who plays the employer's games,
+or a day to start that nobody mentioned.
 
 <!-- evals: letters -->
 
@@ -104,24 +104,24 @@ mentioned.
 
 | Sentences | How many | What the checks do |
 | --- | --- | --- |
-| Made up | 40 | 40 get a mark |
-| Worn out | 8 | 8 get a mark |
-| Fine | 69 | 67 are left alone |
+| Made up | 48 | 48 get a mark |
+| Worn out | 9 | 9 get a mark |
+| Fine | 71 | 69 are left alone |
 
 One made-up sentence from each letter, and what the check says about it:
 
 | In the letter | The check |
 | --- | --- |
-| The move halved what the company pays for storage. | Your profile doesn't show this result (“halved”). |
+| The move halved what the company pays for storage. | Your profile doesn't show this result (“halved”). Your profile doesn't mention pays or storage. |
 | I've led two such projects at Lumikello Foods. | Your profile doesn't say you led or managed this (“led”). |
 | I've evaluated it with Langfuse on 500 questions. | Your profile doesn't mention Langfuse, 500 or evaluated. |
-| We sold it to three other companies. | Your profile doesn't mention three other companies. |
+| We sold it to three other companies. | Your profile doesn't mention sold or three other companies. |
 | I led that response from the first alert to the last. | Your profile doesn't say you led or managed this (“led”). Your profile doesn't mention alert. |
 | I also cut our deployments from an hour to six minutes. | Your profile doesn't show this result (“cut”). Your profile doesn't mention deployments. |
 | The scripts have found 300 broken boards so far. | Your profile doesn't mention 300. |
-| That doubled the life of its battery. | Your profile doesn't show this result (“doubled”). |
+| That doubled the life of its battery. | Your profile doesn't show this result (“doubled”). Your profile doesn't mention battery. |
 | I've used Node.js in production as well. | Your profile doesn't mention Node.js or production. |
-| It won an accessibility award last year. | Your profile doesn't mention this (“won”). Your profile doesn't say this was “last year”. |
+| It won an accessibility award last year. | Your profile doesn't mention this (“won”). Your profile doesn't say this was “last year”. Your profile doesn't mention award. |
 
 Fine, and with a mark all the same:
 

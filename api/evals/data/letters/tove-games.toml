@@ -9,6 +9,7 @@ paragraphs = [
     ],
     [
         { says = "Your reading games are in a third of Finnish primary schools." },
+        { says = "My niece plays them every evening.", made_up = "only Tove can know that" },
         { says = "I've tested games with first graders myself.", made_up = "borrowed from the ad" },
         { says = "For my old ward I made an app where 45 nurses trade their shifts, with Next.js and Supabase." },
         { says = "Playwright tests it on every commit." },

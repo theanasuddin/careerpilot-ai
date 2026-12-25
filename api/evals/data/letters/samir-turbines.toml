@@ -14,7 +14,9 @@ paragraphs = [
         { says = "I have a driving licence (category B).", made_up = "borrowed from the ad" },
     ],
     [
+        { says = "Your controllers won an award for it last year.", made_up = "nothing about an award" },
         { says = "A turbine that stops when it shouldn't is the kind of puzzle I like." },
+        { says = "I've only used FreeRTOS and Zephyr, so any other RTOS would be new to me." },
         { says = "My English is at C1 and my Finnish at B2." },
         { says = "I could start in January.", made_up = "only Samir can promise that" },
     ],

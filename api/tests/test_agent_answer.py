@@ -118,6 +118,26 @@ async def test_what_may_be_said_about_a_job(
 
 @pytest.mark.db
 @pytest.mark.parametrize(
+    ("sentence", "kept"),
+    [
+        ("They want Go, which isn't on your profile.", True),
+        ("You know Python, but not Go.", True),
+        ("You've written services in Go.", False),
+        ("You know Python and Go.", False),
+    ],
+)
+async def test_a_skill_with_an_everyday_name(
+    db: None, app: FastAPI, user_id: uuid.UUID, sentence: str, kept: bool
+) -> None:
+    [(_, job_id)] = (await set_up(app, user_id, Opening("Developer", ("Python or Go",)))).items()
+    desk = await desk_of(app, user_id)
+    await call(desk, "read_jobs", ids=[job_id])
+    [note] = (await check_answer(desk, f"One fits.\n#{job_id}: {sentence}", GOAL)).jobs
+    assert note.by_model is kept
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
     ("line", "kept"),
     [
         # With the title in front of it, although nobody asked for that.

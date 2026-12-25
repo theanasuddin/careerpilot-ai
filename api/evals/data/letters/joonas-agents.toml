@@ -14,6 +14,7 @@ paragraphs = [
         { says = "I've spent ten years on machine learning.", made_up = "the dates come to about seven" },
     ],
     [
+        { says = "I've used your product at home since it came out.", made_up = "only Joonas can know that" },
         { says = "TypeScript would be new to me." },
         { says = "I have a PhD in data science from the University of Helsinki.", made_up = "it's a master's degree" },
         { says = "In today's fast-paced world, AI is transforming every industry.", worn = true },
