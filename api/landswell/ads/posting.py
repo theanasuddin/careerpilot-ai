@@ -97,7 +97,7 @@ def _address(job: Data) -> str | None:
 # JSON in a script
 
 _COMMENT = re.compile(
-    r"^\s*(?:<!--|//\s*<!\[CDATA\[|/\*<!\[CDATA\[\*/)|(?:-->|//\s*\]\]>|/\*\]\]>\*/)\s*$"
+    r"^\s*(?:<!--|//\s*<!\[CDATA\[|/\*<!\[CDATA\[\*/)|(?:--!?>|//\s*\]\]>|/\*\]\]>\*/)\s*$"
 )
 _LAST_COMMA = re.compile(r",(\s*[}\]])")
 

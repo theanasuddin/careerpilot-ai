@@ -163,6 +163,8 @@ flowchart LR
 | `ads/posting.py` | what the page tells search engines about its job |
 | `ads/page.py`, `ads/tidy.py` | the ad on the page, without menus and other jobs |
 | `ads/facts.py`, `ads/labels.py`, `ads/employer.py` | title, place and employer in the words around the ad |
+| `ads/terms.py` | "remote three days a week" and "a permanent, full-time position" in the ad's sentences |
+| `ads/plain.py`, `ads/glued.py` | the headings and points of a copied text, also when a site has stuck its lines together |
 | `ads/files.py`, `documents/parts.py` | the text of a PDF, a Word file, a saved page or an email, with its headings |
 | `ads/pictures.py`, `documents/scans.py` | pictures, cut into strips that a model can see whole |
 | `jobs/added.py` | stores the job, takes corrections, deletes it |

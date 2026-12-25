@@ -39,6 +39,9 @@ picture in strips, because it sees no more than about 645,000 dots of one at a t
   of 100, and the title too when it stood above the ad. Where the rules weren't sure, they left it empty.
 - 29 saved pages of employers and job sites: the title, the employer and the whole text were right on
   every one with an open job.
+- The same ads with all their lines stuck together, the way one job site hands them out: 88 of 100
+  line ends came back. Of the skills that the ads ask for, the rules then found 85 of 100, and only 4
+  before. A normal text stays as it is.
 - 24 sites opened from a server on Christmas Day: Futurice, Reaktor and Wolt came out well from their
   own pages. Duunitori, Jobly, Workday and SmartRecruiters turned us away, and Valtiolle.fi, Kuntarekry
   and Work in Finland only show their ads in a browser. For those there's the button.

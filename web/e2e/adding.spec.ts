@@ -66,7 +66,7 @@ test("an ad from somewhere else becomes a job", async ({ page, context }) => {
   await test.step("from the page that's open, with the button for the bookmarks bar", async () => {
     await page.getByRole("link", { name: "Add a job" }).click();
     const button = page.getByRole("button", { name: "Add to Landswell" });
-    const code = decodeURIComponent((await button.getAttribute("href"))!.replace("javascript:", ""));
+    const code = decodeURIComponent((await button.getAttribute("href"))!.slice("javascript:".length));
     const theirs = await context.newPage();
     await theirs.route(`${SITE}/**`, (route) =>
       route.fulfill({ contentType: "text/html; charset=utf-8", body: THEIR_PAGE }),

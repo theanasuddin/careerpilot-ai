@@ -4,6 +4,7 @@ import html
 import re
 from collections.abc import Iterator
 
+from landswell.ads.glued import cut_apart
 from landswell.reading.blocks import classify_heading
 from landswell.reading.skills import find_skills
 
@@ -25,7 +26,8 @@ def text_to_html(text: str) -> str:
     Browsers drop the bullets when they copy a list as text, so several lines right under a
     heading count as a list too.
     """
-    lines = [" ".join(line.split()) for line in text.replace("\r\n", "\n").split("\n")]
+    text = cut_apart(text.replace("\r\n", "\n"))
+    lines = [" ".join(line.split()) for line in text.split("\n")]
     parts: list[str] = []
     under_heading = False
     runs = list(_runs(lines))

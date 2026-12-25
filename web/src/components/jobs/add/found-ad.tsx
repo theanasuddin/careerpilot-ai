@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
 import { Segmented } from "@/components/ui/segmented";
-import { toFacts } from "@/lib/adding";
+import { pageAt, toFacts } from "@/lib/adding";
 import type { FoundAd as Ad, JobFactsInput, JobSummary } from "@/lib/api/client";
 import { postedPhrase } from "@/lib/jobs";
 
@@ -151,7 +151,7 @@ function TheAd({
           ) : null}
           {url ? (
             <a
-              href={url}
+              href={pageAt(url)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-fg-muted hover:text-fg"

@@ -18,6 +18,7 @@ from landswell.ads.kind import is_a_front_page, is_a_wall, lists_jobs, reads_lik
 from landswell.ads.page import ad_alone, heading_of, jobs_on, read_page
 from landswell.ads.plain import text_to_html
 from landswell.ads.posting import SeveralJobs, posting_for, posting_on
+from landswell.ads.terms import employment_type_in, work_mode_in
 from landswell.ads.tidy import Piece, is_endless, parse_html, pieces_of, pieces_to_html
 from landswell.reading.blocks import parse_blocks
 from landswell.reading.closing import closing_day, read_closing
@@ -54,12 +55,6 @@ _CLOSED = re.compile(
     re.IGNORECASE,
 )
 _NOT_YET = re.compile(r"\b(?:when|once|as soon as|if|until|before|unless|kun|jos|när|om|sobald)\b")
-_WORK_MODE = re.compile(
-    r"\bhybrid (?:work\w*|model|role|position|set-?up|office)\b|\bwork\w* hybrid\b|"
-    r"\b(?:fully|100 ?%) remote\b|\bremote(?:ly)?[- ](?:first|work\w*|role|position|friendly)\b|"
-    r"\bwork (?:fully )?remotely\b|\bhybridi(?:työ|malli)\w*|\betätyö\w*",
-    re.IGNORECASE,
-)
 
 
 # Why there's no ad: the page only fills itself in a browser, wants to see a person first, says
@@ -162,7 +157,9 @@ def ad_in_text(text: str, today: date, *, html: str | None = None) -> Look:
 
 def decoded(content: bytes, charset: str | None = None) -> str:
     """Pages that say they're in another encoding are often in UTF-8 all the same."""
-    stated = re.search(rb"<meta[^>]+charset=[\"']?\s*([\w-]+)", content[:4096], re.IGNORECASE)
+    stated = re.search(
+        rb"<meta[^<>]{1,200}?charset=[\"']?\s*([\w-]+)", content[:4096], re.IGNORECASE
+    )
     for name in ("utf-8-sig", charset, stated[1].decode() if stated else None):
         try:
             if name:
@@ -201,13 +198,14 @@ def _complete(ad: FoundAd, facts: Facts, today: date) -> None:
     elif day := closing_day(said.get("closes_on", ""), listed):
         ad.closes_on = day
     where = place([ad.location] if ad.location else [])
-    cue = _WORK_MODE.search(words)
     ad.fill_from(
         FoundAd(
             work_mode=work_mode_from(said.get("work_mode"))
-            or work_mode_from(ad.title, ad.location, cue.group() if cue else None),
+            or work_mode_from(ad.title, ad.location)
+            or work_mode_in(words),
             employment_type=employment_type_from(ad.title)
-            or employment_type_from(said.get("employment_type")),
+            or employment_type_from(said.get("employment_type"))
+            or employment_type_in(words),
             salary=read_salary(blocks, where.countries)
             or salary_from(said.get("salary", ""), where.countries),
             contacts=read_people(blocks),

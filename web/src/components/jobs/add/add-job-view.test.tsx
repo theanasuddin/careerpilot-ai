@@ -144,6 +144,7 @@ describe("adding a job", () => {
       { url: LINK, why: "list", said: "That page lists several jobs. Which one do you mean?", jobs },
       { url: `${LINK}/Backend`, why: "gone", said: "It's gone." },
       { url: `${LINK}/Frontend`, ad: AD },
+      { url: LINK, why: "by_hand", said: "LinkedIn doesn't let programs read its ads." },
     );
     paste(LINK);
     await screen.findByRole("heading", { name: "Which job do you mean?" });
@@ -160,6 +161,11 @@ describe("adding a job", () => {
       [`${LINK}/Backend`, LINK],
       [`${LINK}/Frontend`, LINK],
     ]);
+    // Something else in the box is about another ad.
+    fireEvent.change(box(), { target: { value: "https://www.linkedin.com/jobs/view/1" } });
+    press("Read the ad");
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("heading", { name: "Which job do you mean?" })).toBeNull();
   });
 
   it("gives the text back to change it, with what's on the form above it", async () => {

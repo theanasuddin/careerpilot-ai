@@ -30,7 +30,7 @@ describe("the bookmark button", () => {
     const arrival = press(`<head><title>Backend &amp; more</title><style>p{}</style>
       <meta property="og:title" content='A "good" job'><script>steal()</script><script src="https://boards.example/embed.js"></script>
       <script type="application/ld+json">{"title":"a<b"}</script></head>
-      <body onload="steal()"><h1 class="title" style="color:red">Backend &lt;Developer&gt;</h1><svg><text>x</text></svg><p>${AD.replace("&", "&amp;")}</p>
+      <body onload="steal()"><h1 class="title" style="color:red">Backend &lt;Developer&gt;</h1><svg><text>x</text></svg><p>${AD.replaceAll("&", "&amp;")}</p>
       <img src="x.png"><br></body>`);
     if (arrival?.given?.kind !== "page") throw new Error("not a page");
     expect(arrival.given.url).toBe(`${location.origin}/ad/1?from=mail`);

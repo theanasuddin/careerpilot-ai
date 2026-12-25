@@ -60,6 +60,8 @@ _ADJECTIVES = (
     r"results-driven|technical-minded|business-minded|finnish-speaking|english-speaking),? "
     r"(?:and |but )?)*"
 )
+# What stands between two facts on one line: "Tampere, Finland \u00b7 Hybrid \u00b7 Full-time"
+_BETWEEN = re.compile(r"(?<!\s)\s++[\u00b7\u2022]\s++")
 # "We're looking for an experienced backend developer to join us"
 _LOOKING_FOR = re.compile(
     r"\b(?:looking for|searching for|seeking|hiring|recruiting|in need of|"
@@ -121,15 +123,13 @@ def _top(lines: Sequence[str]) -> Iterator[str]:
             return
         if _LABELLED.match(line) and len(line.split(":")[0].split()) <= 3 and ":" in line:
             continue  # "Department: Engineering"
-        for part in re.split(r"(?<!\s)\s++[\u00b7\u2022]\s++", line):
-            if not is_button(part):
-                yield part
+        yield from (part for part in _BETWEEN.split(line) if not is_button(part))
 
 
 def _terms(top: Iterable[str]) -> Iterator[tuple[str, str]]:
     """ "Hybrid" and "Full-time" on lines of their own, or behind the place: "Tampere (Hybrid)"."""
     for line in top:
-        for part in re.split(r"[|/,;()]", line):
+        for part in re.split(r"[|/,;()\u00b7\u2022]", line):
             if is_a_term(part):
                 if work_mode_from(part):
                     yield "work_mode", part.strip()
@@ -301,7 +301,7 @@ _BASED_IN = re.compile(
 
 
 def _location(said: dict[str, str], top: Sequence[str], title: str | None, text: str) -> str | None:
-    if stated := _WITH_A_MODE.sub("", said.get("location", "")).strip():
+    if stated := _only_the_place(said.get("location", "")):
         found = place([re.sub(r"\bglobally\b", "global", stated, flags=re.IGNORECASE)])
         if found.regions == {"global"} and not found.countries:
             return "Worldwide"
@@ -338,6 +338,15 @@ def _location(said: dict[str, str], top: Sequence[str], title: str | None, text:
         if where.cities:
             return ", ".join([*where.cities[:3], *_only_country(where.countries)])
     return None
+
+
+def _only_the_place(said: str) -> str:
+    """ "Tampere, Finland (Hybrid)" and "Tampere, Finland \u00b7 Hybrid \u00b7 Full-time" without
+    how and how long someone works."""
+    parts = _BETWEEN.split(_WITH_A_MODE.sub("", said))
+    return " \u00b7 ".join(
+        part for part in parts if not is_a_term(part) and not is_button(part)
+    ).strip()
 
 
 def _only_country(codes: Sequence[str]) -> list[str]:

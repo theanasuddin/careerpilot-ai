@@ -32,8 +32,9 @@ _LABELS: dict[str, str] = {
         "employment|työsuhde|työsuhteen tyyppi|työsuhteen kesto|työaika|työn luonne|"
         "anställningsform|anställningstyp|anställning|omfattning|ansættelsesform|"
         "ansettelsesform|anstellungsart|beschäftigungsart|vertragsart",
-        "work_mode": "workplace type|work model|workplace model|way of working|remote work|"
-        "working model|remote|remote status|remote type|work type|etätyö|etätyömahdollisuus|"
+        "work_mode": "work mode|workplace type|work model|workplace model|way of working|"
+        "remote work|working mode|working model|work arrangement|work setup|location type|remote|"
+        "remote status|remote type|work type|etätyö|etätyömahdollisuus|työmuoto|"
         "työskentelytapa|distansarbete|arbetssätt|arbeitsmodell|homeoffice",
     }.items()
     for label in labels.split("|")

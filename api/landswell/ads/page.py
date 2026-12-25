@@ -56,6 +56,12 @@ _NAMES = re.compile(
 # Where a page has links to jobs that aren't on its list.
 _OTHER_PLACES = re.compile(r"\b(?:related|similar|recommend\w*|breadcrumbs?)\b", re.IGNORECASE)
 _MENUS = {"nav", "footer"}
+# What sites write about jobs: "/blog/job-description/backend-developer"
+_ARTICLES = re.compile(
+    r"/(?:blogs?|blogi|news|uutiset|nyheter|articles?|artikkelit|artiklar|guides?|stories|"
+    r"magazine|podcasts?)/",
+    re.IGNORECASE,
+)
 _NOTICE = re.compile(rf"\b(?:{_ALWAYS})\b", re.IGNORECASE)
 # From here on it's about other jobs.
 _OTHERS = re.compile(
@@ -128,7 +134,7 @@ def jobs_on(page: _Element, url: str) -> list[OtherJob]:
         parts = urlsplit(address)
         if not place or parts.scheme not in ("http", "https") or address == url.split("#")[0]:
             continue
-        if _is_elsewhere(link.getparent(), elsewhere):
+        if _ARTICLES.search(parts.path) or _is_elsewhere(link.getparent(), elsewhere):
             continue
         *folders, name = parts.path.strip("/").split("/")
         is_a_job = re.search(r"\d{4}|[^_-][_-]+[^_-]+[_-]+[^_-]", f"{name}?{parts.query}"[:300])

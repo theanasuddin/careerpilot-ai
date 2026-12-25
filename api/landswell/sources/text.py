@@ -217,14 +217,21 @@ def fold(value: str) -> str:
 
 _INTERNSHIP = re.compile(
     r"\b(intern|interns|internship|trainee|summer job|summer worker|kesatyo|kesatyontekija|"
-    r"harjoittelija)\b"
+    r"harjoittelija|harjoittelu|praktikant(?:in)?|praktik|praktikum|sommarjobb)\b"
 )
-_THESIS = re.compile(r"\b(thesis|diplomityo|opinnaytetyo|gradu)\b")
-_PART_TIME = re.compile(r"\b(part time|osa aikainen)\b")
+_THESIS = re.compile(
+    r"\b(thesis|diplomityo|opinnaytetyo|gradu|exjobb|examensarbete|masterarbeit|bachelorarbeit|"
+    r"abschlussarbeit)\b"
+)
+_PART_TIME = re.compile(r"\b(part time|osa aikai\w+|deltid\w*|teilzeit\w*)\b")
 _CONTRACT = re.compile(
-    r"\b(contract|contractor|freelance|freelancer|fixed term|temporary|maaraaikainen)\b"
+    r"\b(contract|contractor|freelance|freelancer|fixed term|temporary|maaraaikai\w+|visstid\w*|"
+    r"vikariat|tidsbegransad|befristet)\b"
 )
-_FULL_TIME = re.compile(r"\b(full time|permanent|vakituinen|kokoaikainen)\b")
+_FULL_TIME = re.compile(
+    r"\b(full time|permanent|vakitui\w+|vakinai\w+|kokoaikai\w+|kokopaivai\w+|toistaiseksi|"
+    r"heltid\w*|tillsvidare\w*|fuldtid\w*|vollzeit\w*|unbefristet|festanstellung)\b"
+)
 
 
 def employment_type_from(*texts: str | None) -> EmploymentType | None:

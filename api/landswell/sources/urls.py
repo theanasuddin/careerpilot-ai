@@ -97,7 +97,8 @@ def parse_job_url(url: str, teamtailor_hosts: frozenset[str] = frozenset()) -> J
 
 _A_LINK = re.compile(r"https?:(?:\\?/){2}[\w.-]{4,100}(?:\\?/|\?)[^\s\"'<>]{1,500}")
 _ON_GREENHOUSE = re.compile(
-    r"\.greenhouse\.io/(?:v1/boards/|embed/job_\w+(?:/js)?\?(?:[^\"'\s]{0,200}?&(?:amp;)?)?for=)?"
+    r"(?P<eu>\.eu)?\.greenhouse\.io/"
+    r"(?:v1/boards/|embed/job_\w+(?:/js)?\?(?:[^\"'\s]{0,200}?&(?:amp;)?)?for=)?"
     r"(?P<name>[\w-]{2,100})"
 )
 _ON_ASHBY = re.compile(r"//jobs\.ashbyhq\.com/(?P<name>[^/\"'?#\s<>\\]{2,100})")
@@ -113,10 +114,10 @@ def job_in_page(content: bytes, url: str) -> JobLink | None:
     source = content.decode("utf-8", "replace").replace("\\/", "/")
     query = dict(parse_qsl(urlsplit(url).query))
     if number := query.get("gh_jid"):
-        names = {match["name"].lower() for match in _ON_GREENHOUSE.finditer(source)}
-        names -= _NOT_A_BOARD
+        found = list(_ON_GREENHOUSE.finditer(source))
+        names = {match["name"].lower() for match in found} - _NOT_A_BOARD
         if len(names) == 1 and number.isdigit():
-            region: Region = "eu" if ".eu.greenhouse.io/" in source else "us"
+            region: Region = "eu" if any(match["eu"] for match in found) else "us"
             return JobLink(Board("greenhouse", names.pop(), region), number)
     if (number := query.get("ashby_jid")) and re.fullmatch(_UUID, number):
         names = {match["name"] for match in _ON_ASHBY.finditer(source)}

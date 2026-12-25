@@ -10,6 +10,7 @@ import {
   linkIn,
   MOST_FILES,
   NO_CONTACT,
+  pageAt,
   siteOf,
   textOfAd,
   toFacts,
@@ -42,6 +43,11 @@ describe("links in what someone gives us", () => {
     expect(siteOf("https://www.kaarnavene.example/careers/1?a=b")).toBe("kaarnavene.example");
     expect(siteOf("jobs.kaarnavene.example/1")).toBe("jobs.kaarnavene.example");
     expect(siteOf("http://")).toBe("http://");
+    expect(pageAt(LINK)).toBe(LINK);
+    expect(pageAt(" HTTP://kaarnavene.example ")).toBe("http://kaarnavene.example");
+    expect(pageAt("kaarnavene.example/1")).toBe("https://kaarnavene.example/1");
+    // Nothing that a browser would run
+    expect(pageAt("javascript:alert(1)")).toBe("https://javascript:alert(1)");
   });
 
   it("leads to the page for adding a job", () => {

@@ -109,8 +109,13 @@ export function AddJobView() {
     });
   }
 
-  function give(next: Given) {
+  /** `picked` when it's one of the jobs on the list, which stays then. */
+  function give(next: Given, { picked = false } = {}) {
     setLost(false);
+    if (!picked) {
+      setList([]);
+      setListedOn(null);
+    }
     look.mutate(next, {
       onSuccess: (found) => {
         if (found.job && !found.ad) return open(found.job.id);
@@ -262,7 +267,7 @@ export function AddJobView() {
             </div>
             <Problem error={look.error} />
             {list.length && !working ? (
-              <PickOne jobs={list} onPick={(picked) => give({ kind: "text", text: picked, listedOn })} />
+              <PickOne jobs={list} onPick={(url) => give({ kind: "text", text: url, listedOn }, { picked: true })} />
             ) : null}
           </div>
           <Ways inDemo={inDemo} />

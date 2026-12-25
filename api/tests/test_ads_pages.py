@@ -232,6 +232,15 @@ def test_a_list_with_data_about_each_job() -> None:
     assert [job.url[-1] for job in problem.jobs] == ["1", "2", "3"]
 
 
+def test_articles_about_jobs_are_not_jobs() -> None:
+    """The list itself only comes in a browser, and the page has links to articles beside it."""
+    articles = "".join(
+        f'<li><a href="/blog/jobs/{name}-developer-guide">{name.title()} Developer</a></li>'
+        for name in ("backend", "frontend", "mobile")
+    )
+    assert why_not(page(f"<h1>Jobs in Helsinki</h1><ul>{articles}</ul>")).jobs == []
+
+
 def test_cards_with_a_link_that_says_nothing() -> None:
     cards = "".join(
         f'<div class="card"><h3>{title} Engineer</h3><p>Tampere</p>'

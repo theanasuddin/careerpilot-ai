@@ -10,7 +10,9 @@ from landswell.ads.kind import lists_jobs
 from landswell.ads.look import NoAd, ad_in_text
 from landswell.ads.plain import text_to_html
 from landswell.ads.someone import names_someone
+from landswell.ads.terms import employment_type_in, work_mode_in
 from landswell.ads.tidy import tidy_html
+from landswell.reading.blocks import parse_blocks
 from landswell.sources.text import html_to_text
 from tests.ads_helpers import AD, COMPANY, TITLE, TODAY
 
@@ -122,6 +124,13 @@ def test_an_address_confirms_the_employer() -> None:
         ("Full-time | Hybrid | Tampere, Finland", "hybrid", "full_time"),
         ("Location: Tampere, Finland (Hybrid)\nPermanent position", "hybrid", "full_time"),
         ("Tampere, Finland\nInternship, Hybrid work", "hybrid", "internship"),
+        # As a model copies the top of a picture
+        ("Location: Tampere, Finland \u00b7 Hybrid \u00b7 Full-time", "hybrid", "full_time"),
+        (
+            "Location: Tampere, Finland\nWork mode: On-site\nEmployment type: Part-time",
+            "onsite",
+            "part_time",
+        ),
         ("Tampere, Finland\nRemote sensing", None, None),
     ],
 )
@@ -134,6 +143,99 @@ def test_how_someone_works_stands_above_the_ad(
     assert ad.location in ("Tampere, Finland", "Tampere, Pirkanmaa, Finland")
     assert (ad.title, ad.company) == (TITLE, COMPANY)
     assert ad.html.startswith("<p>Kaarnavene Labs builds") == (mode is not None)
+
+
+@pytest.mark.parametrize(
+    ("said", "mode"),
+    [
+        ("We work in a hybrid model.", "hybrid"),
+        ("This is a fully remote role.", "remote"),
+        ("Join us at the office in Tampere two or three days a week.", "hybrid"),
+        ("Etätyö sopii meille kolmena päivänä viikossa.", "hybrid"),
+        ("Vi jobbar på distans två dagar i veckan.", "hybrid"),
+        ("Du arbeitest drei Tage pro Woche im Büro.", "hybrid"),
+        ("Voit tehdä työn kokonaan etänä.", "remote"),
+        ("We work four days a week, fully remote.", "remote"),
+        ("You'll build the remote control of a crane.", None),
+        ("This role isn't eligible for remote work.", None),
+        ("You'll run hybrid workloads on AWS.", None),
+        ("We train new people five days a week at the office.", None),
+        ("There's a budget for your home office.", None),
+    ],
+)
+def test_where_someone_works_in_a_sentence(said: str, mode: str | None) -> None:
+    assert work_mode_in(f"Kaarnavene Labs builds software for harbours. {said}") == mode
+
+
+@pytest.mark.parametrize(
+    ("said", "kind"),
+    [
+        ("This is a permanent, full-time position.", "full_time"),
+        ("This is a full-time, permanent contract in Tampere.", "full_time"),
+        ("We're looking for a part-time assistant.", "part_time"),
+        ("You'd join us on a fixed-term contract of 12 months.", "contract"),
+        ("The position is part-time, 20 hours a week.", "part_time"),
+        ("Työ on vakituinen ja kokoaikainen.", "full_time"),
+        ("Tarjoamme määräaikaisen työsuhteen.", "contract"),
+        ("Tjänsten är en tillsvidareanställning på heltid.", "full_time"),
+        ("We're looking for a full-time contract manager.", "full_time"),
+        ("We're looking for part-time and full-time assistants.", None),
+        ("The benefits are for full-time employees.", None),
+        ("You'll find permanent fixes for incidents.", None),
+    ],
+)
+def test_how_long_someone_works_in_a_sentence(said: str, kind: str | None) -> None:
+    assert employment_type_in(f"Kaarnavene Labs builds software for harbours. {said}") == kind
+
+
+GLUED = (
+    "THE TEAMWe're five people who build the booking service of 140 harbours, from the first "
+    "sketch to the calls at night.What you'll doBuild services in Python and PostgreSQL.Look after "
+    "them on AWS with TerraformCoach two junior developersWhat we're looking forAt least three "
+    "years of backend work with Python or JavaScriptExperience with APIs and CI/CDFluent English. "
+    "Finnish is a plusWhat we offerA salary of 4,500 to 5,400 euros a month.Two days a week at our "
+    "office in Tampere, the rest where you like. Read more about us on LinkedIn.Sound good?Send "
+    "your CV by 24 January 2027. Questions? Ask our CTO, who has a B.Sc. from Oulu and answers "
+    "within a day."
+)
+
+
+def test_lines_that_a_site_has_stuck_together() -> None:
+    blocks = [(block.kind, block.text) for block in parse_blocks(text_to_html(GLUED))]
+    assert blocks == [
+        ("heading", "THE TEAM"),
+        (
+            "paragraph",
+            "We're five people who build the booking service of 140 harbours, from the first "
+            "sketch to the calls at night.",
+        ),
+        ("heading", "What you'll do"),
+        ("item", "Build services in Python and PostgreSQL."),
+        ("item", "Look after them on AWS with Terraform"),
+        ("item", "Coach two junior developers"),
+        ("heading", "What we're looking for"),
+        ("item", "At least three years of backend work with Python or JavaScript"),
+        ("item", "Experience with APIs and CI/CD"),
+        ("item", "Fluent English. Finnish is a plus"),
+        ("heading", "What we offer"),
+        ("item", "A salary of 4,500 to 5,400 euros a month."),
+        (
+            "item",
+            "Two days a week at our office in Tampere, the rest where you like. Read more about "
+            "us on LinkedIn.",
+        ),
+        ("item", "Sound good?"),
+        (
+            "item",
+            "Send your CV by 24 January 2027. Questions? Ask our CTO, who has a B.Sc. from Oulu "
+            "and answers within a day.",
+        ),
+    ]
+
+
+def test_a_long_paragraph_stays_in_one_piece() -> None:
+    names = "We use JavaScript, PostgreSQL, SmartCraft, LinkedIn, iOS and the APIs of WeWork. " * 9
+    assert text_to_html(names) == f"<p>{names.strip()}</p>"
 
 
 def test_bold_letters_from_linkedin() -> None:

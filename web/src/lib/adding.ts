@@ -54,6 +54,12 @@ export function siteOf(link: string): string {
   }
 }
 
+/** Where a link leads, for an `href`: to a page on the web, whatever is in it. */
+export function pageAt(link: string): string {
+  const [, scheme, rest] = /^(?:(https?):\/\/)?([\s\S]*)$/i.exec(link.trim())!;
+  return scheme?.toLowerCase() === "http" ? `http://${rest}` : `https://${rest}`;
+}
+
 /** Words with only the name of the site in place of each link, for a heading. */
 export function withShortLinks(words: string): string {
   return words.replace(LINKS, (link) => {

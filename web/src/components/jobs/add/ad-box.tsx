@@ -14,7 +14,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { inputClasses } from "@/components/ui/field";
-import { AD_FILES, copiedIn, linkIn, siteOf, type Given } from "@/lib/adding";
+import { AD_FILES, copiedIn, linkIn, pageAt, siteOf, type Given } from "@/lib/adding";
 import { cn } from "@/lib/cn";
 
 const plain = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -125,7 +125,7 @@ export function AdBox({
         <p className="flex min-w-0 items-center gap-2 text-sm text-fg-muted">
           <Link2 className="size-4 shrink-0" aria-hidden="true" />
           <a
-            href={/^https?:/i.test(link) ? link : `https://${link}`}
+            href={pageAt(link)}
             target="_blank"
             rel="noopener noreferrer"
             // Without `relative`, the hidden words at the end of a long link make the page wider.

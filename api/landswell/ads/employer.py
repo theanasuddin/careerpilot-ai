@@ -107,6 +107,7 @@ _NOT_NAMES = set(
     working being having if as in on at for to from with by of is are be do can will not no yes
     you\'ll we\'re we\'ll it\'s while since once because so then now new great good every each both
     please note equal opportunity employer candidate candidates applicant applicants
+    become hire hiring looking welcome learn read see find discover
     full-time part-time full part time
     covid gdpr cv ote b2b b2c saas ceo cto coo cfo vp svp r&d
     """.split()  # noqa: SIM905

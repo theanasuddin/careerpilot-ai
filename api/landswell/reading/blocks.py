@@ -187,7 +187,8 @@ _DUTIES = re.compile(
     r"will you (?:do|be)|you (?:ll|will)\b|responsibilit|\brole\b|day to day|your day|\bposition\b|"
     r"\bthe (?:job|work|opportunity|team|challenge|impact)\b|\btasks?\b|\bduties\b|your impact|"
     r"your mission|success looks|outcomes|entails|^overview|where you come in|your first|"
-    r"problems you|tehtava|roolis?|roolin|tyonkuva|paaset|\btekee\b|arbetsuppgifter|rollen|"
+    r"problems you|tehtava|roolis?|roolin|tyonkuva|paaset|\btekee\b|tulet tekemaan|"
+    r"mita (?:sina )?(?:teet|tekisit)|\btyosi\b|vastuual|arbetsuppgifter|rollen|"
     r"din roll|en dag|uppdrag|opgaver|jobbet|aufgaben|deine rolle|erwartet|missions?\b|missie|"
     r"odgovornosti|raditi|feladat"
 )
