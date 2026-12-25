@@ -1,7 +1,7 @@
 import pytest
 
-from careerpilot.sources.base import Board, NormalizedJob
-from careerpilot.sources.urls import (
+from landswell.sources.base import Board, NormalizedJob
+from landswell.sources.urls import (
     JobLink,
     board_page,
     canonical_url,

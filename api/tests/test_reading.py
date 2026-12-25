@@ -2,16 +2,16 @@
 
 import pytest
 
-from careerpilot.reading.blocks import (
+from landswell.reading.blocks import (
     Block,
     Section,
     classify_heading,
     parse_blocks,
     split_sections,
 )
-from careerpilot.reading.languages import finnish_need, read_languages
-from careerpilot.reading.requirements import read_requirements, read_seniority
-from careerpilot.reading.skills import (
+from landswell.reading.languages import finnish_need, read_languages
+from landswell.reading.requirements import read_requirements, read_seniority
+from landswell.reading.skills import (
     catalog,
     find_skills,
     in_a_sentence,

@@ -79,7 +79,7 @@ export function BetterWriter({ onNew }: { onNew: () => void }) {
 export function Recording({ pending, onWatch }: { pending: boolean; onWatch: () => void }) {
   return (
     <Notice button="Watch it being written" disabled={pending} onPress={onWatch}>
-      See how CareerPilot writes a letter for this job: what it chooses, the draft, and what the checks say. It&apos;s a
+      See how Landswell writes a letter for this job: what it chooses, the draft, and what the checks say. It&apos;s a
       recording of a real model.
     </Notice>
   );

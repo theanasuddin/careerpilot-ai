@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
-export const API = process.env.API_URL ?? "https://careerpilot-api-topaz.vercel.app";
+export const API = process.env.API_URL ?? "https://landswell-api.vercel.app";
 
 /** Fails a test when something went wrong behind the page, even if nobody would have seen it. */
 export const test = base.extend<{ problems: string[] }>({

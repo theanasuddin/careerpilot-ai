@@ -8,7 +8,7 @@ const forget = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => ({ auth: { verifyOtp } }) }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ delete: forget }) }));
 
-const ADDRESS = "https://careerpilot.example/auth/confirm";
+const ADDRESS = "https://landswell.example/auth/confirm";
 const press = (said: Record<string, string>) =>
   POST(new NextRequest(ADDRESS, { method: "POST", body: new URLSearchParams(said) }));
 
@@ -28,7 +28,7 @@ describe("a link from an email", () => {
     const answer = await press({ token_hash: "abc", type: "invite", next: "/jobs?q=python" });
     expect(verifyOtp).toHaveBeenCalledExactlyOnceWith({ type: "invite", token_hash: "abc" });
     // With a 307 the browser would send the form on to the next page.
-    expect([answer.status, answer.headers.get("location")]).toEqual([303, "https://careerpilot.example/jobs?q=python"]);
+    expect([answer.status, answer.headers.get("location")]).toEqual([303, "https://landswell.example/jobs?q=python"]);
     expect(forget).toHaveBeenCalledExactlyOnceWith("cp-demo");
   });
 
@@ -39,13 +39,13 @@ describe("a link from an email", () => {
   ])("says so after %s", async (_, type, code, problem) => {
     verifyOtp.mockResolvedValue({ error: { code } });
     const answer = await press({ token_hash: "abc", type, next: "" });
-    expect([answer.status, answer.headers.get("location")]).toEqual([303, `https://careerpilot.example/sign-in?error=${problem}`]);
+    expect([answer.status, answer.headers.get("location")]).toEqual([303, `https://landswell.example/sign-in?error=${problem}`]);
     expect(forget).not.toHaveBeenCalled();
   });
 
   it("goes nowhere else", async () => {
     const away = await press({ token_hash: "abc", type: "email", next: "https://example.com/" });
-    expect(away.headers.get("location")).toBe("https://careerpilot.example/today");
+    expect(away.headers.get("location")).toBe("https://landswell.example/today");
     await press({ token_hash: "abc", type: "sms", next: "" });
     expect(verifyOtp).toHaveBeenCalledOnce();
   });

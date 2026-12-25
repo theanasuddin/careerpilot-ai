@@ -36,13 +36,13 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-inter fonts-jetbrains-mono
-      - run: pnpm film careerpilot.mp4
+      - run: pnpm film landswell.mp4
         env:
           DRAFT: ${{ inputs.draft && '1' || '' }}
       # When the film stopped halfway, there's a picture of where.
       - if: ${{ !cancelled() }}
         run: >
-          gh release create "film-$GITHUB_RUN_NUMBER" careerpilot.* --draft
+          gh release create "film-$GITHUB_RUN_NUMBER" landswell.* --draft
           --title "Film $GITHUB_RUN_NUMBER" --notes "A walk through the demo, not published."
         env:
           GH_TOKEN: ${{ github.token }}

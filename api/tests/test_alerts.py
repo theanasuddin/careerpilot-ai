@@ -12,8 +12,8 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import delete, func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import (
+from landswell.core.config import Settings
+from landswell.db.models import (
     AgentRun,
     Email,
     Job,
@@ -24,10 +24,10 @@ from careerpilot.db.models import (
     ScoutedJob,
     Task,
 )
-from careerpilot.jobs.search import read_viewer
-from careerpilot.scout.alert import APART, LATELY, look, queue_alerts
-from careerpilot.tasks.errors import TaskError
-from careerpilot.tasks.tick import run_tick
+from landswell.jobs.search import read_viewer
+from landswell.scout.alert import APART, LATELY, look, queue_alerts
+from landswell.tasks.errors import TaskError
+from landswell.tasks.tick import run_tick
 from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, add_round, set_up
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.mail_server import MailServer, mail_server, part
@@ -61,8 +61,8 @@ async def ids(app: FastAPI, user_id: uuid.UUID) -> dict[Opening, int]:
         await session.commit()
     await change(
         app,
-        update(Profile).values(email="mira@example.com"),
-        update(Preferences).values(alert_threshold=85),
+        update(Profile).values(email="mira@example.com", created_at=NOON - timedelta(days=30)),
+        update(Preferences).values(alert_threshold=85, weekly_enabled=False),
         update(Match).values(score=60),
         update(Match).where(Match.job_id == found[PIPELINES]).values(score=92),
         update(Match).where(Match.job_id == found[SAUNAS]).values(score=86),
@@ -198,6 +198,7 @@ async def test_the_email(
     assert f"http://localhost:3000/jobs/{ids[PIPELINES]}" in email.plain
     assert "when a new job scores 85 or more, at most every four hours." in email.plain
     assert "/emails/off?token=" in email.plain and "Ask about" not in email.plain
+    assert "Open the ad: https://" in email.plain
     assert await looked_at(app) == {ids[PIPELINES]: True, ids[SAUNAS]: True}
     async with app.state.sessionmaker() as session:
         # There's no chat about it, only the round from long ago.
@@ -264,8 +265,8 @@ async def test_the_scheduler_does_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Whatever the time is where the tests run.
-    monkeypatch.setattr("careerpilot.scout.alert.FROM", 0)
-    monkeypatch.setattr("careerpilot.scout.alert.UNTIL", 24)
+    monkeypatch.setattr("landswell.scout.alert.FROM", 0)
+    monkeypatch.setattr("landswell.scout.alert.UNTIL", 24)
     await change(
         app,
         update(Preferences).values(digest_enabled=False),

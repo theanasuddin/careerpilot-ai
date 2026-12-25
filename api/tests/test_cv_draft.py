@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from careerpilot.documents.draft import (
+from landswell.documents.draft import (
     Draft,
     LineRange,
     copy_lines,
@@ -13,8 +13,8 @@ from careerpilot.documents.draft import (
     parse_range,
     read_spoken_languages,
 )
-from careerpilot.documents.extract import extract
-from careerpilot.documents.reader import CvAnswer, build_draft, number_lines
+from landswell.documents.extract import extract
+from landswell.documents.reader import CvAnswer, build_draft, number_lines
 from tests.cv_helpers import JUDE, cv, entry
 
 CV = extract(cv("two_columns.pdf"))

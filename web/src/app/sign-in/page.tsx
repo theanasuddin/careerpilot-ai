@@ -10,7 +10,7 @@ export default function SignInPage() {
     <>
       <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
       <p className="mt-2 text-sm leading-relaxed text-fg-muted">
-        CareerPilot is invite-only while it&apos;s being tested. Use the email address your invite went
+        Landswell is invite-only while it&apos;s being tested. Use the email address your invite went
         to.
       </p>
       <Suspense fallback={<div className="mt-6 h-[8.5rem]" />}>

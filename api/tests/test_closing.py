@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from careerpilot.reading.blocks import parse_blocks
-from careerpilot.reading.closing import read_closing
+from landswell.reading.blocks import parse_blocks
+from landswell.reading.closing import read_closing
 
 LISTED = date(2026, 12, 16)
 

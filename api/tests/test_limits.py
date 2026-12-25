@@ -10,14 +10,14 @@ import httpx
 import pytest
 from fastapi import Request
 
-from careerpilot.api import me as route
-from careerpilot.core import limits
-from careerpilot.core.auth import TokenVerifier, get_token_verifier
-from careerpilot.core.config import Settings
-from careerpilot.core.headers import HEADERS
-from careerpilot.core.limits import Limiter, address_of
-from careerpilot.db.usage import DAILY_LIMITS, SHARES, use_one
-from careerpilot.main import create_app
+from landswell.api import me as route
+from landswell.core import limits
+from landswell.core.auth import TokenVerifier, get_token_verifier
+from landswell.core.config import Settings
+from landswell.core.headers import HEADERS
+from landswell.core.limits import Limiter, address_of
+from landswell.db.usage import DAILY_LIMITS, SHARES, use_one
+from landswell.main import create_app
 from tests.conftest import TokenFactory, auth
 
 

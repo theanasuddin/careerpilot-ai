@@ -120,7 +120,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       <CardHeader
         id="preferences-title"
         title="What you're looking for"
-        description="CareerPilot uses these to pick which jobs reach you and how it scores them."
+        description="Landswell uses these to pick which jobs reach you and how it scores them."
       />
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         <Field

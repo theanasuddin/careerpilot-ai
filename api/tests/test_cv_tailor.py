@@ -9,12 +9,12 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.core.config import Settings
-from careerpilot.core.steps import Step
-from careerpilot.cv.changes import Change, key_of
-from careerpilot.cv.tailor import Tailor, _headline  # pyright: ignore[reportPrivateUsage]
-from careerpilot.letters.sources import BothSides
-from careerpilot.llm.router import NoModelAvailable
+from landswell.core.config import Settings
+from landswell.core.steps import Step
+from landswell.cv.changes import Change, key_of
+from landswell.cv.tailor import Tailor, _headline  # pyright: ignore[reportPrivateUsage]
+from landswell.letters.sources import BothSides
+from landswell.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ
 from tests.letter_helpers import BUSY
 from tests.tailor_helpers import (

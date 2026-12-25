@@ -14,11 +14,11 @@ from fastapi import Request
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
-from careerpilot import main
-from careerpilot.core.config import Settings
-from careerpilot.core.report import Reporter, ReportFirst, tidy
+from landswell import main
+from landswell.core.config import Settings
+from landswell.core.report import Reporter, ReportFirst, tidy
 
-log = logging.getLogger("careerpilot.tests")
+log = logging.getLogger("landswell.tests")
 
 # Reports come with a few lines of code around each step, so these stand far from any that fails.
 NAME, PHONE = "Virtanen", "040 123 4567"
@@ -171,5 +171,5 @@ def test_tidy(message: str, left: str | None) -> None:
 
 
 def test_without_an_address_it_isnt_even_loaded() -> None:
-    code = "import sys, careerpilot.main; sys.exit('sentry_sdk' in sys.modules)"
+    code = "import sys, landswell.main; sys.exit('sentry_sdk' in sys.modules)"
     subprocess.run([sys.executable, "-c", code], check=True)  # noqa: S603

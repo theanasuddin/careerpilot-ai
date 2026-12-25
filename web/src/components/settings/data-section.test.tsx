@@ -33,7 +33,7 @@ describe("DataSection", () => {
     fireEvent.click(button("Download"));
     await waitFor(() => expect(saveFile).toHaveBeenCalledOnce());
     const [file, name] = vi.mocked(saveFile).mock.calls[0]!;
-    expect(name).toMatch(/^careerpilot-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(name).toMatch(/^landswell-\d{4}-\d{2}-\d{2}\.json$/);
     expect(JSON.parse(await file.text())).toEqual({ profiles: [{ full_name: "Mira Lind" }] });
     expect(get).toHaveBeenCalledExactlyOnceWith("/me/export");
   });

@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.agent.jobs import Wanted, find_jobs
-from careerpilot.db.models import Application, ApplicationEvent, Preferences
-from careerpilot.jobs.search import read_viewer
+from landswell.agent.jobs import Wanted, find_jobs
+from landswell.db.models import Application, ApplicationEvent, Preferences
+from landswell.jobs.search import read_viewer
 from tests.agent_helpers import BERLIN, FERRIES, PIPELINES, SAUNAS, Opening, set_up
 from tests.conftest import TokenFactory, auth
 
@@ -391,7 +391,7 @@ async def test_nobody_else_sees_it(
 async def test_what_the_agent_saved_says_so(
     app: FastAPI, board: Board, user_id: uuid.UUID, ids: dict[Opening, int]
 ) -> None:
-    from careerpilot.applications.board import keep
+    from landswell.applications.board import keep
 
     async with app.state.sessionmaker() as session:
         for reason in ("You know Python.", "You built pipelines."):

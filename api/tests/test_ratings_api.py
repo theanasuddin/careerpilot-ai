@@ -10,12 +10,12 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import Job, JobRating
-from careerpilot.jobs.ingest import ingest_board
-from careerpilot.jobs.reading import read_ads
-from careerpilot.matching.rating import ENOUGH, PER_EMPLOYER, SAMPLE, make_sample
-from careerpilot.matching.upkeep import keep_scores_fresh
+from landswell.core.config import Settings
+from landswell.db.models import Job, JobRating
+from landswell.jobs.ingest import ingest_board
+from landswell.jobs.reading import read_ads
+from landswell.matching.rating import ENOUGH, PER_EMPLOYER, SAMPLE, make_sample
+from landswell.matching.upkeep import keep_scores_fresh
 from tests.conftest import TokenFactory, auth
 from tests.jobs_helpers import add_company, posting
 from tests.matching_helpers import EMBEDDINGS, add_person, vectors_reply

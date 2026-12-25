@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "CareerPilot API",
-    "description": "Job discovery, matching and the career agent behind CareerPilot.",
-    "version": "0.1.0"
+    "title": "Landswell API",
+    "description": "Job discovery, matching and the career agent behind Landswell.",
+    "version": "1.1.0"
   },
   "paths": {
     "/health": {
@@ -8590,6 +8590,119 @@
         }
       }
     },
+    "/emails/stop/{token}": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Stop One Kind",
+        "operationId": "stop_one_kind_emails_stop__token__post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "daily",
+                "alert",
+                "closing",
+                "week"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSwitches"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Where To Stop",
+        "description": "Older ones only open the address, and that alone changes nothing.",
+        "operationId": "where_to_stop_emails_stop__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/messages": {
       "post": {
         "tags": [
@@ -9603,7 +9716,7 @@
             "type": "string",
             "enum": [
               "classic",
-              "pilot",
+              "shoreline",
               "plain",
               "timeline",
               "compact"
@@ -9896,6 +10009,22 @@
               }
             ],
             "title": "Called"
+          },
+          "file_names": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "short",
+                  "company",
+                  "job"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Names"
           }
         },
         "type": "object",
@@ -10910,7 +11039,7 @@
             "type": "string",
             "enum": [
               "classic",
-              "pilot",
+              "shoreline",
               "plain",
               "timeline",
               "compact"
@@ -11075,6 +11204,16 @@
           },
           "called": {
             "$ref": "#/components/schemas/Called"
+          },
+          "file_names": {
+            "type": "string",
+            "enum": [
+              "short",
+              "company",
+              "job"
+            ],
+            "title": "File Names",
+            "default": "company"
           }
         },
         "type": "object",
@@ -11110,7 +11249,7 @@
             "propertyNames": {
               "enum": [
                 "classic",
-                "pilot",
+                "shoreline",
                 "plain",
                 "timeline",
                 "compact"
@@ -11259,6 +11398,20 @@
                 "type": "null"
               }
             ]
+          },
+          "file_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "short",
+                "company",
+                "job"
+              ]
+            },
+            "type": "object",
+            "title": "File Names"
           }
         },
         "type": "object",
@@ -11274,7 +11427,8 @@
           "headings",
           "skills",
           "language",
-          "signature"
+          "signature",
+          "file_names"
         ],
         "title": "DesignOut",
         "description": "What someone's CV and letters look like, and what there is to choose from."
@@ -12018,6 +12172,14 @@
             "maximum": 100.0,
             "minimum": 60.0,
             "title": "Alerts From"
+          },
+          "closing": {
+            "type": "boolean",
+            "title": "Closing"
+          },
+          "weekly": {
+            "type": "boolean",
+            "title": "Weekly"
           }
         },
         "type": "object",
@@ -12026,7 +12188,9 @@
           "hour",
           "timezone",
           "alerts",
-          "alerts_from"
+          "alerts_from",
+          "closing",
+          "weekly"
         ],
         "title": "EmailSettingsIn",
         "description": "What someone wants to hear from us, and when."
@@ -12056,6 +12220,14 @@
             "maximum": 100.0,
             "minimum": 60.0,
             "title": "Alerts From"
+          },
+          "closing": {
+            "type": "boolean",
+            "title": "Closing"
+          },
+          "weekly": {
+            "type": "boolean",
+            "title": "Weekly"
           },
           "available": {
             "type": "boolean",
@@ -12094,6 +12266,8 @@
           "timezone",
           "alerts",
           "alerts_from",
+          "closing",
+          "weekly",
           "available",
           "address",
           "last",
@@ -12110,12 +12284,22 @@
           "alerts": {
             "type": "boolean",
             "title": "Alerts"
+          },
+          "closing": {
+            "type": "boolean",
+            "title": "Closing"
+          },
+          "weekly": {
+            "type": "boolean",
+            "title": "Weekly"
           }
         },
         "type": "object",
         "required": [
           "daily",
-          "alerts"
+          "alerts",
+          "closing",
+          "weekly"
         ],
         "title": "EmailSwitches",
         "description": "All that the link in an email can see and change."

@@ -12,8 +12,8 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import delete, func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import (
+from landswell.core.config import Settings
+from landswell.db.models import (
     AgentRun,
     AgentStep,
     Application,
@@ -28,9 +28,9 @@ from careerpilot.db.models import (
     ScoutedJob,
     Task,
 )
-from careerpilot.jobs.search import read_viewer
-from careerpilot.scout.candidates import Shortlist, shortlist
-from careerpilot.scout.round import (
+from landswell.jobs.search import read_viewer
+from landswell.scout.candidates import Shortlist, shortlist
+from landswell.scout.round import (
     Round,
     make_it_again,
     make_round,
@@ -38,8 +38,8 @@ from careerpilot.scout.round import (
     queue_rounds,
     sum_up,
 )
-from careerpilot.tasks.errors import TaskError
-from careerpilot.tasks.tick import run_tick
+from landswell.tasks.errors import TaskError
+from landswell.tasks.tick import run_tick
 from tests.agent_helpers import FERRIES, OLD, PIPELINES, SAUNAS, Opening, add_round, set_up
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.matching_helpers import EMBEDDINGS, vectors_reply

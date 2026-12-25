@@ -31,7 +31,7 @@ export function RatePrompt() {
         <p className="text-sm text-fg-muted">
           {rated
             ? `You've rated ${rated} of ${data.jobs.length} jobs. The numbers come when you're done.`
-            : "Rate 40 jobs without seeing their scores, and find out how often CareerPilot agrees with you. It takes about 15 minutes."}
+            : "Rate 40 jobs without seeing their scores, and find out how often Landswell agrees with you. It takes about 15 minutes."}
         </p>
       </div>
       <div className="flex items-center gap-2">

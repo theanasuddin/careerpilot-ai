@@ -4,7 +4,7 @@ import { call, type FetchResult } from "./errors";
 
 export type FileFormat = "pdf" | "word" | "latex";
 
-/** What the API calls a file, in the language that it's written in: "Mira Lind, cover letter, Tulva.pdf". */
+/** What the API calls a file, in the language that it's written in: "Mira-Lind-Cover-Letter-Tulva.pdf". */
 function nameOf({ headers }: Response): string {
   const [, name = ""] = /filename\*=UTF-8''(.+)$/.exec(headers.get("content-disposition") ?? "") ?? [];
   return decodeURIComponent(name);

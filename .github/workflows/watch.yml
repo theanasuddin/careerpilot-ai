@@ -11,8 +11,8 @@ on:
 permissions: {}
 
 env:
-  API: https://careerpilot-api-topaz.vercel.app
-  WEB: https://careerpilot-fi.vercel.app
+  API: https://landswell-api.vercel.app
+  WEB: https://landswell.vercel.app
 
 jobs:
   look:

@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import pytest
 
-from careerpilot.letters.claims import Grounds, check_claims
-from careerpilot.letters.sides import parts_of
-from careerpilot.llm.grounding import Line
+from landswell.letters.claims import Grounds, check_claims
+from landswell.letters.sides import parts_of
+from landswell.llm.grounding import Line
 from tests.letter_helpers import AD, LOIMU, MAP, PROFILE, grounds
 
 

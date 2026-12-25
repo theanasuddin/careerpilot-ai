@@ -56,6 +56,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    const api = process.env.NEXT_PUBLIC_API_URL;
+    // The button that mail programs show beside a sender posts to this address. It's one of ours,
+    // like every other link in our emails.
+    return api
+      ? [{ source: "/emails/stop/:token", destination: `${new URL(api).origin}/emails/stop/:token` }]
+      : [];
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -71,7 +79,7 @@ const nextConfig: NextConfig = {
 // build is for measuring speed.
 export default SENTRY_DSN
   ? withSentryConfig(nextConfig, {
-      project: "careerpilot-web",
+      project: "landswell-web",
       sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
       buildTimeInstrumentation: false,
       autoInstrument: false,

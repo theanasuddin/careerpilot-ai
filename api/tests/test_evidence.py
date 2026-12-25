@@ -5,17 +5,17 @@ from dataclasses import replace
 
 import pytest
 
-from careerpilot.matching.evidence import MAX_QUOTE, Answer, Evidence, Fact
-from careerpilot.matching.person import Person
-from careerpilot.matching.score import PARTS, Ad, score
-from careerpilot.matching.words import (
+from landswell.matching.evidence import MAX_QUOTE, Answer, Evidence, Fact
+from landswell.matching.person import Person
+from landswell.matching.score import PARTS, Ad, score
+from landswell.matching.words import (
     explain_limit,
     explain_part,
     limit_label,
     points_of,
     strength,
 )
-from careerpilot.reading.requirements import years_in
+from landswell.reading.requirements import years_in
 from tests.matching_helpers import LANGUAGES, ad, item, parts, person
 
 

@@ -5,17 +5,17 @@ from dataclasses import replace
 
 import pytest
 
-from careerpilot.letters.claims import Entry, Grounds, check_claims
-from careerpilot.letters.review import RestsOn, advice_on, review
-from careerpilot.letters.sides import (
+from landswell.letters.claims import Entry, Grounds, check_claims
+from landswell.letters.review import RestsOn, advice_on, review
+from landswell.letters.sides import (
     Side,
     only_about_them,
     parts_of,
     speaks_as_them,
     speaks_past_them,
 )
-from careerpilot.letters.style import habits_in, same_starts
-from careerpilot.letters.text import (
+from landswell.letters.style import habits_in, same_starts
+from landswell.letters.text import (
     contracted,
     halved,
     lines_of,
@@ -23,8 +23,8 @@ from careerpilot.letters.text import (
     sentences_of,
     words_in,
 )
-from careerpilot.letters.write import SYSTEM
-from careerpilot.llm.grounding import Line, skills_in
+from landswell.letters.write import SYSTEM
+from landswell.llm.grounding import Line, skills_in
 from tests.letter_helpers import AD, KUURA, LOIMU, PROFILE, grounds
 
 LETTER = """\

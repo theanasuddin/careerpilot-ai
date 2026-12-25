@@ -13,11 +13,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.db.models import DailyUsage, Document, Job, Preferences, Profile, ProfileItem
-from careerpilot.db.usage import DAILY_LIMITS
-from careerpilot.documents.extract import extract
-from careerpilot.typeset import fit
-from careerpilot.typeset.engine import LatexFailed
+from landswell.db.models import DailyUsage, Document, Job, Preferences, Profile, ProfileItem
+from landswell.db.usage import DAILY_LIMITS
+from landswell.documents.extract import extract
+from landswell.typeset import fit
+from landswell.typeset.engine import LatexFailed
 from tests.agent_helpers import Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.letter_helpers import Letters, code
@@ -71,18 +71,18 @@ async def test_choosing_a_design(desk: Desk, app: FastAPI) -> None:
 
     now = await desk.done("GET", "/design")
     assert now["choices"]["style"] == "classic" and now["choices"]["typeface"] is None
-    assert now["styles"]["pilot"]["typeface"] == "inter"
+    assert now["styles"]["shoreline"]["typeface"] == "inter"
     assert now["typefaces"]["inter"] == {"size": 9.5, "small_caps": False}
     assert now["colours"]["red"] == "D41F1F"
     assert now["parts"] == ["skills", "experience", "education", "languages"]
     assert now["usual_order"][:3] == ["skills", "experience", "project"]
     before = await changed()
 
-    mine = await desk.choose(style="pilot", colour="blue", size=1)
-    assert (mine["style"], mine["colour"], mine["typeface"]) == ("pilot", "blue", None)
+    mine = await desk.choose(style="shoreline", colour="blue", size=1)
+    assert (mine["style"], mine["colour"], mine["typeface"]) == ("shoreline", "blue", None)
     assert (await desk.done("GET", "/design"))["choices"] == mine
     # Saving it again without a colour gives back the style's own.
-    assert (await desk.choose(style="pilot"))["colour"] is None
+    assert (await desk.choose(style="shoreline"))["colour"] is None
     # No score depends on any of this.
     assert await changed() == before
     assert code(await desk.ask("PUT", "/design", style="fancy")) == (422, "invalid_input")
@@ -235,8 +235,8 @@ async def test_files_look_the_way_they_chose(desk: Desk, app: FastAPI) -> None:
     assert text.endswith("Kind regards,\nTest Person")
 
     for where, name in (
-        ("/profile/cv", "Test%20Person%2C%20CV"),
-        (f"/applications/{desk.application}/cv", "Test%20Person%2C%20CV%2C%20Acme"),
+        ("/profile/cv", "Test-Person-CV"),
+        (f"/applications/{desk.application}/cv", "Test-Person-CV-Acme"),
     ):
         response = await desk.ask("GET", f"{where}/pdf")
         assert response.headers["content-type"] == "application/pdf"
@@ -255,7 +255,7 @@ async def test_letter_and_cv_in_one_file(desk: Desk) -> None:
     await desk.done("POST", f"/texts/{letter['id']}/approve")
     response = await desk.ask("GET", path)
     assert response.headers["content-type"] == "application/pdf"
-    name = "Test%20Person%2C%20application%2C%20Acme.pdf"
+    name = "Test-Person-Application-Acme.pdf"
     assert response.headers["content-disposition"].endswith(f"''{name}")
     both = extract(response.content)
     assert both.pages == 2
@@ -264,18 +264,41 @@ async def test_letter_and_cv_in_one_file(desk: Desk) -> None:
 
 
 async def test_the_name_of_a_file(desk: Desk, app: FastAPI, client: httpx.AsyncClient) -> None:
-    async with app.state.sessionmaker() as session:
-        await session.execute(update(Profile).values(full_name=None))
-        await session.execute(update(Job).values(company_name='A/B: "Labs" Inc.'))
-        await session.commit()
+    async def name_of(path: str) -> str:
+        headers = (await desk.ask("GET", path)).headers
+        assert headers["access-control-expose-headers"] == "Content-Disposition"
+        return unquote(headers["content-disposition"].partition("''")[2])
+
+    async def call_them(**values: str | None) -> None:
+        async with app.state.sessionmaker() as session:
+            await session.execute(update(Profile).values(full_name=values["person"]))
+            job = {"company_name": values["company"], "title": values["job"]}
+            await session.execute(update(Job).values(**job))
+            await session.commit()
+
+    await call_them(person="Äinö Öst", company='A/B: "Labs" Inc.', job="C++ Developer (m/f/d)")
     letter = await desk.own(LETTER)
     await desk.done("POST", f"/texts/{letter['id']}/approve")
     # The page comes from another address, and may read the name all the same.
     client.headers["Origin"] = "http://localhost:3000"
-    headers = (await desk.ask("GET", f"/texts/{letter['id']}/latex")).headers
-    name = unquote(headers["content-disposition"].partition("''")[2])
-    assert name == "Cover letter, A B Labs Inc.tex"
-    assert headers["access-control-expose-headers"] == "Content-Disposition"
+    path = f"/texts/{letter['id']}/latex"
+    assert await name_of(path) == "Aino-Ost-Cover-Letter-A-B-Labs.tex"
+    page = await desk.done("GET", "/design")
+    assert page["file_names"] == {
+        "short": "Aino-Ost-CV.pdf",
+        "company": "Aino-Ost-CV-Kaarnavene-Labs.pdf",
+        "job": "Aino-Ost-CV-Backend-Developer-Python-Kaarnavene-Labs.pdf",
+    }
+
+    await desk.choose(file_names="job")
+    assert await name_of(path) == "Aino-Ost-Cover-Letter-Cpp-Developer-A-B-Labs.tex"
+    cv = f"/applications/{desk.application}/cv/latex"
+    assert await name_of(cv) == "Aino-Ost-CV-Cpp-Developer-A-B-Labs.tex"
+    # What's in no job's name can't be missing on the CV for it.
+    await call_them(person=None, company="Őszi Kft", job="Анализ")
+    assert await name_of(cv) == "CV-Анализ-Oszi-Kft.tex"
+    await desk.choose(file_names="short")
+    assert await name_of(path) == "Cover-Letter.tex"
 
 
 async def test_what_software_reads(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
@@ -417,7 +440,7 @@ async def test_a_cv_in_finnish(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> 
     assert (await desk.done("GET", mine))["cv"]["skills_heading"] == "Taidot"
     assert "Taidot" in (await desk.done("POST", "/design/reading", show="cv"))["text"].title()
 
-    await desk.choose(style="pilot", language="sv")
+    await desk.choose(style="shoreline", language="sv")
     for path in ("/profile/cv/pdf", f"{mine}/pdf"):
         text = await desk.text_of(path)
         assert "Arbetslivserfarenhet" in text and "Siirsin raportit" in text

@@ -2,8 +2,8 @@
 
 import pytest
 
-from careerpilot.db.models import Job, JobRequirements, ProfileItem
-from careerpilot.matching.explain import (
+from landswell.db.models import Job, JobRequirements, ProfileItem
+from landswell.matching.explain import (
     MAX_LINE,
     Explained,
     Line,
@@ -14,7 +14,7 @@ from careerpilot.matching.explain import (
     review,
     time_of,
 )
-from careerpilot.reading.skills import catalog
+from landswell.reading.skills import catalog
 from tests.matching_helpers import item, parts, person
 
 SOURCES = Sources(

@@ -78,8 +78,8 @@ export function UploadBox({
         </h2>
         <p className={cn("text-sm text-fg-muted", !again && "max-w-md leading-relaxed")}>
           {again
-            ? "Drop it here or choose a file. PDF or Word, up to 4 MB. You check what CareerPilot read from it before it replaces your profile."
-            : "Drop it here or choose a file. PDF or Word, up to 4 MB. Next you check what CareerPilot read from it, and only then does it become your profile."}
+            ? "Drop it here or choose a file. PDF or Word, up to 4 MB. You check what Landswell read from it before it replaces your profile."
+            : "Drop it here or choose a file. PDF or Word, up to 4 MB. Next you check what Landswell read from it, and only then does it become your profile."}
         </p>
       </div>
       <input

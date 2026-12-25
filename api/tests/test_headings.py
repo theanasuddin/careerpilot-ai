@@ -7,15 +7,15 @@ from io import BytesIO
 import pytest
 from docx import Document
 
-from careerpilot.cv.wording import WORDINGS, Headed
-from careerpilot.documents.extract import extract
-from careerpilot.documents.points import HEADING
-from careerpilot.typeset.design import STYLES, StyleName
-from careerpilot.typeset.example import example_cv
-from careerpilot.typeset.fit import fit
-from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.reading import odd_headings, read_back
-from careerpilot.typeset.word import as_word
+from landswell.cv.wording import WORDINGS, Headed
+from landswell.documents.extract import extract
+from landswell.documents.points import HEADING
+from landswell.typeset.design import STYLES, StyleName
+from landswell.typeset.example import example_cv
+from landswell.typeset.fit import fit
+from landswell.typeset.plain import as_text
+from landswell.typeset.reading import odd_headings, read_back
+from landswell.typeset.word import as_word
 
 CV = example_cv(date(2026, 12, 24))
 # As long as they get, and with signs that mean something to LaTeX.

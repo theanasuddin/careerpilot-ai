@@ -2,9 +2,9 @@
 
 import pytest
 
-from careerpilot.reading.degrees import degrees_in, read_degree
-from careerpilot.reading.requirements import read_requirements
-from careerpilot.reading.roles import KINDS, ROLES, closeness, roles_in
+from landswell.reading.degrees import degrees_in, read_degree
+from landswell.reading.requirements import read_requirements
+from landswell.reading.roles import KINDS, ROLES, closeness, roles_in
 
 
 @pytest.mark.parametrize(

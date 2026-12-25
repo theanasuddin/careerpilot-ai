@@ -11,8 +11,8 @@ from fastapi import FastAPI
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import (
+from landswell.core.config import Settings
+from landswell.db.models import (
     Job,
     JobRequirements,
     JobVector,
@@ -23,12 +23,12 @@ from careerpilot.db.models import (
     ProfileItem,
     ProfileSkill,
 )
-from careerpilot.db.vectors import similarity
-from careerpilot.llm.providers import BGE_M3, EMBEDDINGGEMMA, ModelError, embed
-from careerpilot.matching.meaning import about_ad, about_person
-from careerpilot.matching.service import ad_of, read_person, refresh_matches
-from careerpilot.matching.upkeep import Upkeep, keep_scores_fresh
-from careerpilot.profile.store import replace_skills
+from landswell.db.vectors import similarity
+from landswell.llm.providers import BGE_M3, EMBEDDINGGEMMA, ModelError, embed
+from landswell.matching.meaning import about_ad, about_person
+from landswell.matching.service import ad_of, read_person, refresh_matches
+from landswell.matching.upkeep import Upkeep, keep_scores_fresh
+from landswell.profile.store import replace_skills
 from tests.matching_helpers import (
     EMBEDDINGS,
     add_ads,

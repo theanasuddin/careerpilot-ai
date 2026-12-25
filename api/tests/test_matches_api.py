@@ -11,8 +11,8 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.db.models import Job, JobRequirements, MatchExplanation, ModelCall
-from careerpilot.db.usage import DAILY_LIMITS
+from landswell.db.models import Job, JobRequirements, MatchExplanation, ModelCall
+from landswell.db.usage import DAILY_LIMITS
 from tests.conftest import TokenFactory, auth
 from tests.matching_helpers import add_ads, add_person
 

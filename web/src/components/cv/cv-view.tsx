@@ -100,7 +100,7 @@ export function CvView({ applicationId }: { applicationId: string }) {
       {application.data && cv.data && me.data ? (
         <div data-wide className="space-y-8">
           {/* React puts this in front of the page's own title, so tabs can be told apart. */}
-          <title>{`CV for ${application.data.job.company.name} | Applications | CareerPilot`}</title>
+          <title>{`CV for ${application.data.job.company.name} | Applications | Landswell`}</title>
           <header className="space-y-2">
             <h1 className="text-3xl font-bold tracking-tight text-fg [overflow-wrap:anywhere]">
               CV for {application.data.job.company.name}

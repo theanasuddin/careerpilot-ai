@@ -221,7 +221,7 @@ export function AddJobDialog({ toBoard = false }: { toBoard?: boolean }) {
         description={
           toBoard
             ? "For an ad you found yourself, or a job you've applied to already. You can say how far along you are once it's in."
-            : "For an ad you found yourself. CareerPilot reads what it asks for right away."
+            : "For an ad you found yourself. Landswell reads what it asks for right away."
         }
         className="max-w-xl"
       >

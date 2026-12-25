@@ -2,7 +2,7 @@
 
 import pytest
 
-from careerpilot.matching.measure import Rating, measure
+from landswell.matching.measure import Rating, measure
 
 LETTERS: dict[str, Rating] = {"s": "strong", "p": "possible", "n": "none"}
 

@@ -9,8 +9,8 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import (
+from landswell.core.config import Settings
+from landswell.db.models import (
     Application,
     Base,
     Job,
@@ -19,10 +19,10 @@ from careerpilot.db.models import (
     JobRating,
     JobRequirements,
 )
-from careerpilot.jobs import cleanup
-from careerpilot.jobs.cleanup import KEEP_CLOSED, UNREAD, close_unread_jobs, delete_old_jobs
-from careerpilot.jobs.ingest import ingest_board
-from careerpilot.tasks.tick import run_tick
+from landswell.jobs import cleanup
+from landswell.jobs.cleanup import KEEP_CLOSED, UNREAD, close_unread_jobs, delete_old_jobs
+from landswell.jobs.ingest import ingest_board
+from landswell.tasks.tick import run_tick
 from tests.agent_helpers import BERLIN, FERRIES, OLD, PIPELINES, SALES, SAUNAS, add_openings
 from tests.jobs_helpers import add_company, posting
 from tests.matching_helpers import add_person

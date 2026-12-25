@@ -30,11 +30,11 @@ it.each([
   ["Download LaTeX", "latex"],
 ])("saves a CV with “%s”", async (name, format) => {
   const blob = new Blob(["x"]);
-  const headers = { "content-disposition": "attachment; filename*=UTF-8''Mira%20Lind%2C%20CV" };
+  const headers = { "content-disposition": "attachment; filename*=UTF-8''Mira-Lind-CV.pdf" };
   get.mockResolvedValue({ data: blob, response: new Response(null, { headers }) });
   show(null);
   fireEvent.click(screen.getByRole("button", { name }));
-  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Mira Lind, CV"));
+  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Mira-Lind-CV.pdf"));
   expect(get).toHaveBeenCalledExactlyOnceWith("/profile/cv/{format}", {
     params: { path: { format } },
     parseAs: "blob",

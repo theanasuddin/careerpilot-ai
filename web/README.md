@@ -1,4 +1,4 @@
-# CareerPilot web app
+# Landswell web app
 
 Next.js 16 (App Router), React 19 and Tailwind CSS 4. The look follows
 [anas-uddin.vercel.app](https://anas-uddin.vercel.app): the same near-black and off-white
@@ -38,7 +38,7 @@ pnpm build
 
 ```powershell
 cd ../api
-uv run python -m careerpilot.scripts.export_openapi ../web/openapi.json
+uv run python -m landswell.scripts.export_openapi ../web/openapi.json
 cd ../web
 pnpm gen:api
 ```

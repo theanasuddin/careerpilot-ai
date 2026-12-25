@@ -41,7 +41,7 @@ describe("DocumentsView", () => {
     expect(headings({}, [read]).slice(0, 2)).toEqual(["Upload your CV", "CVs you uploaded"]);
   });
 
-  it("begins with what CareerPilot makes once there's a profile", () => {
+  it("begins with what Landswell makes once there's a profile", () => {
     const skills = [{ name: "Python" }] as FullProfile["skills"];
     expect(headings({ skills }, [FILE])).toEqual([
       "CVs from your profile", "Your cover letters", "CVs you uploaded", "Upload a newer CV",

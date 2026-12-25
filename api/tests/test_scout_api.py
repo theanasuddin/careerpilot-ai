@@ -13,10 +13,10 @@ from agents.testing import ScriptedModel
 from fastapi import FastAPI
 from sqlalchemy import delete, func, select, update
 
-from careerpilot.agent import run
-from careerpilot.agent.run import pursue
-from careerpilot.core.config import Settings
-from careerpilot.db.models import (
+from landswell.agent import run
+from landswell.agent.run import pursue
+from landswell.core.config import Settings
+from landswell.db.models import (
     AgentRun,
     Application,
     InternalSetting,
@@ -27,7 +27,7 @@ from careerpilot.db.models import (
     Profile,
     ScoutedJob,
 )
-from careerpilot.scout.round import make_round
+from landswell.scout.round import make_round
 from tests.agent_helpers import FERRIES, PIPELINES, SAUNAS, Opening, says, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply

@@ -131,7 +131,7 @@ function Sections({ profile }: { profile: FullProfile }) {
           <div className="max-w-prose space-y-1">
             <h2 className="font-semibold text-fg">Start with your CV</h2>
             <p className="text-sm leading-relaxed text-fg-muted">
-              Upload it and CareerPilot fills in most of this page. You check it before anything is
+              Upload it and Landswell fills in most of this page. You check it before anything is
               saved.
             </p>
           </div>
@@ -174,7 +174,7 @@ export function ProfileView() {
     <>
       <PageHeader
         title="Profile"
-        description="What CareerPilot knows about you. Jobs are compared with it, and letters only claim what's here."
+        description="What Landswell knows about you. Jobs are compared with it, and letters only claim what's here."
       />
       {isPending ? (
         <div data-wide className={cn("space-y-6", BESIDE)}>

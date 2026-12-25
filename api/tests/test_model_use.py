@@ -8,10 +8,10 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from careerpilot.db.models import ModelCall
-from careerpilot.llm.providers import CLOUDFLARE_GEMMA, GROQ_GPT_OSS_120B, GROQ_QWEN, Model
-from careerpilot.llm.router import ROUTES
-from careerpilot.llm.use import MODELS
+from landswell.db.models import ModelCall
+from landswell.llm.providers import CLOUDFLARE_GEMMA, GROQ_GPT_OSS_120B, GROQ_QWEN, Model
+from landswell.llm.router import ROUTES
+from landswell.llm.use import MODELS
 from tests.conftest import TokenFactory, auth
 from tests.matching_helpers import add_person
 

@@ -14,7 +14,7 @@ from docx import Document
 from fastapi import FastAPI
 from sqlalchemy import delete, func, select, update
 
-from careerpilot.db.models import (
+from landswell.db.models import (
     ApplicationCv,
     DailyUsage,
     InternalSetting,
@@ -24,7 +24,7 @@ from careerpilot.db.models import (
     ProfileItem,
     ProfileSkill,
 )
-from careerpilot.reading.skills import catalog
+from landswell.reading.skills import catalog
 from tests.agent_helpers import Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
@@ -471,9 +471,7 @@ async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID)
     await cvs.say(of(done, "line", LINE), "accepted")
 
     response = await cvs.ask("GET", f"/applications/{cvs.application}/cv/word")
-    assert response.headers["content-disposition"].endswith(
-        "''Test%20Person%2C%20CV%2C%20Acme.docx"
-    )
+    assert response.headers["content-disposition"].endswith("''Test-Person-CV-Acme.docx")
     assert paper(response) == [
         ("Normal", "Test Person"),
         ("Normal", HEADLINE),
@@ -495,7 +493,7 @@ async def test_the_cv_as_a_word_file(cvs: Cvs, app: FastAPI, user_id: uuid.UUID)
         ("Normal", "Some Company"),
     ]
     general = await cvs.ask("GET", "/profile/cv/word")
-    assert general.headers["content-disposition"].endswith("''Test%20Person%2C%20CV.docx")
+    assert general.headers["content-disposition"].endswith("''Test-Person-CV.docx")
     assert ("Normal", "Data engineer") in paper(general)
     assert ("List Bullet", LINE) in paper(general)
 

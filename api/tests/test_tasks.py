@@ -8,10 +8,10 @@ from fastapi import FastAPI
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Company, Job, Task
-from careerpilot.jobs import refresh
-from careerpilot.jobs.watchlist import WatchedCompany
-from careerpilot.tasks.queue import (
+from landswell.db.models import Company, Job, Task
+from landswell.jobs import refresh
+from landswell.jobs.watchlist import WatchedCompany
+from landswell.tasks.queue import (
     enqueue,
     expire_abandoned,
     lease_next,

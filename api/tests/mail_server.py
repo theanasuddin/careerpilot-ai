@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import SecretStr
 
-from careerpilot.core.config import Settings
+from landswell.core.config import Settings
 
 
 @dataclass
@@ -28,7 +28,7 @@ class MailServer:
             update={
                 "smtp_host": "127.0.0.1",
                 "smtp_port": self.port,
-                "smtp_username": "careerpilot@example.com",
+                "smtp_username": "landswell@example.com",
                 "smtp_password": SecretStr("abcdefghijklmnop"),
             }
         )

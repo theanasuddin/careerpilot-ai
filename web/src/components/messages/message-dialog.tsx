@@ -50,7 +50,7 @@ export function MessageDialog() {
       ) : (
         <DialogPanel
           title="Send feedback"
-          description="Tell Anas, who builds CareerPilot, what's wrong or what you're missing."
+          description="Tell Anas, who builds Landswell, what's wrong or what you're missing."
           first={box}
         >
           <form

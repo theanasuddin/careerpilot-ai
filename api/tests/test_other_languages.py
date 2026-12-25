@@ -10,26 +10,26 @@ import pytest
 from docx import Document
 from docx.oxml.ns import qn
 
-from careerpilot.cv.document import compose, language_written
-from careerpilot.cv.wording import WORDINGS, PaperLanguage, language_of
-from careerpilot.db.models import Profile, ProfileItem, ProfileLanguage, ProfileSkill
-from careerpilot.documents.draft import cv_language, draft_from_rules
-from careerpilot.documents.extract import extract, read_pdf
-from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.language_names import (
+from landswell.cv.document import compose, language_written
+from landswell.cv.wording import WORDINGS, PaperLanguage, language_of
+from landswell.db.models import Profile, ProfileItem, ProfileLanguage, ProfileSkill
+from landswell.documents.draft import cv_language, draft_from_rules
+from landswell.documents.extract import extract, read_pdf
+from landswell.profile.store import ProfileParts
+from landswell.reading.language_names import (
     LANGUAGE_NAMES,
     NAMES_IN_FINNISH,
     NAMES_IN_GERMAN,
     NAMES_IN_SWEDISH,
 )
-from careerpilot.reading.skills import catalog
-from careerpilot.typeset.design import STYLES, Choices, StyleName
-from careerpilot.typeset.fit import fit
-from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper, sender_of
-from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.reading import read_back
-from careerpilot.typeset.tex import as_tex
-from careerpilot.typeset.word import as_word
+from landswell.reading.skills import catalog
+from landswell.typeset.design import STYLES, Choices, StyleName
+from landswell.typeset.fit import fit
+from landswell.typeset.paper import CvPaper, LetterPaper, Paper, sender_of, title_of
+from landswell.typeset.plain import as_text
+from landswell.typeset.reading import read_back
+from landswell.typeset.tex import as_tex
+from landswell.typeset.word import as_word
 
 TODAY = date(2026, 12, 24)
 CLASSIC = STYLES["classic"]
@@ -272,8 +272,8 @@ def test_a_letter_goes_by_its_own_text() -> None:
     assert (german.subject, german.date) == ("Bewerbung als Backend Developer", "24. Dezember 2026")
     swedish = replace(LETTER, written="sv")
     assert (swedish.subject, swedish.date) == ("Ansökan: Backend Developer", "24 december 2026")
-    assert LETTER.title == "Aino Lumme, hakemuskirje, Kaarnavene Labs"
-    assert replace(LETTER, with_cv=True).title == "Aino Lumme, hakemus, Kaarnavene Labs"
+    assert title_of(LETTER) == "Aino Lumme, hakemuskirje, Kaarnavene Labs"
+    assert title_of(replace(LETTER, with_cv=True)) == "Aino Lumme, hakemus, Kaarnavene Labs"
 
 
 def test_a_finnish_word_file() -> None:

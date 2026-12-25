@@ -7,8 +7,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from careerpilot.api import invitations
-from careerpilot.core.limits import Limiter
+from landswell.api import invitations
+from landswell.core.limits import Limiter
 
 
 @pytest.fixture

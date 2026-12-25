@@ -14,14 +14,14 @@ from agents.testing import ScriptedModel
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from careerpilot.agent import run
-from careerpilot.agent.desk import Desk
-from careerpilot.agent.models import ANSWER_NOW, RoutedModel
-from careerpilot.agent.run import OFF_TOPIC, Earlier, Outcome, Reply, pursue
-from careerpilot.agent.steps import Step, Steps
-from careerpilot.core.config import Settings
-from careerpilot.db.models import Application, Preferences
-from careerpilot.llm.router import NoModelAvailable
+from landswell.agent import run
+from landswell.agent.desk import Desk
+from landswell.agent.models import ANSWER_NOW, RoutedModel
+from landswell.agent.run import OFF_TOPIC, Earlier, Outcome, Reply, pursue
+from landswell.agent.steps import Step, Steps
+from landswell.core.config import Settings
+from landswell.db.models import Application, Preferences
+from landswell.llm.router import NoModelAvailable
 from tests.agent_helpers import (
     FERRIES,
     SAUNAS,
@@ -106,7 +106,7 @@ async def test_from_a_goal_to_an_answer(
     ]
     assert seen[0].title == "Looking for backend jobs in Tampere that don't need Finnish"
     first = model.first_call
-    assert "You are CareerPilot." in first.system_instructions
+    assert "You are Landswell." in first.system_instructions
     assert "Level: senior, 6 years of related work, master's degree" in first.system_instructions
     assert "Test Person" not in first.system_instructions
     assert first.input == [{"role": "user", "content": GOAL}]

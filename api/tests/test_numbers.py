@@ -2,7 +2,7 @@
 
 import pytest
 
-from careerpilot.reading.numbers import changes_in, digits_of, numbers_in, written_in_digits
+from landswell.reading.numbers import changes_in, digits_of, numbers_in, written_in_digits
 
 
 @pytest.mark.parametrize(

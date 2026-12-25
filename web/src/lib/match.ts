@@ -88,7 +88,7 @@ export function nextUnrated(jobs: Pick<Ratings["jobs"][number], "rating">[], fro
   return earlier === -1 ? null : earlier;
 }
 
-/** The ad alone, for someone who shouldn't see yet what CareerPilot makes of it. */
+/** The ad alone, for someone who shouldn't see yet what Landswell makes of it. */
 export function withoutComparison(job: Job): Job {
   const skills = (list: JobSkill[]) => list.map((skill) => ({ ...skill, have: false }));
   const lines = (list: RequirementLine[]) => list.map((line) => ({ ...line, met: null, facts: [] }));

@@ -6,4 +6,9 @@
 *.pdf binary
 
 # pdfTeX, the packages and the typefaces our documents use. They stay as their makers left them.
-api/careerpilot/typeset/tex/** -text linguist-vendored
+api/landswell/typeset/tex/** -text linguist-vendored
+
+# Written by our scripts, so they don't open in a pull request and don't count as code.
+web/openapi.json linguist-generated
+web/src/lib/api/schema.d.ts linguist-generated
+docs/email-templates/*.html linguist-generated

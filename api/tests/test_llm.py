@@ -13,12 +13,12 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import ModelCall
-from careerpilot.documents.reader import CvAnswer
-from careerpilot.llm.providers import CLOUDFLARE_GEMMA, ModelError, complete
-from careerpilot.llm.router import Answer, NoModelAvailable, ask, ask_for_text
-from careerpilot.llm.schema import read_answer, strict_schema
+from landswell.core.config import Settings
+from landswell.db.models import ModelCall
+from landswell.documents.reader import CvAnswer
+from landswell.llm.providers import CLOUDFLARE_GEMMA, ModelError, complete
+from landswell.llm.router import Answer, NoModelAvailable, ask, ask_for_text
+from landswell.llm.schema import read_answer, strict_schema
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 
 
@@ -310,7 +310,7 @@ async def test_the_best_model_is_worth_a_short_wait(
     async def sleep(seconds: float) -> None:
         waits.append(seconds)
 
-    monkeypatch.setattr("careerpilot.llm.router.asyncio.sleep", sleep)
+    monkeypatch.setattr("landswell.llm.router.asyncio.sleep", sleep)
 
     def busy(seconds: str) -> httpx.Response:
         return httpx.Response(429, headers={"retry-after": seconds}, json={})

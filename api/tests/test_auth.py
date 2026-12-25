@@ -4,8 +4,8 @@ import uuid
 import httpx
 import pytest
 
-from careerpilot.core.auth import AuthError, JwksCache, TokenVerifier
-from careerpilot.core.config import Settings
+from landswell.core.auth import AuthError, JwksCache, TokenVerifier
+from landswell.core.config import Settings
 from tests.conftest import SigningKey, TokenFactory, auth, static_jwks
 
 

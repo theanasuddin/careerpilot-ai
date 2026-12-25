@@ -52,12 +52,12 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     await letter.getByRole("button", { name: "Approve" }).click();
     await expect(letter.getByText(/^Approved/).first()).toBeVisible();
     const pdf = await fileFrom(page, letter.getByRole("button", { name: "Download PDF" }));
-    expect(pdf.name).toMatch(/^Mira Lind, cover letter, .+\.pdf$/);
+    expect(pdf.name).toMatch(/^Mira-Lind-Cover-Letter-[\w-]+\.pdf$/);
     expect(pdf.content.subarray(0, 5).toString()).toBe("%PDF-");
     const word = await fileFrom(page, letter.getByRole("button", { name: "Download for Word" }));
-    expect(word.name).toMatch(/\.docx$/);
+    expect(word.name).toBe(pdf.name.replace(/pdf$/, "docx"));
     const both = await fileFrom(page, letter.getByRole("button", { name: "Letter and CV in one PDF" }));
-    expect(both.name).toMatch(/^Mira Lind, application, .+\.pdf$/);
+    expect(both.name).toMatch(/^Mira-Lind-Application-[\w-]+\.pdf$/);
     expect(both.content.length).toBeGreaterThan(pdf.content.length);
   });
 
@@ -74,7 +74,7 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     const picture = page.getByRole("img", { name: "The letter" });
     await expect(picture).toBeVisible();
     const classic = await picture.getAttribute("src");
-    await page.getByRole("radiogroup", { name: "Style" }).getByText("Pilot", { exact: true }).click();
+    await page.getByRole("radiogroup", { name: "Style" }).getByText("Shoreline", { exact: true }).click();
     await expect(picture).not.toHaveAttribute("src", classic!);
     await expect(page.getByRole("status").filter({ hasText: /^(Saved)?1 page/ })).toBeVisible();
   });
@@ -152,7 +152,7 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     const everything = JSON.parse((await fileFrom(page, button)).content.toString());
     expect(everything.profiles[0].full_name).toBe("Mira Lind");
     expect(everything.preferences[0].document_design).toMatchObject({
-      style: "pilot",
+      style: "shoreline",
       called: { fi: { skills: "Osaaminen" } },
     });
     expect(everything.signatures[0].ink.shapes).toHaveLength(1);

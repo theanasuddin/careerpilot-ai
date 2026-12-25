@@ -1,7 +1,9 @@
 /** What's in the film besides the app: a title, the words under the picture, and where to find it. */
 import type { Browser, Page } from "@playwright/test";
 
-export const SITE = "careerpilot-fi.vercel.app";
+import { mark } from "../brand/mark.mts";
+
+export const SITE = "landswell.vercel.app";
 export const FRAME = { width: 1920, height: 1080 };
 /** The strip under the picture. */
 export const STRIP = 96;
@@ -14,8 +16,7 @@ export const COLORS = {
   tags: ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1"],
 };
 
-const MARK = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/>
-  <path d="M24 8 18.2 18.2 8 24 13.8 13.8Z" fill="#ff2d2d"/><circle cx="16" cy="16" r="1.6" fill="#fff"/></svg>`;
+const MARK = mark();
 
 const STYLE = `
   * { box-sizing: border-box; margin: 0 }
@@ -35,13 +36,13 @@ const STYLE = `
 
 const HAIRLINES = `<div class="frame"><i style="top:0"></i><i style="bottom:0"></i><i style="left:0"></i><i style="right:0"></i></div>`;
 
-export const TITLE = `<div class="card">${HAIRLINES}${MARK}<h1 style="margin-top:36px">CareerPilot</h1>
+export const TITLE = `<div class="card">${HAIRLINES}${MARK}<h1 style="margin-top:36px">Landswell</h1>
   <p style="margin-top:20px;font-size:44px">Find the jobs worth applying to</p></div>`;
 
 export const END = `<div class="card">${HAIRLINES}${MARK}<h1 style="margin-top:36px;font-size:76px">Try it without an account</h1>
   <p style="margin-top:22px;font-size:46px;color:#fff">${SITE}/demo</p>
   <p style="margin-top:56px;font-size:30px">Built by Anas Uddin with Next.js, FastAPI, Postgres and open models</p>
-  <p style="margin-top:8px;font-size:30px">Source code: github.com/theanasuddin/careerpilot-ai</p></div>`;
+  <p style="margin-top:8px;font-size:30px">Source code: github.com/theanasuddin/landswell</p></div>`;
 
 /** A still of the film with a button to play it. */
 export const cover = (still: string) => `<style>${STYLE}

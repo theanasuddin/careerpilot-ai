@@ -14,7 +14,7 @@ on:
   push:
     branches: [main]
     paths:
-      - api/careerpilot/db/migrations/**
+      - api/landswell/db/migrations/**
 
 concurrency:
   group: migrate-${{ inputs.environment || 'prod' }}

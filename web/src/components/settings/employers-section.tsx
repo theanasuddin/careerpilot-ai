@@ -87,7 +87,7 @@ function WhatWasFound({ what, look: { known, found } }: { what: string; look: Em
   if (!known.length && !found.length) {
     return (
       <p className="mt-5 max-w-prose break-words text-sm leading-relaxed text-fg-muted">
-        We found no job board for {what}. Many employers use systems that CareerPilot can&apos;t read. If
+        We found no job board for {what}. Many employers use systems that Landswell can&apos;t read. If
         you have a link to one of its jobs, try that. On the{" "}
         <Link href="/jobs" className={linkClasses}>
           Jobs page

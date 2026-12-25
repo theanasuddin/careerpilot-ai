@@ -74,71 +74,6 @@ wheels = [
 ]
 
 [[package]]
-name = "careerpilot"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "alembic" },
-    { name = "asyncpg" },
-    { name = "certifi" },
-    { name = "defusedxml" },
-    { name = "email-validator" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "nh3" },
-    { name = "openai-agents" },
-    { name = "pydantic" },
-    { name = "pydantic-settings" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "pypdfium2" },
-    { name = "python-docx" },
-    { name = "python-multipart" },
-    { name = "sentry-sdk" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "respx" },
-    { name = "ruff" },
-    { name = "uvicorn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "alembic", specifier = ">=1.20,<2" },
-    { name = "asyncpg", specifier = ">=0.32,<0.33" },
-    { name = "certifi", specifier = ">=2026.1" },
-    { name = "defusedxml", specifier = ">=0.7,<0.8" },
-    { name = "email-validator", specifier = ">=2.4,<3" },
-    { name = "fastapi", specifier = ">=0.168,<0.169" },
-    { name = "httpx", specifier = ">=0.29,<0.30" },
-    { name = "nh3", specifier = ">=0.3,<0.4" },
-    { name = "openai-agents", specifier = "==0.28.0" },
-    { name = "pydantic", specifier = ">=2.14,<3" },
-    { name = "pydantic-settings", specifier = ">=2.16,<3" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15,<3" },
-    { name = "pypdfium2", specifier = ">=5.16,<6" },
-    { name = "python-docx", specifier = ">=1.2,<2" },
-    { name = "python-multipart", specifier = ">=0.0.37,<0.1" },
-    { name = "sentry-sdk", specifier = ">=3.1,<4" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1,<2.2" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pyright", specifier = ">=1.1.414" },
-    { name = "pytest", specifier = ">=9.2" },
-    { name = "pytest-asyncio", specifier = ">=1.5" },
-    { name = "respx", specifier = ">=0.23" },
-    { name = "ruff", specifier = ">=0.17" },
-    { name = "uvicorn", specifier = ">=0.58" },
-]
-
-[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -507,6 +442,71 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
+]
+
+[[package]]
+name = "landswell"
+version = "1.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "alembic" },
+    { name = "asyncpg" },
+    { name = "certifi" },
+    { name = "defusedxml" },
+    { name = "email-validator" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "nh3" },
+    { name = "openai-agents" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "pypdfium2" },
+    { name = "python-docx" },
+    { name = "python-multipart" },
+    { name = "sentry-sdk" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "respx" },
+    { name = "ruff" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.20,<2" },
+    { name = "asyncpg", specifier = ">=0.32,<0.33" },
+    { name = "certifi", specifier = ">=2026.1" },
+    { name = "defusedxml", specifier = ">=0.7,<0.8" },
+    { name = "email-validator", specifier = ">=2.4,<3" },
+    { name = "fastapi", specifier = ">=0.168,<0.169" },
+    { name = "httpx", specifier = ">=0.29,<0.30" },
+    { name = "nh3", specifier = ">=0.3,<0.4" },
+    { name = "openai-agents", specifier = "==0.28.0" },
+    { name = "pydantic", specifier = ">=2.14,<3" },
+    { name = "pydantic-settings", specifier = ">=2.16,<3" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15,<3" },
+    { name = "pypdfium2", specifier = ">=5.16,<6" },
+    { name = "python-docx", specifier = ">=1.2,<2" },
+    { name = "python-multipart", specifier = ">=0.0.37,<0.1" },
+    { name = "sentry-sdk", specifier = ">=3.1,<4" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1,<2.2" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pyright", specifier = ">=1.1.414" },
+    { name = "pytest", specifier = ">=9.2" },
+    { name = "pytest-asyncio", specifier = ">=1.5" },
+    { name = "respx", specifier = ">=0.23" },
+    { name = "ruff", specifier = ">=0.17" },
+    { name = "uvicorn", specifier = ">=0.58" },
 ]
 
 [[package]]

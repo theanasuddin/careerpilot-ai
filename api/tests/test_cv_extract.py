@@ -5,8 +5,8 @@ import zipfile
 
 import pytest
 
-from careerpilot.documents.extract import Link, UnreadableFile, clean_text, extract
-from careerpilot.documents.redact import find_links, find_phone, redact
+from landswell.documents.extract import Link, UnreadableFile, clean_text, extract
+from landswell.documents.redact import find_links, find_phone, redact
 from tests.cv_helpers import cv
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'

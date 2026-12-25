@@ -134,7 +134,7 @@ export function JobDetail({ id }: { id: number }) {
         // ad, and the verdict buttons stay in view.
         <div data-wide className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-12">
           {/* React puts this in front of the page's own title, so tabs can be told apart. */}
-          <title>{`${job.title}, ${job.company.name} | CareerPilot`}</title>
+          <title>{`${job.title}, ${job.company.name} | Landswell`}</title>
           <Header job={job} backHref={backHref} />
 
           <aside className="space-y-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-stretch">
@@ -172,10 +172,10 @@ export function JobDetail({ id }: { id: number }) {
               {job.pasted ? (
                 <>You added this ad {postedPhrase(job.first_seen_at)}. Only you can see it.</>
               ) : job.made_up ? (
-                <>The ad was written for the demo. CareerPilot read it like any other.</>
+                <>The ad was written for the demo. Landswell read it like any other.</>
               ) : (
                 <>
-                  CareerPilot last saw this ad on the employer&apos;s site{" "}
+                  Landswell last saw this ad on the employer&apos;s site{" "}
                   {minutesAgoLabel(job.last_seen_at)}. The text is the employer&apos;s own, with only
                   unsafe formatting removed.
                 </>

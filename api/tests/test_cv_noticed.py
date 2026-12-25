@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from careerpilot.cv.noticed import MANY_TYPOS, Notice, notices
-from careerpilot.db.models import Profile, ProfileItem
-from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.skills import catalog
-from careerpilot.typeset.design import STYLES, Design
+from landswell.cv.noticed import MANY_TYPOS, Notice, notices
+from landswell.db.models import Profile, ProfileItem
+from landswell.profile.store import ProfileParts
+from landswell.reading.skills import catalog
+from landswell.typeset.design import STYLES, Design
 from tests.matching_helpers import item, parts, profile
 
 TODAY = date(2026, 12, 24)

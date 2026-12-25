@@ -5,10 +5,10 @@ from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
-from careerpilot.reading.language_names import LANGUAGE_NAMES
-from careerpilot.reading.skills import catalog
 from evals.ads import FIELDS, Ad
 from evals.letters import Checked, Letter
+from landswell.reading.language_names import LANGUAGE_NAMES
+from landswell.reading.skills import catalog
 
 
 @dataclass(frozen=True)

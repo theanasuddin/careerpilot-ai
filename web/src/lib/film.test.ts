@@ -14,7 +14,7 @@ describe("filmLines", () => {
   });
 
   it("finds a line for every moment of the film between its title and its last card", () => {
-    const lines = filmLines(readFileSync("public/film/careerpilot.vtt", "utf8"));
+    const lines = filmLines(readFileSync("public/film/landswell.vtt", "utf8"));
     expect(lines.length).toBeGreaterThan(10);
     for (const [index, line] of lines.slice(1).entries()) expect(line.from).toBe(lines[index].to);
   });

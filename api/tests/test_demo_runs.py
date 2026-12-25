@@ -15,13 +15,13 @@ from agents.testing import ScriptedModel
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.agent import run, runs
-from careerpilot.agent.desk import Desk
-from careerpilot.agent.run import pursue
-from careerpilot.api import demo as route
-from careerpilot.core.config import Settings
-from careerpilot.core.limits import Limiter
-from careerpilot.db.models import (
+from landswell.agent import run, runs
+from landswell.agent.desk import Desk
+from landswell.agent.run import pursue
+from landswell.api import demo as route
+from landswell.core.config import Settings
+from landswell.core.limits import Limiter
+from landswell.db.models import (
     AgentRun,
     AgentStep,
     Application,
@@ -32,13 +32,13 @@ from careerpilot.db.models import (
     Profile,
     Task,
 )
-from careerpilot.demo import DEMO_PERSON, ahead, reel
-from careerpilot.demo.ahead import Turn, begin, take_turn
-from careerpilot.demo.reel import GOALS, Goal, NotKept, goals_on_show, goals_to_record, record
-from careerpilot.demo.stage import ZONE, set_the_stage
-from careerpilot.demo.story import BOARD
-from careerpilot.llm.router import NoModelAvailable
-from careerpilot.matching import explain
+from landswell.demo import DEMO_PERSON, ahead, reel
+from landswell.demo.ahead import Turn, begin, take_turn
+from landswell.demo.reel import GOALS, Goal, NotKept, goals_on_show, goals_to_record, record
+from landswell.demo.stage import ZONE, set_the_stage
+from landswell.demo.story import BOARD
+from landswell.llm.router import NoModelAvailable
+from landswell.matching import explain
 from tests.agent_helpers import FERRIES, PIPELINES, SAUNAS, Opening, add_openings, calls, says
 from tests.conftest import auth
 from tests.cv_helpers import GROQ, model_reply

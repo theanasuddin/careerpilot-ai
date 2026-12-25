@@ -13,7 +13,7 @@ export function Section({
   id: string;
   title: string;
   description?: string;
-  link: { href: string; label: string };
+  link?: { href: string; label: string };
   children: ReactNode;
 }) {
   return (
@@ -25,10 +25,12 @@ export function Section({
           </h2>
           {description ? <p className="text-sm text-fg-muted">{description}</p> : null}
         </div>
-        <Link href={link.href} className="group inline-flex items-center gap-1 text-sm font-medium text-accent-text">
-          {link.label}
-          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </Link>
+        {link ? (
+          <Link href={link.href} className="group inline-flex items-center gap-1 text-sm font-medium text-accent-text">
+            {link.label}
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+        ) : null}
       </div>
       {children}
     </section>

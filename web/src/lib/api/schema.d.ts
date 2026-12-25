@@ -1732,6 +1732,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/emails/stop/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where To Stop
+         * @description Older ones only open the address, and that alone changes nothing.
+         */
+        get: operations["where_to_stop_emails_stop__token__get"];
+        put?: never;
+        /** Stop One Kind */
+        post: operations["stop_one_kind_emails_stop__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages": {
         parameters: {
             query?: never;
@@ -2078,7 +2099,7 @@ export interface components {
              * @default classic
              * @enum {string}
              */
-            style: "classic" | "pilot" | "plain" | "timeline" | "compact";
+            style: "classic" | "shoreline" | "plain" | "timeline" | "compact";
             /** Typeface */
             typeface?: ("latin_modern" | "source_serif" | "charter" | "garamond" | "libertinus" | "pagella" | "inter" | "source_sans" | "plex_sans" | "fira_sans" | "latin_modern_sans") | null;
             /** Colour */
@@ -2117,6 +2138,8 @@ export interface components {
                     [key: string]: string;
                 };
             } | null;
+            /** File Names */
+            file_names?: ("short" | "company" | "job") | null;
         };
         /** CompanyIn */
         CompanyIn: {
@@ -2475,7 +2498,7 @@ export interface components {
              * Style
              * @enum {string}
              */
-            style: "classic" | "pilot" | "plain" | "timeline" | "compact";
+            style: "classic" | "shoreline" | "plain" | "timeline" | "compact";
             /**
              * Typeface
              * @enum {string}
@@ -2530,6 +2553,12 @@ export interface components {
             /** Language */
             language?: ("en" | "fi" | "sv" | "de") | null;
             called?: components["schemas"]["Called"];
+            /**
+             * File Names
+             * @default company
+             * @enum {string}
+             */
+            file_names: "short" | "company" | "job";
         };
         /**
          * DesignOut
@@ -2571,6 +2600,10 @@ export interface components {
              */
             language: "en" | "fi" | "sv" | "de";
             signature: components["schemas"]["Ink"] | null;
+            /** File Names */
+            file_names: {
+                [key: string]: string;
+            };
         };
         /**
          * DiffPartOut
@@ -2808,6 +2841,10 @@ export interface components {
             alerts: boolean;
             /** Alerts From */
             alerts_from: number;
+            /** Closing */
+            closing: boolean;
+            /** Weekly */
+            weekly: boolean;
         };
         /** EmailSettingsOut */
         EmailSettingsOut: {
@@ -2821,6 +2858,10 @@ export interface components {
             alerts: boolean;
             /** Alerts From */
             alerts_from: number;
+            /** Closing */
+            closing: boolean;
+            /** Weekly */
+            weekly: boolean;
             /** Available */
             available: boolean;
             /** Address */
@@ -2838,6 +2879,10 @@ export interface components {
             daily: boolean;
             /** Alerts */
             alerts: boolean;
+            /** Closing */
+            closing: boolean;
+            /** Weekly */
+            weekly: boolean;
         };
         /** EmailsHealthOut */
         EmailsHealthOut: {
@@ -11045,6 +11090,86 @@ export interface operations {
                 "application/json": components["schemas"]["EmailSwitches"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSwitches"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    where_to_stop_emails_stop__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_one_kind_emails_stop__token__post: {
+        parameters: {
+            query: {
+                kind: "daily" | "alert" | "closing" | "week";
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

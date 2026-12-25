@@ -32,9 +32,11 @@ const application = {
 } as unknown as Application;
 const answer = (data: unknown) => Promise.resolve({ data, response: { ok: true, status: 200 } });
 
-function show(...nudges: Nudge[]) {
+function show(...given: (Nudge | Application)[]) {
+  const nudges = given.filter((each) => "kind" in each);
+  const planned = given.find((each) => "stage" in each) ?? application;
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-  queryClient.setQueryData(applicationsKey, { items: [application] });
+  queryClient.setQueryData(applicationsKey, { items: [planned] });
   queryClient.setQueryData(nudgesKey, nudges);
   queryClient.setQueryData(meKey, { preferences: { excluded_companies: ["Other Oy"], keywords: [] } });
   queryClient.setQueryData(profileKey, { full_name: "Mira Laine", phone: null });
@@ -60,6 +62,16 @@ describe("NextSteps", () => {
     expect(titles()).toEqual([PLAN.title, SEND.title]);
     expect(screen.getByRole("link", { name: "Plan it" }).getAttribute("href")).toBe("/applications/b#next-step");
     expect(screen.getByRole("link", { name: "Send it" }).getAttribute("href")).toBe("/applications/a");
+  });
+
+  it("shows the way to the board, unless the list above it does", () => {
+    const board = () => screen.queryByRole("link", { name: "Go to your board" });
+    show(PLAN);
+    expect(board()).toBeTruthy();
+    cleanup();
+    const day = new Date().toISOString().slice(0, 10);
+    show(PLAN, { ...application, next: { text: "Call Laura", on: day } } as Application);
+    expect(board()).toBeNull();
   });
 
   it("puts one off, and makes room for another", async () => {

@@ -11,7 +11,8 @@ from datetime import date
 from functools import cached_property
 from pathlib import Path
 
-from careerpilot.db.models import (
+from evals.ads import ADS, read_ad_file
+from landswell.db.models import (
     JobRequirements,
     Preferences,
     Profile,
@@ -19,14 +20,13 @@ from careerpilot.db.models import (
     ProfileLanguage,
     ProfileSkill,
 )
-from careerpilot.jobs.reading import read_ad
-from careerpilot.letters.claims import Grounds
-from careerpilot.letters.review import Sentence, review
-from careerpilot.letters.sources import grounds_of
-from careerpilot.matching.person import describe_person
-from careerpilot.profile.shapes import ProfileItemIn, tidy_skills
-from careerpilot.profile.store import ProfileParts
-from evals.ads import ADS, read_ad_file
+from landswell.jobs.reading import read_ad
+from landswell.letters.claims import Grounds
+from landswell.letters.review import Sentence, review
+from landswell.letters.sources import grounds_of
+from landswell.matching.person import describe_person
+from landswell.profile.shapes import ProfileItemIn, tidy_skills
+from landswell.profile.store import ProfileParts
 
 LETTERS = Path(__file__).parent / "data" / "letters"
 PEOPLE = Path(__file__).parent / "data" / "people"

@@ -7,7 +7,7 @@ import pytest
 import respx
 from fastapi import FastAPI
 
-from careerpilot.jobs.ingest import ingest_board
+from landswell.jobs.ingest import ingest_board
 from tests.conftest import TokenFactory, auth
 from tests.jobs_helpers import add_company, posting
 from tests.sources_fixtures import greenhouse_job

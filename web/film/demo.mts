@@ -2,7 +2,7 @@
  * Makes the video of the demo: walks through a copy of Mira's job search, films it, and puts the
  * title and the words with it. For the app on your computer:
  *
- *   WEB_URL=http://localhost:3000 pnpm film careerpilot.mp4
+ *   WEB_URL=http://localhost:3000 pnpm film landswell.mp4
  *
  * It needs ffmpeg and the fonts Inter and JetBrains Mono, and takes about eight minutes. With
  * DRAFT=1 it's done in one, and it jerks.
@@ -17,7 +17,7 @@ import { chromium, type Locator, type Page } from "@playwright/test";
 import { Camera, STAGE, type Line } from "./camera.mts";
 import { BACK, COLORS, draw, END, FONTS, FRAME, line, missing, SITE, STRIP, TITLE } from "./cards.mts";
 
-const file = process.argv[2] ?? "careerpilot.mp4";
+const file = process.argv[2] ?? "landswell.mp4";
 const folder = mkdtempSync(join(tmpdir(), "film-"));
 const raw = join(folder, "raw.mkv");
 
@@ -79,7 +79,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
     await loaded(numbers);
   });
   const [, employers] = await numbers.getByRole("listitem").allInnerTexts();
-  await camera.say(`CareerPilot reads the job boards of ${parseInt(employers)} employers every four hours.`);
+  await camera.say(`Landswell reads the job boards of ${parseInt(employers)} employers every four hours.`);
   await camera.hold(1);
   await camera.scrollTo(numbers, 300);
   await camera.hold(1.4);
@@ -93,7 +93,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.look(heading("Start here"), 1.3);
   await camera.hold(1.6);
   await camera.look(null);
-  await camera.say("Every morning CareerPilot picks up to five jobs for her, here and by email.");
+  await camera.say("Every morning Landswell picks up to five jobs for her, here and by email.");
   await camera.scrollTo(picks, 70);
   await camera.say("It says why each one fits, and what she's missing for it.");
   const strong = picks.getByRole("listitem").filter({ hasText: "Strong" });

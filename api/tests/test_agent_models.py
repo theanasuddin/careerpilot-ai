@@ -11,13 +11,13 @@ from agents import ModelResponse, ModelSettings, ModelTracing
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from careerpilot.agent.deadline import Deadline
-from careerpilot.agent.models import ANSWER_NOW, RoutedModel
-from careerpilot.agent.steps import ModelAnswer
-from careerpilot.agent.tools import TOOLS
-from careerpilot.core.config import Settings
-from careerpilot.db.models import ModelCall
-from careerpilot.llm.router import NoModelAvailable
+from landswell.agent.deadline import Deadline
+from landswell.agent.models import ANSWER_NOW, RoutedModel
+from landswell.agent.steps import ModelAnswer
+from landswell.agent.tools import TOOLS
+from landswell.core.config import Settings
+from landswell.db.models import ModelCall
+from landswell.llm.router import NoModelAvailable
 from tests.agent_helpers import CLOUDFLARE, GPT, QWEN, Reply, World, chat, refused
 from tests.matching_helpers import add_empty_person
 

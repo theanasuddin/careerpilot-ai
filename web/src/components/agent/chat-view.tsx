@@ -60,7 +60,7 @@ export function ChatView({ id }: { id: string }) {
         <LoadError error={error} onRetry={() => void refetch()} />
       ) : (
         <>
-          <title>{`${titleOf(chat.runs[0]!)} | CareerPilot`}</title>
+          <title>{`${titleOf(chat.runs[0]!)} | Landswell`}</title>
           <h1 className="sr-only">Chat with the agent</h1>
           <div className="space-y-14">
             {chat.runs.map((run, index) => (

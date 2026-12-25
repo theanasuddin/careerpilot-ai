@@ -57,7 +57,7 @@ export function useJobKeys(list: RefObject<HTMLElement | null>, on: boolean, onE
 }
 
 const STORED = "job-keys";
-const CHANGED = "careerpilot:job-keys";
+const CHANGED = "landswell:job-keys";
 
 function subscribe(onChange: () => void) {
   window.addEventListener(CHANGED, onChange);

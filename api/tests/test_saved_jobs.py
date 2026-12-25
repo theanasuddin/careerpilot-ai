@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from careerpilot.db.models import Application, Job
+from landswell.db.models import Application, Job
 from tests.agent_helpers import BERLIN, PIPELINES, SALES, SAUNAS, Opening, set_up
 from tests.conftest import TokenFactory, auth
 

@@ -13,10 +13,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from careerpilot.db.models import Job
-from careerpilot.jobs.reading import read_ad
-from careerpilot.reading.skills import slugify
-from careerpilot.sources.text import guess_language, html_to_text, sanitize_html
+from landswell.db.models import Job
+from landswell.jobs.reading import read_ad
+from landswell.reading.skills import slugify
+from landswell.sources.text import guess_language, html_to_text, sanitize_html
 
 ADS = Path(__file__).parent / "data" / "ads"
 

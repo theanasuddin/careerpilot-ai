@@ -63,11 +63,11 @@ describe("DesignView", () => {
     expect(screen.getByRole("img", { name: "The CV" }).getAttribute("src")).toBe("data:image/png;base64,AAAA");
     expect(screen.getByText("1 page, text at 10.5 pt")).toBeTruthy();
 
-    fireEvent.click(radio("Pilot"));
+    fireEvent.click(radio("Shoreline"));
     expect(radio("Inter").checked && radio("Red").checked).toBe(true);
-    await waitFor(() => expect(kept()).toEqual({ style: "pilot" }));
+    await waitFor(() => expect(kept()).toEqual({ style: "shoreline" }));
     expect(await screen.findByText("Saved")).toBeTruthy();
-    await waitFor(() => expect(asked()).toEqual({ choices: { style: "pilot" }, show: "cv", application: null }));
+    await waitFor(() => expect(asked()).toEqual({ choices: { style: "shoreline" }, show: "cv", application: null }));
   });
 
   it("asks for one preview when they change several things in a row", async () => {
@@ -76,6 +76,19 @@ describe("DesignView", () => {
     for (const value of [1, 2, 3]) fireEvent.change(size, { target: { value } });
     expect(size.getAttribute("aria-valuetext")).toBe("12 pt");
     await waitFor(() => expect(asked().choices.size).toBe(3));
+    expect(api.POST).toHaveBeenCalledTimes(2);
+  });
+
+  it("says what a file will be called, and leaves the preview alone", async () => {
+    await show();
+    expect(screen.getByText("Mira-Lind-CV-Kaarnavene-Labs.pdf")).toBeTruthy();
+    fireEvent.click(radio("Job and employer"));
+    expect(screen.getByText("Mira-Lind-CV-Backend-Developer-Python-Kaarnavene-Labs.pdf")).toBeTruthy();
+    await waitFor(() => expect(kept().file_names).toBe("job"));
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    fireEvent.click(radio("Red"));
+    await waitFor(() => expect(asked().choices.colour).toBe("red"));
+    expect(asked().choices).not.toHaveProperty("file_names", "job");
     expect(api.POST).toHaveBeenCalledTimes(2);
   });
 

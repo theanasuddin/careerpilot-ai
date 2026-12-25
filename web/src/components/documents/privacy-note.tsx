@@ -20,7 +20,7 @@ export function PrivacyNote() {
           user can open them.
         </p>
         <p>
-          To sort the text into jobs, studies and skills, CareerPilot sends it to a language model.
+          To sort the text into jobs, studies and skills, Landswell sends it to a language model.
           Email addresses, phone numbers, links, birth dates and Finnish identity codes are taken out
           first, and so is what stands under a heading such as Interests, References or Military
           service. Your name and the rest of the text are sent.

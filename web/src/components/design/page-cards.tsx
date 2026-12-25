@@ -6,7 +6,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
 import { Switch } from "@/components/ui/switch";
 import type { Design, DesignPage } from "@/lib/api/client";
-import { inPages, LANGUAGES, PAGE_COUNTS, PAPERS, skillCounts } from "@/lib/design";
+import { FILE_NAMES, inPages, LANGUAGES, PAGE_COUNTS, PAPERS, skillCounts } from "@/lib/design";
 
 import { ChoiceRow } from "./choice-row";
 import { LettersCard } from "./letters-card";
@@ -87,16 +87,31 @@ export function PageCards({
         </div>
       </Card>
       <LettersCard page={page} design={design} set={set} />
-      <Card aria-labelledby="paper-title">
-        <CardHeader id="paper-title" title="Paper" />
-        <ChoiceRow
-          name="paper"
-          label="Size"
-          hint="A4 everywhere but in North America."
-          options={PAPERS}
-          value={design.paper}
-          onChange={(value) => set("paper", value)}
-        />
+      <Card aria-labelledby="files-title">
+        <CardHeader id="files-title" title="Paper and files" />
+        <div className="space-y-5">
+          <ChoiceRow
+            name="paper"
+            label="Paper"
+            hint="A4 everywhere but in North America."
+            options={PAPERS}
+            value={design.paper}
+            onChange={(value) => set("paper", value)}
+          />
+          <ChoiceRow
+            name="file_names"
+            label="File names"
+            hint={
+              <>
+                After your name and what it is. Your CV for a job is called{" "}
+                <span className="font-mono text-fg">{page.file_names[design.file_names]}</span>, for example.
+              </>
+            }
+            options={FILE_NAMES}
+            value={design.file_names}
+            onChange={(value) => set("file_names", value)}
+          />
+        </div>
       </Card>
     </>
   );

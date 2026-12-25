@@ -5,13 +5,13 @@ from datetime import date
 
 import pytest
 
-from careerpilot.cv.changes import Change, as_json, diff, from_json, key_of
-from careerpilot.cv.document import Cv, compose
-from careerpilot.cv.rules import gaps, listing, suggest, those_asked_for
-from careerpilot.cv.skills import best_of
-from careerpilot.letters.claims import check_line, lost, taken_up
-from careerpilot.letters.sources import BothSides
-from careerpilot.profile.store import ProfileParts
+from landswell.cv.changes import Change, as_json, diff, from_json, key_of
+from landswell.cv.document import Cv, compose
+from landswell.cv.rules import gaps, listing, suggest, those_asked_for
+from landswell.cv.skills import best_of
+from landswell.letters.claims import check_line, lost, taken_up
+from landswell.letters.sources import BothSides
+from landswell.profile.store import ProfileParts
 from tests.matching_helpers import TODAY, item
 from tests.tailor_helpers import (
     BUSES,

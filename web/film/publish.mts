@@ -1,10 +1,10 @@
 /**
  * Takes a finished film and makes everything the site and the README need of it:
  *
- *   pnpm film:publish careerpilot.mp4 17.6
+ *   pnpm film:publish landswell.mp4 17.6
  *
  * The number is the second of the still that stands there before someone plays the film. The words
- * have to lie next to the film as careerpilot.vtt. It needs ffmpeg and takes about two minutes.
+ * have to lie next to the film as landswell.vtt. It needs ffmpeg and takes about two minutes.
  */
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
@@ -16,8 +16,8 @@ import { chromium } from "@playwright/test";
 import { COLORS, cover } from "./cards.mts";
 
 const [film, second = "17.6"] = process.argv.slice(2);
-if (!film) throw new Error("Which film? pnpm film:publish careerpilot.mp4");
-const site = join(import.meta.dirname, "../public/film/careerpilot");
+if (!film) throw new Error("Which film? pnpm film:publish landswell.mp4");
+const site = join(import.meta.dirname, "../public/film/landswell");
 const still = join(mkdtempSync(join(tmpdir(), "film-")), "still.png");
 const ffmpeg = (...options: string[]) => execFileSync("ffmpeg", ["-v", "error", "-y", ...options], { stdio: "inherit" });
 

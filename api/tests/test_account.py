@@ -11,8 +11,8 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, text
 
-from careerpilot.account.export import INSIDE, LEFT_OUT, NAMES, NOT_THEIRS, OWNERS
-from careerpilot.db.models import (
+from landswell.account.export import INSIDE, LEFT_OUT, NAMES, NOT_THEIRS, OWNERS
+from landswell.db.models import (
     AgentRun,
     AgentStep,
     Application,

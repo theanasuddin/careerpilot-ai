@@ -20,10 +20,11 @@ const CLASSIC: Design = {
   order: null,
   language: null,
   called: {},
+  file_names: "company",
 };
-const PILOT: Design = {
+const SHORELINE: Design = {
   ...CLASSIC,
-  style: "pilot",
+  style: "shoreline",
   typeface: "inter",
   colour: "red",
   name: "left",
@@ -46,7 +47,7 @@ export const PIECE: CvPiece = {
 /** What the API says to someone who hasn't chosen anything, with two of the styles. */
 export const DESIGN_PAGE: DesignPage = {
   choices: { style: "classic" },
-  styles: { classic: CLASSIC, pilot: PILOT },
+  styles: { classic: CLASSIC, shoreline: SHORELINE },
   typefaces: {
     latin_modern: { size: 10.5, small_caps: true },
     charter: { size: 10, small_caps: true },
@@ -70,6 +71,11 @@ export const DESIGN_PAGE: DesignPage = {
   skills: 12,
   language: "en",
   signature: null,
+  file_names: {
+    short: "Mira-Lind-CV.pdf",
+    company: "Mira-Lind-CV-Kaarnavene-Labs.pdf",
+    job: "Mira-Lind-CV-Backend-Developer-Python-Kaarnavene-Labs.pdf",
+  },
 };
 
 export const PREVIEW: DesignPreview = {

@@ -23,7 +23,7 @@ const WORD = "delete";
 async function download(): Promise<void> {
   const everything = await call(getApi().GET("/me/export"));
   const file = new Blob([JSON.stringify(everything, null, 2)], { type: "application/json" });
-  saveFile(file, `careerpilot-${isoDay(new Date())}.json`);
+  saveFile(file, `landswell-${isoDay(new Date())}.json`);
 }
 
 /** Asks for a word, because nothing brings an account back. */

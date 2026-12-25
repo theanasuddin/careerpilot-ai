@@ -4,9 +4,9 @@ from typing import Any
 
 import pytest
 
-from careerpilot.documents.draft import DraftItem
-from careerpilot.documents.reader import CvAnswer, build_draft
-from careerpilot.profile.shapes import MAX_HIGHLIGHT
+from landswell.documents.draft import DraftItem
+from landswell.documents.reader import CvAnswer, build_draft
+from landswell.profile.shapes import MAX_HIGHLIGHT
 from tests.cv_helpers import entry
 
 

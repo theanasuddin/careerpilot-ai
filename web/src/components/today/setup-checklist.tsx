@@ -15,7 +15,7 @@ function stepsFor(profile: FullProfile, preferences: Preferences): Step[] {
   return [
     {
       title: "Upload your CV",
-      body: "CareerPilot reads your jobs, studies and skills from it, and you check the result.",
+      body: "Landswell reads your jobs, studies and skills from it, and you check the result.",
       done: profile.items.length > 0 && profile.skills.length > 0,
       link: { href: "/documents", label: "Choose a file" },
     },

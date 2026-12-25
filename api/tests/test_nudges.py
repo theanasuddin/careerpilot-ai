@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import delete, func, update
 
-from careerpilot.applications.nudges import QUIET, Nudge, find_nudges
-from careerpilot.cv.changes import Change, ChangeState, as_json
-from careerpilot.db.models import (
+from landswell.applications.nudges import QUIET, Nudge, find_nudges
+from landswell.cv.changes import Change, ChangeState, as_json
+from landswell.db.models import (
     Application,
     ApplicationCv,
     ApplicationText,

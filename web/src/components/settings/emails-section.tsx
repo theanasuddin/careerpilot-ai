@@ -34,15 +34,17 @@ const emailsSchema = z.object({
   timezone: z.string(),
   alerts: z.boolean(),
   alerts_from: z.number().int().min(60).max(100),
+  closing: z.boolean(),
+  weekly: z.boolean(),
 });
 
 type EmailsValues = z.infer<typeof emailsSchema>;
 
-const FIELDS = ["daily", "hour", "timezone", "alerts", "alerts_from"] as const;
+const FIELDS = ["daily", "hour", "timezone", "alerts", "alerts_from", "closing", "weekly"] as const;
 
 function toValues(settings: EmailSettings): EmailsValues {
-  const { daily, hour, timezone, alerts, alerts_from } = settings;
-  return { daily, hour, timezone, alerts, alerts_from };
+  const { daily, hour, timezone, alerts, alerts_from, closing, weekly } = settings;
+  return { daily, hour, timezone, alerts, alerts_from, closing, weekly };
 }
 
 export function EmailsSection({ inDemo = false }: { inDemo?: boolean }) {
@@ -51,13 +53,14 @@ export function EmailsSection({ inDemo = false }: { inDemo?: boolean }) {
       <CardHeader
         id="emails-title"
         title="Emails"
-        description="CareerPilot looks for jobs every day, also when you don't open it. This is how you hear about them."
+        description="Landswell looks for jobs every day, also when you don't open it. This is how you hear about them."
       />
       {inDemo ? (
         <p className="max-w-prose text-sm leading-relaxed text-fg-muted">
           The demo has nobody to write to. With an account, you get an email at the hour you choose, with
-          up to five jobs and a reason for each. You only get one on days when there&apos;s something to
-          say. When a new job fits you very well, another one comes right away.
+          up to five jobs and a reason for each, on days when there&apos;s something to say. When a new job
+          fits you very well, another one comes right away. You also hear from us the evening before a job
+          on your board closes, and on Fridays about your week.
         </p>
       ) : (
         <Emails />
@@ -115,7 +118,7 @@ function EmailsForm({ settings }: { settings: EmailSettings }) {
       {settings.available ? null : (
         <p className="mb-5">
           <CheckNote>
-            CareerPilot can&apos;t send emails yet. What you choose here counts from the day it can.
+            Landswell can&apos;t send emails yet. What you choose here counts from the day it can.
           </CheckNote>
         </p>
       )}
@@ -185,6 +188,19 @@ function EmailsForm({ settings }: { settings: EmailSettings }) {
           ) : null}
         </div>
 
+        <div className="space-y-6 border-t border-line pt-6">
+          <Switch
+            label="A note the evening before a saved job closes"
+            hint="It says whether your letter and your CV for the job are ready. You get none for a job you saved that same afternoon."
+            {...register("closing")}
+          />
+          <Switch
+            label="Your week, on Fridays"
+            hint="At 16:00: what you sent, who answered, which of our picks are still open and what the next week has."
+            {...register("weekly")}
+          />
+        </div>
+
         <FormFooter
           dirty={isDirty}
           saving={save.isPending}
@@ -223,8 +239,9 @@ function TryIt({ settings }: { settings: EmailSettings }) {
         ) : null}
         {send.isSuccess ? (
           <p role="status">
-            <span className="text-success">Sent to {settings.address}.</span> If it isn&apos;t there in a
-            minute, look in your spam folder and mark it as not spam.
+            <span className="text-success">Sent to {settings.address}.</span> If you don&apos;t see it in a
+            minute, look in your spam folder and mark it as not spam. Gmail may have put it under Promotions.
+            Drag it to Primary a few times, and Gmail learns where these belong.
           </p>
         ) : null}
         <Problem error={send.error} />

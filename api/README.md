@@ -1,6 +1,6 @@
-# CareerPilot API
+# Landswell API
 
-FastAPI service behind CareerPilot. It runs on Vercel as a Python function and keeps its data in Supabase.
+FastAPI service behind Landswell. It runs on Vercel as a Python function and keeps its data in Supabase.
 
 ## Run it locally
 
@@ -11,7 +11,7 @@ cd api
 uv sync
 copy .env.example .env    # then fill in the values for your Supabase dev project
 uv run alembic upgrade head
-uv run uvicorn careerpilot.main:app --reload --port 8000
+uv run uvicorn landswell.main:app --reload --port 8000
 ```
 
 Open http://localhost:8000/docs to try the endpoints.
@@ -34,35 +34,35 @@ Database tests skip unless `TEST_DATABASE_URL` points at an empty Postgres datab
 | Path | What lives there |
 |---|---|
 | `app.py` | Entrypoint that Vercel loads |
-| `careerpilot/main.py` | Builds the FastAPI app |
-| `careerpilot/core/` | Settings, auth, database sessions, error responses |
-| `careerpilot/db/` | Tables, data access and migrations |
-| `careerpilot/api/` | Routes and request and response models |
-| `careerpilot/sources/` | Connectors for the job boards, and cleaning what they send |
-| `careerpilot/jobs/` | The watchlist, storing and merging ads, pasted ads |
-| `careerpilot/reading/` | Rules that read what an ad asks for |
-| `careerpilot/documents/` | CVs that people upload: files, text, redaction and drafts |
-| `careerpilot/profile/` | The profile people check and edit |
-| `careerpilot/matching/` | Scores, the evidence behind them, and ratings to measure them with |
-| `careerpilot/applications/` | The board, and what's next for each application |
-| `careerpilot/letters/` | Letters and answers to forms, and the rules that check them |
-| `careerpilot/cv/` | The CV for one job, as changes to the profile |
-| `careerpilot/typeset/` | CVs and letters as PDF, Word and LaTeX files. It has a README of its own |
-| `careerpilot/agent/` | The agent, its tools and its runs |
-| `careerpilot/scout/` | The daily round |
-| `careerpilot/emails/` | What the app writes to people, and sending it |
-| `careerpilot/insights/` | What the ads ask for, and how the applications go |
-| `careerpilot/demo/` | The made-up person and the copies visitors get |
-| `careerpilot/account/` | Someone's own data, to download or delete |
-| `careerpilot/llm/` | Model providers and the router between them |
-| `careerpilot/tasks/` | The task queue and the scheduler run |
+| `landswell/main.py` | Builds the FastAPI app |
+| `landswell/core/` | Settings, auth, database sessions, error responses |
+| `landswell/db/` | Tables, data access and migrations |
+| `landswell/api/` | Routes and request and response models |
+| `landswell/sources/` | Connectors for the job boards, and cleaning what they send |
+| `landswell/jobs/` | The watchlist, storing and merging ads, pasted ads |
+| `landswell/reading/` | Rules that read what an ad asks for |
+| `landswell/documents/` | CVs that people upload: files, text, redaction and drafts |
+| `landswell/profile/` | The profile people check and edit |
+| `landswell/matching/` | Scores, the evidence behind them, and ratings to measure them with |
+| `landswell/applications/` | The board, and what's next for each application |
+| `landswell/letters/` | Letters and answers to forms, and the rules that check them |
+| `landswell/cv/` | The CV for one job, as changes to the profile |
+| `landswell/typeset/` | CVs and letters as PDF, Word and LaTeX files. It has a README of its own |
+| `landswell/agent/` | The agent, its tools and its runs |
+| `landswell/scout/` | The daily round |
+| `landswell/emails/` | What the app writes to people, and sending it |
+| `landswell/insights/` | What the ads ask for, and how the applications go |
+| `landswell/demo/` | The made-up person and the copies visitors get |
+| `landswell/account/` | Someone's own data, to download or delete |
+| `landswell/llm/` | Model providers and the router between them |
+| `landswell/tasks/` | The task queue and the scheduler run |
 | `evals/` | Made-up ads and letters that measure the rules |
 | `tests/` | pytest suite |
 
 ## Migrations
 
 ```powershell
-uv run alembic revision -m "add jobs table"   # then edit the new file in careerpilot/db/migrations/versions
+uv run alembic revision -m "add jobs table"   # then edit the new file in landswell/db/migrations/versions
 uv run alembic upgrade head
 ```
 

@@ -43,7 +43,7 @@ export function AboutForm({ profile }: { profile: Omit<Profile, "email" | "updat
       <CardHeader
         id="about-title"
         title="About you"
-        description="How CareerPilot introduces you in cover letters and to the agent."
+        description="How Landswell introduces you in cover letters and to the agent."
       />
       <FormProvider {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>

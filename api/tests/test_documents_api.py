@@ -14,11 +14,11 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import DailyUsage, Document, ModelCall, Task
-from careerpilot.documents import service
-from careerpilot.jobs import refresh
-from careerpilot.tasks.tick import run_tick
+from landswell.core.config import Settings
+from landswell.db.models import DailyUsage, Document, ModelCall, Task
+from landswell.documents import service
+from landswell.jobs import refresh
+from landswell.tasks.tick import run_tick
 from tests.conftest import TEST_SUPABASE_URL, TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, JUDE, cv, model_reply
 

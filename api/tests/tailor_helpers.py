@@ -6,12 +6,12 @@ from typing import Any
 
 import httpx
 
-from careerpilot.cv.changes import Change, ChangeKind, ChangeState, new_id
-from careerpilot.db.models import Job, JobRequirements, Profile
-from careerpilot.letters.sources import BothSides
-from careerpilot.matching.person import describe_person
-from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.requirements import read_requirements
+from landswell.cv.changes import Change, ChangeKind, ChangeState, new_id
+from landswell.db.models import Job, JobRequirements, Profile
+from landswell.letters.sources import BothSides
+from landswell.matching.person import describe_person
+from landswell.profile.store import ProfileParts
+from landswell.reading.requirements import read_requirements
 from tests.cv_helpers import model_reply
 from tests.matching_helpers import TODAY, item, parts, preferences, profile
 

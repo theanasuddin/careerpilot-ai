@@ -9,22 +9,49 @@ import { ExampleMatch } from "@/components/landing/example-match";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { LiveNumbers } from "@/components/landing/live-numbers";
 import { NeverDoes } from "@/components/landing/never-does";
+import { JsonLd } from "@/components/seo/json-ld";
 import { ThemeMenu } from "@/components/theme/theme-menu";
 import { ButtonLink } from "@/components/ui/button";
 import { Glow } from "@/components/ui/glow";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
+import { ABOUT, AUTHOR, publicPage, REPOSITORY, SITE } from "@/lib/site";
 
 const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hover:text-accent-text";
 
-export const metadata: Metadata = {
-  title: { absolute: "CareerPilot: find the jobs worth applying to" },
-  robots: { index: true, follow: true },
+export const metadata: Metadata = publicPage("/", "Landswell: AI job search for tech roles in Finland", ABOUT);
+
+const AUTHOR_DATA = { "@type": "Person", "@id": `${AUTHOR.url}/#person`, ...AUTHOR };
+const WHAT_IT_IS = {
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Landswell", url: `${SITE}/`, inLanguage: "en" },
+    {
+      "@type": "WebApplication",
+      "@id": `${SITE}/#app`,
+      name: "Landswell",
+      url: `${SITE}/`,
+      description: ABOUT,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Needs JavaScript",
+      image: `${SITE}/opengraph-image.png`,
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
+      author: AUTHOR_DATA,
+      sameAs: REPOSITORY,
+      featureList: [
+        "Openings from employers' own job boards, read every four hours",
+        "A score against your CV, with the reasons",
+        "Cover letters, answers and a CV for each job, held to what's on your profile",
+        "A board for your applications",
+      ],
+    },
+  ],
 };
 
 function Author() {
   return (
-    <a href="https://anas-uddin.vercel.app" className={linkClasses}>
-      Anas Uddin
+    <a href={AUTHOR.url} className={linkClasses}>
+      {AUTHOR.name}
     </a>
   );
 }
@@ -32,6 +59,7 @@ function Author() {
 export default function LandingPage() {
   return (
     <div className="relative isolate min-h-dvh overflow-x-clip">
+      <JsonLd data={WHAT_IT_IS} />
       <Glow />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-6 md:px-10">
         <Logo />
@@ -48,7 +76,7 @@ export default function LandingPage() {
           <div className="space-y-6">
             <h1 className="text-4xl font-bold tracking-tight md:text-5xl">Find the jobs worth applying to</h1>
             <p className="max-w-prose text-base leading-relaxed text-fg-muted md:text-lg">
-              CareerPilot reads employers&apos; job boards every four hours, scores each opening
+              Landswell reads employers&apos; job boards every four hours, scores each opening
               against your CV and tells you why it fits or doesn&apos;t. When one looks right, it
               helps you write the application.
             </p>
@@ -106,8 +134,8 @@ export default function LandingPage() {
           <p>
             Built by <Author />. The jobs come from the public feeds that employers publish.
           </p>
-          <nav aria-label="More about CareerPilot" className="flex flex-wrap gap-x-6 gap-y-3">
-            <a href="https://github.com/theanasuddin/careerpilot-ai" className={linkClasses}>
+          <nav aria-label="More about Landswell" className="flex flex-wrap gap-x-6 gap-y-3">
+            <a href={REPOSITORY} className={linkClasses}>
               Source code
             </a>
             <Link href="/privacy" className={linkClasses}>

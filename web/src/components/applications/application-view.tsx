@@ -112,7 +112,7 @@ export function ApplicationView({ id }: { id: string }) {
       ) : (
         <div data-wide className="space-y-8">
           {/* React puts this in front of the page's own title, so tabs can be told apart. */}
-          <title>{`${application.job.title}, ${application.job.company.name} | Applications | CareerPilot`}</title>
+          <title>{`${application.job.title}, ${application.job.company.name} | Applications | Landswell`}</title>
           <Header application={application} />
           <StageSteps application={application} />
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">

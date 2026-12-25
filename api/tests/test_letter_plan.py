@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from careerpilot.letters.claims import Entry, Gap, Grounds, check_claims
-from careerpilot.letters.plan import gap_in, plan_for
-from careerpilot.llm.grounding import Line, skills_in
-from careerpilot.reading.skills import find_skills
+from landswell.letters.claims import Entry, Gap, Grounds, check_claims
+from landswell.letters.plan import gap_in, plan_for
+from landswell.llm.grounding import Line, skills_in
+from landswell.reading.skills import find_skills
 from tests.letter_helpers import grounds
 
 

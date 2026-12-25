@@ -11,11 +11,15 @@ import { Section } from "./section";
 const DAYS = 7;
 const MOST = 5;
 
+export function useComingUp() {
+  const { data } = useApplications();
+  return comingUp(data?.items ?? [], DAYS);
+}
+
 /** What someone planned to do about their applications this week, what they missed, and which of
  * the jobs they saved close soon. */
 export function ComingUp() {
-  const { data } = useApplications();
-  const planned = comingUp(data?.items ?? [], DAYS);
+  const planned = useComingUp();
   if (!planned.length) return null;
   return (
     <Section

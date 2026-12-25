@@ -13,12 +13,12 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.core.config import Settings
-from careerpilot.core.steps import Step
-from careerpilot.db.models import ModelCall
-from careerpilot.letters.plan import plan_for
-from careerpilot.letters.write import Writer
-from careerpilot.llm.router import NoModelAvailable
+from landswell.core.config import Settings
+from landswell.core.steps import Step
+from landswell.db.models import ModelCall
+from landswell.letters.plan import plan_for
+from landswell.letters.write import Writer
+from landswell.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.letter_helpers import BUSY, draft, grounds
 

@@ -14,7 +14,7 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.db.models import (
+from landswell.db.models import (
     ApplicationText,
     DailyUsage,
     InternalSetting,
@@ -23,8 +23,8 @@ from careerpilot.db.models import (
     Profile,
     ProfileItem,
 )
-from careerpilot.documents.extract import extract
-from careerpilot.letters import store
+from landswell.documents.extract import extract
+from landswell.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
@@ -161,8 +161,8 @@ async def test_an_approved_letter_as_a_word_file(letters: Letters, app: FastAPI)
 
     answer = await letters.ask("GET", f"{path}/word")
     assert answer.status_code == 200
-    name = "Test%20Person%2C%20cover%20letter%2C%20Acme.docx"
-    assert name in answer.headers["content-disposition"]
+    name = "Test-Person-Cover-Letter-Acme.docx"
+    assert answer.headers["content-disposition"].endswith(f"''{name}")
     file = extract(answer.content)
     assert file.kind == "docx"
     top, _, rest = file.text.partition("Acme ")

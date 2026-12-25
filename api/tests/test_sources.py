@@ -4,8 +4,8 @@ import httpx
 import pytest
 import respx
 
-from careerpilot.sources.base import Board, BoardNotFound, SourceError, make_client
-from careerpilot.sources.registry import source_for
+from landswell.sources.base import Board, BoardNotFound, SourceError, make_client
+from landswell.sources.registry import source_for
 from tests.sources_fixtures import (
     TEAMTAILOR_RSS,
     ashby_job,

@@ -1,8 +1,8 @@
 export const NETWORK_ERROR_MESSAGE =
-  "We couldn't reach CareerPilot. Check your connection and try again.";
+  "We couldn't reach Landswell. Check your connection and try again.";
 const FALLBACK_MESSAGE = "Something went wrong on our side. Try again in a minute.";
 
-/** An error from the CareerPilot API, or from failing to reach it (status 0). */
+/** An error from the Landswell API, or from failing to reach it (status 0). */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;

@@ -5,8 +5,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Company
-from careerpilot.sources.base import NormalizedJob
+from landswell.db.models import Company
+from landswell.sources.base import NormalizedJob
 
 AD = (
     "<p>You will design and run the data platform behind our delivery network, working "

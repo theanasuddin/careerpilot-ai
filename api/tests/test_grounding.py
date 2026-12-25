@@ -2,7 +2,7 @@
 
 import pytest
 
-from careerpilot.llm.grounding import Line, basis_of
+from landswell.llm.grounding import Line, basis_of
 
 AD = (
     Line("Platform Engineer at Acme in Helsinki"),

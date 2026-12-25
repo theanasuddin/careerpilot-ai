@@ -58,7 +58,7 @@ export function BestMatches() {
     return (
       <EmptyState icon={Inbox} title="Nothing left to look at">
         <p>
-          You&apos;ve been through every strong and possible match in your places. CareerPilot looks for
+          You&apos;ve been through every strong and possible match in your places. Landswell looks for
           new jobs every four hours.
         </p>
       </EmptyState>

@@ -13,13 +13,13 @@ from agents.testing import ScriptedModel
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.agent import papers
-from careerpilot.agent.answer import best_so_far, check_answer
-from careerpilot.agent.deadline import Deadline
-from careerpilot.agent.desk import Desk
-from careerpilot.agent.run import pursue
-from careerpilot.agent.steps import Step
-from careerpilot.db.models import (
+from landswell.agent import papers
+from landswell.agent.answer import best_so_far, check_answer
+from landswell.agent.deadline import Deadline
+from landswell.agent.desk import Desk
+from landswell.agent.run import pursue
+from landswell.agent.steps import Step
+from landswell.db.models import (
     Application,
     ApplicationCv,
     ApplicationText,

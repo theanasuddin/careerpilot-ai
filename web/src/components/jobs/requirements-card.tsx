@@ -228,7 +228,7 @@ export function RequirementsCard({ job, plain = false }: { job: Job; plain?: boo
         </div>
       ) : null}
       <p className="mt-6 text-xs leading-relaxed text-fg-muted">
-        CareerPilot picked this out of the ad with fixed rules, which can miss things. Read the ad
+        Landswell picked this out of the ad with fixed rules, which can miss things. Read the ad
         before you apply.
       </p>
     </Card>

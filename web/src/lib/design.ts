@@ -22,7 +22,7 @@ export const SHOWN: Option<Shown>[] = [
 
 export const STYLES: (Option<Design["style"]> & { about: string })[] = [
   { value: "classic", label: "Classic", about: "Your name in the middle, and small capitals over thin lines." },
-  { value: "pilot", label: "Pilot", about: "The typeface and the fading red lines of CareerPilot." },
+  { value: "shoreline", label: "Shoreline", about: "The typeface and the fading red lines of Landswell." },
   { value: "plain", label: "Plain", about: "No lines at all, only type and the space around it." },
   { value: "timeline", label: "Timeline", about: "Dates on the left, along a line that runs past all you did." },
   { value: "compact", label: "Compact", about: "Smaller and closer, for a long career on few pages." },
@@ -87,6 +87,13 @@ export const HEADINGS: Option<Design["headings"]>[] = [
 export const PAPERS: Option<Design["paper"]>[] = [
   { value: "a4", label: "A4" },
   { value: "letter", label: "US Letter" },
+];
+
+/** What the name of a file says after whose it is and what it is. */
+export const FILE_NAMES: Option<Design["file_names"]>[] = [
+  { value: "short", label: "No more" },
+  { value: "company", label: "Employer" },
+  { value: "job", label: "Job and employer" },
 ];
 
 /** How many pages a CV may have. */

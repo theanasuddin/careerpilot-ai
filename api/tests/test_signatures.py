@@ -17,16 +17,16 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from careerpilot.db.models import Signature
-from careerpilot.demo.story import SIGNATURE
-from careerpilot.documents.extract import extract
-from careerpilot.typeset.design import STYLES, StyleName
-from careerpilot.typeset.example import example_cv, example_letter
-from careerpilot.typeset.fit import fit
-from careerpilot.typeset.ink import MOST_NUMBERS, Ink
-from careerpilot.typeset.pages import signature
-from careerpilot.typeset.paper import Paper
-from careerpilot.typeset.word import as_word
+from landswell.db.models import Signature
+from landswell.demo.story import SIGNATURE
+from landswell.documents.extract import extract
+from landswell.typeset.design import STYLES, StyleName
+from landswell.typeset.example import example_cv, example_letter
+from landswell.typeset.fit import fit
+from landswell.typeset.ink import MOST_NUMBERS, Ink
+from landswell.typeset.pages import signature
+from landswell.typeset.paper import Paper
+from landswell.typeset.word import as_word
 from tests.conftest import TokenFactory, auth
 from tests.letter_helpers import Letters, code
 
@@ -155,7 +155,7 @@ async def test_the_inside_of_a_loop_stays_empty() -> None:
 
 
 def word(paper: Paper, signed: bool = True) -> Any:
-    return Document(BytesIO(as_word(paper, replace(STYLES["pilot"], signature=signed))))
+    return Document(BytesIO(as_word(paper, replace(STYLES["shoreline"], signature=signed))))
 
 
 def test_in_a_word_file() -> None:

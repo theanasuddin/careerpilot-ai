@@ -97,7 +97,7 @@ export function ExplanationCard({ job }: { job: Job }) {
         })}
       </div>
       <p className="mt-6 text-xs leading-relaxed text-fg-muted">
-        Written by {explanation.made_by} {postedPhrase(explanation.made_at)}. CareerPilot checks every
+        Written by {explanation.made_by} {postedPhrase(explanation.made_at)}. Landswell checks every
         sentence against its lines and leaves out what they don&apos;t say, but read them with care all
         the same.
       </p>

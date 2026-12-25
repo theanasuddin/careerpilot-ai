@@ -4,9 +4,9 @@ from datetime import date
 
 import pytest
 
-from careerpilot.matching.person import DEFAULT_WEIGHTS, level_after
-from careerpilot.matching.related import nearest
-from careerpilot.matching.score import POSSIBLE, STRONG, score
+from landswell.matching.person import DEFAULT_WEIGHTS, level_after
+from landswell.matching.related import nearest
+from landswell.matching.score import POSSIBLE, STRONG, score
 from tests.matching_helpers import TODAY, ad, item, parts, person
 
 # The person

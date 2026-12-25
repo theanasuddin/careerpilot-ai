@@ -10,10 +10,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import DailyUsage, Email, Profile
-from careerpilot.emails.message import browser_of
-from careerpilot.emails.outbox import GOOD_FOR
+from landswell.core.config import Settings
+from landswell.db.models import DailyUsage, Email, Profile
+from landswell.emails.message import browser_of
+from landswell.emails.outbox import GOOD_FOR
 from tests.conftest import TokenFactory, auth
 from tests.mail_server import MailServer, mail_server, part
 from tests.test_emails import WEB, change, the_email, tick
@@ -41,6 +41,12 @@ async def mail(app: FastAPI, settings: Settings) -> AsyncIterator[MailServer]:
         app.state.settings = settings
 
 
+async def send_them(app: FastAPI) -> None:
+    """For someone who's been here for a while. New people get a welcome as well."""
+    await change(app, update(Profile).values(created_at=func.now() - timedelta(days=30)))
+    await tick(app, app.state.settings)
+
+
 @pytest.mark.db
 @pytest.mark.usefixtures("db")
 async def test_it_goes_to_the_owner_and_the_answer_to_them(
@@ -52,7 +58,7 @@ async def test_it_goes_to_the_owner_and_the_answer_to_them(
     sent = await client.post("/messages", headers=me, json=SAID)
 
     assert sent.status_code == 204, sent.text
-    await tick(app, app.state.settings)
+    await send_them(app)
     [got] = mail.got
     assert (got["To"], got["Reply-To"]) == ("owner@example.com", "mira@example.com")
     assert got["Subject"] == (
@@ -87,7 +93,7 @@ async def test_it_waits_for_a_mail_server_that_is_down(
     await client.post("/messages", headers=me, json=SAID)
     long_ago = func.now() - GOOD_FOR - timedelta(days=1)
     await change(app, update(Email).values(created_at=long_ago))
-    await tick(app, app.state.settings)
+    await send_them(app)
     assert len(mail.got) == 1
     email = await the_email(app)
     assert email and email.status == "sent"
@@ -107,7 +113,7 @@ async def test_so_many_a_day(
         "message": "You've sent 10 today. Try again tomorrow.",
     }
     assert mail.got == []
-    await tick(app, app.state.settings)
+    await send_them(app)
     assert len(mail.got) == 1
 
 

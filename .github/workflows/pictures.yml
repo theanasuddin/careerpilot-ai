@@ -1,0 +1,39 @@
+name: Pictures
+
+# Takes the README's pictures of the live demo, in both themes. They end up in the draft of a
+# release, which only people who can push here see. Start it by hand once the app looks different:
+# Actions > Pictures > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pictures:
+    name: Take the pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends fonts-inter
+      - run: pnpm brand:screens
+      - run: >
+          gh release create "pictures-$GITHUB_RUN_NUMBER" ../docs/images/{job,letter,design}-*.png --draft
+          --title "Pictures $GITHUB_RUN_NUMBER" --notes "For the README."
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from careerpilot.agent.days import applied_when
+from landswell.agent.days import applied_when
 
 WEDNESDAY = date(2026, 12, 23)
 

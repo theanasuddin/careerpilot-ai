@@ -1,6 +1,6 @@
 import pytest
 
-from careerpilot.sources.locations import country_name, place, place_job
+from landswell.sources.locations import country_name, place, place_job
 
 
 @pytest.mark.parametrize(

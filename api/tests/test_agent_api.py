@@ -15,9 +15,9 @@ from agents.testing import ScriptedModel
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.agent import run
-from careerpilot.agent.run import pursue
-from careerpilot.db.models import (
+from landswell.agent import run
+from landswell.agent.run import pursue
+from landswell.db.models import (
     AgentRun,
     AgentStep,
     Application,
@@ -26,7 +26,7 @@ from careerpilot.db.models import (
     Preferences,
     Profile,
 )
-from careerpilot.llm.router import NoModelAvailable
+from landswell.llm.router import NoModelAvailable
 from tests.agent_helpers import FERRIES, SAUNAS, Opening, calls, says, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import GROQ, model_reply
@@ -366,7 +366,7 @@ async def test_closing_the_page_does_not_stop_it(
     app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int], script: Script
 ) -> None:
     """The stream breaks off after the first state, and the run still gets to its answer."""
-    from careerpilot.agent import runs
+    from landswell.agent import runs
 
     script(calls("search_jobs", "c1", **SEARCH), says("None of them fit."))
     async with app.state.sessionmaker() as session:

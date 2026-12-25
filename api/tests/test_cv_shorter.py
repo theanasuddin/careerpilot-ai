@@ -6,15 +6,15 @@ from typing import Any
 
 import pytest
 
-from careerpilot.cv.changes import key_of, key_of_own
-from careerpilot.cv.document import compose, without
-from careerpilot.cv.shorter import spare
-from careerpilot.db.models import ProfileItem
-from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.skills import skill_named
-from careerpilot.typeset.design import STYLES, StyleName
-from careerpilot.typeset.fit import enough, fit
-from careerpilot.typeset.paper import CvPaper, sender_of
+from landswell.cv.changes import key_of, key_of_own
+from landswell.cv.document import compose, without
+from landswell.cv.shorter import spare
+from landswell.db.models import ProfileItem
+from landswell.profile.store import ProfileParts
+from landswell.reading.skills import skill_named
+from landswell.typeset.design import STYLES, StyleName
+from landswell.typeset.fit import enough, fit
+from landswell.typeset.paper import CvPaper, sender_of
 from tests.matching_helpers import item, parts, profile
 
 TODAY = date(2026, 12, 25)

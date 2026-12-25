@@ -11,14 +11,14 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import Job, JobRequirements, Task
-from careerpilot.jobs import reading, refresh
-from careerpilot.jobs.ingest import ingest_board
-from careerpilot.jobs.pasted import text_to_html
-from careerpilot.jobs.reading import read_ads
-from careerpilot.reading.requirements import READER_VERSION, read_requirements
-from careerpilot.tasks.tick import TickSummary, run_tick
+from landswell.core.config import Settings
+from landswell.db.models import Job, JobRequirements, Task
+from landswell.jobs import reading, refresh
+from landswell.jobs.ingest import ingest_board
+from landswell.jobs.pasted import text_to_html
+from landswell.jobs.reading import read_ads
+from landswell.reading.requirements import READER_VERSION, read_requirements
+from landswell.tasks.tick import TickSummary, run_tick
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.jobs_helpers import add_company, posting

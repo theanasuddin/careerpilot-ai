@@ -8,12 +8,12 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.agent.changes import Proposal, changed_title
-from careerpilot.agent.desk import Desk
-from careerpilot.agent.tools import TOOLS, best_to_learn, propose
-from careerpilot.applications import board
-from careerpilot.db.models import Application, Job
-from careerpilot.insights.market import Gap
+from landswell.agent.changes import Proposal, changed_title
+from landswell.agent.desk import Desk
+from landswell.agent.tools import TOOLS, best_to_learn, propose
+from landswell.applications import board
+from landswell.db.models import Application, Job
+from landswell.insights.market import Gap
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,

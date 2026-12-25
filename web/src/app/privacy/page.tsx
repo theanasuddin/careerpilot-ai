@@ -5,12 +5,15 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeMenu } from "@/components/theme/theme-menu";
 import { Glow } from "@/components/ui/glow";
+import { AUTHOR, publicPage } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "What CareerPilot keeps about you, who gets to see it, and how to have it deleted.",
-  robots: { index: true, follow: true },
-};
+const page = publicPage(
+  "/privacy",
+  "Privacy | Landswell",
+  "What Landswell keeps about you, who gets to see it, and how to have it deleted.",
+);
+// It has no picture of its own, so it gets the one of the first page.
+export const metadata: Metadata = { ...page, openGraph: { ...page.openGraph, images: "/opengraph-image.png" } };
 
 const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hover:text-accent-text";
 
@@ -62,8 +65,8 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 function Author() {
   return (
-    <a href="https://anas-uddin.vercel.app" className={linkClasses}>
-      Anas Uddin
+    <a href={AUTHOR.url} className={linkClasses}>
+      {AUTHOR.name}
     </a>
   );
 }
@@ -82,14 +85,14 @@ export default function PrivacyPage() {
         <div className="space-y-4">
           <h1 className="text-3xl font-bold tracking-tight text-fg md:text-4xl">Privacy</h1>
           <p>
-            CareerPilot has to know a lot about you to be of any use. Here is what it keeps, who gets
-            to see it, and how you get rid of it. Last changed on 24 December 2026.
+            Landswell has to know a lot about you to be of any use. Here is what it keeps, who gets
+            to see it, and how you get rid of it. Last changed on 25 December 2026.
           </p>
         </div>
 
         <Part title="Who runs it">
           <p>
-            CareerPilot is a personal project, run by <Author /> in Finland. That&apos;s also who to
+            Landswell is a personal project, run by <Author /> in Finland. That&apos;s also who to
             write to with a question about your data.
           </p>
         </Part>
@@ -103,7 +106,10 @@ export default function PrivacyPage() {
               </li>
             ))}
           </ul>
-          <p>There are no ads, no tracking and no statistics about visitors.</p>
+          <p>
+            There are no ads, no tracking and no statistics about visitors. The logo in our emails is
+            one picture for everybody, so we can&apos;t tell who has opened one.
+          </p>
         </Part>
 
         <Part title="What it's for">

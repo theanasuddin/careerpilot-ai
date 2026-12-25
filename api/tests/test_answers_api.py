@@ -12,8 +12,8 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import delete
 
-from careerpilot.db.models import DailyUsage, ProfileItem
-from careerpilot.letters.store import MAX_QUESTIONS
+from landswell.db.models import DailyUsage, ProfileItem
+from landswell.letters.store import MAX_QUESTIONS
 from tests.agent_helpers import PIPELINES, SAUNAS, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply

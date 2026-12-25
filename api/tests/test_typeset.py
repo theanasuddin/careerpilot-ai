@@ -15,13 +15,13 @@ from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docx.oxml.ns import qn
 from pydantic import ValidationError
 
-from careerpilot.cv.document import CvSection, CvText
-from careerpilot.db.models import ProfileItem
-from careerpilot.documents.draft import draft_from_rules
-from careerpilot.documents.extract import extract, read_pdf
-from careerpilot.typeset import engine
-from careerpilot.typeset.advice import Advice, advise, years_of_work
-from careerpilot.typeset.design import (
+from landswell.cv.document import CvSection, CvText
+from landswell.db.models import ProfileItem
+from landswell.documents.draft import draft_from_rules
+from landswell.documents.extract import extract, read_pdf
+from landswell.typeset import engine
+from landswell.typeset.advice import Advice, advise, years_of_work
+from landswell.typeset.design import (
     COLOURS,
     PARTS,
     STYLES,
@@ -33,15 +33,15 @@ from careerpilot.typeset.design import (
     StyleName,
     TypefaceName,
 )
-from careerpilot.typeset.engine import FOLDER, run
-from careerpilot.typeset.example import example_cv, example_letter
-from careerpilot.typeset.fit import STEPS, fit
-from careerpilot.typeset.pages import WIDTH, in_one, pictures
-from careerpilot.typeset.paper import CvPaper, LetterPaper, Paper, parts_of
-from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.tex import HEAD, as_tex, left_out
-from careerpilot.typeset.word import as_word
-from careerpilot.typeset.words import EVERY_SIGN, latex, unprintable
+from landswell.typeset.engine import FOLDER, run
+from landswell.typeset.example import example_cv, example_letter
+from landswell.typeset.fit import STEPS, fit
+from landswell.typeset.pages import WIDTH, in_one, pictures
+from landswell.typeset.paper import CvPaper, LetterPaper, Paper, parts_of
+from landswell.typeset.plain import as_text
+from landswell.typeset.tex import HEAD, as_tex, left_out
+from landswell.typeset.word import as_word
+from landswell.typeset.words import EVERY_SIGN, latex, unprintable
 
 TODAY = date(2026, 12, 24)
 # These may come back as another sign that says the same: quotation marks, hyphens, small
@@ -113,7 +113,7 @@ async def test_every_typeface_has_every_sign(typeface: TypefaceName) -> None:
 
 def test_the_folder_was_made_for_this_head() -> None:
     """Otherwise the packages in it aren't those that the documents ask for."""
-    assert (FOLDER / "careerpilot.ini").read_text() == f"{HEAD}\\dump\n"
+    assert (FOLDER / "landswell.ini").read_text() == f"{HEAD}\\dump\n"
 
 
 async def test_nothing_someone_writes_is_a_command() -> None:
@@ -181,8 +181,10 @@ def test_characters_no_typeface_has() -> None:
 
 
 def test_choices_stay_when_the_style_changes() -> None:
-    chosen = Choices(style="pilot", typeface="charter", size=2)
-    assert chosen.design("en") == replace(STYLES["pilot"], typeface="charter", size=2)
+    chosen = Choices(style="shoreline", typeface="charter", size=2)
+    assert chosen.design("en") == replace(STYLES["shoreline"], typeface="charter", size=2)
+    # Its name of before.
+    assert Choices.model_validate({"style": "pilot"}).style == "shoreline"
     assert chosen.model_copy(update={"style": "plain"}).design("en") == replace(
         STYLES["plain"], typeface="charter", size=2
     )
@@ -405,7 +407,7 @@ async def test_the_closest_can_still_be_read(style: StyleName) -> None:
 
 
 async def test_later_pages_say_whose_they_are() -> None:
-    found = await fit(longer(10), STYLES["pilot"])
+    found = await fit(longer(10), STYLES["shoreline"])
     pages = found.printed.pages
     assert pages > 2
     text = read_pdf(found.printed.pdf).text
@@ -421,12 +423,12 @@ async def test_a_letter_makes_do_with_one_page() -> None:
 
 
 async def test_a_short_letter_gets_more_room() -> None:
-    usual = await run(as_tex(LETTER, STYLES["pilot"]))
-    found = await fit(LETTER, STYLES["pilot"])
+    usual = await run(as_tex(LETTER, STYLES["shoreline"]))
+    found = await fit(LETTER, STYLES["shoreline"])
     assert usual.last_page < 0.6 and usual.last_page < found.printed.last_page < 0.8
     assert (found.tighter, found.fits, found.squeeze.size) == (False, True, 0)
     # Unless they want everything close.
-    tight = await fit(LETTER, replace(STYLES["pilot"], spacing="tight"))
+    tight = await fit(LETTER, replace(STYLES["shoreline"], spacing="tight"))
     assert tight.squeeze == Squeeze()
 
 
@@ -439,7 +441,7 @@ async def test_room_for_a_signature() -> None:
 async def test_a_letter_with_the_cv_behind_it() -> None:
     letter = replace(LETTER, sender=replace(LETTER.sender, links=()), with_cv=True)
     cv = replace(CV, sender=replace(CV.sender, email=""))
-    design = STYLES["pilot"]
+    design = STYLES["shoreline"]
     first, second = (await fit(letter, design)).printed, (await fit(cv, design)).printed
     both = extract(await in_one(first.pdf, second.pdf))
     assert both.pages == 2
@@ -606,7 +608,9 @@ def test_ways_to_reach_someone_in_word() -> None:
         "Summary",
     ]
     unknown = replace(CV.sender, name="", place="", phone="", email="", links=())
-    texts = [each.text for each in word(replace(CV, sender=unknown), STYLES["pilot"]).paragraphs]
+    texts = [
+        each.text for each in word(replace(CV, sender=unknown), STYLES["shoreline"]).paragraphs
+    ]
     assert texts[:2] == ["Backend developer", "Summary"]
 
 
@@ -616,7 +620,7 @@ def test_quotation_marks_in_word() -> None:
 
 
 def test_a_letter_in_word() -> None:
-    texts = [each.text for each in word(LETTER, STYLES["pilot"]).paragraphs]
+    texts = [each.text for each in word(LETTER, STYLES["shoreline"]).paragraphs]
     assert texts[:3] == [
         "Mira Lind",
         "Backend developer",
@@ -626,6 +630,6 @@ def test_a_letter_in_word() -> None:
     assert "Tuulikello Energy\t24 December 2026" in texts
     assert texts[-1] == "Best regards,\nMira Lind"
     signed = [
-        each.text for each in word(LETTER, replace(STYLES["pilot"], signature=True)).paragraphs
+        each.text for each in word(LETTER, replace(STYLES["shoreline"], signature=True)).paragraphs
     ]
     assert signed[-2:] == ["Best regards,", "Mira Lind"]

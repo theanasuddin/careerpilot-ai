@@ -22,10 +22,13 @@ function show(token?: string) {
   );
 }
 
+const ALL_ON: EmailSwitches = { daily: true, alerts: true, closing: true, weekly: true };
+const ALL_OFF: EmailSwitches = { daily: false, alerts: false, closing: false, weekly: false };
+
 let stored: EmailSwitches;
 beforeEach(() => {
   vi.clearAllMocks();
-  stored = { daily: true, alerts: true };
+  stored = ALL_ON;
   api.GET.mockImplementation(() => Promise.resolve(answer(stored)));
   api.PUT.mockImplementation((_: string, { body }: { body: EmailSwitches }) => {
     stored = body;
@@ -46,16 +49,20 @@ describe("StopEmails", () => {
   it("stops one kind, or all of them, and lets people change their mind", async () => {
     show("abc");
     fireEvent.click(await screen.findByRole("switch", { name: "Daily email" }));
-    await waitFor(() => expect(stored).toEqual({ daily: false, alerts: true }));
+    await waitFor(() => expect(stored).toEqual({ ...ALL_ON, daily: false }));
+
+    await waitFor(() => expect(daily().disabled).toBe(false));
+    fireEvent.click(screen.getByRole("switch", { name: "Your week, on Fridays" }));
+    await waitFor(() => expect(stored).toEqual({ ...ALL_ON, daily: false, weekly: false }));
 
     await waitFor(() => expect(daily().disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Stop all of them" }));
-    expect(await screen.findByText(/^Done. CareerPilot won't send you/)).toBeTruthy();
-    expect(stored).toEqual({ daily: false, alerts: false });
+    expect(await screen.findByText(/^Done. Landswell won't send you/)).toBeTruthy();
+    expect(stored).toEqual(ALL_OFF);
     expect(screen.queryByRole("button", { name: "Stop all of them" })).toBeNull();
 
     fireEvent.click(daily());
-    await waitFor(() => expect(stored).toEqual({ daily: true, alerts: false }));
+    await waitFor(() => expect(stored).toEqual({ ...ALL_OFF, daily: true }));
   });
 
   it("puts a switch back when it didn't work", async () => {

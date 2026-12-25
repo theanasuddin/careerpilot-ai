@@ -9,16 +9,16 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.agent.answer import best_so_far, check_answer
-from careerpilot.agent.applications import Update
-from careerpilot.agent.changes import Proposal
-from careerpilot.agent.desk import Desk
-from careerpilot.agent.instructions import about, instructions
-from careerpilot.agent.run import Reply, left_undone
-from careerpilot.agent.tools import propose
-from careerpilot.applications import board
-from careerpilot.applications.board import Stage, today_for
-from careerpilot.db.models import (
+from landswell.agent.answer import best_so_far, check_answer
+from landswell.agent.applications import Update
+from landswell.agent.changes import Proposal
+from landswell.agent.desk import Desk
+from landswell.agent.instructions import about, instructions
+from landswell.agent.run import Reply, left_undone
+from landswell.agent.tools import propose
+from landswell.applications import board
+from landswell.applications.board import Stage, today_for
+from landswell.db.models import (
     Application,
     ApplicationCv,
     ApplicationEvent,

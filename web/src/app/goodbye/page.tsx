@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { ThemeMenu } from "@/components/theme/theme-menu";
 import { Glow } from "@/components/ui/glow";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
+import { AUTHOR } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Account deleted" };
 
@@ -29,10 +30,10 @@ export default function GoodbyePage() {
             <p>
               If you&apos;d like to come back one day, ask{" "}
               <a
-                href="https://anas-uddin.vercel.app"
+                href={AUTHOR.url}
                 className="text-fg underline decoration-dotted underline-offset-4 hover:text-accent-text"
               >
-                Anas Uddin
+                {AUTHOR.name}
               </a>{" "}
               for a new invite.
             </p>

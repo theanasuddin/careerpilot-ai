@@ -15,7 +15,7 @@ export default function GlobalError({ error }: { error: unknown }) {
   return (
     <html lang="en">
       <body className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-fill px-5 text-center text-fg">
-        <title>CareerPilot</title>
+        <title>Landswell</title>
         <LogoMark className="size-10" />
         <PageError error={error} />
       </body>

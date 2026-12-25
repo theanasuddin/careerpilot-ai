@@ -15,12 +15,12 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.agent.desk import Desk, open_desk
-from careerpilot.agent.steps import Step, Steps
-from careerpilot.agent.tools import TOOLS
-from careerpilot.db.models import AgentRun, Job, JobRequirements
-from careerpilot.jobs.ingest import ingest_board
-from careerpilot.jobs.reading import read_ads
+from landswell.agent.desk import Desk, open_desk
+from landswell.agent.steps import Step, Steps
+from landswell.agent.tools import TOOLS
+from landswell.db.models import AgentRun, Job, JobRequirements
+from landswell.jobs.ingest import ingest_board
+from landswell.jobs.reading import read_ads
 from tests.jobs_helpers import add_company, posting
 from tests.matching_helpers import add_person
 

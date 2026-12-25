@@ -400,7 +400,7 @@ export function JobsView() {
           ) : (
             <EmptyState icon={Briefcase} title="No jobs yet">
               <p>
-                CareerPilot reads employers&apos; career sites every few hours. The first jobs show up
+                Landswell reads employers&apos; career sites every few hours. The first jobs show up
                 here a few minutes after the first read.
               </p>
             </EmptyState>
@@ -447,7 +447,7 @@ export function JobsView() {
 
       {facets ? (
         <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-fg-muted">
-          CareerPilot reads the career sites of {facets.company_count} employers every four hours.
+          Landswell reads the career sites of {facets.company_count} employers every four hours.
           {facets.last_refreshed_at ? ` The last read finished ${minutesAgoLabel(facets.last_refreshed_at)}.` : ""}{" "}
           <Link href="/settings#employers" className={linkClasses}>
             {inDemo ? "See them all" : "See them all, or add one"}

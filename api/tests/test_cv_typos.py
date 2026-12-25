@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from careerpilot.cv.typos import Misspelt, misspelt
-from careerpilot.db.models import ProfileItem, ProfileSkill
-from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.skills import catalog, slugify
+from landswell.cv.typos import Misspelt, misspelt
+from landswell.db.models import ProfileItem, ProfileSkill
+from landswell.profile.store import ProfileParts
+from landswell.reading.skills import catalog, slugify
 from tests.matching_helpers import item, parts, profile
 
 SUMMARY = "I build backend services, and I like the part where a slow page gets fast."

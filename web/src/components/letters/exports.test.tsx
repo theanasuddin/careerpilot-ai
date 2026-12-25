@@ -24,10 +24,10 @@ const press = () => fireEvent.click(screen.getByRole("button", { name: "Letter a
 
 it("saves the letter with the CV behind it, under a name in the letter's language", async () => {
   const blob = new Blob(["x"]);
-  const headers = { "content-disposition": "attachment; filename*=UTF-8''Aino%20Lumme%2C%20ans%C3%B6kan.pdf" };
+  const headers = { "content-disposition": "attachment; filename*=UTF-8''Aino-Lumme-Ansokan.pdf" };
   get.mockResolvedValue({ data: blob, response: new Response(null, { headers }) });
   press();
-  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Aino Lumme, ansökan.pdf"));
+  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Aino-Lumme-Ansokan.pdf"));
   expect(get).toHaveBeenCalledExactlyOnceWith("/texts/{text_id}/with-cv", {
     params: { path: { text_id: "a" } },
     parseAs: "blob",

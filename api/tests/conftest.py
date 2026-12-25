@@ -1,7 +1,7 @@
 """Shared fixtures.
 
 Tests that touch the database need TEST_DATABASE_URL, for example
-postgresql+asyncpg://postgres:postgres@localhost:5432/careerpilot_test. Without it they skip.
+postgresql+asyncpg://postgres:postgres@localhost:5432/landswell_test. Without it they skip.
 """
 
 import os
@@ -28,9 +28,9 @@ os.environ["SUPABASE_URL"] = TEST_SUPABASE_URL
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
-from careerpilot.core.auth import JwksCache, TokenVerifier, get_token_verifier  # noqa: E402
-from careerpilot.core.config import Settings  # noqa: E402
-from careerpilot.main import create_app  # noqa: E402
+from landswell.core.auth import JwksCache, TokenVerifier, get_token_verifier  # noqa: E402
+from landswell.core.config import Settings  # noqa: E402
+from landswell.main import create_app  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
 

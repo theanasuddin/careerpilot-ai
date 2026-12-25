@@ -23,15 +23,15 @@ const { styles } = page;
 
 describe("choices", () => {
   it("stay when the style changes, and the rest comes with the style", () => {
-    const choices = { ...choose(styles, page.choices, "colour", "red"), style: "pilot" as const };
-    expect(designOf(styles, choices)).toMatchObject({ style: "pilot", colour: "red", typeface: "inter" });
+    const choices = { ...choose(styles, page.choices, "colour", "red"), style: "shoreline" as const };
+    expect(designOf(styles, choices)).toMatchObject({ style: "shoreline", colour: "red", typeface: "inter" });
     expect(designOf(styles, { ...choices, style: "classic" })).toMatchObject({ colour: "red", typeface: "latin_modern" });
   });
 
   it("don't count when the style has the same", () => {
     const red = choose(styles, page.choices, "colour", "red");
     expect(changedLook(styles, red)).toBe("the colour");
-    expect(changedLook(styles, { ...red, style: "pilot" })).toBe("");
+    expect(changedLook(styles, { ...red, style: "shoreline" })).toBe("");
     expect(choose(styles, red, "colour", "black").colour).toBeNull();
     expect(choose(styles, page.choices, "lines", true).lines).toBeNull();
     expect(choose(styles, page.choices, "lines", false).lines).toBe(false);

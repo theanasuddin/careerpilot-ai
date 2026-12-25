@@ -16,8 +16,8 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import delete, func, select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import (
+from landswell.core.config import Settings
+from landswell.db.models import (
     AgentRun,
     Application,
     Email,
@@ -28,36 +28,50 @@ from careerpilot.db.models import (
     ScoutedJob,
     Task,
 )
-from careerpilot.emails.outbox import GOOD_FOR, prune_emails
-from careerpilot.emails.page import Item, JobCard, Link, Listing, Page, as_html, as_plain
-from careerpilot.emails.send import NotSent, as_message, send
-from careerpilot.scout.round import make_round
-from careerpilot.tasks.tick import TickSummary, run_tick
+from landswell.emails.outbox import GOOD_FOR, prune_emails
+from landswell.emails.page import (
+    Buttons,
+    Item,
+    JobCard,
+    Jobs,
+    Lead,
+    Link,
+    Listing,
+    Numbers,
+    Page,
+    Said,
+    Steps,
+    as_html,
+    as_plain,
+)
+from landswell.emails.send import NotSent, as_message, send
+from landswell.scout.round import make_round
+from landswell.tasks.tick import TickSummary, run_tick
 from tests.agent_helpers import FERRIES, PIPELINES, SAUNAS, Opening, set_up
 from tests.cv_helpers import GROQ, model_reply
 from tests.mail_server import MailServer, mail_server, part
 
 WEB = "http://localhost:3000"
 WHY = "They keep a ferry line's bookings running. You built pipelines in Python and Spark."
+JOB = JobCard(
+    title="Data Engineer <b>",
+    url=f"{WEB}/jobs/1",
+    where="Öljy & Söhne, Helsinki (hybrid)",
+    fit=("82", "Strong"),
+    note="They keep a ferry line's bookings running.",
+    facts="Listed 3 days ago. Apply by 3 January 2027.",
+    new=True,
+)
 PAGE = Page(
     subject="Data Engineer at Öljy & Söhne, and 1 more",
     preview="2 new jobs fit you.",
     heading="Hi, Mira",
     date="Wednesday 23 December",
     summary="2 new jobs fit you.",
-    jobs=(
-        JobCard(
-            title="Data Engineer <b>",
-            url=f"{WEB}/jobs/1",
-            where="Öljy & Söhne, Helsinki (hybrid)",
-            fit=("82", "Strong"),
-            note="They keep a ferry line's bookings running.",
-            facts="Listed 3 days ago. Apply by 3 January 2027.",
-            new=True,
-        ),
-    ),
-    button=Link("Ask about these jobs", f"{WEB}/agent/1"),
-    lists=(
+    blocks=(
+        Lead(JOB, "Best match today", buttons=(Link("See the job", f"{WEB}/jobs/1"),)),
+        Jobs((JobCard("Developer", f"{WEB}/jobs/2", "Ferry Oy", None),), "Also worth a look"),
+        Buttons((Link("Ask about these jobs", f"{WEB}/agent/1"),), quiet=True),
         Listing(
             "Coming up",
             (Item("Call Laura", "Backend Developer, Ferry Oy", f"{WEB}/a/1", when="Today"),),
@@ -84,8 +98,7 @@ def test_what_ads_say_is_text_and_not_html() -> None:
     assert "<b>" not in html
     assert html.count(f'href="{WEB}/jobs/1"') == 2 and ">Ask about these jobs</a>" in html
     assert ">New</span>" in html
-    [job] = PAGE.jobs
-    assert ">New<" not in as_html(replace(PAGE, jobs=(replace(job, new=False),)))
+    assert ">New<" not in as_html(replace(PAGE, blocks=(Lead(replace(JOB, new=False)),)))
 
 
 def test_the_same_as_plain_text() -> None:
@@ -97,11 +110,18 @@ Wednesday 23 December
 
 2 new jobs fit you.
 
+Best match today
 Data Engineer <b> (new)
 Öljy & Söhne, Helsinki (hybrid). Fit 82, strong.
 They keep a ferry line's bookings running.
 Listed 3 days ago. Apply by 3 January 2027.
-{WEB}/jobs/1
+See the job: {WEB}/jobs/1
+
+ALSO WORTH A LOOK
+
+Developer
+Ferry Oy.
+{WEB}/jobs/2
 
 Ask about these jobs:
 {WEB}/agent/1
@@ -120,10 +140,41 @@ Stop these emails: {WEB}/emails/off?token=1
 
 
 def test_an_email_with_little_in_it() -> None:
-    little = replace(PAGE, jobs=(), button=None, lists=(Listing("", (Item("No link", "Why"),)),))
+    little = replace(PAGE, blocks=(Listing("", (Item("No link", "Why"),)), Jobs(()), Said("")))
     assert "<h2" not in as_html(little) and "See the job" not in as_html(little)
     assert ">No link</div>" in as_html(little) and "\n\nNo link\nWhy\n\n--" in as_plain(little)
     assert "Next steps" not in as_html(PAGE) and "NEXT STEPS" not in as_plain(PAGE)
+
+
+def test_what_else_can_be_in_one() -> None:
+    lead = Lead(
+        replace(JOB, note="", facts="", new=False, title="Data Engineer"),
+        done=(("Your letter is ready", True), ("There are suggestions to look at", False)),
+    )
+    steps = Steps((Item("Upload your CV", "PDF or Word.", f"{WEB}/documents"), Item("Rest", "")))
+    page = replace(PAGE, date="", blocks=(lead, steps, Numbers((("2", "sent"), ("0", "answers")))))
+    assert (
+        as_plain(page).partition("fit you.\n\n")[2].partition("\n\n--")[0]
+        == f"""\
+Data Engineer
+Öljy & Söhne, Helsinki (hybrid). Fit 82, strong.
+[x] Your letter is ready
+[ ] There are suggestions to look at
+{WEB}/jobs/1
+
+1. Upload your CV
+PDF or Word.
+{WEB}/documents
+
+2. Rest
+
+2 sent
+0 answers"""
+    )
+    html = as_html(page)
+    # The line under the score is as full as the score is high: 49 of 60.
+    assert 'class="full" width="49"' in html and 'class="rest" width="11"' in html
+    assert ">2</div>" in html and ">answers</div>" in html and ">Upload your CV</a>" in html
 
 
 # How it goes out
@@ -137,7 +188,7 @@ def message(settings: Settings, page: Page = PAGE) -> Any:
         plain=as_plain(page),
         html=as_html(page),
         key="1234",
-        off_url=f"{WEB}/emails/off?token=1",
+        stop_url=f"{WEB}/emails/stop/1?kind=daily",
     )
 
 
@@ -146,20 +197,21 @@ async def test_what_arrives(settings: Settings, mail: MailServer) -> None:
     await send(ours, message(ours))
 
     [got] = mail.got
-    assert got["From"] == "CareerPilot <careerpilot@example.com>"
+    assert got["From"] == "Landswell <landswell@example.com>"
     assert (got["To"], got["Subject"]) == ("mira@example.com", PAGE.subject)
     # We come under the name of our own site, not of the computer that happens to run this.
     assert mail.callers == [urlsplit(ours.web_url).hostname]
     # The same each time it's tried, so nobody sees it twice.
     assert got["Message-ID"] == "<1234@example.com>"
-    assert got["List-Unsubscribe"] == f"<{WEB}/emails/off?token=1>"
+    assert got["List-Unsubscribe"] == f"<{WEB}/emails/stop/1?kind=daily>"
+    assert got["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     assert part(got, "plain") == as_plain(PAGE) and part(got, "html") == as_html(PAGE)
 
 
 async def test_lines_that_start_with_from(settings: Settings, mail: MailServer) -> None:
     ours = mail.settings(settings)
     said = "From Monday on it asks for Finnish.\nFrom where?"
-    page = replace(PAGE, said=said)
+    page = replace(PAGE, blocks=(Said(said),))
     await send(ours, message(ours, page))
 
     [got] = mail.got
@@ -279,7 +331,17 @@ def user_id() -> uuid.UUID:
 @pytest.fixture
 async def ids(app: FastAPI, db: None, user_id: uuid.UUID) -> dict[Opening, int]:
     found = await set_up(app, user_id, PIPELINES, SAUNAS, FERRIES)
-    await change(app, update(Profile).values(email="mira@example.com", full_name="Mira Lind"))
+    await change(
+        app,
+        # They've been here for a while, or the scheduler would welcome them.
+        update(Profile).values(
+            email="mira@example.com",
+            full_name="Mira Lind",
+            created_at=datetime.now(UTC) - timedelta(days=30),
+        ),
+        # And it may be Friday while this runs.
+        update(Preferences).values(weekly_enabled=False),
+    )
     return found
 
 
@@ -334,11 +396,13 @@ async def test_the_daily_email(
         token = await session.scalar(select(Preferences.email_token))
     plain = part(got, "plain")
     assert plain.startswith("Hi, Mira\n") and "2 new jobs fit you." in plain
-    assert "Data Engineer\nAcme, Helsinki. Fit " in plain and WHY in plain
+    assert "\nData Engineer\nAcme, Helsinki. Fit " in plain and WHY in plain
+    assert f"See the job: {WEB}/jobs/{ids[PIPELINES]}\nOpen the ad: https://" in plain
+    assert "ALSO WORTH A LOOK\n\nBackend Engineer\n" in plain
     assert f"{WEB}/jobs/{ids[SAUNAS]}\n" in plain and f"{WEB}/agent/{run.id}\n" in plain
     assert "You get this at 7:00 on days" in plain
     assert f"{WEB}/emails/off?token={token}" in plain
-    assert got["List-Unsubscribe"] == f"<{WEB}/emails/off?token={token}>"
+    assert got["List-Unsubscribe"] == f"<{WEB}/emails/stop/{token}?kind=daily>"
 
     email = await the_email(app)
     assert email and (email.status, email.error) == ("sent", None) and email.sent_at
@@ -395,11 +459,15 @@ async def test_only_when_there_is_something_to_say(
         assert await subject() is None
     await plan(None, None)
 
-    said = {0: "Last day to apply", 1: "Apply by tomorrow", 3: "3 days left to apply"}
+    said = {0: "Last day to apply", 3: "3 days left to apply"}
     for days in (0, 1, 2, 3, 4):
         await closes(today + days * day)
         expected = f"{said[days]}: Backend Developer at Acme" if days in said else None
         assert await subject() == expected, days
+    # The day before has an email of its own, unless they don't want that.
+    await closes(today + day)
+    await change(app, update(Preferences).values(closing_enabled=False))
+    assert await subject() == "Apply by tomorrow: Backend Developer at Acme"
 
     # Once it's sent, the last day to apply doesn't matter any more.
     await closes(today)

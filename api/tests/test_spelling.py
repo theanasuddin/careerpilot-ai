@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from careerpilot.reading import spelling
-from careerpilot.reading.spelling import Kind, is_english, name_meant, typos_in, words
+from landswell.reading import spelling
+from landswell.reading.spelling import Kind, is_english, name_meant, typos_in, words
 
 FILES = ("often", "usual", "field", "rare")
 

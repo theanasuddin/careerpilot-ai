@@ -6,10 +6,10 @@ import pytest
 import respx
 from fastapi import FastAPI
 
-from careerpilot.agent.answer import JobNote
-from careerpilot.agent.jobs import read_jobs
-from careerpilot.scout.notes import finish
-from careerpilot.scout.pick import pick
+from landswell.agent.answer import JobNote
+from landswell.agent.jobs import read_jobs
+from landswell.scout.notes import finish
+from landswell.scout.pick import pick
 from tests.agent_helpers import PIPELINES, SAUNAS, Opening, desk_of, set_up
 from tests.cv_helpers import GROQ, model_reply
 

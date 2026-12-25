@@ -11,18 +11,18 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from careerpilot.api import demo as route
-from careerpilot.core.config import Settings
-from careerpilot.core.limits import Limiter
-from careerpilot.core.steps import Step
-from careerpilot.db.models import DemoRun, DemoVisitor, Task
-from careerpilot.demo import ahead, letter
-from careerpilot.demo.ahead import Turn, take_turn
-from careerpilot.demo.letter import FOR, GOAL, is_due, record_letter
-from careerpilot.demo.reel import GOALS, Goal, NotKept
-from careerpilot.demo.stage import ZONE, set_the_stage
-from careerpilot.demo.story import WIND
-from careerpilot.llm.router import NoModelAvailable
+from landswell.api import demo as route
+from landswell.core.config import Settings
+from landswell.core.limits import Limiter
+from landswell.core.steps import Step
+from landswell.db.models import DemoRun, DemoVisitor, Task
+from landswell.demo import ahead, letter
+from landswell.demo.ahead import Turn, take_turn
+from landswell.demo.letter import FOR, GOAL, is_due, record_letter
+from landswell.demo.reel import GOALS, Goal, NotKept
+from landswell.demo.stage import ZONE, set_the_stage
+from landswell.demo.story import WIND
+from landswell.llm.router import NoModelAvailable
 from tests.agent_helpers import SAUNAS, add_openings
 from tests.conftest import auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply

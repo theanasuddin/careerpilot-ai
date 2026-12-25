@@ -1,0 +1,15 @@
+# Landswell
+
+> A job search agent for software, data and AI roles in Finland and the rest of Europe. It reads employers' own job boards every four hours, scores each opening against a person's CV, says why it fits or doesn't, and helps them write the application. It's free, it never applies for anyone, and it's by invitation for now. A demo with a made-up person is open to everybody.
+
+- [Home](https://landswell.vercel.app/): what it does, how it works and what it never does
+- [Demo](https://landswell.vercel.app/demo): a made-up job search over real openings, no account needed
+- [Film](https://landswell.vercel.app/film): the app in 100 seconds
+- [Privacy](https://landswell.vercel.app/privacy): what it keeps, who sees it and how to have it deleted
+
+## The code
+
+- [Repository](https://github.com/theanasuddin/landswell): Next.js, FastAPI, Postgres and the OpenAI Agents SDK, on free plans
+- [Architecture](https://github.com/theanasuddin/landswell/blob/main/docs/architecture.md)
+- [How it's tested, with numbers](https://github.com/theanasuddin/landswell/blob/main/docs/evals.md)
+- [Decisions and their reasons](https://github.com/theanasuddin/landswell/tree/main/docs/decisions)

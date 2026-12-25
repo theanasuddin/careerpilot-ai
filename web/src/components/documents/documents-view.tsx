@@ -103,7 +103,7 @@ function Uploads({ documents, hasProfile }: { documents: DocumentSummary[]; hasP
     <DemoOr
       demo={
         <p className="rounded-xl border border-dashed border-field bg-surface/50 px-5 py-8 text-center text-sm leading-relaxed text-fg-muted">
-          With an account, this is where you upload your CV as PDF or Word. CareerPilot reads your
+          With an account, this is where you upload your CV as PDF or Word. Landswell reads your
           jobs, studies and skills from it, and you check the result before it becomes your profile.
           The demo takes no files.
         </p>
@@ -131,7 +131,7 @@ function Uploads({ documents, hasProfile }: { documents: DocumentSummary[]; hasP
   );
 }
 
-/** What someone gets out of CareerPilot comes first, once there's a profile to make it from. */
+/** What someone gets out of Landswell comes first, once there's a profile to make it from. */
 function Documents() {
   const uploads = useDocuments();
   const profile = useProfile();

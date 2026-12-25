@@ -18,6 +18,8 @@ const SETTINGS: EmailSettings = {
   timezone: HERE,
   alerts: true,
   alerts_from: 85,
+  closing: true,
+  weekly: true,
   available: true,
   address: "mira@example.com",
   last: null,
@@ -52,11 +54,20 @@ describe("EmailsSection", () => {
     );
     fireEvent.change(screen.getByLabelText("When"), { target: { value: "18" } });
     fireEvent.click(screen.getByRole("radio", { name: "90" }));
+    fireEvent.click(screen.getByRole("switch", { name: /the evening before a saved job closes/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await screen.findByText("Saved");
     expect(api.PUT).toHaveBeenCalledWith("/emails/settings", {
-      body: { daily: true, hour: 18, timezone: HERE, alerts: true, alerts_from: 90 },
+      body: {
+        daily: true,
+        hour: 18,
+        timezone: HERE,
+        alerts: true,
+        alerts_from: 90,
+        closing: false,
+        weekly: true,
+      },
     });
   });
 

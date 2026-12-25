@@ -10,20 +10,20 @@ from io import BytesIO
 import pytest
 from docx import Document
 
-from careerpilot.cv.changes import key_of_own
-from careerpilot.cv.document import CvOwnSection, in_language
-from careerpilot.cv.wording import WORDINGS, PaperLanguage, own_kind
-from careerpilot.documents.draft import DraftOwnSection
-from careerpilot.documents.extract import extract
-from careerpilot.documents.own_sections import find_own_sections, without_own_sections
-from careerpilot.typeset.design import PARTS, STYLES, Part, StyleName
-from careerpilot.typeset.example import example_cv
-from careerpilot.typeset.fit import fit
-from careerpilot.typeset.paper import CvPaper
-from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.reading import read_back
-from careerpilot.typeset.tex import as_tex
-from careerpilot.typeset.word import as_word
+from landswell.cv.changes import key_of_own
+from landswell.cv.document import CvOwnSection, in_language
+from landswell.cv.wording import WORDINGS, PaperLanguage, own_kind
+from landswell.documents.draft import DraftOwnSection
+from landswell.documents.extract import extract
+from landswell.documents.own_sections import find_own_sections, without_own_sections
+from landswell.typeset.design import PARTS, STYLES, Part, StyleName
+from landswell.typeset.example import example_cv
+from landswell.typeset.fit import fit
+from landswell.typeset.paper import CvPaper
+from landswell.typeset.plain import as_text
+from landswell.typeset.reading import read_back
+from landswell.typeset.tex import as_tex
+from landswell.typeset.word import as_word
 
 RADIOS = "Cross-country skiing, choir singing, and old radios that need fixing"
 ANNA = "Anna Virtanen, Engineering Manager, Kuura Oy, anna.virtanen@kuura.example, +358 40 123 4567"

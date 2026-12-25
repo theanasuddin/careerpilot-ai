@@ -6,8 +6,8 @@ from typing import Any
 
 import httpx
 
-from careerpilot.letters.claims import Entry, Gap, Grounds
-from careerpilot.llm.grounding import Line, skills_in
+from landswell.letters.claims import Entry, Gap, Grounds
+from landswell.llm.grounding import Line, skills_in
 from tests.cv_helpers import model_reply
 
 KUURA = "Data engineer, Kuura Retail"

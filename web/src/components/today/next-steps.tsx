@@ -9,6 +9,7 @@ import { useApplications, useNotNow, useNudges } from "@/lib/api/applications";
 import type { Nudge } from "@/lib/api/client";
 import { useMe, useSavePreferences } from "@/lib/api/queries";
 
+import { useComingUp } from "./coming-up";
 import { Section } from "./section";
 
 /** Where to go with those that lead to an application. */
@@ -61,9 +62,15 @@ function Action({ nudge: { kind, application_id: id, employer } }: { nudge: Nudg
 export function NextSteps() {
   const { data: nudges } = useNudges();
   const notNow = useNotNow();
+  // The list above this one has a link to the board already.
+  const hasLink = useComingUp().length > 0;
   if (!nudges?.length) return null;
   return (
-    <Section id="next-steps" title="Next steps" link={{ href: "/applications", label: "Go to your board" }}>
+    <Section
+      id="next-steps"
+      title="Next steps"
+      link={hasLink ? undefined : { href: "/applications", label: "Go to your board" }}
+    >
       <ul className="divide-y divide-line rounded-xl bg-surface/50 px-4 ring-1 ring-line md:px-5">
         {nudges.map((nudge) => (
           <li

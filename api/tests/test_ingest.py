@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import Company, Job, JobPosting
-from careerpilot.jobs import ingest
-from careerpilot.jobs.ingest import ingest_board
+from landswell.db.models import Company, Job, JobPosting
+from landswell.jobs import ingest
+from landswell.jobs.ingest import ingest_board
 from tests.jobs_helpers import AD, add_company, posting
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]

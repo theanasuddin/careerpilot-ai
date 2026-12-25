@@ -15,11 +15,11 @@ from fastapi import FastAPI
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.api import applications
-from careerpilot.api import demo as route
-from careerpilot.core.config import Settings
-from careerpilot.core.limits import Limiter
-from careerpilot.db.models import (
+from landswell.api import applications
+from landswell.api import demo as route
+from landswell.core.config import Settings
+from landswell.core.limits import Limiter
+from landswell.db.models import (
     Application,
     ApplicationCv,
     ApplicationEvent,
@@ -29,18 +29,18 @@ from careerpilot.db.models import (
     Profile,
     Task,
 )
-from careerpilot.db.usage import DAILY_LIMITS
-from careerpilot.demo import DEMO_PERSON, ahead, visitors
-from careerpilot.demo.stage import ZONE, queue_demo_day, set_the_stage
-from careerpilot.demo.story import BOARD, HARBOURS, READING, SIGNATURE, TILLS, WIND
-from careerpilot.demo.visitors import AT_LEAST, LASTS, clear_out
-from careerpilot.jobs import refresh
-from careerpilot.jobs.reading import write_english
-from careerpilot.letters.review import advice_on
-from careerpilot.letters.store import look_over, read_grounds
-from careerpilot.letters.write import problems_of
-from careerpilot.matching.meaning import embed_ads
-from careerpilot.tasks.tick import run_tick
+from landswell.db.usage import DAILY_LIMITS
+from landswell.demo import DEMO_PERSON, ahead, visitors
+from landswell.demo.stage import ZONE, queue_demo_day, set_the_stage
+from landswell.demo.story import BOARD, HARBOURS, READING, SIGNATURE, TILLS, WIND
+from landswell.demo.visitors import AT_LEAST, LASTS, clear_out
+from landswell.jobs import refresh
+from landswell.jobs.reading import write_english
+from landswell.letters.review import advice_on
+from landswell.letters.store import look_over, read_grounds
+from landswell.letters.write import problems_of
+from landswell.matching.meaning import embed_ads
+from landswell.tasks.tick import run_tick
 from tests.agent_helpers import FERRIES, PIPELINES, Opening, add_openings
 from tests.agent_helpers import SAUNAS as THREE_DAYS_OLD
 from tests.conftest import TokenFactory, auth

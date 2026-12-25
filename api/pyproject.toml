@@ -1,7 +1,7 @@
 [project]
-name = "careerpilot"
-version = "0.1.0"
-description = "CareerPilot API: job discovery, matching and the career agent"
+name = "landswell"
+version = "1.1.0"
+description = "Landswell API: job discovery, matching and the career agent"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
@@ -39,7 +39,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["careerpilot"]
+packages = ["landswell"]
 
 [tool.ruff]
 line-length = 100
@@ -51,12 +51,12 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
-"careerpilot/db/migrations/**" = ["E501", "S608"]
-"careerpilot/reading/skill_catalog.py" = ["E501"]
+"landswell/db/migrations/**" = ["E501", "S608"]
+"landswell/reading/skill_catalog.py" = ["E501"]
 "tests/test_reading.py" = ["E501"]
 
 [tool.pyright]
-include = ["careerpilot", "evals", "tests"]
+include = ["landswell", "evals", "tests"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
 venvPath = "."

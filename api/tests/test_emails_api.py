@@ -10,9 +10,9 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import JobFeedback, Preferences, Profile
-from careerpilot.scout.round import make_round
+from landswell.core.config import Settings
+from landswell.db.models import JobFeedback, Preferences, Profile
+from landswell.scout.round import make_round
 from tests.agent_helpers import PIPELINES, SAUNAS, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import GROQ, model_reply
@@ -27,7 +27,11 @@ WANTS = {
     "timezone": "Europe/Helsinki",
     "alerts": True,
     "alerts_from": 85,
+    "closing": True,
+    "weekly": True,
 }
+ALL_ON = {"daily": True, "alerts": True, "closing": True, "weekly": True}
+ALL_OFF = dict.fromkeys(ALL_ON, False)
 
 
 @pytest.fixture
@@ -74,6 +78,8 @@ async def test_changing_them(app: FastAPI, client: httpx.AsyncClient, me: dict[s
         "timezone": "Europe/Stockholm",
         "alerts": False,
         "alerts_from": 90,
+        "closing": False,
+        "weekly": False,
     }
     saved = await client.put("/emails/settings", headers=me, json=wants)
     assert saved.status_code == 200 and saved.json().items() >= wants.items()
@@ -102,7 +108,7 @@ async def test_a_zone_that_only_python_knows(
     client: httpx.AsyncClient, me: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The database works out whose hour it is, for everyone at once, so it has to know it."""
-    monkeypatch.setattr("careerpilot.api.schemas.available_timezones", lambda: {"Europe/Atlantis"})
+    monkeypatch.setattr("landswell.api.schemas.available_timezones", lambda: {"Europe/Atlantis"})
     wants = WANTS | {"timezone": "Europe/Atlantis"}
     refused = await client.put("/emails/settings", headers=me, json=wants)
     assert refused.status_code == 422
@@ -151,7 +157,7 @@ async def test_one_to_try_on_a_quiet_day(
     refused = await client.post("/emails/try", headers=me)
     assert refused.status_code == 429 and refused.json()["error"]["code"] == "daily_limit"
     assert len(mail.got) == 3
-    assert mail.got[0]["Subject"] == "Your emails from CareerPilot arrive"
+    assert mail.got[0]["Subject"] == "Your emails from Landswell arrive"
     assert "on a day like this you wouldn't get one" in part(mail.got[0], "plain")
 
 
@@ -182,20 +188,48 @@ async def test_the_link_in_an_email(
     before = await one(app, select(Preferences.updated_at))
 
     # Mail programs open links to look at them, so that alone changes nothing.
-    on = {"daily": True, "alerts": True}
     for _ in range(2):
-        assert (await client.get(f"/emails/off/{token}")).json() == on
-    off = await client.put(f"/emails/off/{token}", json={"daily": False, "alerts": True})
-    assert off.json() == {"daily": False, "alerts": True}
+        assert (await client.get(f"/emails/off/{token}")).json() == ALL_ON
+    some = ALL_ON | {"daily": False, "weekly": False}
+    off = await client.put(f"/emails/off/{token}", json=some)
+    assert off.json() == some
     settings = (await client.get("/emails/settings", headers=me)).json()
-    assert (settings["daily"], settings["alerts"]) == (False, True)
+    assert settings.items() >= some.items()
     assert await one(app, select(Preferences.updated_at)) == before
+
+
+async def test_the_button_of_a_mail_program(
+    app: FastAPI, client: httpx.AsyncClient, me: dict[str, str]
+) -> None:
+    """Gmail shows one beside the sender. It asks people first, and then it posts to us."""
+    await client.get("/me", headers=me)
+    token = await one(app, select(Preferences.email_token))
+    stopped = dict(ALL_ON)
+    for kind, switch in (
+        ("closing", "closing"),
+        ("alert", "alerts"),
+        ("week", "weekly"),
+        ("daily", "daily"),
+    ):
+        stopped[switch] = False
+        got = await client.post(
+            f"/emails/stop/{token}?kind={kind}", data={"List-Unsubscribe": "One-Click"}
+        )
+        assert (got.status_code, got.json()) == (200, stopped)
+    # A program that only knows how to open an address gets the page with the switches.
+    opened = await client.get(f"/emails/stop/{token}?kind=daily")
+    assert opened.status_code == 307
+    assert opened.headers["location"] == f"{WEB}/emails/off?token={token}"
+    # The emails to whoever looks after the app have no such button.
+    assert (await client.post(f"/emails/stop/{token}?kind=owner")).status_code == 422
 
 
 async def test_a_link_that_nobody_has(app: FastAPI, client: httpx.AsyncClient) -> None:
     for ask in (
         client.get(f"/emails/off/{uuid.uuid4()}"),
-        client.put(f"/emails/off/{uuid.uuid4()}", json={"daily": False, "alerts": False}),
+        client.put(f"/emails/off/{uuid.uuid4()}", json=ALL_OFF),
+        client.get(f"/emails/stop/{uuid.uuid4()}"),
+        client.post(f"/emails/stop/{uuid.uuid4()}?kind=daily"),
     ):
         refused = await ask
         assert refused.status_code == 404
@@ -217,6 +251,6 @@ async def test_nobody_else_is_switched_off(
         )
         await session.execute(update(Preferences).values(alerts_enabled=False))
         await session.commit()
-    await client.put(f"/emails/off/{token}", json={"daily": False, "alerts": False})
+    await client.put(f"/emails/off/{token}", json=ALL_OFF)
     await client.put("/emails/settings", headers=me, json=WANTS | {"daily": False})
     assert (await client.get("/emails/settings", headers=other)).json()["daily"] is True

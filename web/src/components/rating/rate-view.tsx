@@ -24,7 +24,7 @@ function Start() {
     <Card aria-label="How it works" className="space-y-6">
       <div className="max-w-prose space-y-3 text-sm leading-relaxed text-fg">
         <p>
-          You get 40 open jobs, one at a time and without their scores. Some are CareerPilot&apos;s
+          You get 40 open jobs, one at a time and without their scores. Some are Landswell&apos;s
           favourites, some are what other ways of searching would put first, and the rest are drawn at
           random. Say for each one whether you&apos;d apply.
         </p>

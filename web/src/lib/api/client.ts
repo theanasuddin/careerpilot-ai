@@ -144,7 +144,7 @@ const withAccessToken: Middleware = {
 
 let client: ReturnType<typeof createClient<paths>> | undefined;
 
-/** Typed client for the CareerPilot API. Types come from web/openapi.json. */
+/** Typed client for the Landswell API. Types come from web/openapi.json. */
 export function getApi() {
   if (!client) {
     client = createClient<paths>({ baseUrl: publicEnv().apiUrl });

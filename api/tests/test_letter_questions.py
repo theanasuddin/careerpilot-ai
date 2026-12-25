@@ -2,8 +2,8 @@
 
 import pytest
 
-from careerpilot.letters.questions import ALIKE, Topic, alike, only_they_know, to_tell_first
-from careerpilot.letters.write import words_for
+from landswell.letters.questions import ALIKE, Topic, alike, only_they_know, to_tell_first
+from landswell.letters.write import words_for
 
 ONLY_THEY: dict[Topic, tuple[str, ...]] = {
     "salary": (

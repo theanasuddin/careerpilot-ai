@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 from fastapi import FastAPI
 
-from careerpilot.agent.answer import (
+from landswell.agent.answer import (
     NOTHING_LEFT,
     Answer,
     JobNote,
@@ -15,8 +15,8 @@ from careerpilot.agent.answer import (
     now_saved,
     without_saving,
 )
-from careerpilot.agent.desk import Desk, SeenJob
-from careerpilot.llm.plain import has_link, tidy_line, without_marks
+from landswell.agent.desk import Desk, SeenJob
+from landswell.llm.plain import has_link, tidy_line, without_marks
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,
@@ -390,6 +390,11 @@ def test_an_answer_from_before_the_yes_says_what_was_saved(
         ("Ask them \u2013 it\u2019s open", "Ask them, it's open"),
         ("back\u2011end\u00a0work", "back-end work"),
         ("A API and a MSc, a map", "An API and an MSc, a map"),
+        ("Apply by January 3, 2027.", "Apply by 3 January 2027."),
+        ("Open until Dec. 31st, and from Sept 5 on", "Open until 31 Dec, and from 5 Sept on"),
+        ("In May 2 people joined", "In May 2 people joined"),
+        ("All of them by March 2024", "All of them by March 2024"),
+        ("On call from May 1 2 days a week", "On call from May 1 2 days a week"),
     ],
 )
 def test_marks_and_dashes_go(written: str, plain: str) -> None:

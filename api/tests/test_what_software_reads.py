@@ -6,15 +6,15 @@ from datetime import date
 
 import pytest
 
-from careerpilot.cv.document import CvText
-from careerpilot.typeset.design import STYLES, StyleName
-from careerpilot.typeset.engine import run
-from careerpilot.typeset.example import example_cv, example_letter
-from careerpilot.typeset.fit import STEPS, fit
-from careerpilot.typeset.paper import CvPaper, Paper
-from careerpilot.typeset.plain import as_text
-from careerpilot.typeset.reading import Found, ReadPart, read_back
-from careerpilot.typeset.tex import as_tex
+from landswell.cv.document import CvText
+from landswell.typeset.design import STYLES, StyleName
+from landswell.typeset.engine import run
+from landswell.typeset.example import example_cv, example_letter
+from landswell.typeset.fit import STEPS, fit
+from landswell.typeset.paper import CvPaper, Paper
+from landswell.typeset.plain import as_text
+from landswell.typeset.reading import Found, ReadPart, read_back
+from landswell.typeset.tex import as_tex
 
 CLASSIC = STYLES["classic"]
 CV, LETTER = example_cv(date(2026, 12, 24)), example_letter(date(2026, 12, 24))

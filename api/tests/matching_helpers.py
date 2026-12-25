@@ -11,7 +11,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.db.models import (
+from landswell.db.models import (
     Job,
     Preferences,
     Profile,
@@ -19,14 +19,14 @@ from careerpilot.db.models import (
     ProfileLanguage,
     ProfileSkill,
 )
-from careerpilot.jobs.ingest import ingest_board
-from careerpilot.jobs.reading import read_ads
-from careerpilot.matching.person import Person, describe_person
-from careerpilot.matching.score import Ad
-from careerpilot.profile.store import ProfileParts
-from careerpilot.reading.requirements import read_requirements
-from careerpilot.reading.skills import skill_named
-from careerpilot.sources.locations import place
+from landswell.jobs.ingest import ingest_board
+from landswell.jobs.reading import read_ads
+from landswell.matching.person import Person, describe_person
+from landswell.matching.score import Ad
+from landswell.profile.store import ProfileParts
+from landswell.reading.requirements import read_requirements
+from landswell.reading.skills import skill_named
+from landswell.sources.locations import place
 from tests.jobs_helpers import add_company, posting
 
 TODAY = date(2026, 12, 22)

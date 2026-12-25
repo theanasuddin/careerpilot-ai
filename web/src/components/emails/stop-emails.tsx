@@ -11,6 +11,26 @@ import type { EmailSwitches } from "@/lib/api/client";
 import { useEmailSwitches, useSaveEmailSwitches } from "@/lib/api/emails";
 import { ApiError } from "@/lib/api/errors";
 
+const EMAILS: { name: keyof EmailSwitches; label: string; hint: string }[] = [
+  { name: "daily", label: "Daily email", hint: "Jobs picked for you, and what's coming up on your board." },
+  {
+    name: "alerts",
+    label: "An email right away for a very good match",
+    hint: "When a new job scores high.",
+  },
+  {
+    name: "closing",
+    label: "A note the evening before a saved job closes",
+    hint: "With what's ready for it and what isn't.",
+  },
+  {
+    name: "weekly",
+    label: "Your week, on Fridays",
+    hint: "What you sent, who answered, and which jobs are still open.",
+  },
+];
+const NONE: EmailSwitches = { daily: false, alerts: false, closing: false, weekly: false };
+
 export function StopEmails() {
   const token = useSearchParams().get("token");
   return token ? <Switches token={token} /> : <NoSuchLink />;
@@ -36,32 +56,28 @@ function Switches({ token }: { token: string }) {
 
   // A switch moves at once, and back when it didn't work.
   const shown: EmailSwitches = save.isPending ? save.variables : data;
-  const off = !data.daily && !data.alerts;
+  const off = EMAILS.every(({ name }) => !data[name]);
   return (
     <div className="mt-2 space-y-6">
       <p role="status" className="text-sm leading-relaxed text-fg-muted">
         {off
-          ? "Done. CareerPilot won't send you any more of these. Sign-in links still come when you ask for one."
-          : "Choose what CareerPilot may send you. It takes effect right away."}
+          ? "Done. Landswell won't send you any more of these. Sign-in links still come when you ask for one."
+          : "Choose what Landswell may send you. It takes effect right away."}
       </p>
-      <Switch
-        label="Daily email"
-        hint="Jobs picked for you, and what's coming up on your board."
-        checked={shown.daily}
-        disabled={save.isPending}
-        onChange={(event) => save.mutate({ ...data, daily: event.target.checked })}
-      />
-      <Switch
-        label="An email right away for a very good match"
-        hint="When a new job scores high."
-        checked={shown.alerts}
-        disabled={save.isPending}
-        onChange={(event) => save.mutate({ ...data, alerts: event.target.checked })}
-      />
+      {EMAILS.map(({ name, label, hint }) => (
+        <Switch
+          key={name}
+          label={label}
+          hint={hint}
+          checked={shown[name]}
+          disabled={save.isPending}
+          onChange={(event) => save.mutate({ ...data, [name]: event.target.checked })}
+        />
+      ))}
       <Problem error={save.error} />
       <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
         {off ? null : (
-          <Button disabled={save.isPending} onClick={() => save.mutate({ daily: false, alerts: false })}>
+          <Button disabled={save.isPending} onClick={() => save.mutate(NONE)}>
             Stop all of them
           </Button>
         )}

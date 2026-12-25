@@ -27,7 +27,7 @@ it("tells Sentry what broke and on which kind of page, and nothing about the per
     event_id: "1",
     user: { ip_address: "192.0.2.1", email: "anna@example.com" },
     request: {
-      url: "https://careerpilot.example/applications/5f0c1c2e-8a43-4c55-9d3e-1b2a3c4d5e6f/cv?for=anna#anna",
+      url: "https://landswell.example/applications/5f0c1c2e-8a43-4c55-9d3e-1b2a3c4d5e6f/cv?for=anna#anna",
       headers: { Referer: "https://mail.example/anna" },
       cookies: { "cp-demo": "anna" },
     },
@@ -43,7 +43,7 @@ it("tells Sentry what broke and on which kind of page, and nothing about the per
   });
   expect(event).toEqual({
     event_id: "1",
-    request: { url: "https://careerpilot.example/applications/:id/cv" },
+    request: { url: "https://landswell.example/applications/:id/cv" },
     user: { geo: {} },
     exception: {
       values: [

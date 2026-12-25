@@ -21,7 +21,7 @@ export default function SignInLayout({ children }: { children: ReactNode }) {
         </div>
         <p className="mt-10 text-center text-sm text-fg-muted">
           <Link href="/" className="underline decoration-dotted underline-offset-4 hover:text-fg">
-            What is CareerPilot?
+            What is Landswell?
           </Link>
           <span className="mx-3" aria-hidden="true">
             ·

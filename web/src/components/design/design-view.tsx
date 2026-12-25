@@ -91,7 +91,8 @@ function Designer({ page, application }: { page: DesignPage; application: string
   const [saved, flashSaved] = useSavedFlash();
   const show: Shown = useSearchParams().get("show") === "letter" ? "letter" : "cv";
   const settled = useSettled(choices);
-  const wanted = { choices: settled, show, application };
+  // What a file is called changes nothing on its pages.
+  const wanted = { choices: { ...settled, file_names: undefined }, show, application };
   const { data, error, isFetching, refetch } = useDesignPreview(wanted, page.signature);
 
   const design = designOf(page.styles, choices);

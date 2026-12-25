@@ -11,12 +11,12 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import delete, update
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import Company, Email, InternalSetting, ModelCall, Task
-from careerpilot.emails.owner import put_report, queue_report
-from careerpilot.emails.send import REFUSED_ADDRESS
-from careerpilot.tasks.tick import run_tick
-from careerpilot.tasks.trouble import SILENT, Trouble, find_trouble
+from landswell.core.config import Settings
+from landswell.db.models import Company, Email, InternalSetting, ModelCall, Task
+from landswell.emails.owner import put_report, queue_report
+from landswell.emails.send import REFUSED_ADDRESS
+from landswell.tasks.tick import run_tick
+from landswell.tasks.trouble import SILENT, Trouble, find_trouble
 from tests.mail_server import MailServer, mail_server, part
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
@@ -163,7 +163,7 @@ async def test_a_model_that_gives_no_answers(app: FastAPI) -> None:
 
 async def test_a_database_that_fills_up(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     assert await trouble(app) == []
-    monkeypatch.setattr("careerpilot.tasks.trouble.GETTING_FULL", 1)
+    monkeypatch.setattr("landswell.tasks.trouble.GETTING_FULL", 1)
     [found] = await trouble(app)
     assert found.key == "database" and " MB, and 500 MB are free." in found.text
 
@@ -177,7 +177,7 @@ async def test_the_same_trouble_comes_up_once_a_week(app: FastAPI) -> None:
     await add(app, board("Moved", read=2 * DAY, error="No such board."))
     email = await report(app)
     assert email and (email.kind, email.user_id) == ("owner", None)
-    assert email.subject == "CareerPilot: We can't read the jobs at Moved"
+    assert email.subject == "Landswell: We can't read the jobs at Moved"
     assert "Something needs a look\nWednesday 23 December\n" in email.plain
     assert "Not since 21 December. The last error: No such board." in email.plain
     assert "deploy.md#when-something-fails" in email.plain
@@ -186,7 +186,7 @@ async def test_the_same_trouble_comes_up_once_a_week(app: FastAPI) -> None:
     # Something else is news, and then the email has all of it.
     await add(app, board("Lost", read=3 * DAY))
     both = await report(app, NOW + 2 * DAY)
-    assert both and both.subject == "CareerPilot: 2 things need a look"
+    assert both and both.subject == "Landswell: 2 things need a look"
     assert "at Moved" in both.plain and "at Lost" in both.plain
     assert await report(app, NOW + 3 * DAY) is None
     assert await report(app, NOW + 10 * DAY)
@@ -213,7 +213,7 @@ async def test_the_scheduler_does_it(
     mail: MailServer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("careerpilot.emails.owner.FROM_HOUR_UTC", 0)
+    monkeypatch.setattr("landswell.emails.owner.FROM_HOUR_UTC", 0)
     ours = mail.settings(settings)
     lost = failed("daily_round", "KeyError: 'answer'")
     lost.finished_at = datetime.now(UTC)
@@ -230,7 +230,7 @@ async def test_the_scheduler_does_it(
     await tick(ours.model_copy(update={"owner_email": "owner@example.com"}))
     [got] = mail.got
     assert got["To"] == "owner@example.com"
-    assert got["Subject"] == "CareerPilot: A daily round failed"
+    assert got["Subject"] == "Landswell: A daily round failed"
     # There's nothing to stop: it's their own app.
     assert got["List-Unsubscribe"] is None and "Stop these" not in part(got, "plain")
 

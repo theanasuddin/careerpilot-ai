@@ -9,10 +9,10 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
     <Link
       href={href}
       className={cn("inline-flex items-center gap-2 rounded-md text-fg", className)}
-      aria-label="CareerPilot home"
+      aria-label="Landswell home"
     >
       <LogoMark />
-      <span className="text-base font-semibold tracking-tight">CareerPilot</span>
+      <span className="text-base font-semibold tracking-tight">Landswell</span>
     </Link>
   );
 }

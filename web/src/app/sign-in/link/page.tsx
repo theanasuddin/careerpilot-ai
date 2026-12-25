@@ -26,7 +26,7 @@ async function Door({ searchParams }: Pick<PageProps<"/sign-in/link">, "searchPa
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight">
-        {invited ? "You're invited to CareerPilot" : "Sign in"}
+        {invited ? "You're invited to Landswell" : "Sign in"}
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-fg-muted">
         {invited

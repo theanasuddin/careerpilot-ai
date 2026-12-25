@@ -2,7 +2,7 @@ export type ThemePreference = "system" | "dark" | "light";
 export type Theme = "dark" | "light";
 
 export const THEME_STORAGE_KEY = "theme";
-export const THEME_CHANGE_EVENT = "careerpilot:theme";
+export const THEME_CHANGE_EVENT = "landswell:theme";
 
 export const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: "system", label: "System" },

@@ -48,7 +48,7 @@ export function Film({ lines }: { lines: FilmLine[] }) {
           controls
           playsInline
           preload="metadata"
-          poster="/film/careerpilot.webp"
+          poster="/film/landswell.webp"
           width={1920}
           height={1080}
           aria-label="The film. What it says stands below it."
@@ -57,8 +57,8 @@ export function Film({ lines }: { lines: FilmLine[] }) {
           }
           className="aspect-video h-auto w-full scroll-my-6 rounded-xl bg-[#0f0f0f] shadow-sm ring-1 ring-line"
         >
-          <source src="/film/careerpilot.mp4" type="video/mp4" />
-          <track kind="captions" src="/film/careerpilot.vtt" srcLang="en" label="English" />
+          <source src="/film/landswell.mp4" type="video/mp4" />
+          <track kind="captions" src="/film/landswell.vtt" srcLang="en" label="English" />
         </video>
       </div>
 

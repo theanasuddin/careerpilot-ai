@@ -37,7 +37,7 @@ function Progress({ document, read }: { document: DocumentDetail; read: Reading 
           <div className="space-y-1">
             <h2 className="font-semibold text-fg">The free models are busy</h2>
             <p className="text-sm leading-relaxed text-fg-muted">
-              CareerPilot tries again{document.next_try_at ? ` at ${clockLabel(document.next_try_at)}` : " soon"}.
+              Landswell tries again{document.next_try_at ? ` at ${clockLabel(document.next_try_at)}` : " soon"}.
               You can close this page. Your CV will be ready for you to check when you come back.
             </p>
           </div>
@@ -86,7 +86,7 @@ function Progress({ document, read }: { document: DocumentDetail; read: Reading 
       <div className="space-y-1">
         <h2 className="font-semibold text-fg">Reading your CV</h2>
         <p className="text-sm leading-relaxed text-fg-muted">
-          This takes about ten seconds. CareerPilot sorts the text into jobs, studies and skills, and
+          This takes about ten seconds. Landswell sorts the text into jobs, studies and skills, and
           copies your own words. It doesn&apos;t rewrite anything.
         </p>
       </div>

@@ -1,6 +1,6 @@
 {
-  "name": "careerpilot-web",
-  "version": "0.1.0",
+  "name": "landswell-web",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,6 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "brand": "node brand/draw.mts",
+    "brand:screens": "node brand/screens.mts",
     "film": "node film/demo.mts",
     "film:publish": "node film/publish.mts",
     "gen:api": "openapi-typescript openapi.json -o src/lib/api/schema.d.ts"

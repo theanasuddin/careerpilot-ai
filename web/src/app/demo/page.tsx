@@ -8,18 +8,18 @@ import { OverNote } from "@/components/demo/over-note";
 import { ThemeMenu } from "@/components/theme/theme-menu";
 import { Glow } from "@/components/ui/glow";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
+import { publicPage } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Demo",
-  description:
-    "Look around CareerPilot as Mira Lind, a made-up backend developer in Tampere. The open jobs are real, and you don't need an account.",
-  robots: { index: true, follow: true },
-};
+export const metadata: Metadata = publicPage(
+  "/demo",
+  "Try the demo: a job search over real openings | Landswell",
+  "Look around Landswell as Mira Lind, a made-up backend developer in Tampere. The open jobs are real, and you don't need an account.",
+);
 
 const FACTS = [
   {
     term: "Real",
-    text: "The open jobs. CareerPilot reads them from employers' own job boards every four hours and scores each one against Mira's CV.",
+    text: "The open jobs. Landswell reads them from employers' own job boards every four hours and scores each one against Mira's CV.",
   },
   {
     term: "Made up",
@@ -49,7 +49,7 @@ export default function DemoPage() {
             <div className="space-y-3">
               <h1 className="text-2xl font-bold tracking-tight">Look around as Mira</h1>
               <p className="text-sm leading-relaxed text-fg-muted">
-                CareerPilot finds jobs that fit your CV, says why they do, and helps you write the
+                Landswell finds jobs that fit your CV, says why they do, and helps you write the
                 application. Mira Lind is a backend developer in Tampere who&apos;s looking for a team
                 that works in English. Borrow her job search and see how it goes.
               </p>
@@ -68,7 +68,7 @@ export default function DemoPage() {
         </div>
         <p className="mt-10 text-center text-sm text-fg-muted">
           <Link href="/" className="underline decoration-dotted underline-offset-4 hover:text-fg">
-            What is CareerPilot?
+            What is Landswell?
           </Link>
           <span className="mx-3" aria-hidden="true">
             ·

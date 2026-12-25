@@ -1,7 +1,7 @@
 import httpx
 
-from careerpilot.core.config import Settings
-from careerpilot.main import create_app
+from landswell.core.config import Settings
+from landswell.main import create_app
 
 
 async def test_unknown_route_uses_the_error_shape(client: httpx.AsyncClient) -> None:
@@ -32,11 +32,11 @@ async def test_unexpected_errors_keep_the_error_shape_and_cors_headers(
 
 async def test_preview_origins_can_be_allowed_with_a_pattern(settings: Settings) -> None:
     preview_settings = settings.model_copy(
-        update={"cors_allowed_origin_regex": r"https://careerpilot-web-[a-z0-9-]+\.vercel\.app"}
+        update={"cors_allowed_origin_regex": r"https://landswell-web-[a-z0-9-]+\.vercel\.app"}
     )
     application = create_app(preview_settings)
     transport = httpx.ASGITransport(app=application)
-    preview = "https://careerpilot-web-abc123.vercel.app"
+    preview = "https://landswell-web-abc123.vercel.app"
 
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
         allowed = await http.get("/health", headers={"Origin": preview})

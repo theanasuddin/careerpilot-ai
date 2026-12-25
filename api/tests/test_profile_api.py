@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from careerpilot.db.models import Profile
-from careerpilot.profile.shapes import tidy_skills
+from landswell.db.models import Profile
+from landswell.profile.shapes import tidy_skills
 from tests.conftest import TokenFactory, auth
 
 JOB = {

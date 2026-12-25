@@ -10,10 +10,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from careerpilot.db.models import Application, ApplicationEvent, Preferences
-from careerpilot.insights import market as rules
-from careerpilot.jobs.search import read_viewer
-from careerpilot.reading.skills import catalog
+from landswell.db.models import Application, ApplicationEvent, Preferences
+from landswell.insights import market as rules
+from landswell.jobs.search import read_viewer
+from landswell.reading.skills import catalog
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,

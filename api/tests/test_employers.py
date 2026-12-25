@@ -10,14 +10,14 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from careerpilot.api import companies as route
-from careerpilot.core.limits import Limiter
-from careerpilot.db.models import Company
-from careerpilot.db.usage import DAILY_LIMITS
-from careerpilot.jobs import employers
-from careerpilot.jobs.employers import name_of
-from careerpilot.jobs.ingest import ingest_board
-from careerpilot.sources.base import Board
+from landswell.api import companies as route
+from landswell.core.limits import Limiter
+from landswell.db.models import Company
+from landswell.db.usage import DAILY_LIMITS
+from landswell.jobs import employers
+from landswell.jobs.employers import name_of
+from landswell.jobs.ingest import ingest_board
+from landswell.sources.base import Board
 from tests.conftest import TokenFactory, auth
 from tests.jobs_helpers import add_company, posting
 from tests.sources_fixtures import TEAMTAILOR_RSS, ashby_job, greenhouse_job

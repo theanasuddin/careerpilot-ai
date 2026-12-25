@@ -7,9 +7,9 @@ import httpx
 import pytest
 import respx
 
-from careerpilot.core.config import Settings
-from careerpilot.llm.check import SAMPLE, ModelCheck, check_models
-from careerpilot.llm.router import EMBEDDERS, ROUTES
+from landswell.core.config import Settings
+from landswell.llm.check import SAMPLE, ModelCheck, check_models
+from landswell.llm.router import EMBEDDERS, ROUTES
 from tests.cv_helpers import CLOUDFLARE, GROQ, entry, model_reply
 from tests.matching_helpers import EMBEDDINGS, vectors_reply
 

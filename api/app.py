@@ -1,5 +1,5 @@
-"""Entrypoint that Vercel detects. Local development runs careerpilot.main:app directly."""
+"""Entrypoint that Vercel detects. Local development runs landswell.main:app directly."""
 
-from careerpilot.main import app
+from landswell.main import app
 
 __all__ = ["app"]

@@ -1,6 +1,6 @@
 import pytest
 
-from careerpilot.sources.text import (
+from landswell.sources.text import (
     employment_type_from,
     fold,
     guess_language,
