@@ -138,9 +138,12 @@ async def read_week(session: AsyncSession, viewer: Viewer, today: date, zone: Zo
     new = await session.scalar(
         with_details(select(func.count()), user_id).select_from(Job).where(*found.conditions)
     )
+    # A job that went back to Saved keeps the day someone applied, in case they undo that.
     sent = await session.scalar(
         select(func.count()).where(
-            Application.user_id == user_id, Application.applied_on.between(first, today)
+            Application.user_id == user_id,
+            Application.stage != "saved",
+            Application.applied_on.between(first, today),
         )
     )
     said_something = or_(
@@ -150,7 +153,13 @@ async def read_week(session: AsyncSession, viewer: Viewer, today: date, zone: Zo
     answers = await session.scalar(
         select(func.count(ApplicationEvent.application_id.distinct()))
         .join(Application, Application.id == ApplicationEvent.application_id)
-        .where(Application.user_id == user_id, ApplicationEvent.at >= since, said_something)
+        .where(
+            Application.user_id == user_id,
+            # Whoever moves one back to where it was before an answer corrects a slip.
+            Application.stage.in_(("interview", "offer", "closed")),
+            ApplicationEvent.at >= since,
+            said_something,
+        )
     )
     waiting = await session.scalar(
         select(func.count()).where(Application.user_id == user_id, Application.stage == "applied")

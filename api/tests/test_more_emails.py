@@ -269,10 +269,16 @@ async def test_what_the_week_says(
         app, user_id, ids[FERRIES], stage="interview", applied_on=today - DAY,
         next_step="Call Laura", next_on=today + 2 * DAY,
     )  # fmt: skip
-    # What they've saved already needs no reminding.
-    await save(app, user_id, ids[SAUNAS])
+    # What they've saved already needs no reminding. This one was dragged to Interview by mistake
+    # and back again, so nothing was sent and nobody has answered.
+    back = await save(app, user_id, ids[SAUNAS], applied_on=today)
     async with app.state.sessionmaker() as session:
-        session.add(ApplicationEvent(application_id=sent, kind="stage", stage="interview", at=now))
+        for application_id in (sent, back):
+            session.add(
+                ApplicationEvent(
+                    application_id=application_id, kind="stage", stage="interview", at=now
+                )
+            )
         await session.commit()
 
     email = await write()
