@@ -4,13 +4,15 @@ Nothing is stored before they've seen what we found, except for a job on a board
 read: that one comes in with the rest of its board, for everyone.
 """
 
+import asyncio
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from sqlalchemy import select
 
+from landswell.ads.files import MOST_FILES, Drawn, open_files
 from landswell.ads.found import FoundAd
 from landswell.api.job_views import find_job, job_out, summary
 from landswell.api.schemas import (
@@ -33,9 +35,18 @@ from landswell.core.errors import ApiError
 from landswell.core.outside import Outside
 from landswell.db import repositories
 from landswell.db.models import Job
-from landswell.db.usage import DAILY_LIMITS, use_one
+from landswell.db.usage import DAILY_LIMITS, give_back, use_one
+from landswell.documents.extract import UnreadableFile
 from landswell.jobs.added import NotAnAd, add_job, correct_job
-from landswell.jobs.finding import Found, link_in, look_at_link, look_at_page, look_at_text
+from landswell.jobs.finding import (
+    Found,
+    link_in,
+    look_at_file,
+    look_at_link,
+    look_at_page,
+    look_at_pictures,
+    look_at_text,
+)
 from landswell.jobs.search import read_viewer
 from landswell.reading.people import Contact
 from landswell.reading.salary import salary_said
@@ -107,6 +118,58 @@ async def look_at_their_page(body: PageIn, user: CurrentUserDep, session: Sessio
     return await _look_out(session, user, found)
 
 
+# Vercel lets no more than 4.5 MB through.
+MOST_BYTES = 4_000_000
+
+
+@router.post("/jobs/look/files", responses=_LIMITED)
+async def look_at_their_files(
+    request: Request,
+    files: Annotated[list[UploadFile], File(max_length=MOST_FILES)],
+    user: CurrentUserDep,
+    session: SessionDep,
+) -> LookOut:
+    """The same for a file, or for several pictures of one ad. None of them is kept."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    try:
+        opened = await asyncio.to_thread(open_files, await _contents(files))
+    except UnreadableFile as exc:
+        return await _look_out(session, user, Found(why="unreadable", said=str(exc)))
+    if not isinstance(opened, Drawn):
+        return await _look_out(session, user, await look_at_file(session, user.id, opened))
+    if user.in_demo:
+        raise ApiError(
+            403,
+            "demo",
+            "A model reads pictures, and the demo doesn't ask one. Paste the text of an ad "
+            "instead, and you'll see how Mira fits.",
+        )
+    if not await use_one(session, user.id, "read_picture"):
+        raise ApiError(
+            429,
+            "daily_limit",
+            f"You've had {DAILY_LIMITS['read_picture']} pictures read today. You can still paste "
+            "the text of an ad.",
+        )
+    settings = request.app.state.settings
+    found = await look_at_pictures(session, settings, user.id, opened.pictures)
+    if found.why == "busy":
+        await give_back(session, user.id, "read_picture")
+    await session.commit()
+    return await _look_out(session, user, found)
+
+
+async def _contents(files: Sequence[UploadFile]) -> list[bytes]:
+    contents: list[bytes] = []
+    left = MOST_BYTES
+    for file in files:
+        contents.append(await file.read(left + 1))
+        left -= len(contents[-1])
+        if left < 0:
+            raise ApiError(422, "file_too_large", "That's over 4 MB. Try a smaller file.")
+    return contents
+
+
 async def _look_out(session: SessionDep, user: CurrentUser, found: Found) -> LookOut:
     job = None
     if found.job_id is not None:
@@ -119,6 +182,7 @@ async def _look_out(session: SessionDep, user: CurrentUser, found: Found) -> Loo
         why=found.why,
         said=found.said,
         jobs=[OtherJobOut.model_validate(each) for each in found.jobs],
+        copied_by=found.copied_by,
     )
 
 

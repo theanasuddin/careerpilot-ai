@@ -2,14 +2,14 @@
 
 A link to a job board that we can read brings the job in, with the rest of its board. Any other
 page is opened, and we look for the ad on it. A page can also come out of someone's own browser,
-because many sites turn programs away. Of an ad that we find this way nothing is stored: the
-person looks at it first.
+because many sites turn programs away. An ad can be in a file as well, or in a picture. Of an ad
+that we find this way nothing is stored: the person looks at it first.
 """
 
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Literal
 from urllib.parse import urlsplit
@@ -20,15 +20,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell import SITE
 from landswell.ads.employer import key_of
+from landswell.ads.files import SavedPage, Written
 from landswell.ads.found import FoundAd, OtherJob
-from landswell.ads.look import NoAd, WhyNot, ad_in_text, ad_on_page
+from landswell.ads.look import MIN_TEXT, NoAd, WhyNot, ad_in_text, ad_on_page
+from landswell.ads.pictures import copy_out
 from landswell.core import outside
+from landswell.core.config import Settings
 from landswell.core.outside import CannotOpen, Outside, web_address
 from landswell.db.models import Job
 from landswell.jobs.employers import CannotAdd, import_job_link
 from landswell.jobs.reading import read_ads
 from landswell.jobs.visible import listed_for, visible_to
 from landswell.jobs.watchlist import teamtailor_hosts
+from landswell.llm.providers import Picture
+from landswell.llm.router import NoModelAvailable
+from landswell.profile.shapes import LONGEST_ADDRESS
 from landswell.sources.urls import JobLink, canonical_url, job_in_page, parse_job_url
 
 # Sites whose terms forbid programs, or that never show them an ad. Their jobs come in by copying
@@ -38,8 +44,9 @@ _LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
 # What a phone shares has a title before the link, or a sentence.
 _MOST_AROUND_A_LINK = 200
 
-# Why there's no ad: what the page is, or what became of opening it.
-type WhyNoAd = WhyNot | outside.Why | Literal["by_hand"]
+# Why there's no ad: what the page is, what became of opening it, a file that we can't read, or no
+# model that has time for a picture.
+type WhyNoAd = WhyNot | outside.Why | Literal["by_hand", "unreadable", "busy"]
 
 
 @dataclass(frozen=True)
@@ -55,6 +62,8 @@ class Found:
     said: str | None = None
     # The jobs on a page that has a list of them.
     jobs: Sequence[OtherJob] = field(default_factory=tuple)
+    # The model that copied the words out of a picture.
+    copied_by: str | None = None
 
 
 def link_in(text: str) -> str | None:
@@ -125,7 +134,10 @@ async def look_at_page(
     except NoAd as exc:
         return Found(url=url, why=exc.why, said=str(exc), jobs=exc.jobs)
     return Found(
-        ad=look.ad, closed=look.closed, url=url, job_id=await _same_job(session, user_id, look.ad)
+        ad=look.ad,
+        closed=look.closed,
+        url=_to_keep(url),
+        job_id=await _same_job(session, user_id, look.ad),
     )
 
 
@@ -138,6 +150,47 @@ async def look_at_text(
     except NoAd as exc:
         return Found(why=exc.why, said=str(exc))
     return Found(ad=look.ad, closed=look.closed, job_id=await _same_job(session, user_id, look.ad))
+
+
+async def look_at_file(
+    session: AsyncSession, user_id: uuid.UUID, file: Written | SavedPage
+) -> Found:
+    """An ad in a file that has words in it."""
+    if isinstance(file, SavedPage):
+        return await look_at_page(session, None, user_id, file.url, file.content, file.charset)
+    # Printed from a page that we may know already.
+    if file.url and (known := await _here_already(session, user_id, file.url)):
+        return Found(job_id=known, url=file.url)
+    found = await look_at_text(session, user_id, file.text, html=file.html)
+    return replace(found, url=file.url)
+
+
+async def look_at_pictures(
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID, pictures: Sequence[Picture]
+) -> Found:
+    """An ad that a model has to read first. Commits before it asks one."""
+    try:
+        copied = await copy_out(session, settings, user_id, pictures)
+    except NoModelAvailable:
+        said = (
+            "The models that read pictures are busy. Try again in a few minutes, or copy the "
+            "ad's text and paste it."
+        )
+        return Found(why="busy", said=said)
+    if copied.text is None or len(copied.text) < MIN_TEXT:
+        said = (
+            "We don't see a job ad in this picture."
+            if copied.text is None
+            else "There's too little of the ad in this picture. Add pictures of the rest too."
+        )
+        return Found(why="other" if copied.text is None else "too_short", said=said)
+    return replace(await look_at_text(session, user_id, copied.text), copied_by=copied.by)
+
+
+def _to_keep(url: str) -> str | None:
+    """Some addresses are so long because they say where the click came from."""
+    shorter = (each for each in (url, canonical_url(url)) if len(each.encode()) <= LONGEST_ADDRESS)
+    return next(shorter, None)
 
 
 def _today() -> date:

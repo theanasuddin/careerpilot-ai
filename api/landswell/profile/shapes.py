@@ -21,6 +21,8 @@ MAX_LANGUAGES = 20
 MAX_LINKS = 10
 MAX_OWN_SECTIONS = 8
 MAX_OWN_LINES = 15
+# In bytes. We look jobs up by their address, and the database can't index much longer ones.
+LONGEST_ADDRESS = 2_000
 
 
 def _blank_to_none(value: str | None) -> str | None:
@@ -48,8 +50,21 @@ def _partial_date(value: str | None) -> str | None:
     return value
 
 
+def _fits_the_index(value: str | None) -> str | None:
+    if value and len(value.encode()) > LONGEST_ADDRESS:
+        raise ValueError("This web address is too long")
+    return value
+
+
 ShortText = Annotated[str | None, Field(max_length=200), AfterValidator(_blank_to_none)]
 WebAddress = Annotated[str | None, Field(max_length=500), AfterValidator(_web_address)]
+# Links to jobs are often long, because they say where the click came from.
+JobAddress = Annotated[
+    str | None,
+    Field(max_length=4_000),
+    AfterValidator(_web_address),
+    AfterValidator(_fits_the_index),
+]
 # "2024" or "2024-06". CVs often give only the year.
 PartialDate = Annotated[str | None, Field(max_length=7), AfterValidator(_partial_date)]
 Highlight = Annotated[

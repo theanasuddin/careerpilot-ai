@@ -15,6 +15,7 @@ Share = Literal[
     "read_cv",
     "add_job",
     "open_link",
+    "read_picture",
     "add_employer",
     "explain_match",
     "run_agent",
@@ -32,6 +33,8 @@ DAILY_LIMITS: dict[Action, int] = {
     "add_job": 20,
     # A page of another site, which takes us up to 20 seconds.
     "open_link": 40,
+    # One question to a model, about a screenshot or a scan of an ad.
+    "read_picture": 10,
     # Each brings a whole board of jobs, for everyone.
     "add_employer": 5,
     "explain_match": 15,

@@ -203,7 +203,7 @@ def test_page_numbers_are_left_out() -> None:
     ],
 )
 def test_words_split_at_the_end_of_a_line(text: str, tex: bool, expected: str) -> None:
-    assert clean_text(text, made_with_tex=tex) == expected
+    assert clean_text(text, with_tex=tex) == expected
 
 
 @pytest.mark.parametrize(

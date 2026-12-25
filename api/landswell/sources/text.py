@@ -166,10 +166,21 @@ def html_to_text(raw: str) -> str:
 _LONGEST_WORD = 300
 
 
+# The bold and italic letters that people put into posts on LinkedIn are signs for mathematics.
+# Nothing finds a word in them.
+_PLAIN_LETTERS = {
+    code: unicodedata.normalize("NFKC", chr(code)) for code in range(0x1D400, 0x1D800)
+}
+
+
+def in_plain_letters(text: str) -> str:
+    return text.translate(_PLAIN_LETTERS)
+
+
 def even_out(text: str) -> str:
     """One space between words, one empty line between paragraphs, and no endless words."""
     lines: list[str] = []
-    for line in text.splitlines():
+    for line in in_plain_letters(text).splitlines():
         words = [word[:_LONGEST_WORD] for word in line.split()]
         if words or (lines and lines[-1]):
             lines.append(" ".join(words))

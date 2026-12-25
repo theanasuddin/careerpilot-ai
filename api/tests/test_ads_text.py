@@ -1,5 +1,7 @@
 """Ads that people paste: the bare text, and with what a site has above and below it."""
 
+from string import ascii_lowercase, ascii_uppercase
+
 import pytest
 
 from landswell.ads.employer import clean_name, employer_in, owner_of
@@ -79,6 +81,35 @@ def test_only_the_ad_is_kept(text: str) -> None:
     said = html_to_text(ad_in_text(text, TODAY).ad.html)
     assert said.startswith("Kaarnavene Labs builds software")
     assert said.endswith("+358 40 123 4567.")
+
+
+@pytest.mark.parametrize(
+    ("line", "employer"),
+    [
+        ("Kaarnavene Labs Oy, Tampere", "Kaarnavene Labs Oy"),
+        # It comes up again in the ad, and so do departments and the title.
+        ("Kaarnavene, Tampere, Finland", "Kaarnavene"),
+        ("Customer Success, Tampere", None),
+        ("Backend Platform Developer, Tampere", None),
+        ("Hiillos, Tampere", None),
+    ],
+)
+def test_the_employer_beside_the_place(line: str, employer: str | None) -> None:
+    text = (
+        "Come and build the booking system of Kaarnavene with Customer Success. As a Backend "
+        "Platform Developer you work on what small harbours need. " * 2
+    )
+    ad = ad_in_text(f"Backend Platform Developer\n{line}\n\n{text}", TODAY).ad
+    assert (ad.title, ad.company) == ("Backend Platform Developer", employer)
+    assert ad.location is not None and ad.location.startswith("Tampere")
+
+
+def test_bold_letters_from_linkedin() -> None:
+    bold = {ord(letter): 0x1D5D4 + index for index, letter in enumerate(ascii_uppercase)}
+    bold |= {ord(letter): 0x1D5EE + index for index, letter in enumerate(ascii_lowercase)}
+    said = f"{TITLE}\n\n{TEXT}".translate(bold)
+    ad = ad_in_text(said, TODAY, html=f"<p>{said}</p>").ad
+    assert ad.title == TITLE and "Design and build services in Python" in ad.html
 
 
 def test_headings_and_lists_in_a_plain_text() -> None:
@@ -204,6 +235,11 @@ def test_the_title_in_a_sentence(text: str, title: str | None) -> None:
         ("Location: this is a remote role in every time zone", None),
         ("Location: the role can be based anywhere in Europe", "Europe"),
         ("Our customers are in London and Paris.", None),
+        # Behind the employer or a street
+        ("Data Engineer\nKaarnavene Labs, Tampere, Finland", "Tampere, Finland"),
+        ("Data Engineer\nKaarnavene Labs | Finland", "Finland"),
+        ("Data Engineer\nKeilaranta 5, Espoo", "Espoo"),
+        ("We're a small team, Tampere is our home.", None),
     ],
 )
 def test_places(text: str, place: str | None) -> None:

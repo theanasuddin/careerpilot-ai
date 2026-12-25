@@ -10,7 +10,7 @@ import logging
 import math
 import time
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, NotRequired, TypedDict, Unpack
@@ -30,11 +30,13 @@ from landswell.llm.providers import (
     GROQ_GPT_OSS_20B,
     GROQ_GPT_OSS_120B,
     GROQ_QWEN,
+    PICTURE_TOKENS,
     TIMEOUT,
     Embedder,
     Embeddings,
     Model,
     ModelError,
+    Picture,
     Reply,
     complete,
     embed,
@@ -54,6 +56,7 @@ Purpose = Literal[
     "write_text",
     "suggest_cv",
     "fix_text",
+    "read_picture",
 ]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 
@@ -88,6 +91,8 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     # doing what it's told.
     "suggest_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # The two that can see. An ad is often longer than what the second one writes in a minute.
+    "read_picture": (CLOUDFLARE_GEMMA, GROQ_QWEN),
 }
 # Vectors from two models can't be compared with each other, so there's no second choice
 # here. The first one is used for the scores, because it did better on the first 40 ratings.
@@ -124,6 +129,8 @@ class Question(TypedDict):
     seconds: NotRequired[float]
     # How long to wait for a model that says when it's free again, instead of asking the next.
     patience: NotRequired[float]
+    # What it's about, for models that can see.
+    pictures: NotRequired[Sequence[Picture]]
 
 
 class NoModelAvailable(Exception):
@@ -190,14 +197,18 @@ async def _ask[T](
     temperature: float = 0,
     seconds: float = math.inf,
     patience: float = 0,
+    pictures: Sequence[Picture] = (),
 ) -> Answer[T]:
     ends = time.monotonic() + seconds
     candidates = [
-        model for model in models or ROUTES[purpose] if is_configured(settings, model.provider)
+        model
+        for model in models or ROUTES[purpose]
+        if is_configured(settings, model.provider) and len(pictures) <= model.pictures
     ]
     if not candidates:
         raise NoModelAvailable(configured=False)
     prompt_tokens = estimate_tokens(f"{system}{user}{schema or ''}")
+    prompt_tokens += PICTURE_TOKENS * len(pictures)
     resting = await models_at_rest(session)
     await session.commit()
     comes_back: list[datetime] = []
@@ -225,7 +236,7 @@ async def _ask[T](
             async with httpx.AsyncClient(timeout=_timeout(ends - started)) as client:
                 reply = await complete(
                     client, settings, model, system=system, user=user, schema=schema,
-                    max_output=room, temperature=temperature,
+                    max_output=room, temperature=temperature, pictures=pictures,
                 )  # fmt: skip
             value = read(reply.text)
         except ModelError as exc:

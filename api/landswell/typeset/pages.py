@@ -18,8 +18,8 @@ from landswell.typeset.ink import Ink
 WIDTH = 1240
 # Dots in a centimetre of a signature, which is as fine as a good printer.
 _DOTS = 236
-# Red, green and blue for every dot of a PNG, or one shade and how much of it there is.
-_COLOURED, _GREY_AND_CLEAR = 2, 4
+# One shade for every dot of a PNG, or red, green and blue, or a shade and how much of it there is.
+GREY, _COLOURED, _GREY_AND_CLEAR = 0, 2, 4
 
 
 async def pictures(pdf: bytes, width: int = WIDTH) -> list[bytes]:
@@ -63,7 +63,7 @@ def signature(ink: Ink) -> bytes:
     rows = [bytearray(2 * width) for _ in range(height)]
     for number, row in enumerate(rows):
         row[1::2] = ink_there[number * stride : number * stride + width]
-    return _png(width, height, _GREY_AND_CLEAR, rows)
+    return png(width, height, _GREY_AND_CLEAR, rows)
 
 
 def _pictures(pdf: bytes, width: int) -> list[bytes]:
@@ -73,7 +73,7 @@ def _pictures(pdf: bytes, width: int) -> list[bytes]:
             drawn = page.render(scale=width / page.get_width(), rev_byteorder=True)
             pages.append((drawn.width, drawn.height, drawn.stride, bytes(drawn.buffer)))
     return [
-        _png(
+        png(
             wide,
             high,
             _COLOURED,
@@ -83,7 +83,7 @@ def _pictures(pdf: bytes, width: int) -> list[bytes]:
     ]
 
 
-def _png(width: int, height: int, kind: int, rows: Iterable[bytes | bytearray]) -> bytes:
+def png(width: int, height: int, kind: int, rows: Iterable[bytes | bytearray]) -> bytes:
     """Each row begins with a zero, for "as it is"."""
     dots = zlib.compress(b"".join(b"\0" + row for row in rows), 6)
     size = struct.pack(">IIBBBBB", width, height, 8, kind, 0, 0, 0)

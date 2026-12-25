@@ -30,6 +30,7 @@ from landswell.sources.text import (
     fold,
     guess_language,
     html_to_text,
+    in_plain_letters,
     work_mode_from,
 )
 
@@ -161,7 +162,7 @@ def decoded(content: bytes, charset: str | None = None) -> str:
 
 def _pieces(html: str | None, text: str) -> list[Piece] | None:
     """The formatted copy, when it says the same as the text that the person saw."""
-    page = parse_html(html) if html else None
+    page = parse_html(in_plain_letters(html)) if html else None
     if page is None or is_endless(page):
         return None
     pieces = pieces_of(page)

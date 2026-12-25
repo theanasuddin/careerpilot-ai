@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from landswell.core.config import Settings
 from landswell.db.models import ModelCall
 from landswell.documents.reader import CvAnswer
-from landswell.llm.providers import CLOUDFLARE_GEMMA, ModelError, complete
-from landswell.llm.router import Answer, NoModelAvailable, ask, ask_for_text
+from landswell.llm.providers import CLOUDFLARE_GEMMA, ModelError, Picture, complete
+from landswell.llm.router import Answer, NoModelAvailable, Purpose, ask, ask_for_text
 from landswell.llm.schema import read_answer, strict_schema
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 
@@ -339,6 +339,37 @@ async def test_without_keys_there_is_no_model(session: AsyncSession, settings: S
     with pytest.raises(NoModelAvailable) as missing:
         await question(session, bare)
     assert not missing.value.configured
+
+
+@pytest.mark.db
+@respx.mock
+async def test_pictures_go_to_models_that_can_see(
+    session: AsyncSession, settings: Settings
+) -> None:
+    cloudflare = respx.post(CLOUDFLARE).respond(500)
+    groq = respx.post(GROQ).mock(return_value=model_reply("Two boats"))
+    picture = Picture("image/jpeg", b"boats")
+
+    async def ask_about(count: int, purpose: Purpose = "read_picture") -> Answer[str]:
+        return await ask_for_text(
+            session, settings, purpose, system="What do you see?", user="Here", max_output=900,
+            min_output=100, pictures=[picture] * count,
+        )  # fmt: skip
+
+    answer = await ask_about(3)
+    assert (answer.value, answer.model.label) == ("Two boats", "qwen3.8-27b on Groq")
+    [*shown, words] = json.loads(groq.calls.last.request.content)["messages"][1]["content"]
+    one = {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,Ym9hdHM="}}
+    assert shown == [one] * 3
+    assert words == {"type": "text", "text": "Here"}
+    assert cloudflare.call_count == 1
+    # Groq's takes three, and models that only read aren't asked at all.
+    with pytest.raises(NoModelAvailable):
+        await ask_about(4)
+    with pytest.raises(NoModelAvailable):
+        await ask_about(1, "read_cv")
+    assert groq.call_count == 1
+    assert "boats" not in repr(picture)
 
 
 @pytest.mark.db

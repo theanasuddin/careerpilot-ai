@@ -30,7 +30,10 @@ UNITS = (
 )
 SECONDS = 0.25
 # These only ever see the words around a name, or a title.
-LENGTHS = {"_ROLE_BEFORE": 160, "_ALONE": 300, "_TOGETHER": 300, "_LAST": 300}
+LENGTHS = {
+    **{"_ROLE_BEFORE": 160, "_ROLE_AFTER": 160, "_A_LIST": 200},
+    **{"_ALONE": 300, "_TOGETHER": 300, "_LAST": 300},
+}
 
 
 def _modules() -> Iterator[ModuleType]:
@@ -90,10 +93,11 @@ def test_no_pattern_takes_long() -> None:
 
 def _time(pattern: re.Pattern[str], unit: str, length: int) -> tuple[float, str]:
     text = f"{(unit * length)[:length]}!"
-    begin = time.perf_counter()
+    # Of the processor, because other tests may be running at the same time.
+    begin = time.process_time()
     pattern.search(text)
     pattern.fullmatch(text)
-    return time.perf_counter() - begin, unit
+    return time.process_time() - begin, unit
 
 
 @pytest.mark.parametrize(
@@ -105,12 +109,12 @@ def _time(pattern: re.Pattern[str], unit: str, length: int) -> tuple[float, str]
 )
 def test_an_endless_text(unit: str) -> None:
     text = (unit * 40_000)[:39_000]
-    begin = time.perf_counter()
+    begin = time.process_time()
     try:
         ad_in_text(text, TODAY)
     except NoAd as exc:
         assert exc.why in ("too_short", "too_long")
-    assert time.perf_counter() - begin < 5
+    assert time.process_time() - begin < 5
 
 
 @pytest.mark.parametrize(
@@ -124,11 +128,11 @@ def test_an_endless_text(unit: str) -> None:
 )
 def test_an_endless_page(part: str) -> None:
     content = f"<title>Developer</title><h1>Developer</h1>{part * (300_000 // len(part))}"
-    begin = time.perf_counter()
+    begin = time.process_time()
     with pytest.raises(NoAd):
         ad_on_page(content.encode(), "https://example.com/jobs/1", TODAY)
     html_to_text(sanitize_html(content))
-    assert time.perf_counter() - begin < 8
+    assert time.process_time() - begin < 8
 
 
 def test_a_page_with_no_end_in_sight() -> None:

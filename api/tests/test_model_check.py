@@ -8,7 +8,7 @@ import pytest
 import respx
 
 from landswell.core.config import Settings
-from landswell.llm.check import SAMPLE, ModelCheck, check_models
+from landswell.llm.check import SAMPLE, SAMPLE_AD, ModelCheck, check_models
 from landswell.llm.router import EMBEDDERS, ROUTES
 from tests.cv_helpers import CLOUDFLARE, GROQ, entry, model_reply
 from tests.matching_helpers import EMBEDDINGS, vectors_reply
@@ -72,11 +72,13 @@ FITS = [
 BORROWED = reason(you="You run Python pipelines in production.")
 
 
-def answers(cv: dict[str, Any], explained: list[dict[str, Any]]) -> Any:
-    """A model that reads the CV one way and explains matches another."""
+def answers(cv: dict[str, Any], explained: list[dict[str, Any]], seen: str = "") -> Any:
+    """A model that reads the CV one way, explains matches another, and copies pictures."""
 
     def reply(request: httpx.Request) -> httpx.Response:
         question = json.loads(request.content)["messages"][1]["content"]
+        if isinstance(question, list):
+            return model_reply(seen or "\n".join(SAMPLE_AD))
         words = {"fits": explained, "gaps": [], "lead_with": []}
         return model_reply(words if question.startswith("AD") else cv)
 
@@ -91,15 +93,17 @@ async def checks_of(settings: Settings) -> dict[tuple[str, str], ModelCheck]:
 async def test_each_model_is_asked_and_graded(settings: Settings) -> None:
     groq = respx.post(GROQ).mock(side_effect=answers(RIGHT, [*FITS, BORROWED]))
     wrong = RIGHT | {"full_name": "Aino", "experience": RIGHT["experience"][:1]}
-    cloudflare = respx.post(CLOUDFLARE).mock(side_effect=answers(wrong, []))
+    blurred = "\n".join(SAMPLE_AD).replace("1,200", "1,280").replace("Go or ", "")
+    cloudflare = respx.post(CLOUDFLARE).mock(side_effect=answers(wrong, [], blurred))
     respx.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
 
     checks = await checks_of(settings)
 
     chat = {model.label for models in ROUTES.values() for model in models}
     assert {model for model, _ in checks} == chat | EMBEDDER_NAMES
-    # One CV for each model that reads CVs or ads, and two matches for those that explain them.
-    assert (groq.call_count, cloudflare.call_count) == (2 + 2 * 2, 2 + 2)
+    # One CV for each model that reads CVs or ads, two matches for those that explain them, and
+    # an ad in pictures for the two that can see.
+    assert (groq.call_count, cloudflare.call_count) == (2 + 2 * 2 + 1, 2 + 2 + 1)
     vectors = checks["bge-m3 on Cloudflare", "scores"]
     assert (vectors.status, vectors.mistakes) == ("ok", [])
     best = checks["gpt-oss-120b on Groq", "read_cv"]
@@ -107,7 +111,15 @@ async def test_each_model_is_asked_and_graded(settings: Settings) -> None:
     assert best.input_tokens > 0
     gemma = checks["gemma-4-26b-a4b-it on Cloudflare", "english_ad"]
     assert gemma.mistakes == ["name", "jobs", "job dates", "bullets"]
+    assert checks["qwen3.8-27b on Groq", "read_picture"].mistakes == []
+    assert checks["gemma-4-26b-a4b-it on Cloudflare", "read_picture"].mistakes == [
+        "200", "go", "or",
+    ]  # fmt: skip
     sent = [json.loads(call.request.content)["messages"][1]["content"] for call in groq.calls]
+    [shown] = [question for question in sent if isinstance(question, list)]
+    assert [part["type"] for part in shown] == ["image_url", "image_url", "text"]
+    assert shown[0]["image_url"]["url"].startswith("data:image/png;base64,iVBOR")
+    sent = [question for question in sent if isinstance(question, str)]
     cvs = [question for question in sent if not question.startswith("AD")]
     assert cvs[0].startswith(f"1| {SAMPLE[0]}")
     assert not any("aino@example.com" in question for question in sent)

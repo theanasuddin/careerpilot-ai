@@ -205,11 +205,44 @@ def _company(
             return name if len(name) <= len(from_text) + 12 else from_text
     if from_text:
         return from_text
+    title = fold(_title(said, top, None, text) or "")
     for name in candidates:
-        # Once above the ad, and once more in it.
-        if re.search(rf"\s{LEGAL_FORM}$", name) or letters.count(f" {key_of(name)} ") >= 2:
+        if re.search(rf"\s{LEGAL_FORM}$", name):
+            return name
+        key = key_of(name)
+        # Once above the ad, and once more in it. Departments and titles come up again as well.
+        if (
+            letters.count(f" {key} ") >= 2
+            and f" {key} " not in f" {title} "
+            and not names_someone(name)
+            and not all(word in _DEPARTMENTS for word in key.split())
+        ):
             return name
     return None
+
+
+# What departments are called.
+_DEPARTMENTS = set(
+    """
+    accounting accounts account acquisition administration alliances analytics and architecture
+    automation backend brand business capacity central chain change client clinical cloud
+    commercial communications community connectivity consulting consumer content control core
+    corporate country creative customer data delivery deployment design development devices devops
+    digital electronics embedded enablement engagement engineering enterprise events excellence
+    experience facilities field finance financial frontend fulfillment functions general global
+    group growth hardware human industrial information infrastructure innovation insights
+    integration internal it key legal local logistics machine management manufacturing market
+    marketing mechanical mobile networking north observability onboarding operations order
+    organization other partnering partners partnerships payments people platform procurement
+    product production products professional project projects public quality release reliability
+    renewals research resources retail revenue risk safety sales science sector security service
+    services site software solutions south strategic strategy success supply support system
+    systems talent tax team technical technology testing training trust web workplace ai ml hr qa
+    r&d
+    asiakaspalvelu hallinto henkilöstö kehitys markkinointi myynti rahoitus tietohallinto tuotanto
+    försäljning utveckling ekonomi marknad produktion
+    """.split()  # noqa: SIM905
+)
 
 
 def _names_in_line(line: str) -> Iterator[str]:
@@ -217,6 +250,10 @@ def _names_in_line(line: str) -> Iterator[str]:
     "Backend Developer at Kaarnavene"."""
     if len(line) > 120:
         return
+    # "Kaarnavene Labs, Tampere"
+    head, _, rest = line.partition(",")
+    if rest and _place_in_line(rest) and not _place_in_line(head):
+        line = head
     if match := re.search(rf"\s(?:at|@|hos|bei)\s([^,|(]+(?:,? {LEGAL_FORM}\b)?)", line):
         yield from filter(None, [clean_name(_BREAKS.split(match[1])[0])])
     parts = _BREAKS.split(line)
@@ -265,7 +302,10 @@ def _location(said: dict[str, str], top: Sequence[str], title: str | None, text:
         around = title and line.startswith(title) and line != title
         for part in re.split(r"(?<!\s)\s++\|\s++", line.removeprefix(title or "")):
             part = re.split(r"\s[-\u2013\u2014]\s", part)[-1] if around else part
-            if part and not roles_in(part) and (named := _place_in_line(part)):
+            if roles_in(part):
+                # "Customer Success, Tampere", but not another job, such as "Developer, Oulu"
+                part = "" if names_someone(part) else part.partition(",")[2]
+            if part and (named := _place_in_line(part)):
                 return named
         if around and (named := _place_in_line(line.rpartition(",")[2])):
             return named
@@ -299,6 +339,11 @@ def _place_in_line(line: str) -> str | None:
         return None
     if any(word.islower() and word not in _SMALL for word in re.findall(r"[^\W\d_]+", line)):
         return None  # a sentence
+    # "Kaarnavene Labs, Tampere" and "Keilaranta 5, Espoo"
+    head, _, rest = line.partition(",")
+    where = place([head])
+    if not (where.countries or where.regions) and (named := _place_in_line(rest)):
+        return named
     found = place([line])
     if not found.countries and not found.regions:
         return None

@@ -1,5 +1,6 @@
 """Adding a job: from a link to any site, from a text, or from a page in someone's own browser."""
 
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import date, timedelta
@@ -9,18 +10,22 @@ import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
-from landswell.api.adding import open_outside
+from landswell.ads.files import MOST_FILES
+from landswell.api.adding import MOST_BYTES, open_outside
 from landswell.core import outside
 from landswell.core.outside import Outside
-from landswell.db.models import Job
+from landswell.db.models import Job, ModelCall
 from landswell.db.usage import DAILY_LIMITS
 from landswell.jobs import employers
 from landswell.jobs.finding import link_in
 from landswell.jobs.reading import read_ads
+from landswell.sources.text import html_to_text
 from tests.ads_helpers import AD, COMPANY, TITLE, URL, page
 from tests.conftest import TokenFactory, auth
+from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
+from tests.files_helpers import JPEG, PNG, printed, scan_of, web_archive
 from tests.jobs_helpers import an_ad
 from tests.sources_fixtures import greenhouse_job
 from tests.web_helpers import Site, Sites, sends_to
@@ -44,6 +49,15 @@ class Person:
 
     async def look(self, text: str, **more: Any) -> dict[str, Any]:
         return await self.ask("POST", "/jobs/look", text=text, **more)
+
+    async def show(self, *files: bytes, status: int = 200) -> dict[str, Any]:
+        response = await self._client.post(
+            "/jobs/look/files",
+            files=[("files", (f"{number}.bin", data)) for number, data in enumerate(files)],
+            headers=self._headers,
+        )
+        assert response.status_code == status, response.text
+        return response.json()
 
     async def add(self, looked: dict[str, Any], **changes: Any) -> dict[str, Any]:
         """As the web app does it: with what was found, and what the person made of it."""
@@ -237,6 +251,21 @@ async def test_sites_that_do_not_want_programs(mira: Person, web: Sites) -> None
     assert web.asked == []
 
 
+async def test_a_link_that_says_where_the_click_came_from(mira: Person, web: Sites) -> None:
+    link = f"{URL}?utm_campaign={'a' * 2_100}"
+    web.pages[link] = web.pages[URL]
+    looked = await mira.look(link)
+    assert looked["url"] == URL
+    assert (await mira.add(looked))["url"] == URL
+    # Some have to be that long.
+    link = f"{URL}?id={'a' * 2_100}"
+    web.pages[link] = web.pages[URL]
+    looked = await mira.look(link)
+    assert (looked["url"], looked["ad"]["title"]) == (None, TITLE)
+    problem = await mira.ask("PUT", "/jobs/1", 422, title=TITLE, company=COMPANY, url=link)
+    assert [field["path"] for field in problem["error"]["fields"]] == ["url"]
+
+
 async def test_a_job_that_is_closed(mira: Person, web: Sites) -> None:
     web.pages[URL] = Site(page(f"<p>This job is no longer open.</p>{HEADER}{AD}"))
     looked = await mira.look(URL)
@@ -253,6 +282,91 @@ async def test_so_many_links_a_day(
     assert refused["code"] == "daily_limit" and "paste the text" in refused["message"]
     # Texts cost nothing.
     assert (await mira.look("Come work with us!"))["why"] == "too_short"
+
+
+# Files
+
+
+async def test_an_ad_in_a_file(mira: Person, web: Sites) -> None:
+    looked = await mira.show(printed("printed"))
+    ad = looked["ad"]
+    assert (ad["title"], looked["url"], looked["copied_by"]) == (TITLE, URL, None)
+    assert ad["salary"] == "€4,500 to €5,800 a month"
+    assert "<li>Look after them in production with the rest of the team</li>" in ad["html"]
+    # The page it was printed from isn't opened again.
+    assert web.asked == []
+
+    job = await mira.add(looked, company=COMPANY)
+    # Printed once more, it's a job that we know.
+    looked = await mira.show(printed("printed"))
+    assert (looked["job"]["id"], looked["ad"]) == (job["id"], None)
+
+    looked = await mira.show(web_archive(page(HEADER + AD), f"{URL}/apply"))
+    assert (looked["ad"]["company"], looked["url"]) == (COMPANY, f"{URL}/apply")
+    assert looked["job"]["id"] == job["id"]
+
+
+async def test_files_without_an_ad(mira: Person) -> None:
+    looked = await mira.show(b"\xd0\xcf\x11\xe0 an old Word file")
+    assert (looked["why"], looked["ad"], looked["job"]) == ("unreadable", None, None)
+    assert "Save it as .docx" in looked["said"]
+    assert (await mira.show(b"Come work with us!"))["why"] == "too_short"
+    large = (await mira.show(PNG, bytes(MOST_BYTES), status=422))["error"]
+    assert large["code"] == "file_too_large"
+    await mira.show(*[PNG] * (MOST_FILES + 1), status=422)
+
+
+SEEN = f"Job title: {TITLE}\nCompany: {COMPANY}\nLocation: Tampere\n\n{html_to_text(AD)}"
+
+
+async def test_an_ad_in_pictures(mira: Person, boards: respx.MockRouter) -> None:
+    gemma = boards.post(CLOUDFLARE).mock(return_value=model_reply(SEEN))
+    looked = await mira.show(PNG, JPEG)
+    ad = looked["ad"]
+    assert looked["copied_by"] == "gemma-4-26b-a4b-it on Cloudflare"
+    assert (ad["title"], ad["company"], ad["location"]) == (TITLE, COMPANY, "Tampere")
+    assert ad["html"].startswith("<p>Kaarnavene Labs builds software")
+    [*pictures, words] = json.loads(gemma.calls[0].request.content)["messages"][1]["content"]
+    kinds = [part["image_url"]["url"].partition(";")[0] for part in pictures]
+    assert kinds == ["data:image/png", "data:image/jpeg"]
+    assert words == {"type": "text", "text": "Copy this ad. It's in 2 pieces."}
+
+    # A scan is a picture too, and its pages go there in pieces.
+    assert (await mira.show(scan_of(printed("two_columns"))))["ad"]["title"] == TITLE
+    assert len(json.loads(gemma.calls[1].request.content)["messages"][1]["content"]) == 3 + 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "why"), [("NO AD", "other"), ("Backend Developer, Tampere", "too_short")]
+)
+async def test_pictures_without_an_ad(
+    mira: Person, boards: respx.MockRouter, answer: str, why: str
+) -> None:
+    boards.post(CLOUDFLARE).mock(return_value=model_reply(answer))
+    looked = await mira.show(PNG)
+    assert (looked["why"], looked["ad"], looked["copied_by"]) == (why, None, None)
+    assert "picture" in looked["said"]
+
+
+async def test_so_many_pictures_a_day(
+    app: FastAPI, mira: Person, boards: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(DAILY_LIMITS, "read_picture", 1)
+    gemma = boards.post(CLOUDFLARE).respond(500)
+    qwen = boards.post(GROQ).respond(500)
+    looked = await mira.show(PNG)
+    assert looked["why"] == "busy" and "paste it" in looked["said"]
+    assert (gemma.call_count, qwen.call_count) == (1, 1)
+    # Nothing came of it, so it doesn't count.
+    async with app.state.sessionmaker() as session:
+        await session.execute(delete(ModelCall))
+        await session.commit()
+    gemma.mock(return_value=model_reply(SEEN))
+    assert (await mira.show(PNG))["ad"]
+    refused = (await mira.show(PNG, status=429))["error"]
+    assert refused["code"] == "daily_limit" and "paste the text" in refused["message"]
+    # What has words in it costs nothing.
+    assert (await mira.show(printed("printed")))["ad"]
 
 
 # Boards that we can read

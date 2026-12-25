@@ -27,7 +27,7 @@ _FOR_YOU = re.compile(
 )
 # What an employer does, right after its name.
 _ACTS = re.compile(
-    r"\s+(?:\w+ly |also |still )?(?:is|was|has|had|can|will|does|did|makes?|made|runs?|builds?|"
+    r"\s++(?:\w+ly |also |still )?(?:is|was|has|had|can|will|does|did|makes?|made|runs?|builds?|"
     r"built|shows?|needs?|wants?|uses?|works?|helps?|lets?|gives?|keeps?|sells?|offers?|serves?|asks?)\b",
     re.IGNORECASE,
 )

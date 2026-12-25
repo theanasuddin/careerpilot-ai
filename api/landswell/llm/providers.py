@@ -5,9 +5,10 @@ requests and tokens per minute and per day for each model, Cloudflare gives the 
 10,000 "neurons" a day. Vectors come from Cloudflare.
 """
 
+import base64
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol
@@ -41,6 +42,8 @@ class Model:
     # What the free plan allows in 24 hours, where that's counted for each model.
     questions_a_day: int | None = None
     tokens_a_day: int | None = None
+    # How many pictures it looks at in one question.
+    pictures: int = 0
 
     @property
     def short_name(self) -> str:
@@ -59,17 +62,21 @@ _GROQ_LIMIT = 7_800
 _QUICK_THINKING = {"reasoning_effort": "low"}
 
 
-def _on_groq(name: str, options: dict[str, Any], answer_limit: int | None = None) -> Model:
+def _on_groq(
+    name: str, options: dict[str, Any], answer_limit: int | None = None, pictures: int = 0
+) -> Model:
     return Model(
         "groq", name, _GROQ_LIMIT, options, answer_limit,
-        questions_a_day=100, tokens_a_day=200_000,
+        questions_a_day=100, tokens_a_day=200_000, pictures=pictures,
     )  # fmt: skip
 
 
 _SILENT_THINKING = {**_QUICK_THINKING, "include_reasoning": False}
 GROQ_GPT_OSS_120B = _on_groq("openai/gpt-oss-120b", _SILENT_THINKING)
 GROQ_GPT_OSS_20B = _on_groq("openai/gpt-oss-20b", _SILENT_THINKING)
-GROQ_QWEN = _on_groq("qwen/qwen3.8-27b", {"reasoning_effort": "none"}, answer_limit=1_000)
+GROQ_QWEN = _on_groq(
+    "qwen/qwen3.8-27b", {"reasoning_effort": "none"}, answer_limit=1_000, pictures=3
+)
 CLOUDFLARE_GPT_OSS_120B = Model("cloudflare", "@cf/openai/gpt-oss-120b", None, _QUICK_THINKING)
 # Gemma thinks out loud unless it's told not to, and then runs out of room for the answer.
 CLOUDFLARE_GEMMA = Model(
@@ -77,7 +84,20 @@ CLOUDFLARE_GEMMA = Model(
     "@cf/google/gemma-4-26b-a4b-it",
     None,
     {"chat_template_kwargs": {"enable_thinking": False}},
+    pictures=12,
 )
+# What a picture costs at most, counted as text. Groq takes that much for a large one.
+PICTURE_TOKENS = 2_100
+
+
+@dataclass(frozen=True)
+class Picture:
+    # "image/jpeg"
+    mime_type: str
+    data: bytes = field(repr=False)
+
+    def as_url(self) -> str:
+        return f"data:{self.mime_type};base64,{base64.b64encode(self.data).decode()}"
 
 
 @dataclass(frozen=True)
@@ -121,11 +141,16 @@ async def complete(
     schema: dict[str, Any] | None,
     max_output: int,
     temperature: float = 0,
+    pictures: Sequence[Picture] = (),
 ) -> Reply:
     """One question to one model, to answer in JSON or, without a schema, in plain text.
     Raises ModelError when there's no answer."""
     max_output = min(max_output, model.answer_limit or max_output)
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    asked: Any = user
+    if pictures:
+        shown = [{"type": "image_url", "image_url": {"url": each.as_url()}} for each in pictures]
+        asked = [*shown, {"type": "text", "text": user}]
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": asked}]
     body: dict[str, Any] = {
         "model": model.name,
         "messages": messages,

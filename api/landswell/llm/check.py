@@ -1,5 +1,6 @@
 """Do all the models still answer, and well? POST /internal/check-models has each one read a
-CV, those that explain matches explain two, and the embedding models find the closest job.
+CV, those that explain matches explain two, those that can see copy an ad out of a picture, and the
+embedding models find the closest job.
 
 A model that only steps in when others are busy can be renamed or retired without anyone
 noticing. This finds out before someone's CV does. The people and jobs in it are made up.
@@ -7,20 +8,26 @@ noticing. This finds out before someone's CV does. The people and jobs in it are
 
 import asyncio
 import math
+import re
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 
 import httpx
 
+from landswell.ads.pictures import SYSTEM as COPY
+from landswell.ads.pictures import as_text
 from landswell.core.config import Settings
 from landswell.documents.draft import Draft
 from landswell.documents.reader import MIN_OUTPUT, SYSTEM, CvAnswer, build_draft, number_lines
+from landswell.documents.scans import scanned
 from landswell.llm.grounding import Line, skills_in
 from landswell.llm.providers import (
     TIMEOUT,
     Embedder,
     Model,
     ModelError,
+    Picture,
     complete,
     embed,
     is_configured,
@@ -28,6 +35,10 @@ from landswell.llm.providers import (
 from landswell.llm.router import EMBEDDERS, ROUTES
 from landswell.llm.schema import read_answer, strict_schema
 from landswell.matching import explain
+from landswell.typeset.design import STYLES
+from landswell.typeset.engine import run
+from landswell.typeset.tex import HEAD, preamble
+from landswell.typeset.words import latex
 
 SAMPLE = [
     "Aino Esimerkki",
@@ -136,6 +147,24 @@ SAMPLE_MATCHES = (
 )
 
 
+# An ad as a scanner sees it. Small words, numbers and other languages are easy to get wrong.
+SAMPLE_AD = (
+    "Backend Developer",
+    "Saunavuoro Oy, Oulu",
+    "Saunavuoro runs the bookings of 1,200 public saunas in Finland and Estonia. We're looking "
+    "for a backend developer who likes simple things that keep working.",
+    "What you'll do",
+    "Build services in Python and PostgreSQL that take 40 bookings a second on a Saturday",
+    "Look after them in production, one week in six",
+    "What we're looking for",
+    "At least three years of work with a language such as Python, Go or Java",
+    "Good English. Finnish is a plus, not a must.",
+    "The salary is 4,300 to 5,600 euros a month. Apply by 31 January 2027. Questions? Call Eero "
+    "Löyly, tel. 040 555 0176.",
+    "Työ on vakituinen, ja etätyö sopii meille kolmena päivänä viikossa.",
+)
+
+
 @dataclass
 class ModelCheck:
     model: str
@@ -160,6 +189,7 @@ async def check_models(settings: Settings) -> list[ModelCheck]:
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         checks = [_check(client, settings, model, used_for) for model, used_for in uses.items()]
         checks += [_check_words(client, settings, model) for model in ROUTES["explain_match"]]
+        checks += [_check_eyes(client, settings, model) for model in ROUTES["read_picture"]]
         checks += [_check_vectors(client, settings, model) for model in EMBEDDERS]
         return list(await asyncio.gather(*checks))
 
@@ -233,6 +263,49 @@ async def _check_words(client: httpx.AsyncClient, settings: Settings, model: Mod
             result.mistakes.append("too few reasons")
     result.seconds = round(time.monotonic() - started, 1)
     return result
+
+
+async def _check_eyes(client: httpx.AsyncClient, settings: Settings, model: Model) -> ModelCheck:
+    """Have a model copy the made-up ad from pictures, and see which words are missing."""
+    result = ModelCheck(model=model.label, used_for=["read_picture"], status="ok")
+    if not is_configured(settings, model.provider):
+        result.status = "not set up"
+        return result
+    pictures = await sample_pictures()
+    started = time.monotonic()
+    try:
+        reply = await complete(
+            client,
+            settings,
+            model,
+            system=COPY,
+            user=f"Copy this ad. It's in {len(pictures)} pieces.",
+            schema=None,
+            max_output=MIN_OUTPUT,
+            pictures=pictures,
+        )
+    except ModelError as exc:
+        result.status, result.error = exc.status, str(exc)
+    else:
+        result.input_tokens, result.output_tokens = reply.input_tokens, reply.output_tokens
+        copied = as_text(reply.text) or ""
+        there, wanted = Counter(_words(copied)), Counter(_words(" ".join(SAMPLE_AD)))
+        result.mistakes = sorted((wanted - there).elements())
+        result.said = copied.split("\n")
+    result.seconds = round(time.monotonic() - started, 1)
+    return result
+
+
+async def sample_pictures() -> list[Picture]:
+    title, employer, *said = map(latex, SAMPLE_AD)
+    body = "\n\n".join([rf"{{\LARGE {title}}}", rf"{{\large {employer}}}", *said])
+    tex = [HEAD, preamble(STYLES["plain"]), r"\pagestyle{empty}", r"\begin{document}", body]
+    printed = await run("\n".join([*tex, r"\end{document}"]))
+    return await asyncio.to_thread(scanned, printed.pdf)
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
 
 
 async def _check_vectors(

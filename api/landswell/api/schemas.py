@@ -43,6 +43,7 @@ from landswell.profile.shapes import (
     MAX_LINKS,
     MAX_SKILLS,
     ItemKind,
+    JobAddress,
     LanguageLevel,
     OwnSection,
     OwnSections,
@@ -895,7 +896,7 @@ class JobFactsIn(BaseModel):
     # In their own words, such as "4500-5200 €/month".
     salary: Text120 = None
     contacts: Annotated[list[ContactIn], Field(max_length=MOST_CONTACTS)] = []
-    url: WebAddress = None
+    url: JobAddress = None
 
 
 class JobIn(JobFactsIn):
@@ -946,6 +947,8 @@ class LookOut(BaseModel):
     said: str | None
     # The jobs on a page that has a list of them.
     jobs: list[OtherJobOut]
+    # The model that copied the words out of a picture. It can have misread one.
+    copied_by: str | None
 
 
 class CompanyOut(BaseModel):

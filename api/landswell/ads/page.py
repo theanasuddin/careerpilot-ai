@@ -16,7 +16,7 @@ from lxml.etree import _Element
 
 from landswell.ads.facts import could_be_title
 from landswell.ads.found import OtherJob
-from landswell.ads.labels import is_button
+from landswell.ads.labels import is_button, label_kind
 from landswell.ads.someone import names_someone
 from landswell.ads.tidy import SKIPPED, Piece, pieces_of, says_more_than, text_of
 from landswell.reading.roles import roles_in
@@ -342,7 +342,8 @@ def ad_alone(pieces: list[Piece], known: Collection[str | None]) -> list[Piece]:
 
 def _says_only(line: str, facts: Collection[str]) -> bool:
     """ "Backend Developer at Kaarnavene Labs, Tampere", when we know all three."""
-    rest = f" {fold(line)} "
+    label, _, value = line.partition(":")
+    rest = f" {fold(value if label_kind(label) else line)} "
     for fact in sorted(facts, key=len, reverse=True):
         rest = rest.replace(f" {fact} ", " ")
     return all(word in ("at", "in", "hos", "i", "bei", "oy", "ab") for word in rest.split())
