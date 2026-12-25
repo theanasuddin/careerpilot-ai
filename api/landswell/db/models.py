@@ -312,7 +312,7 @@ class ProfileLanguage(Base):
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
 
-# Job discovery. Companies and jobs are shared by everyone, except ads someone pasted in:
+# Job discovery. Companies and jobs are shared by everyone, except jobs that someone added:
 # those carry `added_by` and only that person sees them.
 
 ATS_KINDS = ("greenhouse", "lever", "ashby", "recruitee", "teamtailor")
@@ -415,6 +415,9 @@ class Job(Base):
     employment_type: Mapped[str | None] = mapped_column(Text)
     description_html: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
     description_text: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    # What the person who added the job says about it: {"closes_on", "salary", "contacts"}. It
+    # goes before what rules read in the ad, and a null means there's none.
+    stated: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     language: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str] = mapped_column(Text, nullable=False)
     apply_url: Mapped[str | None] = mapped_column(Text)
@@ -480,6 +483,10 @@ class JobRequirements(Base):
     # The last day to apply and the sentence that says so, when the ad has one.
     closes_on: Mapped[date | None] = mapped_column(Date)
     closing_text: Mapped[str | None] = mapped_column(Text)
+    # {"low", "high", "currency", "per", "text"}, when the ad says what the job pays.
+    salary: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The people it names for questions: [{"name", "role", "email", "phone"}].
+    contacts: Mapped[list[dict[str, Any]]] = _json_list()
     # For ads in other languages: {"title", "summary", "lines": {original: English}}.
     english: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     english_by: Mapped[str | None] = mapped_column(Text)

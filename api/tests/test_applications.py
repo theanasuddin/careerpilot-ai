@@ -15,6 +15,7 @@ from landswell.db.models import Application, ApplicationEvent, Preferences
 from landswell.jobs.search import read_viewer
 from tests.agent_helpers import BERLIN, FERRIES, PIPELINES, SAUNAS, Opening, set_up
 from tests.conftest import TokenFactory, auth
+from tests.jobs_helpers import an_ad
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -310,19 +311,16 @@ async def test_a_job_with_something_in_its_application_stays(
     assert (await board.ask("DELETE", saved)).status_code == 204
 
 
-async def test_a_pasted_ad_with_an_application(board: Board, ids: dict[Opening, int]) -> None:
-    ad = {
-        "title": "Backend Developer",
-        "company": "Puro",
-        "text": "Puro keeps the water clean in forty towns.\n\nWe look for\n- Python\n- SQL\n" * 3,
-    }
-    job = (await board.ask("POST", "/jobs/paste", **ad)).json()["id"]
+async def test_an_added_job_with_an_application(board: Board, ids: dict[Opening, int]) -> None:
+    text = "Puro keeps the water clean in forty towns.\n\nWe look for\n- Python\n- SQL\n" * 3
+    ad = an_ad("Backend Developer", "Puro", text)
+    job = (await board.ask("POST", "/jobs", **ad)).json()["id"]
     application = await board.save(job)
     await board.change(application, stage="applied")
     refused = await board.ask("DELETE", f"/jobs/{job}")
     assert (refused.status_code, refused.json()["error"]["code"]) == (409, "started")
     await board.ask("DELETE", f"/applications/{application}")
-    # One that's only saved goes along with the ad.
+    # One that's only saved goes along with the job.
     await board.save(job)
     assert (await board.ask("DELETE", f"/jobs/{job}")).status_code == 204
     assert await board.get("/applications") == {"items": []}

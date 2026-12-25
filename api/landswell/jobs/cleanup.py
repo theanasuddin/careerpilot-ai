@@ -49,7 +49,7 @@ async def close_unread_jobs(session: AsyncSession, now: datetime | None = None) 
 
 async def delete_old_jobs(session: AsyncSession, now: datetime | None = None) -> int:
     """Delete the jobs that closed long ago, and all we worked out about them. One that's on
-    somebody's board or that they judged stays, and so does an ad they pasted in. The caller
+    somebody's board or that they judged stays, and so does one they added. The caller
     commits."""
     now = now or datetime.now(UTC)
     old = (

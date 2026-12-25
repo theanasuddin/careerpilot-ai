@@ -28,7 +28,7 @@ Places = Literal["mine", "all"]
 JobSort = Literal["fit", "new", "search"]
 Word = Annotated[str, StringConstraints(max_length=100)]
 
-# A pasted ad is someone's own choice, wherever the job is.
+# A job that someone added is their own choice, wherever it is.
 IN_PLACES = or_(Match.in_my_places, Job.added_by.is_not(None))
 
 

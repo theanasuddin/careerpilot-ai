@@ -10,6 +10,7 @@ from landswell.api.schemas import (
     ApplicationRefOut,
     BreakdownOut,
     CompanyRef,
+    ContactOut,
     EnglishVersionOut,
     ExplanationOut,
     FactOut,
@@ -40,6 +41,7 @@ from landswell.matching.words import (
 )
 from landswell.profile import store
 from landswell.reading.language_names import LANGUAGE_NAMES
+from landswell.reading.salary import Salary
 from landswell.reading.skills import catalog
 
 LANGUAGE_LABELS: dict[str, str] = {**LANGUAGE_NAMES}
@@ -71,7 +73,8 @@ def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
         "listed_at": job.listed_at,
         "closed_at": job.closed_at,
         "closes_on": found.closes_on if found else None,
-        "pasted": job.added_by == viewer.user_id,
+        "salary": str(Salary(**found.salary)) if found and found.salary else None,
+        "mine": job.added_by == viewer.user_id,
         "made_up": job.added_by == DEMO_PERSON,
         "finnish": found.finnish if found else None,
         "seniority": found.seniority if found else None,
@@ -142,6 +145,8 @@ async def job_out(session: AsyncSession, job_id: int, user_id: uuid.UUID) -> Job
         first_seen_at=job.first_seen_at,
         last_seen_at=job.last_seen_at,
         closing_text=found.closing_text if found else None,
+        salary_text=found.salary["text"] if found and found.salary else None,
+        contacts=[ContactOut.model_validate(each) for each in found.contacts] if found else [],
         requirements=_requirements(found, viewer, evidence) if found else None,
         english=english,
         compared=bool(viewer.skills),

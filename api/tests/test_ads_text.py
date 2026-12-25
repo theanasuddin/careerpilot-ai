@@ -6,6 +6,7 @@ from landswell.ads.employer import clean_name, employer_in, owner_of
 from landswell.ads.facts import clean_title, facts_in
 from landswell.ads.kind import lists_jobs
 from landswell.ads.look import NoAd, ad_in_text
+from landswell.ads.plain import text_to_html
 from landswell.ads.someone import names_someone
 from landswell.ads.tidy import tidy_html
 from landswell.sources.text import html_to_text
@@ -322,3 +323,26 @@ def test_a_text_that_was_typed_line_by_line() -> None:
     typed = "\n\n".join(TEXT.split("\n\n"))
     html = tidy_html(f"<div style='white-space: pre-line'>{typed}</div>")
     assert "<h3>What we're looking for</h3><ul>" in html
+
+
+def test_plain_text_without_blank_lines_still_has_sections() -> None:
+    html = text_to_html(
+        "What you bring\nStrong experience in SQL\nGood communication skills\n"
+        "What we offer\nHealth insurance\nLunch"
+    )
+    assert html == (
+        "<h3>What you bring</h3><ul><li>Strong experience in SQL</li>"
+        "<li>Good communication skills</li></ul>"
+        "<h3>What we offer</h3><ul><li>Health insurance</li><li>Lunch</li></ul>"
+    )
+
+
+def test_wrapped_lines_are_joined_and_text_is_escaped() -> None:
+    html = text_to_html(
+        "We build tools for\nengineers who like\nsmall & fast <things>.\n\n"
+        "Requirements:\n- Python and\n  some patience\n- SQL"
+    )
+    assert html == (
+        "<p>We build tools for engineers who like small &amp; fast &lt;things&gt;.</p>"
+        "<h3>Requirements:</h3><ul><li>Python and some patience</li><li>SQL</li></ul>"
+    )

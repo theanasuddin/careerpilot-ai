@@ -21,7 +21,8 @@ MAX_TEXT = 200
 
 @dataclass(frozen=True)
 class Salary:
-    """From `low` to `high`. Only one of them is there for "from 3,000" and "up to 5,000"."""
+    """From `low` to `high`. Only one of them is there for "from 3,000" and "up to 5,000", and
+    none for words without a number, such as "by the collective agreement"."""
 
     low: float | None
     high: float | None
@@ -33,6 +34,8 @@ class Salary:
     def __str__(self) -> str:
         """ "€5,500 to €6,500 a month" """
         low, high = (self._amount(value) for value in (self.low, self.high))
+        if self.low is None and self.high is None:
+            return self.text
         if self.low is None:
             said = f"up to {high}"
         elif self.high is None:
@@ -181,6 +184,11 @@ def salary_from(said: str, countries: Collection[str] = ()) -> Salary | None:
     the money of the country."""
     usual = next((_MONEY[country] for country in countries if country in _MONEY), "EUR")
     return next(salaries_in(said, countries, about_pay=True, usual=usual), None)
+
+
+def salary_said(said: str, countries: Collection[str] = ()) -> Salary:
+    """The same for something that has to be kept, with a number in it or not."""
+    return salary_from(said, countries) or Salary(None, None, "", "month", _shorten(said))
 
 
 def _pieces(blocks: Sequence[Block]) -> Iterator[tuple[str, bool]]:

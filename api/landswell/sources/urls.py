@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from html import unescape
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
 from landswell.sources.base import Board, NormalizedJob, Region
@@ -92,6 +93,38 @@ def parse_job_url(url: str, teamtailor_hosts: frozenset[str] = frozenset()) -> J
             return JobLink(Board("teamtailor", token), match[3])
         return None
     return None
+
+
+_A_LINK = re.compile(r"https?:(?:\\?/){2}[\w.-]{4,100}(?:\\?/|\?)[^\s\"'<>]{1,500}")
+_ON_GREENHOUSE = re.compile(
+    r"\.greenhouse\.io/(?:v1/boards/|embed/job_\w+(?:/js)?\?(?:[^\"'\s]{0,200}?&(?:amp;)?)?for=)?"
+    r"(?P<name>[\w-]{2,100})"
+)
+_ON_ASHBY = re.compile(r"//jobs\.ashbyhq\.com/(?P<name>[^/\"'?#\s<>\\]{2,100})")
+_NOT_A_BOARD = {"embed", "v1", "jobs", "users", "assets"}
+_KNOWN = re.compile(
+    r"\bgreenhouse\.io/|\blever\.co/|\bashbyhq\.com/|\.recruitee\.com/|\.teamtailor\.com/"
+)
+
+
+def job_in_page(content: bytes, url: str) -> JobLink | None:
+    """The job on a board that a page has in a frame, or sends people on to for applying. Many
+    employers show their board on their own site, with the number of the job in the address."""
+    source = content.decode("utf-8", "replace").replace("\\/", "/")
+    query = dict(parse_qsl(urlsplit(url).query))
+    if number := query.get("gh_jid"):
+        names = {match["name"].lower() for match in _ON_GREENHOUSE.finditer(source)}
+        names -= _NOT_A_BOARD
+        if len(names) == 1 and number.isdigit():
+            region: Region = "eu" if ".eu.greenhouse.io/" in source else "us"
+            return JobLink(Board("greenhouse", names.pop(), region), number)
+    if (number := query.get("ashby_jid")) and re.fullmatch(_UUID, number):
+        names = {match["name"] for match in _ON_ASHBY.finditer(source)}
+        if len(names) == 1:
+            return JobLink(Board("ashby", unquote(names.pop())), number.lower())
+    links = {unescape(link) for link in _A_LINK.findall(source) if _KNOWN.search(link)}
+    jobs = {job for link in links if (job := parse_job_url(link))}
+    return jobs.pop() if len(jobs) == 1 else None
 
 
 def _taken_apart(url: str) -> tuple[str, str, dict[str, str]] | None:

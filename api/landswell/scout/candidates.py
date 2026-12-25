@@ -112,7 +112,7 @@ async def shortlist(
 
 
 def _in_reach(skipped: list[str], *, only_mine: bool) -> list[ColumnElement[bool]]:
-    """Open jobs that someone could take. Those they pasted in themselves are no news."""
+    """Open jobs that someone could take. Those they added themselves are no news."""
     conditions = [Job.closed_at.is_(None), TAKES_APPLICATIONS, Job.added_by.is_(None)]
     if only_mine:
         conditions.append(Match.in_my_places)

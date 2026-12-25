@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from landswell.reading.blocks import Block
 from landswell.sources.text import fold
 
-MOST = 4
+MOST_CONTACTS = 4
 
 
 @dataclass(frozen=True)
@@ -124,7 +124,7 @@ def read_people(blocks: Sequence[Block]) -> list[Contact]:
         for contact in contacts_in(piece):
             _add(found, contact)
     # A bare address is only worth something when there's nobody to write to.
-    return ([each for each in found if each.name] or found)[:MOST]
+    return ([each for each in found if each.name] or found)[:MOST_CONTACTS]
 
 
 def _pieces(blocks: Sequence[Block]) -> Iterator[str]:

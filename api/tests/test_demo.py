@@ -44,6 +44,7 @@ from landswell.tasks.tick import run_tick
 from tests.agent_helpers import FERRIES, PIPELINES, Opening, add_openings
 from tests.agent_helpers import SAUNAS as THREE_DAYS_OLD
 from tests.conftest import TokenFactory, auth
+from tests.jobs_helpers import an_ad
 from tests.letter_helpers import BUSY, code, sentence
 from tests.letter_helpers import Letters as Browser
 from tests.matching_helpers import EMBEDDINGS, vectors_reply
@@ -172,7 +173,7 @@ async def test_her_board(app: FastAPI, visit: Visit, ids: dict[Opening, int]) ->
     real = {name: each["job"] for name, each in board.items() if not each["job"]["made_up"]}
     # Data pipelines in Helsinki suit her less than the two backend jobs.
     assert {job["id"] for job in real.values()} == {ids[FERRIES], ids[SAUNAS]}
-    assert not any(each["job"]["pasted"] for each in board.values())
+    assert not any(each["job"]["mine"] for each in board.values())
 
     harbours = board[HARBOURS.company]
     assert (harbours["letter"]["state"], harbours["job"]["match"]["strength"]) == (
@@ -456,7 +457,7 @@ async def test_what_the_demo_does_not_do(visit: Visit) -> None:
         ("POST", f"{document}/read", {}),
         ("GET", f"{document}/file", {}),
         ("DELETE", document, {}),
-        ("POST", "/jobs/import", {"url": "https://jobs.lever.co/acme/1"}),
+        ("POST", "/jobs/look", {"text": "https://jobs.lever.co/acme/1"}),
         ("GET", "/models", {}),
         ("POST", "/companies/look", {"what": "Acme"}),
         ("POST", "/companies", {"url": "https://jobs.lever.co/acme"}),
@@ -493,37 +494,33 @@ async def test_nobody_else_sees_the_made_up_ads(
     # Nobody can throw them away either.
     assert (await mira.ask("DELETE", f"/jobs/{made_up}")).status_code in (404, 409)
 
-    ad = {
-        "title": "Backend Developer",
-        "company": "Example Oy",
-        "text": "We need someone who builds services in Python and PostgreSQL. " * 5,
-    }
-    pasted = await mira.done("POST", "/jobs/paste", **ad)
-    assert pasted["pasted"] and not pasted["made_up"]
-    path = f"/jobs/{pasted['id']}"
+    text = "We need someone who builds services in Python and PostgreSQL. " * 5
+    added = await mira.done("POST", "/jobs", **an_ad("Backend Developer", "Example Oy", text))
+    assert added["mine"] and not added["made_up"]
+    path = f"/jobs/{added['id']}"
     assert code(await (await visit()).ask("GET", path)) == (404, "not_found")
     assert (await mira.ask("DELETE", "/demo")).status_code == 204
     async with app.state.sessionmaker() as session:
-        assert await session.get(Job, pasted["id"]) is None
+        assert await session.get(Job, added["id"]) is None
         assert await session.get(Job, made_up)
 
 
-async def test_what_they_paste_goes_to_no_model(
+async def test_what_they_add_goes_to_no_model(
     app: FastAPI, settings: Settings, visit: Visit
 ) -> None:
     mira = await visit()
-    ad = {
-        "title": "Ohjelmistokehittäjä",
-        "company": "Example Oy",
-        "text": "Etsimme kehittäjää, joka osaa Pythonia ja SQL:ää. Työskentelet tiimissämme "
-        "Tampereella ja rakennat palveluita asiakkaillemme. " * 3,
-    }
-    pasted = await mira.done("POST", "/jobs/paste", **ad)
-    assert pasted["language"] == "fi" and pasted["match"]
+    text = (
+        "Etsimme kehittäjää, joka osaa Pythonia ja SQL:ää. Työskentelet tiimissämme "
+        "Tampereella ja rakennat palveluita asiakkaillemme. " * 3
+    )
+    looked = await mira.done("POST", "/jobs/look", text=text)
+    assert looked["ad"]["html"].startswith("<p>Etsimme kehittäjää")
+    added = await mira.done("POST", "/jobs", **an_ad("Ohjelmistokehittäjä", "Example Oy", text))
+    assert added["language"] == "fi" and added["match"]
     with respx.mock(assert_all_called=False) as net:
         vectors = net.post(url__startswith=EMBEDDINGS).mock(side_effect=vectors_reply)
         async with app.state.sessionmaker() as session:
-            assert not await write_english(session, settings, pasted["id"])
+            assert not await write_english(session, settings, added["id"])
             while await embed_ads(session, settings):
                 pass
         sent = b"".join(call.request.content for call in vectors.calls)

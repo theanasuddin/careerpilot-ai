@@ -141,5 +141,5 @@ def watchlist_hash(entries: tuple[WatchedCompany, ...] = WATCHLIST) -> str:
 
 
 def teamtailor_hosts(entries: tuple[WatchedCompany, ...] = WATCHLIST) -> frozenset[str]:
-    """Employer-run Teamtailor domains that a pasted link may point at."""
+    """Employer-run Teamtailor domains that a link may point at."""
     return frozenset(e.token for e in entries if e.ats == "teamtailor" and "." in e.token)

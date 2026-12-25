@@ -49,7 +49,7 @@ async def an_ad(sessions: async_sessionmaker[AsyncSession], job_id: int | None) 
             .limit(1)
         )
     else:
-        # An ad that someone pasted in is theirs alone.
+        # A job that someone added is theirs alone.
         ads = ads.where(Job.id == job_id, or_(Job.added_by.is_(None), Job.added_by == DEMO_PERSON))
     async with sessions() as session:
         return await session.scalar(ads)

@@ -1,10 +1,9 @@
-"""Browsing, importing and pasting jobs.
+"""Browsing jobs.
 
-Jobs and employers are shared by everyone who signs in, except ads people paste in: those
+Jobs and employers are shared by everyone who signs in, except the jobs that people add: those
 are only theirs. Scores and feedback belong to one person.
 """
 
-import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
@@ -16,17 +15,12 @@ from landswell.api.schemas import (
     ErrorOut,
     FacetOut,
     JobFiltersOut,
-    JobImportIn,
     JobListOut,
     JobListQuery,
     JobOut,
-    JobPasteIn,
 )
-from landswell.applications import board
-from landswell.core.auth import CurrentUserDep, not_in_the_demo
+from landswell.core.auth import CurrentUserDep
 from landswell.core.db import SessionDep
-from landswell.core.errors import ApiError
-from landswell.db import repositories
 from landswell.db.models import (
     Company,
     Job,
@@ -34,11 +28,7 @@ from landswell.db.models import (
     JobRequirements,
     Match,
 )
-from landswell.db.usage import DAILY_LIMITS, use_one
-from landswell.jobs.employers import CannotAdd, import_job_link
 from landswell.jobs.listing import IN_PLACES, Lists, Places
-from landswell.jobs.pasted import NotAnAd, add_pasted_ad
-from landswell.jobs.reading import read_ads
 from landswell.jobs.search import (
     FINNISH_VERDICTS,
     FITS,
@@ -54,7 +44,6 @@ from landswell.jobs.search import (
 from landswell.jobs.visible import listed_for
 from landswell.matching.words import Strength
 from landswell.reading.roles import KINDS
-from landswell.sources.base import make_client
 from landswell.sources.locations import country_name
 
 router = APIRouter(tags=["jobs"], responses=ERROR_RESPONSES)
@@ -229,95 +218,6 @@ async def job_filters(
     )
 
 
-async def _count_addition(session: SessionDep, user_id: uuid.UUID) -> None:
-    if not await use_one(session, user_id, "add_job"):
-        raise ApiError(
-            429,
-            "daily_limit",
-            f"You've added {DAILY_LIMITS['add_job']} jobs today. Try again tomorrow.",
-        )
-
-
 @router.get("/jobs/{job_id}", responses={404: {"model": ErrorOut, "description": "No such job"}})
 async def read_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> JobOut:
     return await job_out(session, job_id, user.id)
-
-
-_TOO_MANY: dict[int | str, dict[str, Any]] = {
-    429: {"model": ErrorOut, "description": "Today's additions are used up"}
-}
-
-
-@router.post(
-    "/jobs/import",
-    responses={
-        404: {"model": ErrorOut, "description": "The job is no longer on its board"},
-        409: {"model": ErrorOut, "description": "There's no room for the rest of its board"},
-        502: {"model": ErrorOut, "description": "The job board couldn't be read"},
-        **_TOO_MANY,
-    },
-    dependencies=[
-        not_in_the_demo(
-            "The demo doesn't open links. Paste the text of the ad instead, and you'll see how "
-            "Mira fits."
-        )
-    ],
-)
-async def import_job(body: JobImportIn, user: CurrentUserDep, session: SessionDep) -> JobOut:
-    """Add a job from its link on a supported board, along with the rest of that board."""
-    await repositories.get_or_create_profile(session, user.id, user.email)
-    await _count_addition(session, user.id)
-    await session.commit()
-    try:
-        async with make_client() as client:
-            job_id = await import_job_link(session, client, body.url)
-    except CannotAdd as exc:
-        raise ApiError(exc.status, exc.code, str(exc)) from exc
-    await read_ads(session, job_ids=[job_id])
-    await session.commit()
-    return await job_out(session, job_id, user.id)
-
-
-@router.post("/jobs/paste", responses=_TOO_MANY)
-async def paste_job(body: JobPasteIn, user: CurrentUserDep, session: SessionDep) -> JobOut:
-    """Add a job from the text of its ad. Only the person who adds it sees it."""
-    await repositories.get_or_create_profile(session, user.id, user.email)
-    await _count_addition(session, user.id)
-    try:
-        job_id = await add_pasted_ad(
-            session,
-            user.id,
-            title=body.title,
-            company=body.company,
-            text=body.text,
-            pasted_html=body.html,
-            location=body.location,
-            url=body.url,
-        )
-    except NotAnAd as exc:
-        raise ApiError(422, "not_an_ad", str(exc), field="text") from exc
-    await session.commit()
-    return await job_out(session, job_id, user.id)
-
-
-@router.delete(
-    "/jobs/{job_id}",
-    status_code=204,
-    responses={
-        404: {"model": ErrorOut, "description": "No such job"},
-        409: {"model": ErrorOut, "description": "There's an application for it"},
-    },
-)
-async def delete_job(job_id: int, user: CurrentUserDep, session: SessionDep) -> None:
-    """Delete an ad this person pasted in. Jobs from boards can't be deleted."""
-    job = await session.scalar(select(Job).where(Job.id == job_id, Job.added_by == user.id))
-    if job is None:
-        raise ApiError(404, "not_found", "We couldn't find that job among the ads you pasted.")
-    if not await board.let_go(session, user.id, job_id):
-        raise ApiError(
-            409,
-            "started",
-            "You've started an application for this job. Remove that first, if you're sure.",
-        )
-    await session.delete(job)
-    await session.commit()

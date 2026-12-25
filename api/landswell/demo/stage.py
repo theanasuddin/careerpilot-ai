@@ -18,6 +18,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from landswell.ads.look import ad_in_text
 from landswell.core.steps import Step, Steps
 from landswell.cv.changes import Change, as_json, key_of, new_id
 from landswell.cv.rules import suggest
@@ -44,7 +45,7 @@ from landswell.demo.story import (
     Progress,
     Wording,
 )
-from landswell.jobs.pasted import as_a_job
+from landswell.jobs.added import as_a_job
 from landswell.jobs.reading import read_ads
 from landswell.letters.claims import check_line
 from landswell.letters.sources import BothSides, read_both_sides
@@ -53,7 +54,7 @@ from landswell.matching.service import refresh_matches
 from landswell.profile import sample
 from landswell.profile.sample import write_sample
 from landswell.scout.candidates import shortlist
-from landswell.sources.text import fold
+from landswell.sources.text import fold, work_mode_from
 from landswell.tasks.queue import enqueue
 from landswell.typeset.store import save_signature
 
@@ -180,7 +181,10 @@ def _as_row(ad: Ad, today: date) -> dict[str, Any]:
         closes = today + timedelta(days=ad.closes)
         text = text.replace("{closes}", f"{closes.day} {closes:%B %Y}")
     listed = _moment(today, ad.listed, time(8))
-    return as_a_job(ad.title, ad.company, text, location=ad.location) | {
+    found = ad_in_text(text, today).ad
+    found.title, found.company, found.location = ad.title, ad.company, ad.location
+    found.work_mode = found.work_mode or work_mode_from(ad.location)
+    return as_a_job(found) | {
         "added_by": DEMO_PERSON,
         "fingerprint": f"demo:{re.sub(r'[^a-z0-9]+', '-', fold(ad.company))}",
         "listed_at": listed,

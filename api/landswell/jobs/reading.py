@@ -7,8 +7,9 @@ English for the few ads that aren't in it.
 import hashlib
 import logging
 import re
+from collections.abc import Collection, Sequence
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
@@ -21,8 +22,10 @@ from landswell.db.models import Job, JobRequirements
 from landswell.jobs.visible import for_models
 from landswell.llm.router import NoModelAvailable, ask
 from landswell.reading.blocks import parse_blocks
-from landswell.reading.closing import read_closing
+from landswell.reading.closing import Closing, read_closing
+from landswell.reading.people import Contact, read_people
 from landswell.reading.requirements import READER_VERSION, read_requirements
+from landswell.reading.salary import Salary, read_salary
 from landswell.tasks.errors import TaskError
 from landswell.tasks.queue import enqueue
 
@@ -89,14 +92,38 @@ async def read_ads(
     return len(jobs)
 
 
+def facts_in_ad(
+    html: str, listed: date, countries: Collection[str]
+) -> tuple[Closing | None, Salary | None, list[Contact]]:
+    """The last day to apply, the pay and the people to ask."""
+    blocks = parse_blocks(html)
+    return read_closing(blocks, listed), read_salary(blocks, countries), read_people(blocks)
+
+
+def as_stated(
+    closes_on: date | None, salary: Salary | None, contacts: Sequence[Contact]
+) -> dict[str, Any]:
+    """The same three the way `jobs.stated` keeps them."""
+    return {
+        "closes_on": closes_on.isoformat() if closes_on else None,
+        "salary": asdict(salary) if salary else None,
+        "contacts": [asdict(contact) for contact in contacts],
+    }
+
+
 def read_ad(job: Job) -> dict[str, Any]:
     try:
         found = read_requirements(job.title, job.description_html, job.language, job.company_name)
-        closing = read_closing(parse_blocks(job.description_html), job.listed_at.date())
+        closing, salary, contacts = facts_in_ad(
+            job.description_html, job.listed_at.date(), job.countries
+        )
     except Exception:
         # One odd ad shouldn't stop the others. It counts as read, with nothing found.
         log.exception("Could not read the ad of job %s", job.id)
-        found, closing = read_requirements(job.title, "", job.language), None
+        found = read_requirements(job.title, "", job.language)
+        closing, salary, contacts = None, None, []
+    facts = as_stated(closing.on if closing else None, salary, contacts) | (job.stated or {})
+    closes_on = date.fromisoformat(facts["closes_on"]) if facts["closes_on"] else None
     by_need: dict[str, list[str]] = {"must": [], "nice": [], "mentioned": []}
     for slug, need in found.skills.items():
         by_need[need].append(slug)
@@ -115,8 +142,10 @@ def read_ad(job: Job) -> dict[str, Any]:
         "seniority": found.seniority,
         "roles": list(found.roles),
         "degree": asdict(found.degree) if found.degree else None,
-        "closes_on": closing.on if closing else None,
-        "closing_text": closing.text if closing else None,
+        "closes_on": closes_on,
+        "closing_text": closing.text if closing and closing.on == closes_on else None,
+        "salary": facts["salary"],
+        "contacts": facts["contacts"],
         "read_at": datetime.now(UTC),
     }
 

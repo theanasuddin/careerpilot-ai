@@ -266,9 +266,6 @@ async def test_no_room_for_it(
     monkeypatch.setattr(employers, "MOST_JOBS", 2)
     problem = (await person.add(board, 409))["error"]
     assert problem["code"] == "too_many_jobs" and "3 open jobs" in problem["message"]
-    link = f"{board}/0a1b2c3d-1111-2222-3333-000000000000"
-    problem = (await person.ask("POST", "/jobs/import", 409, json={"url": link}))["error"]
-    assert problem["code"] == "too_many_jobs"
 
     monkeypatch.setattr(employers, "MOST_JOBS", 3)
     monkeypatch.setattr(employers, "ROOM", 4)
@@ -303,8 +300,8 @@ async def test_a_job_on_the_employers_own_site(
         await ingest_board(session, wolt, [posting("7", url=address)])
         await session.commit()
     link = f"{address}&utm_source=news#apply"
-    opened = await person.ask("POST", "/jobs/import", json={"url": link})
-    assert opened["title"] == "Data Engineer" and boards.asked == []
+    opened = await person.ask("POST", "/jobs/look", json={"text": link})
+    assert opened["job"]["title"] == "Data Engineer" and boards.asked == []
 
 
 # Names

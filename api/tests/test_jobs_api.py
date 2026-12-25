@@ -4,13 +4,11 @@ from typing import Any
 
 import httpx
 import pytest
-import respx
 from fastapi import FastAPI
 
 from landswell.jobs.ingest import ingest_board
 from tests.conftest import TokenFactory, auth
 from tests.jobs_helpers import add_company, posting
-from tests.sources_fixtures import greenhouse_job
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -246,87 +244,7 @@ async def test_job_detail(client: httpx.AsyncClient, make_token: TokenFactory) -
 
 async def test_jobs_need_a_signed_in_user(client: httpx.AsyncClient) -> None:
     assert (await client.get("/jobs")).status_code == 401
-    assert (await client.post("/jobs/import", json={"url": "https://x.y/z"})).status_code == 401
-
-
-@respx.mock
-async def test_import_a_job_by_link(client: httpx.AsyncClient, make_token: TokenFactory) -> None:
-    respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true").respond(
-        json={
-            "jobs": [
-                greenhouse_job(55, location={"name": "Austin, TX"}, company_name="Acme Robotics"),
-                greenhouse_job(56, title="Designer", location={"name": "Remote, US"}),
-            ]
-        }
-    )
-    token = make_token()
-
-    response = await client.post(
-        "/jobs/import",
-        json={"url": "https://job-boards.greenhouse.io/acme/jobs/55?gh_src=linkedin"},
-        headers=auth(token),
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["title"] == "Senior Data Engineer"
-    assert body["company"]["name"] == "Acme Robotics"
-    assert body["company"]["slug"] == "greenhouse-acme"
-    assert body["location_scope"] == "outside"
-    # The rest of the board is only kept where it's open to people in Europe.
-    assert (await get_jobs(client, token))["total"] == 1
-    again = await client.post(
-        "/jobs/import",
-        json={"url": "https://boards.greenhouse.io/acme/jobs/55"},
-        headers=auth(token),
-    )
-    assert again.json()["id"] == body["id"]
-
-
-@pytest.mark.parametrize(
-    ("url", "board_response", "status", "code"),
-    [
-        ("https://www.linkedin.com/jobs/view/123", None, 422, "unsupported_link"),
-        (
-            "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666",
-            404,
-            422,
-            "unsupported_link",
-        ),
-        (
-            "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666",
-            503,
-            502,
-            "board_unavailable",
-        ),
-        (
-            "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666",
-            200,
-            404,
-            "job_gone",
-        ),
-    ],
-)
-@respx.mock
-async def test_import_problems_are_explained(
-    client: httpx.AsyncClient,
-    make_token: TokenFactory,
-    url: str,
-    board_response: int | None,
-    status: int,
-    code: str,
-) -> None:
-    if board_response == 200:
-        respx.get("https://api.ashbyhq.com/posting-api/job-board/acme").respond(json={"jobs": []})
-    elif board_response:
-        respx.get("https://api.ashbyhq.com/posting-api/job-board/acme").respond(
-            status_code=board_response
-        )
-
-    response = await client.post("/jobs/import", json={"url": url}, headers=auth(make_token()))
-
-    assert response.status_code == status
-    assert response.json()["error"]["code"] == code
+    assert (await client.post("/jobs/look", json={"text": "https://x.y/z"})).status_code == 401
 
 
 @pytest.mark.usefixtures("seeded")

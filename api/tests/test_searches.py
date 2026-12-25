@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from landswell.jobs.ingest import ingest_board
 from tests.conftest import TokenFactory, auth
-from tests.jobs_helpers import add_company, posting
+from tests.jobs_helpers import add_company, an_ad, posting
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -77,16 +77,12 @@ async def test_what_is_new_in_it(app: FastAPI, person: Person) -> None:
 
 async def test_what_is_not_new(app: FastAPI, person: Person) -> None:
     await person.save("Everything")
-    ad = {
-        "title": "Data Engineer",
-        "company": "Kuusi Oy",
-        "text": "Python and SQL in Tampere. " * 9,
-    }
-    await person.ask("POST", "/jobs/paste", json=ad)
+    ad = an_ad("Data Engineer", "Kuusi Oy", "Python and SQL in Tampere. " * 9)
+    await person.ask("POST", "/jobs", json=ad)
     await person.ask("PUT", "/me/preferences", json={"excluded_companies": ["relex"]})
     await bring(app, ("Data Analyst", {}), company="relex")
 
-    # An ad they pasted in themselves, and one of an employer they skip.
+    # A job they added themselves, and one of an employer they skip.
     assert await person.new() == {"Everything": 0}
 
 

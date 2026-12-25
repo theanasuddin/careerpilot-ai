@@ -14,6 +14,7 @@ from landswell.db.models import DailyUsage
 Share = Literal[
     "read_cv",
     "add_job",
+    "open_link",
     "add_employer",
     "explain_match",
     "run_agent",
@@ -29,6 +30,8 @@ SHARES: tuple[Share, ...] = get_args(Share)
 DAILY_LIMITS: dict[Action, int] = {
     "read_cv": 5,
     "add_job": 20,
+    # A page of another site, which takes us up to 20 seconds.
+    "open_link": 40,
     # Each brings a whole board of jobs, for everyone.
     "add_employer": 5,
     "explain_match": 15,

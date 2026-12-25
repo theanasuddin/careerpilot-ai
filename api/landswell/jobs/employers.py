@@ -24,7 +24,7 @@ from landswell.sources.base import Ats, Board, NormalizedJob, Region, SourceErro
 from landswell.sources.locations import place_job
 from landswell.sources.registry import source_for
 from landswell.sources.text import fold, html_to_text, is_open_application
-from landswell.sources.urls import canonical_url, job_key, parse_board_url, parse_job_url
+from landswell.sources.urls import JobLink, job_key, parse_board_url
 
 # With everything we work out about it, a job takes some 50 KB, and the free database has room
 # for 500 MB.
@@ -107,18 +107,9 @@ async def add_employer(session: AsyncSession, client: httpx.AsyncClient, board: 
     return company
 
 
-async def import_job_link(session: AsyncSession, client: httpx.AsyncClient, url: str) -> int:
-    """Store the job behind a pasted link, plus the rest of its board. Returns the job ID.
+async def import_job_link(session: AsyncSession, client: httpx.AsyncClient, link: JobLink) -> int:
+    """Store the job behind a link to a board, plus the rest of the board. Returns the job ID.
     The caller commits."""
-    link = parse_job_url(url, teamtailor_hosts())
-    if link is None:
-        if job_id := await _job_at(session, url):
-            return job_id
-        raise CannotAdd(
-            "unsupported_link",
-            "We can read links to jobs on Greenhouse, Lever, Ashby, Recruitee and Teamtailor. "
-            "For any other ad, paste its text instead.",
-        )
     company = await company_with(session, link.board)
     board = board_of(company) if company else link.board
     jobs = await _read(client, board)
@@ -158,7 +149,7 @@ async def _store(session: AsyncSession, board: Board, jobs: list[NormalizedJob])
         raise CannotAdd(
             "too_many_jobs",
             f"This employer has {many} open jobs in Europe, and Landswell has no room for that "
-            "many. You can still add the ones you like by pasting their text.",
+            "many. You can still add single jobs that you like.",
             status=409,
         )
     open_jobs = select(func.count()).select_from(Job).where(Job.closed_at.is_(None))
@@ -166,7 +157,7 @@ async def _store(session: AsyncSession, board: Board, jobs: list[NormalizedJob])
         raise CannotAdd(
             "no_room",
             "Landswell is full at the moment, so it can't read another job board. You can still "
-            "add single jobs by pasting their text.",
+            "add single jobs.",
             status=409,
         )
     # Two people can add the same new board at once. The second insert does nothing.
@@ -218,17 +209,6 @@ async def _companies_called(session: AsyncSession, name: str) -> list[Company]:
     wanted = " ".join(_without_legal_form(name))
     companies = await session.scalars(select(Company).order_by(func.lower(Company.name)))
     return [each for each in companies if f"{fold(each.name)} ".startswith(f"{wanted} ")]
-
-
-async def _job_at(session: AsyncSession, url: str) -> int | None:
-    """An open job from a board that has this very address, on the employer's own site."""
-    return await session.scalar(
-        select(Job.id).where(
-            Job.canonical_url == canonical_url(url),
-            Job.added_by.is_(None),
-            Job.closed_at.is_(None),
-        )
-    )
 
 
 # Guessing where a board is

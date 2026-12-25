@@ -116,7 +116,8 @@ async def read_viewer(session: AsyncSession, user_id: uuid.UUID) -> Viewer:
 
 
 def with_details[*Ts](statement: Select[*Ts], user_id: uuid.UUID) -> Select[*Ts]:
-    """Pasted ads have no company row, and an ad found a minute ago hasn't been read yet."""
+    """Jobs that people added have no company row, and an ad found a minute ago hasn't been read
+    yet."""
     return (
         statement.outerjoin(Company, Company.id == Job.company_id)
         .outerjoin(JobRequirements, JobRequirements.job_id == Job.id)
@@ -179,7 +180,7 @@ class JobFilters:
         if self.companies:
             found.append(Company.slug.in_(self.companies))
         elif self.skipped:
-            # Someone who picks an employer, or pastes in its ad, does want to see it.
+            # Someone who picks an employer, or adds a job there, does want to see it.
             found.append(or_(Job.added_by.is_not(None), not_(at_companies(self.skipped))))
         if self.languages:
             found.append(Job.language.in_(self.languages))

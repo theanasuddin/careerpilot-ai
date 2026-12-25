@@ -5,6 +5,7 @@ from landswell.sources.urls import (
     JobLink,
     board_page,
     canonical_url,
+    job_in_page,
     job_key,
     parse_board_url,
     parse_job_url,
@@ -133,3 +134,72 @@ def test_job_key_matches_what_the_link_gives() -> None:
     assert job_key(recruitee) == "senior-engineer"
     assert job_key(teamtailor) == "8850757"
     assert job_key(lever) == "abc-1"
+
+
+ON_THEIR_SITE = "https://www.acme.example/careers/job"
+NUMBER = "0a1b2c3d-1111-2222-3333-444455556666"
+
+
+@pytest.mark.parametrize(
+    ("url", "page", "board", "key"),
+    [
+        (
+            f"{ON_THEIR_SITE}?gh_jid=55",
+            '<script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>',
+            Board("greenhouse", "acme"),
+            "55",
+        ),
+        (
+            f"{ON_THEIR_SITE}?gh_jid=55",
+            '<iframe src="https://job-boards.eu.greenhouse.io/embed/job_app?token=55&amp;for=acme">',
+            Board("greenhouse", "acme", "eu"),
+            "55",
+        ),
+        (
+            f"{ON_THEIR_SITE}?ashby_jid={NUMBER}",
+            '<script src="https://jobs.ashbyhq.com/acme/embed?version=2"></script>',
+            Board("ashby", "acme"),
+            NUMBER,
+        ),
+        # The one job that the button to apply leads to
+        (
+            f"{ON_THEIR_SITE}/data-engineer",
+            f'<a href="https://jobs.lever.co/acme/{NUMBER}/apply">Apply</a>'
+            f'<a href="https://jobs.lever.co/acme/{NUMBER}?utm=x">Read more</a>',
+            Board("lever", "acme"),
+            NUMBER,
+        ),
+        # In the data of a page, as JSON writes addresses
+        (
+            f"{ON_THEIR_SITE}/data-engineer",
+            f'{{"apply": "https:\\/\\/jobs.lever.co\\/acme\\/{NUMBER}"}}',
+            Board("lever", "acme"),
+            NUMBER,
+        ),
+    ],
+)
+def test_the_board_behind_a_page(url: str, page: str, board: Board, key: str) -> None:
+    assert job_in_page(page.encode(), url) == JobLink(board, key)
+
+
+@pytest.mark.parametrize(
+    ("url", "page"),
+    [
+        (ON_THEIR_SITE, "<p>No links at all</p>"),
+        # Two jobs, so the page is a list.
+        (
+            ON_THEIR_SITE,
+            f'<a href="https://jobs.lever.co/acme/{NUMBER}"></a>'
+            f'<a href="https://jobs.lever.co/acme/{NUMBER[:-1]}7"></a>',
+        ),
+        # Which of the two boards is it?
+        (
+            f"{ON_THEIR_SITE}?gh_jid=55",
+            '<a href="https://boards.greenhouse.io/acme"></a>'
+            '<a href="https://boards.greenhouse.io/other"></a>',
+        ),
+        (f"{ON_THEIR_SITE}?gh_jid=55%27", '<a href="https://boards.greenhouse.io/acme"></a>'),
+    ],
+)
+def test_pages_without_the_job_of_a_board(url: str, page: str) -> None:
+    assert job_in_page(page.encode(), url) is None

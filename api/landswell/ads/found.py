@@ -25,6 +25,8 @@ class FoundAd:
     employment_type: EmploymentType | None = None
     published_on: date | None = None
     closes_on: date | None = None
+    # The ad's own words about that day.
+    closing_text: str | None = None
     salary: Salary | None = None
     contacts: list[Contact] = field(default_factory=list)
     language: str | None = None

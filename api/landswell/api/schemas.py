@@ -27,6 +27,7 @@ from landswell.db.usage import Share
 from landswell.documents.draft import Draft
 from landswell.documents.extract import FileKind
 from landswell.documents.naming import FileNames
+from landswell.jobs.finding import WhyNoAd
 from landswell.jobs.listing import JobSort, Places, Search
 from landswell.jobs.search import EmploymentType, Verdict, WorkMode
 from landswell.letters.store import Decision, Problem
@@ -51,6 +52,7 @@ from landswell.profile.shapes import (
     WebAddress,
 )
 from landswell.reading.language_names import LanguageCode
+from landswell.reading.people import MOST_CONTACTS
 from landswell.typeset.advice import Advice
 from landswell.typeset.design import (
     Choices,
@@ -79,8 +81,17 @@ def _as_a_phone(value: str | None) -> str | None:
     return value
 
 
+def _as_an_email(value: str | None) -> str | None:
+    if value and not re.fullmatch(r"[^\s@<>\",;]+@[^\s@<>\",;.]+(?:\.[^\s@<>\",;.]+)+", value):
+        raise ValueError("Write it like name@example.com")
+    return value
+
+
 Phone = Annotated[
     str | None, Field(max_length=40), AfterValidator(_blank_to_none), AfterValidator(_as_a_phone)
+]
+Email = Annotated[
+    str | None, Field(max_length=200), AfterValidator(_blank_to_none), AfterValidator(_as_an_email)
 ]
 Text80 = Annotated[str | None, Field(max_length=80), AfterValidator(_blank_to_none)]
 Text120 = Annotated[str | None, Field(max_length=120), AfterValidator(_blank_to_none)]
@@ -479,7 +490,7 @@ FinnishNeed = Literal["required", "likely", "plus", "not_required", "not_mention
 
 
 class CompanyRef(BaseModel):
-    # Null for an ad someone pasted in: it comes from no board we follow.
+    # Null for a job that someone added: it comes from no board we follow.
     id: int | None
     slug: str | None
     name: str
@@ -533,6 +544,17 @@ class ApplicationRefOut(BaseModel):
     created_at: datetime
 
 
+class ContactOut(BaseModel):
+    """Someone an ad names for questions."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None
+    role: str | None
+    email: str | None
+    phone: str | None
+
+
 class JobSummaryOut(BaseModel):
     id: int
     title: str
@@ -548,8 +570,10 @@ class JobSummaryOut(BaseModel):
     closed_at: datetime | None
     # The last day to apply, when the ad names one. It can be over while the ad is still up.
     closes_on: date | None
-    # An ad this person pasted in. Only they see it.
-    pasted: bool
+    # What the job pays, when the ad says so: "€4,500 to €5,800 a month".
+    salary: str | None
+    # This person added it. Only they see it.
+    mine: bool
     # Written for the demo. The employer doesn't exist.
     made_up: bool
     # Null until the ad has been read, about a minute after it's found.
@@ -681,8 +705,10 @@ class JobOut(JobSummaryOut):
     published_at: datetime | None
     first_seen_at: datetime
     last_seen_at: datetime
-    # The ad's own words about the last day to apply.
+    # The ad's own words about the last day to apply and the pay.
     closing_text: str | None
+    salary_text: str | None
+    contacts: list[ContactOut]
     requirements: RequirementsOut | None
     english: EnglishVersionOut | None
     # False while the profile has no skills, so "have" says nothing yet.
@@ -806,10 +832,6 @@ class JobFiltersOut(BaseModel):
     last_refreshed_at: datetime | None
 
 
-class JobImportIn(BaseModel):
-    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
-
-
 def _single_line(value: str) -> str:
     return " ".join(value.split())
 
@@ -836,18 +858,94 @@ class SavedSearchesOut(BaseModel):
     most: int
 
 
-class JobPasteIn(BaseModel):
+class LookIn(BaseModel):
+    # A link or the text of an ad: whatever someone typed, pasted or shared.
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200_000)]
+    # The same text with its formatting, when the browser had it.
+    html: Annotated[str | None, Field(max_length=1_500_000)] = None
+
+
+class PageIn(BaseModel):
+    """A page the way someone's own browser shows it."""
+
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=4000)]
+    html: Annotated[str, Field(max_length=3_000_000)]
+
+
+class ContactIn(BaseModel):
+    name: Text120 = None
+    role: Text120 = None
+    email: Email = None
+    phone: Phone = None
+
+
+class JobFactsIn(BaseModel):
+    """What someone says about a job that they add."""
+
     title: Annotated[
         str, AfterValidator(_single_line), StringConstraints(min_length=2, max_length=200)
     ]
     company: Annotated[
         str, AfterValidator(_single_line), StringConstraints(min_length=1, max_length=120)
     ]
-    location: Text120 = None
+    location: Text160 = None
+    work_mode: WorkMode | None = None
+    employment_type: EmploymentType | None = None
+    closes_on: date | None = None
+    # In their own words, such as "4500-5200 €/month".
+    salary: Text120 = None
+    contacts: Annotated[list[ContactIn], Field(max_length=MOST_CONTACTS)] = []
     url: WebAddress = None
-    text: Annotated[str, StringConstraints(min_length=1, max_length=60_000)]
-    # The same text with its formatting, when the browser had it. It keeps the lists.
-    html: Annotated[str | None, Field(max_length=1_000_000)] = None
+
+
+class JobIn(JobFactsIn):
+    published_on: date | None = None
+    # The ad, as we found it.
+    html: Annotated[str, Field(min_length=1, max_length=1_000_000)]
+
+
+class FoundAdOut(BaseModel):
+    """What we could find out about a job, to look at and correct. What isn't certain is left
+    out."""
+
+    title: str | None
+    company: str | None
+    location: str | None
+    work_mode: WorkMode | None
+    employment_type: EmploymentType | None
+    published_on: date | None
+    closes_on: date | None
+    salary: str | None
+    contacts: list[ContactOut]
+    # The ad's own words about the last day to apply and the pay.
+    closing_text: str | None
+    salary_text: str | None
+    html: str
+    # The page says that the job isn't open any more.
+    closed: bool
+
+
+class OtherJobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    url: str
+
+
+class LookOut(BaseModel):
+    """What we make of a link, a text, a page or a file."""
+
+    ad: FoundAdOut | None
+    # Without an ad it's the job itself, which is here now. With one it's a job that's probably
+    # the same.
+    job: JobSummaryOut | None
+    # Where the ad is.
+    url: str | None
+    # Why there's no ad, and the same in words for people.
+    why: WhyNoAd | None
+    said: str | None
+    # The jobs on a page that has a list of them.
+    jobs: list[OtherJobOut]
 
 
 class CompanyOut(BaseModel):

@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from landswell import __version__
 from landswell.api import (
+    adding,
     agent,
     applications,
     companies,
@@ -89,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(profile.router)
     app.include_router(documents.router)
+    app.include_router(adding.router)
     app.include_router(jobs.router)
     app.include_router(companies.router)
     app.include_router(language_models.router)

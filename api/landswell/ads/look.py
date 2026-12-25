@@ -184,7 +184,7 @@ def _complete(ad: FoundAd, facts: Facts, today: date) -> None:
     listed = ad.published_on or today
     closing = read_closing(blocks, listed) or read_closing(blocks, listed - _LATELY)
     if closing:
-        ad.closes_on = closing.on
+        ad.closes_on, ad.closing_text = closing.on, closing.text
     elif day := closing_day(said.get("closes_on", ""), listed):
         ad.closes_on = day
     where = place([ad.location] if ad.location else [])

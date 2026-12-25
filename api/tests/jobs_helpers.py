@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from landswell.ads.plain import text_to_html
 from landswell.db.models import Company
 from landswell.sources.base import NormalizedJob
 
@@ -12,6 +13,11 @@ AD = (
     "<p>You will design and run the data platform behind our delivery network, working "
     "with Python, SQL and Kafka in a team of eight engineers.</p>"
 )
+
+
+def an_ad(title: str, company: str, text: str, **facts: Any) -> dict[str, Any]:
+    """What the web app sends to add a job from the text of its ad."""
+    return {"title": title, "company": company, "html": text_to_html(text), **facts}
 
 
 async def add_company(session: AsyncSession, slug: str = "wolt", **fields: Any) -> Company:
