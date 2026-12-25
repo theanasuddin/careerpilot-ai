@@ -23,8 +23,9 @@ because made-up ads would prove nothing about the scores.
   and the same checks. Visitors can move cards, settle the one sentence in her letter that nobody can
   back up, change the profile and see the scores change.
 - No model works for a visitor. What the agent does is a recording of a real run on Mira's search,
-  played back with its steps and its question. Letters and matches in words are there already. Whoever
-  asks for something new is told why it needs an account.
+  played back with its steps and its question. So is the letter that they can watch being written, for
+  one of her jobs. The rest of what models wrote is there already. Whoever asks for something new is
+  told why it needs an account.
 - The copy is gone after a day, or when they leave. We don't ask who they are.
 
 The token for a copy isn't one of Supabase's. It opens that copy and nothing else.
@@ -52,5 +53,11 @@ The token for a copy isn't one of Supabase's. It opens that copy and nothing els
 - The recordings get old. A new one is made when the story changes, after a week, and every day for the
   question about her applications. Until the models have made it, the last one plays, or the goal isn't
   offered.
+- The letter is written again when the instructions for letters change, when a new check finds something
+  in it, or after a month. We only keep one that the checks have nothing to say about, by the model that
+  writes most people's letters. So visitors see one of the better ones, and the checks are the same that
+  everyone's letters go through.
+- The letter took a model about three seconds. That's too fast to read along, so it plays slower, and
+  the page says so.
 - It's the best test we have. A robot clicks through the live demo after each deployment and once a day,
   without an account or a password anywhere.

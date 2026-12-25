@@ -1,4 +1,4 @@
-import { API, expect, fileFrom, leaveDemo, openDemo, test } from "./visitor";
+import { API, expect, fileFrom, leaveDemo, openDemo, test, watchLetter } from "./visitor";
 
 test("a visitor tries what the demo has to offer", async ({ page }) => {
   const menu = page.getByRole("navigation", { name: "Main" });
@@ -59,10 +59,18 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     const both = await fileFrom(page, letter.getByRole("button", { name: "Letter and CV in one PDF" }));
     expect(both.name).toMatch(/^Mira Lind, application, .+\.pdf$/);
     expect(both.content.length).toBeGreaterThan(pdf.content.length);
-    await letter.getByRole("link", { name: "Change the design" }).click();
+  });
+
+  await test.step("a letter being written", async () => {
+    const letter = page.getByRole("region", { name: "Cover letter" });
+    if (!(await watchLetter(letter))) return;
+    await letter.getByRole("button", { name: "More for this letter" }).click();
+    await page.getByRole("menuitem", { name: "Switch to the other version" }).click();
+    await expect(letter.getByText(/^Approved/).first()).toBeVisible();
   });
 
   await test.step("another design for the letter", async () => {
+    await page.getByRole("link", { name: "Change the design" }).click();
     const picture = page.getByRole("img", { name: "The letter" });
     await expect(picture).toBeVisible();
     const classic = await picture.getAttribute("src");

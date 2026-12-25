@@ -4576,7 +4576,7 @@
           "letters"
         ],
         "summary": "Write Letter",
-        "description": "Have a cover letter written. The answer is a stream: the whole letter again after every\nstep. A letter that was there before stays until the new one is done.\n\nClosing the stream doesn't stop it. GET the texts to see how it went.",
+        "description": "Have a cover letter written. The answer is a stream: the whole letter again after every\nstep. A letter that was there before stays until the new one is done.\n\nClosing the stream doesn't stop it. GET the texts to see how it went. In the demo it's a\nrecording, for the application that the texts name under `recorded`.",
         "operationId": "write_letter_applications__application_id__letter_post",
         "security": [
           {
@@ -16291,6 +16291,26 @@
         ],
         "title": "ReadingOut"
       },
+      "RecordedLetterOut": {
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "company"
+        ],
+        "title": "RecordedLetterOut",
+        "description": "In the demo: a letter that a visitor can watch being written."
+      },
       "ReplyIn": {
         "properties": {
           "step": {
@@ -17910,6 +17930,16 @@
           "answers_a_day": {
             "type": "integer",
             "title": "Answers A Day"
+          },
+          "recorded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedLetterOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

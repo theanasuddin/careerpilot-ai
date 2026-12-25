@@ -48,6 +48,7 @@ from careerpilot.jobs.pasted import as_a_job
 from careerpilot.jobs.reading import read_ads
 from careerpilot.letters.claims import check_line
 from careerpilot.letters.sources import BothSides, read_both_sides
+from careerpilot.letters.write import SYSTEM
 from careerpilot.matching.service import refresh_matches
 from careerpilot.profile import sample
 from careerpilot.profile.sample import write_sample
@@ -91,7 +92,9 @@ def _version(*told: Any) -> str:
 _PERSON = [getattr(sample, name) for name in sorted(vars(sample)) if name.startswith("SAMPLE")]
 # What the agent sees of it. Its runs are recorded again when this changes.
 VERSION = _version(STAGE_VERSION, (BOARD, SAVED_LATELY, MADE_UP), _PERSON)
-_ON_STAGE = _version(VERSION, SEARCHES, SIGNATURE)
+# The same for the letter that visitors can watch being written, by what a model gets told.
+LETTER_VERSION = _version(VERSION, SYSTEM)
+_ON_STAGE = _version(LETTER_VERSION, SEARCHES, SIGNATURE)
 
 
 async def set_the_stage(session: AsyncSession, today: date) -> None:

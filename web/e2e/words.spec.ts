@@ -1,4 +1,4 @@
-import { expect, leaveDemo, openDemo, test } from "./visitor";
+import { expect, leaveDemo, openDemo, test, watchLetter } from "./visitor";
 
 /** Puts what the models wrote for the demo in the log, so that someone can read it there. */
 test("what the models wrote", async ({ page }) => {
@@ -13,7 +13,19 @@ test("what the models wrote", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   note(await page.getByRole("heading", { level: 1 }).innerText(), await match.innerText());
 
-  const openAgent = () => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agent" }).click();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await menu.getByRole("link", { name: "Today" }).click();
+  await page.getByRole("link", { name: "Settle a sentence in a cover letter" }).click();
+  const letter = page.getByRole("region", { name: "Cover letter" });
+  if (await watchLetter(letter)) {
+    await letter.getByText("How it was written").click();
+    for (const changes of await letter.getByText(/^Show \d+ changes?$/).all()) await changes.click();
+    note("The letter", await letter.innerText());
+  } else {
+    note("The letter", "No model has written one to show yet.");
+  }
+
+  const openAgent = () => menu.getByRole("link", { name: "Agent" }).click();
   await openAgent();
   const goals = page.getByRole("region", { name: "Pick a goal" }).getByRole("button");
   await expect(goals.first()).toBeVisible();

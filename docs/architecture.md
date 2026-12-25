@@ -559,6 +559,10 @@ over the real jobs (`demo/`). Decision 9 has the reasons.
   played back step by step (`reel.py`). When they say yes to a list of jobs, those land on their own
   board. `ahead.py` has the recordings made, one at a time and when the models have room. A run that
   should have asked before saving jobs and didn't isn't kept.
+- They can watch a letter being written, too (`letter.py`). It's recorded the same way, with the steps
+  of `letters/write.py`, and kept only when the checks find nothing in it. Playing it back goes through
+  the same code as writing one (`written_by` in `letters/store.py`), so the letter ends up in their copy
+  with its checks, and they can edit it, approve it or switch back to the one from before.
 - Whatever needs a model, a file or an address answers with what to do instead (`not_in_the_demo` in
   `core/auth.py`).
 
@@ -600,9 +604,9 @@ It can't write when the scheduler stands still or the mail server turns it away.
 and GitHub tells the owner when one of them says no.
 
 A second workflow (`robot.yml`) opens the demo in a real browser after each deployment and once a day.
-It searches, sends the agent off, settles a sentence in a letter, moves a card and downloads the file
-with everything in it, and then looks at each page the size of a phone. Anything the browser complains
-about counts as a failure too. The script is in `web/e2e`.
+It searches, sends the agent off, settles a sentence in a letter, watches one being written, moves a
+card and downloads the file with everything in it, and then looks at each page the size of a phone.
+Anything the browser complains about counts as a failure too. The script is in `web/e2e`.
 
 The video of the demo is made by a script as well (`web/film`). It walks through the live demo in a
 browser and takes one picture after the other. In between it stops the page's clock, so the film runs

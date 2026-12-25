@@ -984,7 +984,8 @@ export interface paths {
          * @description Have a cover letter written. The answer is a stream: the whole letter again after every
          *     step. A letter that was there before stays until the new one is done.
          *
-         *     Closing the stream doesn't stop it. GET the texts to see how it went.
+         *     Closing the stream doesn't stop it. GET the texts to see how it went. In the demo it's a
+         *     recording, for the application that the texts name under `recorded`.
          */
         post: operations["write_letter_applications__application_id__letter_post"];
         delete?: never;
@@ -4102,6 +4103,19 @@ export interface components {
             plain: string;
         };
         /**
+         * RecordedLetterOut
+         * @description In the demo: a letter that a visitor can watch being written.
+         */
+        RecordedLetterOut: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Company */
+            company: string;
+        };
+        /**
          * ReplyIn
          * @description A yes or no to a step that asked for it.
          */
@@ -4612,6 +4626,7 @@ export interface components {
             answers_left: number;
             /** Answers A Day */
             answers_a_day: number;
+            recorded?: components["schemas"]["RecordedLetterOut"] | null;
         };
         /** TypefaceOut */
         TypefaceOut: {

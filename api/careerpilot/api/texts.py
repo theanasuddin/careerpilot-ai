@@ -19,6 +19,7 @@ from careerpilot.api.schemas import (
     ErrorOut,
     LetterIn,
     QuestionIn,
+    RecordedLetterOut,
     SayAgainIn,
     SentenceTypoIn,
     SourceLineOut,
@@ -36,6 +37,7 @@ from careerpilot.core.live import Live
 from careerpilot.cv.wording import language_of
 from careerpilot.db.models import Application, ApplicationText
 from careerpilot.db.usage import DAILY_LIMITS, left_today
+from careerpilot.demo import letter as recording
 from careerpilot.letters import store
 from careerpilot.letters.claims import Grounds
 from careerpilot.letters.questions import WHY_ONLY_YOU, only_they_know, to_tell_first
@@ -160,7 +162,19 @@ async def read_texts(
         letters_a_day=DAILY_LIMITS["write_letter"],
         answers_left=await left_today(session, user.id, "write_answer"),
         answers_a_day=DAILY_LIMITS["write_answer"],
+        recorded=await _recorded(session, user),
     )
+
+
+_ONLY_RECORDED = (
+    "The demo asks no models. It can show you how one wrote the letter to "
+    f"{recording.FOR}, and you can paste one of your own to have it checked."
+)
+
+
+async def _recorded(session: SessionDep, user: CurrentUserDep) -> RecordedLetterOut | None:
+    shown = await recording.on_show(session, user.id) if user.in_demo else None
+    return shown and RecordedLetterOut(application_id=shown.id, company=recording.FOR)
 
 
 async def _states(live: Live, request: Request) -> AsyncIterator[TextOut]:
@@ -180,13 +194,21 @@ async def _begun(
     session: SessionDep,
     request: Request,
 ) -> AsyncIterator[Live]:
+    state = request.app.state
     with in_plain_words():
         application = await board.find(session, user.id, application_id, to_change=True)
-        text_id = await store.begin_letter(
-            session, application, own_words=body.own_words, short=body.short
-        )
-    state = request.app.state
-    async with store.write(state.sessionmaker, state.settings, text_id) as live:
+        if user.in_demo:
+            shown = await recording.on_show(session, user.id)
+            if shown is None or shown.id != application.id:
+                raise ApiError(403, "demo", _ONLY_RECORDED)
+            text_id = await store.begin_letter(session, application)
+            writing = store.written_by(recording.play, state.sessionmaker, text_id)
+        else:
+            text_id = await store.begin_letter(
+                session, application, own_words=body.own_words, short=body.short
+            )
+            writing = store.write(state.sessionmaker, state.settings, text_id)
+    async with writing as live:
         yield live
 
 
@@ -194,12 +216,6 @@ async def _begun(
     "/applications/{application_id}/letter",
     response_class=EventSourceResponse,
     responses={**NONE, **NOT_NOW, **LIMIT},
-    dependencies=[
-        not_in_the_demo(
-            "The demo asks no models, so it can't write a new letter. Paste one of your own to "
-            "have it checked, or open the draft for Kaarnavene Labs."
-        )
-    ],
 )
 async def write_letter(
     live: Annotated[Live, Depends(_begun)], request: Request
@@ -207,7 +223,8 @@ async def write_letter(
     """Have a cover letter written. The answer is a stream: the whole letter again after every
     step. A letter that was there before stays until the new one is done.
 
-    Closing the stream doesn't stop it. GET the texts to see how it went.
+    Closing the stream doesn't stop it. GET the texts to see how it went. In the demo it's a
+    recording, for the application that the texts name under `recorded`.
     """
     async for state in _states(live, request):
         yield state

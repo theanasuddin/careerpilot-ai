@@ -1,5 +1,6 @@
-"""What models do for the demo ahead of time: the agent's runs to play back, and Mira's matches
-in words. So nobody who looks around has to wait for a model, or uses up what others need.
+"""What models do for the demo ahead of time: the agent's runs and a letter to play back, and
+Mira's matches in words. So nobody who looks around has to wait for a model, or uses up what
+others need.
 
 It's one thing at a time, a few minutes apart, and it goes on until there's nothing left to do
 that day. When no model is free, the rest waits until one is.
@@ -16,8 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Application, DemoRun, Job, MatchExplanation
 from careerpilot.demo import DEMO_PERSON
-from careerpilot.demo.reel import NotKept, goals_to_record, record
-from careerpilot.demo.stage import HER_HOUR, VERSION, ZONE
+from careerpilot.demo.letter import is_due, record_letter
+from careerpilot.demo.reel import Goal, NotKept, goals_to_record, record
+from careerpilot.demo.stage import HER_HOUR, LETTER_VERSION, ZONE
 from careerpilot.jobs.search import JobRow, read_viewer, select_jobs
 from careerpilot.llm.router import NoModelAvailable
 from careerpilot.matching import explain
@@ -32,8 +34,8 @@ PRIORITY = -1
 APART = timedelta(minutes=3)
 # When no model says when it's free again.
 LATER = timedelta(minutes=30)
-# A run that couldn't be kept is tried again, but not all day.
-MOST_RUNS = 6
+# A recording that couldn't be kept is tried again, but not all day.
+MOST_RUNS = 8
 MOST_THINGS = 60
 # How many of the best jobs that aren't on her board get their match in words too.
 BEST = 8
@@ -44,13 +46,13 @@ class Turn:
     """How far a day's work is."""
 
     day: str
-    # After a deployment that changed the story, the turns begin anew.
-    story: str = VERSION
+    # After a deployment that changed the story or the letter, the turns begin anew.
+    story: str = LETTER_VERSION
     number: int = 0
     runs: int = 0
     # Jobs whose match no model could put in words.
     skip: list[int] = field(default_factory=list)
-    # Why runs weren't kept, for whoever looks after the app.
+    # Why recordings weren't kept, for whoever looks after the app.
     not_kept: list[str] = field(default_factory=list)
 
     @classmethod
@@ -71,7 +73,7 @@ async def _queue(session: AsyncSession, turn: Turn, run_after: datetime) -> None
         session,
         DEMO_AHEAD,
         asdict(turn),
-        idempotency_key=f"{DEMO_AHEAD}:{turn.day}:{VERSION}:{turn.number}",
+        idempotency_key=f"{DEMO_AHEAD}:{turn.day}:{LETTER_VERSION}:{turn.number}",
         run_after=run_after,
         priority=PRIORITY,
     )
@@ -82,17 +84,24 @@ async def take_turn(
 ) -> None:
     """Do one thing, and queue the next turn while there may be more."""
     now = datetime.now(UTC)
-    over = turn.day != now.astimezone(ZONE).date().isoformat() or turn.story != VERSION
+    over = turn.day != now.astimezone(ZONE).date().isoformat() or turn.story != LETTER_VERSION
     if over or turn.number >= MOST_THINGS:
         return
-    async with sessions() as session:
-        goals = await goals_to_record(session, now) if turn.runs < MOST_RUNS else []
+    # None is the letter.
+    to_record: list[Goal | None] = []
+    if turn.runs < MOST_RUNS:
+        async with sessions() as session:
+            to_record += [None] if await is_due(session, now) else []
+            to_record += await goals_to_record(session, now)
     wait_until = now + APART
     done = replace(turn, number=turn.number + 1)
     try:
-        if goals:
+        if to_record:
             done = replace(done, runs=turn.runs + 1)
-            await record(sessions, settings, goals[turn.runs % len(goals)])
+            if goal := to_record[turn.runs % len(to_record)]:
+                await record(sessions, settings, goal)
+            else:
+                await record_letter(sessions, settings)
         elif not await _put_in_words(sessions, settings, turn.skip):
             return
     except NotKept as exc:

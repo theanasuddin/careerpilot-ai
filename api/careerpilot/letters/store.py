@@ -9,7 +9,7 @@ The one that was there before stays until the new one is done.
 import logging
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from careerpilot.applications import board
 from careerpilot.core.config import Settings
 from careerpilot.core.live import Live, Tell
-from careerpilot.core.steps import Step
+from careerpilot.core.steps import Step, TellSteps
 from careerpilot.db.models import Application, ApplicationText, Job, Profile
 from careerpilot.db.usage import Action, give_back, use_one
 from careerpilot.letters.claims import Grounds
@@ -136,7 +136,7 @@ def look_over(text: ApplicationText, grounds: Grounds) -> Review:
     return review(
         text.body,
         grounds.with_question(text.question).with_own_words(text.own_words),
-        named={sentence: _from_json(lines) for sentence, lines in text.rests_on.items()},
+        named={sentence: from_json(lines) for sentence, lines in text.rests_on.items()},
         vouched=text.vouched,
         kept=text.kept,
     )
@@ -237,11 +237,11 @@ async def earlier_answers(
     return found
 
 
-def _from_json(lines: dict[str, list[dict[str, Any]]]) -> RestsOn:
+def from_json(lines: dict[str, list[dict[str, Any]]]) -> RestsOn:
     return RestsOn(*(tuple(Line(**line) for line in lines[side]) for side in _SIDES))
 
 
-def _as_json(basis: RestsOn) -> dict[str, list[dict[str, Any]]]:
+def as_json(basis: RestsOn) -> dict[str, list[dict[str, Any]]]:
     return {side: [asdict(line) for line in getattr(basis, side)] for side in _SIDES}
 
 
@@ -304,6 +304,10 @@ def _new_text(application: Application, kind: Literal["letter", "answer"]) -> Ap
     )  # fmt: skip
 
 
+# Writes a text for an application, and tells after every step.
+type Write = Callable[[AsyncSession, Application, ApplicationText, TellSteps], Awaitable[Written]]
+
+
 def write(
     sessions: async_sessionmaker[AsyncSession],
     settings: Settings,
@@ -312,15 +316,30 @@ def write(
     seconds: float = MAX_SECONDS,
 ) -> Live:
     """Has it written, in about so many seconds at most."""
-    return Live(text_id, lambda tell: _write(sessions, settings, text_id, tell, seconds))
+
+    async def ask_a_model(
+        session: AsyncSession, application: Application, text: ApplicationText, tell: TellSteps
+    ) -> Written:
+        user_id = application.user_id
+        profile = await session.get_one(Profile, user_id)
+        grounds = (await read_grounds(session, application)).with_own_words(text.own_words)
+        writer = Writer(session, settings, grounds, user_id=user_id, tell=tell, seconds=seconds)
+        if text.question:
+            return await writer.answer(text.question, max_chars=text.max_chars)
+        return await writer.letter(profile.full_name, short=text.short)
+
+    return written_by(ask_a_model, sessions, text_id)
+
+
+def written_by(
+    writes: Write, sessions: async_sessionmaker[AsyncSession], text_id: uuid.UUID
+) -> Live:
+    """The same for whoever else can write one."""
+    return Live(text_id, lambda tell: _write(writes, sessions, text_id, tell))
 
 
 async def _write(
-    sessions: async_sessionmaker[AsyncSession],
-    settings: Settings,
-    text_id: uuid.UUID,
-    tell: Tell,
-    seconds: float,
+    writes: Write, sessions: async_sessionmaker[AsyncSession], text_id: uuid.UUID, tell: Tell
 ) -> None:
     async def store(steps: Sequence[Step]) -> None:
         async with sessions() as session:
@@ -341,15 +360,7 @@ async def _write(
         application = await session.get_one(Application, text.application_id)
         user_id = application.user_id
         try:
-            profile = await session.get_one(Profile, user_id)
-            grounds = (await read_grounds(session, application)).with_own_words(text.own_words)
-            writer = Writer(
-                session, settings, grounds, user_id=user_id, tell=store, seconds=seconds
-            )
-            if text.question:
-                written = await writer.answer(text.question, max_chars=text.max_chars)
-            else:
-                written = await writer.letter(profile.full_name, short=text.short)
+            written = await writes(session, application, text, store)
         except NoModelAvailable as exc:
             problem = "models_busy" if exc.configured else "models_missing"
             retry_at = exc.retry_at
@@ -375,7 +386,7 @@ def _put_in(text: ApplicationText, written: Written) -> None:
         text.asks = written.asks
         return
     text.body, text.made_by = written.body, written.made_by
-    text.rests_on = {sentence: _as_json(basis) for sentence, basis in written.named.items()}
+    text.rests_on = {sentence: as_json(basis) for sentence, basis in written.named.items()}
     text.vouched, text.kept = [], []
     text.status, text.approved_at = "draft", None
     if text.previous:
@@ -608,7 +619,7 @@ async def say_again(
     if sentence not in text.body:
         raise NoSuchSentence
     change(text, text.body.replace(sentence, " ".join(new.sentences), 1))
-    text.rests_on = text.rests_on | {each: _as_json(basis) for each, basis in new.named.items()}
+    text.rests_on = text.rests_on | {each: as_json(basis) for each, basis in new.named.items()}
     text.vouched = list(dict.fromkeys([*text.vouched, *new.vouched]))
     await session.commit()
 

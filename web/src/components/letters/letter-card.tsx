@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { LoadError } from "@/components/ui/load-error";
@@ -13,9 +14,10 @@ import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/cli
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
 import { goTo } from "@/lib/go-to";
 
-import { BeingWritten, BetterWriter, WritingProblem } from "./being-written";
+import { BeingWritten, BetterWriter, Recording, WritingProblem } from "./being-written";
 import { Exports } from "./exports";
 import { LetterForm } from "./letter-form";
+import { LetterInDemo } from "./letter-in-demo";
 import { TextEditor } from "./text-editor";
 import { TextView } from "./text-view";
 
@@ -34,29 +36,56 @@ function Letters({
   titleId: string;
   card: RefObject<HTMLElement | null>;
 }) {
+  const inDemo = useInDemo();
   const write = useWriteLetter(application.id);
   const own = useSaveOwnLetter(application.id);
   const [mode, setMode] = useState<Mode>("letter");
-  const { letter, can_write: canWrite } = texts;
+  const top = useRef<HTMLHeadingElement>(null);
+  const pressed = useRef(false);
+  const { letter, can_write: canWrite, recorded } = texts;
   const there = letter && letter.body ? letter : null;
   const sent = application.stage !== "saved";
+  const writing = letter?.status === "writing";
+
+  // The steps take the place of the button, and the letter takes the place of the steps. Whoever
+  // pressed it goes along, unless they have gone somewhere else in the meantime.
+  useEffect(() => {
+    if (!pressed.current) return;
+    if (writing) {
+      goTo(top.current, { section: card.current });
+    } else {
+      pressed.current = false;
+      if (document.activeElement === document.body) top.current?.focus({ preventScroll: true });
+    }
+  }, [writing, card]);
 
   function start(wanted: LetterInput) {
-    write.mutate(wanted, { onSuccess: () => setMode("letter") });
+    pressed.current = true;
+    write.mutate(wanted, {
+      onSuccess: () => setMode("letter"),
+      onError: () => {
+        pressed.current = false;
+      },
+    });
+  }
+
+  /** Nobody in the demo has said anything about the job, and a recording couldn't mind it. */
+  function watch() {
+    start({ own_words: null, short: false });
   }
 
   /** The form is a lot shorter than a letter, so what they see would be further down the page. */
   function startNew() {
     flushSync(() => setMode("new"));
-    goTo(card.current?.querySelector("textarea"), { section: card.current });
+    goTo(card.current?.querySelector<HTMLElement>("textarea, button"), { section: card.current });
   }
 
   const heading = (
-    <h2 id={titleId} className="text-lg font-semibold leading-tight text-fg">
+    <h2 id={titleId} ref={top} tabIndex={-1} className="text-lg font-semibold leading-tight text-fg outline-none">
       Cover letter
     </h2>
   );
-  if (letter?.status === "writing") return <BeingWritten text={letter} title={heading} />;
+  if (letter?.status === "writing") return <BeingWritten text={letter} title={heading} recorded={inDemo} />;
 
   if (mode === "own") {
     return (
@@ -113,6 +142,10 @@ function Letters({
         {texts.better_writer && !there.approved_at && !there.problem ? (
           <BetterWriter onNew={startNew} />
         ) : null}
+        {/* The one that came of it shows its steps itself. */}
+        {recorded?.application_id === application.id && !there.made_by && !there.problem ? (
+          <Recording pending={write.isPending} onWatch={watch} />
+        ) : null}
       </div>
     );
   }
@@ -130,7 +163,17 @@ function Letters({
       />
       <div className="space-y-5">
         {there ? null : problem}
-        {canWrite ? (
+        {canWrite && inDemo ? (
+          <LetterInDemo
+            applicationId={application.id}
+            recorded={recorded}
+            starting={write.isPending}
+            error={write.error}
+            onWatch={watch}
+            onOwn={() => setMode("own")}
+            onCancel={there || sent ? () => setMode("letter") : undefined}
+          />
+        ) : canWrite ? (
           <LetterForm
             texts={texts}
             language={application.job.language}

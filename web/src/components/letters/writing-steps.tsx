@@ -31,7 +31,7 @@ function Changes({ changes }: { changes: WritingStep["changes"] }) {
                   {now}
                 </>
               ) : why.length ? (
-                "Left out, because there was nothing true to say."
+                "Left out."
               ) : (
                 "Left out to make it fit."
               )}

@@ -1121,6 +1121,13 @@ class TextOut(BaseModel):
     updated_at: datetime
 
 
+class RecordedLetterOut(BaseModel):
+    """In the demo: a letter that a visitor can watch being written."""
+
+    application_id: uuid.UUID
+    company: str
+
+
 class TextsOut(BaseModel):
     letter: TextOut | None
     # The draft is from a model that only stood in, and one that writes better has time now.
@@ -1133,6 +1140,7 @@ class TextsOut(BaseModel):
     letters_a_day: int
     answers_left: int
     answers_a_day: int
+    recorded: RecordedLetterOut | None = None
 
 
 class LetterIn(BaseModel):

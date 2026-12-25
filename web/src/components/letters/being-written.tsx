@@ -9,19 +9,30 @@ import { MarkedText } from "./marked-text";
 import { WritingSteps } from "./writing-steps";
 
 /** A text at work, step by step. The one from before stays in sight. */
-export function BeingWritten({ text, title }: { text: WrittenText; title: ReactNode }) {
+export function BeingWritten({
+  text,
+  title,
+  recorded,
+}: {
+  text: WrittenText;
+  title: ReactNode;
+  /** It's played back, which the demo does. */
+  recorded?: boolean;
+}) {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
         {title}
         <p role="status" className="flex items-start gap-2 text-sm text-fg-muted">
           <PulseDot className="relative mt-1.5 size-2" />
-          Being written. You can leave this page, and it will be here when you&apos;re back.
+          {recorded
+            ? "A recording of a real model at work. It took a few seconds, and here it's slower, so you can follow."
+            : "Being written. You can leave this page, and it will be here when you're back."}
         </p>
       </header>
       <WritingSteps steps={text.steps} />
       {text.body ? (
-        <div className="opacity-50">
+        <div className="opacity-60">
           <MarkedText text={text} />
         </div>
       ) : null}
@@ -60,6 +71,16 @@ export function BetterWriter({ onNew }: { onNew: () => void }) {
     <Notice button="Write a new draft" onPress={onNew}>
       The model that writes best was busy when you asked for this letter. It has time now, and a new draft may read
       better.
+    </Notice>
+  );
+}
+
+/** For a letter in the demo that has a recording. */
+export function Recording({ pending, onWatch }: { pending: boolean; onWatch: () => void }) {
+  return (
+    <Notice button="Watch it being written" disabled={pending} onPress={onWatch}>
+      See how CareerPilot writes a letter for this job: what it chooses, the draft, and what the checks say. It&apos;s a
+      recording of a real model.
     </Notice>
   );
 }

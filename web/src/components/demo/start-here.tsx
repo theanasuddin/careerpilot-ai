@@ -48,7 +48,7 @@ export function StartHere() {
           {
             key: "letter",
             title: "Settle a sentence in a cover letter",
-            body: `The letter to ${draft.job.company.name} says something that isn't on Mira's CV. Find it, and decide what happens to it.`,
+            body: `The letter to ${draft.job.company.name} says something that isn't on Mira's CV. Decide what happens to it, or watch a new one being written.`,
             href: `/applications/${draft.id}#letter`,
           },
         ]

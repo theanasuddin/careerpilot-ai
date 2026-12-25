@@ -369,7 +369,15 @@ async def test_first_the_runs_and_then_the_words(
         session.add(MatchExplanation(user_id=user_id, job_id=job_id, **words))
         await session.commit()
 
+    async def letter_recorded(*_: Any) -> None:
+        done.append("the letter")
+
+    async def letter_is_due(*_: Any) -> bool:
+        return "the letter" not in done
+
     monkeypatch.setattr(ahead, "record", recorded)
+    monkeypatch.setattr(ahead, "record_letter", letter_recorded)
+    monkeypatch.setattr(ahead, "is_due", letter_is_due)
     monkeypatch.setattr(explain, "explain", explained)
     async with app.state.sessionmaker() as session:
         await begin(session)
@@ -386,10 +394,10 @@ async def test_first_the_runs_and_then_the_words(
             break
         turn = Turn.of(found[-1].payload)
     # Everything is done, and the one that no model had words for wasn't tried twice.
-    assert set(done[:3]) == set(GOALS)
-    on_board = set(done[3:])
-    assert len(done[3:]) == len(on_board) and ids[PIPELINES] in on_board
-    assert turn.skip == [ids[MARINA]] and turn.runs == 3
+    assert set(done[:4]) == {"the letter", *GOALS}
+    on_board = set(done[4:])
+    assert len(done[4:]) == len(on_board) and ids[PIPELINES] in on_board
+    assert turn.skip == [ids[MARINA]] and turn.runs == 4
     assert ids[FERRIES] in on_board and ids[SAUNAS] in on_board
     # The ads that are gone count too, because someone may open their page.
     assert len(on_board) == len(BOARD) + 3
@@ -405,6 +413,7 @@ async def test_when_every_model_is_busy(
         raise problem
 
     monkeypatch.setattr(ahead, "record", fails)
+    monkeypatch.setattr(ahead, "record_letter", fails)
     monkeypatch.setattr(explain, "explain", fails)
     today = Turn(datetime.now(ZONE).date().isoformat())
 
@@ -419,10 +428,10 @@ async def test_when_every_model_is_busy(
     problem = NotKept("It changed something.")
     turn, wait = await after(turn)
     assert turn.runs == 2 and wait < timedelta(minutes=4)
-    # After six of them it goes on with the words.
+    # After eight of them it goes on with the words.
     problem = NoModelAvailable(configured=True, retry_at=None)
-    turn, wait = await after(replace(turn, number=9, runs=6))
-    assert (turn.number, turn.runs) == (10, 6) and wait > timedelta(minutes=29)
+    turn, wait = await after(replace(turn, number=9, runs=8))
+    assert (turn.number, turn.runs) == (10, 8) and wait > timedelta(minutes=29)
 
     # Neither yesterday's turn nor another story's goes on, and there's an end to it.
     before = len(await turns(app))
