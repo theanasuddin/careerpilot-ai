@@ -1303,7 +1303,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/profile/cv/entries/{key}": {
+    "/profile/cv/entries": {
         parameters: {
             query?: never;
             header?: never;
@@ -1313,10 +1313,10 @@ export interface paths {
         get?: never;
         /**
          * Keep Off Cv
-         * @description Keep a job, a project or a section of their own off every CV, or put it on them again. It
-         *     stays on the profile.
+         * @description Keep jobs, projects or sections of their own off every CV, or put them on it again. They
+         *     stay on the profile.
          */
-        put: operations["keep_off_cv_profile_cv_entries__key__put"];
+        put: operations["keep_off_cv_profile_cv_entries_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1485,6 +1485,27 @@ export interface paths {
          *     none yet sees the made-up person's.
          */
         post: operations["preview_design_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/design/shorter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shorter
+         * @description What they could take off their CV so that it fits on as many pages as they want. When they
+         *     haven't said how many, that's as many as the guides say.
+         */
+        post: operations["shorter_design_shorter_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2229,6 +2250,13 @@ export interface components {
              * @enum {string}
              */
             language: "en" | "fi" | "sv" | "de";
+        };
+        /** CvEntriesIn */
+        CvEntriesIn: {
+            /** Left Out */
+            left_out: boolean;
+            /** Keys */
+            keys: string[];
         };
         /** CvEntryIn */
         CvEntryIn: {
@@ -3844,6 +3872,8 @@ export interface components {
             tighter: boolean;
             /** Fits */
             fits: boolean;
+            /** Crowded */
+            crowded: boolean;
             advice: components["schemas"]["Advice"] | null;
             /** Nearly Empty */
             nearly_empty: boolean;
@@ -4384,6 +4414,13 @@ export interface components {
              */
             renews_at: string;
         };
+        /** ShorterOut */
+        ShorterOut: {
+            /** Pages */
+            pages: number;
+            /** Spare */
+            spare: components["schemas"]["SpareOut"][];
+        };
         /**
          * SkillGapOut
          * @description A skill they lack, and how many more jobs would be strong matches with it.
@@ -4416,6 +4453,16 @@ export interface components {
             text: string;
             /** Where */
             where: string | null;
+        };
+        /**
+         * SpareOut
+         * @description Something that a CV could do without.
+         */
+        SpareOut: {
+            /** Key */
+            key: string;
+            /** Why */
+            why: string;
         };
         /** SpokenLanguage */
         SpokenLanguage: {
@@ -9490,18 +9537,16 @@ export interface operations {
             };
         };
     };
-    keep_off_cv_profile_cv_entries__key__put: {
+    keep_off_cv_profile_cv_entries_put: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                key: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CvEntryIn"];
+                "application/json": components["schemas"]["CvEntriesIn"];
             };
         };
         responses: {
@@ -10141,6 +10186,66 @@ export interface operations {
             };
             /** @description There's no such thing */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    shorter_design_shorter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Choices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShorterOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

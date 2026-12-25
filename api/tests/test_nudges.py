@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, func, update
 
 from careerpilot.applications.nudges import QUIET, Nudge, find_nudges
+from careerpilot.cv.changes import Change, ChangeState, as_json
 from careerpilot.db.models import (
     Application,
     ApplicationCv,
@@ -72,7 +73,12 @@ async def put(
 
 
 async def write(
-    app: FastAPI, application_id: uuid.UUID, *, days: int, letter: str = "", cv: str = ""
+    app: FastAPI,
+    application_id: uuid.UUID,
+    *,
+    days: int,
+    letter: str = "",
+    cv: ChangeState | None = None,
 ) -> None:
     then = func.now() - days * DAY
     async with app.state.sessionmaker() as session:
@@ -85,7 +91,8 @@ async def write(
                 )
             )  # fmt: skip
         if cv:
-            changes = [{"id": "a", "state": cv}]
+            other = Change("a", "headline", before=(), after=("Data engineer",), state=cv)
+            changes = [as_json(other)]
             session.add(
                 ApplicationCv(application_id=application_id, changes=changes, updated_at=then)
             )
@@ -149,15 +156,15 @@ async def test_nothing_planned(app: FastAPI, user_id: uuid.UUID, ids: dict[Openi
 @pytest.mark.parametrize(
     ("letter", "cv", "days", "says"),
     [
-        ("approved", "", 2, "Your letter for Acme is ready to go"),
-        ("approved", "", 1, None),
+        ("approved", None, 2, "Your letter for Acme is ready to go"),
+        ("approved", None, 1, None),
         ("", "accepted", 3, "Your CV for Acme is ready to go"),
         ("approved", "accepted", 3, "Your CV and letter for Acme are ready to go"),
         # They can send the letter with the CV they have.
         ("approved", "open", 3, "Your letter for Acme is ready to go"),
         ("draft", "accepted", 4, None),
         ("draft", "accepted", 5, "Finish your application to Acme"),
-        ("draft", "", 6, "Finish your application to Acme"),
+        ("draft", None, 6, "Finish your application to Acme"),
         ("", "open", 6, "Finish your application to Acme"),
     ],
 )
@@ -166,7 +173,7 @@ async def test_letters_and_cvs(
     user_id: uuid.UUID,
     ids: dict[Opening, int],
     letter: str,
-    cv: str,
+    cv: ChangeState | None,
     days: int,
     says: str | None,
 ) -> None:

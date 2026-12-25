@@ -1,4 +1,13 @@
-import type { CvPart, Design, DesignChoices, DesignPage, DesignPreview, DesignReading } from "@/lib/api/client";
+import type {
+  CvPart,
+  CvPiece,
+  Design,
+  DesignChoices,
+  DesignPage,
+  DesignPreview,
+  DesignReading,
+  Shorter,
+} from "@/lib/api/client";
 import { countOf } from "@/lib/agent";
 
 type Option<T extends string> = { value: T; label: string };
@@ -272,6 +281,24 @@ export function suggestion({ pages, why }: NonNullable<DesignPreview["advice"]>)
     long: "The advice in Finland is two at most.",
   };
   return `We suggest ${inPages(pages)}. ${reasons[why]}`;
+}
+
+export type CouldGo = { why: string; names: string[] };
+
+/** What could go from a CV. Things with the same reason stand together. */
+export function couldGo({ spare }: Shorter, pieces: CvPiece[]): CouldGo[] {
+  const groups = new Map<string, string[]>();
+  for (const { key, why } of spare) {
+    const piece = pieces.find((each) => each.key === key);
+    if (piece) groups.set(why, [...(groups.get(why) ?? []), piece.name]);
+  }
+  return [...groups].map(([why, names]) => ({ why, names }));
+}
+
+/** What they'd get for taking that off. */
+export function withoutThem({ spare, pages }: Shorter, fits: boolean): string {
+  const without = `Without ${spare.length === 1 ? "this" : "these"}`;
+  return fits ? `${without} there's room for larger type:` : `${without} it fits on ${inPages(pages)}:`;
 }
 
 /** What someone should know about how their document came out. */

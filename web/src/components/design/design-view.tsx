@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -12,16 +12,27 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Problem } from "@/components/ui/problem";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOnLeave } from "@/components/ui/use-on-leave";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import { useSettled } from "@/components/ui/use-settled";
 import type { Design, DesignChoices, DesignPage } from "@/lib/api/client";
-import { useDesign, useDesignPreview, useSaveDesign } from "@/lib/api/design";
+import { useDesign, useDesignPreview, useSaveDesign, useShorter } from "@/lib/api/design";
 import { useKeepOffCv } from "@/lib/api/queries";
-import { choose, designHref, designOf, notesOn, SHOWN, standingOf, type Shown } from "@/lib/design";
+import {
+  choose,
+  couldGo,
+  designHref,
+  designOf,
+  notesOn,
+  SHOWN,
+  standingOf,
+  withoutThem,
+  type Shown,
+} from "@/lib/design";
 import { goTo } from "@/lib/go-to";
 
+import { CouldGo } from "./could-go";
 import { PageCards } from "./page-cards";
-import type { KeepOff } from "./pieces-list";
 import { PageRoom, Pages, PreviewStatus, TakeAlong } from "./preview";
 import { StylePicker } from "./style-picker";
 import { Suggestion } from "./suggestion";
@@ -37,6 +48,8 @@ const ONLY_IN: Partial<Record<keyof Design, Shown>> = {
   language: "cv",
   signature: "letter",
 };
+/** As many as the guides for Finland say. */
+const MOST_ADVISED = 2;
 
 /** What someone's documents look like. Every choice counts at once, and the preview shows it. */
 export function DesignView() {
@@ -86,6 +99,15 @@ function Designer({ page, application }: { page: DesignPage; application: string
   // What there's to say about the last one isn't true of the next one.
   const done = working ? undefined : data;
 
+  // What they've taken off with one press, as long as it's off.
+  const [taken, setTaken] = useState<string[]>([]);
+  useOnLeave(() => setTaken([]));
+  const gone = page.pieces.filter(({ key }) => taken.includes(key));
+  const isTooLong = show === "cv" && done?.fits === false;
+  // Once something is gone, small type will do.
+  const isCrowded = show === "cv" && done?.crowded === true && (isTooLong || !gone.length);
+  const shorter = useShorter(settled, isCrowded);
+
   function change(next: DesignChoices) {
     setChoices(next);
     save.mutate(next, { onSuccess: flashSaved });
@@ -101,14 +123,71 @@ function Designer({ page, application }: { page: DesignPage; application: string
     if (only) turnTo(only);
   }
 
-  const keepOff: KeepOff = ({ key }, off) => {
-    keep.mutate({ key, off }, { onSuccess: flashSaved });
+  function keepOff(keys: string[], off: boolean) {
+    keep.mutateAsync({ keys, off }).then(flashSaved, () => setTaken([]));
+    if (!off) setTaken(taken.filter((key) => !keys.includes(key)));
     turnTo("cv");
-  };
+  }
 
   function goToSections() {
     const section = document.getElementById("sections");
     goTo(section?.querySelector<HTMLElement>("[aria-expanded]"), { section });
+  }
+
+  const pagesChosen = () => document.querySelector<HTMLElement>("[name=pages]:checked");
+
+  function seeWhatCouldGo() {
+    set("pages", MOST_ADVISED);
+    requestAnimationFrame(() => goTo(pagesChosen(), { section: document.getElementById("cv") }));
+  }
+
+  function howItCouldFit() {
+    if (isCrowded && !shorter.error) {
+      return shorter.data?.spare.length === 0
+        ? "Fewer points under your older jobs would help, or one more page."
+        : "";
+    }
+    return "Take something off it, under Sections below.";
+  }
+
+  function whatCouldGo() {
+    if (isCrowded && shorter.isPending) {
+      return (
+        <p className="flex items-center gap-2 text-xs text-fg-muted">
+          <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+          Looking for what could go
+        </p>
+      );
+    }
+    if (isCrowded && shorter.data?.spare.length) {
+      const keys = shorter.data.spare.map(({ key }) => key);
+      return (
+        <CouldGo
+          says={withoutThem(shorter.data, !isTooLong)}
+          groups={couldGo(shorter.data, page.pieces)}
+          onPress={() => {
+            keepOff(keys, true);
+            setTaken([...taken, ...keys]);
+          }}
+          onChoose={goToSections}
+        />
+      );
+    }
+    if (gone.length) {
+      return (
+        <CouldGo
+          says="Off your CV now, and still on your profile:"
+          groups={[{ why: "", names: gone.map(({ name }) => name) }]}
+          isOff
+          onPress={() => {
+            keepOff(taken, false);
+            // The button goes with it.
+            pagesChosen()?.focus();
+          }}
+        />
+      );
+    }
+    return null;
   }
 
   return (
@@ -151,7 +230,13 @@ function Designer({ page, application }: { page: DesignPage; application: string
               <div className="space-y-3 text-sm leading-relaxed text-fg-muted max-lg:my-6">
                 <TakeAlong preview={data} wanted={wanted} />
                 {done?.advice ? (
-                  <Suggestion advice={done.advice} onTake={(pages) => set("pages", pages)} onLeaveOff={goToSections} />
+                  <Suggestion
+                    advice={done.advice}
+                    // The page with the CV for a job says what that one can do without.
+                    toDo={application ? "Choose what stays" : "See what could go"}
+                    onTake={(pages) => set("pages", pages)}
+                    onFewer={application ? goToSections : seeWhatCouldGo}
+                  />
                 ) : null}
                 {done ? notesOn(page, design, done, show).map((note) => <p key={note}>{note}</p>) : null}
               </div>
@@ -164,8 +249,9 @@ function Designer({ page, application }: { page: DesignPage; application: string
             page={page}
             design={design}
             set={set}
-            keepOff={keepOff}
-            tooLong={show === "cv" && done?.fits === false}
+            keepOff={({ key }, off) => keepOff([key], off)}
+            tooLong={isTooLong ? howItCouldFit() : null}
+            couldGo={whatCouldGo()}
           />
         </div>
       </div>

@@ -77,6 +77,7 @@ export const PREVIEW: DesignPreview = {
   size: 10.5,
   tighter: false,
   fits: true,
+  crowded: false,
   advice: null,
   nearly_empty: false,
   left_out: [],

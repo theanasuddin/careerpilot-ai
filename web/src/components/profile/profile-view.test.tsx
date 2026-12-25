@@ -162,10 +162,10 @@ describe("something they keep off their CV", () => {
   };
 
   beforeEach(() => {
-    api.PUT.mockImplementation((path: string, { params, body }) => {
-      const off = path === "/profile/cv/entries/{key}";
+    api.PUT.mockImplementation((path: string, { body }) => {
+      const off = path === "/profile/cv/entries";
       const items = off
-        ? profile.items.map((item) => (item.key === params.path.key ? { ...item, on_cv: !body.left_out } : item))
+        ? profile.items.map((item) => (body.keys.includes(item.key) ? { ...item, on_cv: !body.left_out } : item))
         : body.items.map((item: FullProfile["items"][number]) => ({ ...item, kind: "experience", key: item.title }));
       profile = { ...profile, items };
       return Promise.resolve(says(profile));
@@ -176,7 +176,7 @@ describe("something they keep off their CV", () => {
     await open();
     await choose("Trainee", "Keep off my CV");
     expect(await jobs().findByText("Not on your CV")).toBeTruthy();
-    expect(api.PUT).toHaveBeenLastCalledWith("/profile/cv/entries/{key}", { params: { path: { key: "Trainee" } }, body: { left_out: true } });
+    expect(api.PUT).toHaveBeenLastCalledWith("/profile/cv/entries", { body: { keys: ["Trainee"], left_out: true } });
     expect(jobs().getByText("Trainee is off your CV, and still counts for matches and letters.")).toBeTruthy();
     fireEvent.click(jobs().getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(jobs().queryByText("Not on your CV")).toBeNull());

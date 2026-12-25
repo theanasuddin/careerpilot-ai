@@ -262,7 +262,7 @@ async def test_keeping_an_entry_off_every_cv(cvs: Cvs, app: FastAPI, user_id: uu
     at = await changed()
     [_, first_job] = (await cvs.cv())["cv"]["sections"][0]["entries"]
     key, title = first_job["key"], first_job["title"]
-    profile = await cvs.done("PUT", f"/profile/cv/entries/{key}", left_out=True)
+    profile = await cvs.done("PUT", "/profile/cv/entries", keys=[key], left_out=True)
     jobs = [each for each in profile["items"] if each["kind"] == "experience"]
     assert [job["on_cv"] for job in jobs] == [True, False] and jobs[1]["key"] == key
     assert MODELS not in await general() and MODELS not in await cvs.finished()
@@ -290,9 +290,9 @@ async def test_keeping_an_entry_off_every_cv(cvs: Cvs, app: FastAPI, user_id: uu
     assert (after["changes"], after["cv"]["not_on_it"]) == ([], [other])
 
     # And back on all of them.
-    await cvs.done("PUT", f"/profile/cv/entries/{other['key']}", left_out=False)
+    await cvs.done("PUT", "/profile/cv/entries", keys=[other["key"]], left_out=False)
     assert MODELS in await general() and MODELS in await cvs.finished()
-    answer = await cvs.ask("PUT", "/profile/cv/entries/nothing", left_out=True)
+    answer = await cvs.ask("PUT", "/profile/cv/entries", keys=["nothing"], left_out=True)
     assert code(answer) == (404, "not_found")
 
 
@@ -301,7 +301,7 @@ async def test_keeping_a_section_of_their_own_off_every_cv(cvs: Cvs) -> None:
     saved = await cvs.done("PUT", "/profile/sections", sections=[referees])
     [own] = saved["own_sections"]
     assert own == referees | {"on_cv": True, "key": own["key"]}
-    after = await cvs.done("PUT", f"/profile/cv/entries/{own['key']}", left_out=True)
+    after = await cvs.done("PUT", "/profile/cv/entries", keys=[own["key"]], left_out=True)
     assert after["own_sections"] == [own | {"on_cv": False}]
     assert "References" not in await cvs.finished("Heading 1")
     await cvs.cv("PUT", f"/entries/{own['key']}", left_out=False)
@@ -439,6 +439,20 @@ async def test_a_suggestion_for_a_line_that_changed_does_not_wait_forever(
     async with app.state.sessionmaker() as session:
         row = await session.scalar(select(ApplicationCv))
         assert row and of(done, "line", MODELS)["id"] not in [each["id"] for each in row.changes]
+
+
+async def test_the_board_asks_for_a_look_only_when_there_is_something_to_see(cvs: Cvs) -> None:
+    done = await cvs.suggest()
+    last = of(done, "line", MODELS)
+    for change in done["changes"]:
+        if change != last:
+            await cvs.say(change, "accepted")
+    assert await cvs.on_the_board() == "open"
+    # The job goes off the CV, and the last suggestion with it.
+    [_, first_job] = done["cv"]["sections"][0]["entries"]
+    await cvs.done("PUT", "/profile/cv/entries", keys=[first_job["key"]], left_out=True)
+    assert (await cvs.cv())["open"] == 0
+    assert await cvs.on_the_board() == "ready"
 
 
 # On paper

@@ -9,7 +9,7 @@ import {
   type Ink,
 } from "./client";
 import { call } from "./errors";
-import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey, noticesKey } from "./keys";
+import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey, noticesKey, shorterKey } from "./keys";
 
 /** What someone's CV and letters look like. */
 export function useDesign() {
@@ -56,6 +56,15 @@ export function useDesignPreview(wanted: DesignPreviewInput, signature: Ink | nu
     queryKey: [...designPreviewsKey, wanted, wanted.show === "letter" && signature],
     queryFn: ({ signal }) => call(getApi().POST("/design/preview", { body: wanted, signal })),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** What someone could take off so that their CV fits its pages, when it's too long for them. */
+export function useShorter(choices: DesignChoices, isTooLong: boolean) {
+  return useQuery({
+    queryKey: [...shorterKey, choices],
+    queryFn: ({ signal }) => call(getApi().POST("/design/shorter", { body: choices, signal })),
+    enabled: isTooLong,
   });
 }
 

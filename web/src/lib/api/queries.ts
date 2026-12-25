@@ -190,20 +190,20 @@ export function useSaveOwnSections() {
 }
 
 /**
- * Keep a job, a project or a section of their own off their CV, or put it on it again. It stays on
+ * Keep jobs, projects or sections of their own off their CV, or put them on it again. They stay on
  * the profile, and no score depends on it.
  */
 export function useKeepOffCv() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: { id: "kept-off" },
-    mutationFn: ({ key, off }: { key: string; off: boolean }) =>
-      call(getApi().PUT("/profile/cv/entries/{key}", { params: { path: { key } }, body: { left_out: off } })),
-    // On the design page the tick changes at once.
-    onMutate: ({ key, off }) => {
+    mutationFn: ({ keys, off }: { keys: string[]; off: boolean }) =>
+      call(getApi().PUT("/profile/cv/entries", { body: { keys, left_out: off } })),
+    // On the design page the ticks change at once.
+    onMutate: ({ keys, off }) => {
       queryClient.setQueryData<DesignPage>(designKey, (page) =>
         page
-          ? { ...page, pieces: page.pieces.map((piece) => (piece.key === key ? { ...piece, on_cv: !off } : piece)) }
+          ? { ...page, pieces: page.pieces.map((each) => (keys.includes(each.key) ? { ...each, on_cv: !off } : each)) }
           : page,
       );
     },

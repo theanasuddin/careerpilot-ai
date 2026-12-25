@@ -11,6 +11,9 @@ from fastapi import FastAPI
 from sqlalchemy import update
 
 from careerpilot.db.models import Application, ApplicationEvent, Preferences
+from careerpilot.insights import market as rules
+from careerpilot.jobs.search import read_viewer
+from careerpilot.reading.skills import catalog
 from tests.agent_helpers import (
     BERLIN,
     FERRIES,
@@ -256,3 +259,17 @@ async def test_jobs_that_ask_for_a_skill(
     assert python["asked_by"] == 2
     everywhere = await asking("Python", within_reach=True, places="all")
     assert everywhere == {ids[PIPELINES], ids[STREAMS], ids[BERLIN]}
+
+
+async def test_what_jobs_often_ask_for(
+    app: FastAPI, user_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await set_up(app, user_id, PIPELINES, STREAMS, SALES, BERLIN)
+    async with app.state.sessionmaker() as session:
+        viewer = await read_viewer(session, user_id)
+        # Two jobs within reach say nothing about the others, so it could be any skill.
+        assert set(await rules.often_asked(session, viewer)) == set(catalog().skills)
+        monkeypatch.setattr(rules, "ENOUGH", 2)
+        assert (await rules.often_asked(session, viewer))[0] == "python"
+        monkeypatch.setattr(rules, "OFTEN", 0.6)
+        assert await rules.often_asked(session, viewer) == ["python"]

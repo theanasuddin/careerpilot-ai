@@ -364,10 +364,14 @@ def _lines_of(text: str) -> int:
     return math.ceil(len(text) / CHARS_A_LINE)
 
 
-def without(cv: Cv, key: str) -> Cv:
-    """The same CV without one entry."""
+def without(cv: Cv, *keys: str) -> Cv:
+    """The same CV without some entries or sections of their own."""
     sections = [
-        replace(section, entries=tuple(entry for entry in section.entries if entry.key != key))
+        replace(section, entries=tuple(each for each in section.entries if each.key not in keys))
         for section in cv.sections
     ]
-    return replace(cv, sections=tuple(section for section in sections if section.entries))
+    return replace(
+        cv,
+        sections=tuple(section for section in sections if section.entries),
+        own_sections=tuple(own for own in cv.own_sections if own.key not in keys),
+    )

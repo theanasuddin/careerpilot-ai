@@ -98,6 +98,7 @@ export type DesignChoices = Schemas["Choices"];
 export type Design = Schemas["Design"];
 export type CvPart = DesignPage["parts"][number];
 /** A job, a project or a section of their own, which can be on their CV or not. */
+export type Shorter = components["schemas"]["ShorterOut"];
 export type CvPiece = DesignPage["pieces"][number];
 /** A signature, as shapes of ink. */
 export type Ink = Schemas["Ink"];

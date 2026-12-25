@@ -43,6 +43,8 @@ export const designKey = ["design"] as const;
 /** Under the CVs, because a change on the profile changes them too. */
 export const designPreviewsKey = [...cvsKey, "preview"] as const;
 export const designReadingsKey = [...designPreviewsKey, "reading"] as const;
+/** What could go so that it fits its pages. */
+export const shorterKey = [...designPreviewsKey, "shorter"] as const;
 export const insightsKey = ["insights"] as const;
 export const ratingsKey = ["ratings"] as const;
 export const ratingReportKey = ["rating-report"] as const;

@@ -66,11 +66,11 @@ class Asked:
         named = [match.skill.slug for match in find_skills(text)]
         best = self._best(named)
         in_order = sorted(best, key=named.index)
-        return _in_words(in_order) if best else self.listed(skills_in(text))
+        return in_words(in_order) if best else self.listed(skills_in(text))
 
     def listed(self, skills: Iterable[str]) -> str:
         """The most important ones, for a sentence about them."""
-        return _in_words(self._best(skills))
+        return in_words(self._best(skills))
 
     def _best(self, skills: Iterable[str]) -> list[str]:
         asked = set(skills) & self.weights.keys() & catalog().skills.keys()
@@ -353,5 +353,5 @@ def listing(names: Sequence[str], last: str = "and") -> str:
     return f" {last} ".join(filter(None, [", ".join(names[:-1]), *names[-1:]]))
 
 
-def _in_words(slugs: Iterable[str]) -> str:
+def in_words(slugs: Iterable[str]) -> str:
     return listing([in_a_sentence(catalog().skills[slug].name) for slug in slugs])

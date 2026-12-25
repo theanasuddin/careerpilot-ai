@@ -37,11 +37,12 @@ from careerpilot.cv.document import Cv, compose, is_on_cv, written_on
 from careerpilot.cv.rules import gaps, those_asked_for
 from careerpilot.cv.skills import best_of
 from careerpilot.cv.tailor import MAX_SECONDS, Tailor
-from careerpilot.db.models import Application, ApplicationCv
+from careerpilot.db.models import Application, ApplicationCv, Profile
 from careerpilot.db.usage import give_back, use_one
 from careerpilot.letters.sources import BothSides, read_both_sides
 from careerpilot.letters.store import QUIET, EmptyProfile, LimitReached, Problem, StillWriting
 from careerpilot.llm.router import NoModelAvailable
+from careerpilot.profile.store import ProfileParts, read_parts
 from careerpilot.reading.spelling import is_english
 
 log = logging.getLogger(__name__)
@@ -90,7 +91,7 @@ async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID
         path = cast(f'$[*] ? (@.state == "{state}")', JSONPATH)
         return func.jsonb_array_length(func.jsonb_path_query_array(ApplicationCv.changes, path))
 
-    rows = await session.execute(
+    result = await session.execute(
         select(
             ApplicationCv.application_id,
             ApplicationCv.status,
@@ -101,15 +102,42 @@ async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID
         .join(Application, Application.id == ApplicationCv.application_id)
         .where(Application.user_id == user_id)
     )
+    rows = result.all()
+    to_look_at = await _to_look_at(session, user_id, [row[0] for row in rows if row[2]])
     found: dict[uuid.UUID, CvStanding] = {}
-    for application_id, status, still_open, accepted, at in rows:
+    for application_id, status, _, accepted, at in rows:
         if status == "writing" and at > datetime.now(UTC) - QUIET:
             found[application_id] = CvStanding("writing", at)
-        elif still_open:
+        elif application_id in to_look_at:
             found[application_id] = CvStanding("open", at)
         elif accepted:
             found[application_id] = CvStanding("ready", at)
     return found
+
+
+async def _to_look_at(
+    session: AsyncSession, user_id: uuid.UUID, among: Sequence[uuid.UUID]
+) -> set[uuid.UUID]:
+    """The applications whose CV still has something to look at, as the page with it says."""
+    if not among:
+        return set()
+    profile = await session.get_one(Profile, user_id)
+    parts = await read_parts(session, user_id)
+    rows = await session.scalars(
+        select(ApplicationCv).where(ApplicationCv.application_id.in_(among))
+    )
+    return {
+        row.application_id
+        for row in rows
+        if any(change.state == "open" for change in _in_place(profile, parts, _changes_of(row)))
+    }
+
+
+def _in_place(profile: Profile, parts: ProfileParts, changes: Sequence[Change]) -> list[Change]:
+    """Without the open ones that lost their place, because the profile has changed. They would
+    wait forever."""
+    placed = set(compose(profile, parts, changes, marked=True).changes)
+    return [change for change in changes if change.state != "open" or change.id in placed]
 
 
 async def look(session: AsyncSession, application: Application) -> Look:
@@ -398,11 +426,7 @@ async def _save(
     changes: Sequence[Change],
 ) -> Look:
     was_open = any(change.state == "open" for change in _changes_of(row))
-    # Open ones that lost their place, because the profile has changed, would wait forever.
-    placed = set(compose(sides.profile, sides.parts, changes, marked=True).changes)
-    row.changes = [
-        as_json(change) for change in changes if change.state != "open" or change.id in placed
-    ]
+    row.changes = [as_json(change) for change in _in_place(sides.profile, sides.parts, changes)]
     now = look_at(row, sides)
     await _flush(session, row)
     if was_open and not now.count("open") and now.count("accepted"):

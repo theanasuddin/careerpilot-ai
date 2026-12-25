@@ -12,6 +12,7 @@ from typing import Literal
 from careerpilot.db.models import ProfileItem
 from careerpilot.matching.person import months_of
 
+MOST_ADVISED = 2
 # What takes more than this for each page they'd have would get too small.
 _READABLE = 1.7
 # Of work, in years.
@@ -37,8 +38,8 @@ def advise(length: float, uploaded: int | None, years: float) -> Advice | None:
             return Advice(1, "early")
         if length <= _NEARLY:
             return Advice(1, "nearly")
-    if length > 2:
-        return Advice(2 if length <= 2 * _READABLE else None, "long")
+    if length > MOST_ADVISED:
+        return Advice(MOST_ADVISED if length <= MOST_ADVISED * _READABLE else None, "long")
     return None
 
 

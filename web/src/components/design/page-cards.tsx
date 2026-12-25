@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
 import { Switch } from "@/components/ui/switch";
@@ -19,13 +21,16 @@ export function PageCards({
   set,
   keepOff,
   tooLong,
+  couldGo,
 }: {
   page: DesignPage;
   design: Design;
   set: Set;
   keepOff: KeepOff;
-  /** It takes more pages than they want. */
-  tooLong: boolean;
+  /** When it takes more pages than they want: what they could do. */
+  tooLong: string | null;
+  /** What they could take off so that it fits. */
+  couldGo: ReactNode;
 }) {
   const counts = skillCounts(page.skills);
   return (
@@ -34,23 +39,26 @@ export function PageCards({
       <Card id="cv" aria-labelledby="cv-title" className="scroll-mt-24 max-lg:scroll-mt-[calc(40dvh+9.5rem)]">
         <CardHeader id="cv-title" title="Your CV" />
         <div className="space-y-5">
-          <ChoiceRow
-            name="pages"
-            label="How many pages"
-            hint={
-              tooLong && design.pages ? (
-                <CheckNote>
-                  It&apos;s too long for {inPages(design.pages)}, even in the smallest type that&apos;s easy to
-                  read. Take something off it, under Sections below.
-                </CheckNote>
-              ) : (
-                "Pick a limit, and smaller type and less space make it fit."
-              )
-            }
-            options={PAGE_COUNTS}
-            value={design.pages ? `${design.pages}` : "any"}
-            onChange={(value) => set("pages", value === "any" ? null : Number(value))}
-          />
+          <div className="space-y-3">
+            <ChoiceRow
+              name="pages"
+              label="How many pages"
+              hint={
+                tooLong !== null && design.pages ? (
+                  <CheckNote>
+                    It&apos;s too long for {inPages(design.pages)}, even in the smallest type that&apos;s easy to
+                    read. {tooLong}
+                  </CheckNote>
+                ) : (
+                  "Pick a limit, and smaller type and less space make it fit."
+                )
+              }
+              options={PAGE_COUNTS}
+              value={design.pages ? `${design.pages}` : "any"}
+              onChange={(value) => set("pages", value === "any" ? null : Number(value))}
+            />
+            {couldGo}
+          </div>
           {counts.length > 1 ? (
             <ChoiceRow
               name="most_skills"

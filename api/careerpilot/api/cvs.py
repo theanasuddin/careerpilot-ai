@@ -17,6 +17,7 @@ from careerpilot.api.schemas import (
     CvChangeOut,
     CvDecisionIn,
     CvDocumentOut,
+    CvEntriesIn,
     CvEntryIn,
     CvLengthOut,
     CvOut,
@@ -199,14 +200,14 @@ async def start_over(application: MineToChange, session: SessionDep) -> CvOut:
 # Their CV for no job in particular
 
 
-@router.put("/profile/cv/entries/{key}", responses=NONE)
+@router.put("/profile/cv/entries", responses=NONE)
 async def keep_off_cv(
-    key: str, body: CvEntryIn, user: CurrentUserDep, session: SessionDep
+    body: CvEntriesIn, user: CurrentUserDep, session: SessionDep
 ) -> FullProfileOut:
-    """Keep a job, a project or a section of their own off every CV, or put it on them again. It
-    stays on the profile."""
+    """Keep jobs, projects or sections of their own off every CV, or put them on it again. They
+    stay on the profile."""
     await repositories.get_or_create_profile(session, user.id, user.email)
-    if not await put_on_cv(session, user.id, key, on=not body.left_out):
+    if not await put_on_cv(session, user.id, body.keys, on=not body.left_out):
         raise ApiError(404, "not_found", "That isn't on your profile any more.")
     await session.commit()
     return await full_profile(session, user)

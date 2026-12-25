@@ -42,7 +42,7 @@ const BESIDE = "xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap
 function useKeepOff() {
   const keep = useKeepOffCv();
   return async ({ key }: EditableItem, off: boolean) => {
-    if (key) await keep.mutateAsync({ key, off });
+    if (key) await keep.mutateAsync({ keys: [key], off });
   };
 }
 

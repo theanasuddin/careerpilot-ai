@@ -1424,6 +1424,8 @@ class PreviewOut(BaseModel):
     tighter: bool
     # Whether it takes no more pages than they want.
     fits: bool
+    # It doesn't fit, or only in small type, and what they take off their CV would help.
+    crowded: bool
     # How many pages would suit this CV better, when they haven't said how many they want.
     advice: Advice | None
     # There's next to nothing on the last page.
@@ -1438,6 +1440,22 @@ class PreviewOut(BaseModel):
     application: uuid.UUID | None
     # It's the made-up person's, because they have none yet.
     example: bool
+
+
+class SpareOut(BaseModel):
+    """Something that a CV could do without."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # The same as in `DesignOut.pieces`.
+    key: str
+    why: str
+
+
+class ShorterOut(BaseModel):
+    # What to take off so that it fits on so many pages. Empty when that wouldn't be enough.
+    pages: int
+    spare: list[SpareOut]
 
 
 class ReadingOut(BaseModel):
@@ -1470,6 +1488,10 @@ class CvWordingIn(BaseModel):
 
 class CvEntryIn(BaseModel):
     left_out: bool
+
+
+class CvEntriesIn(CvEntryIn):
+    keys: list[str] = Field(min_length=1, max_length=200)
 
 
 # Insights

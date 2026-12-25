@@ -3,6 +3,8 @@
 import logging
 import re
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Literal
 from urllib.parse import quote
@@ -96,7 +98,14 @@ async def _how_close(
 async def set_in_type(
     session: AsyncSession, user_id: uuid.UUID, paper: Paper, design: Design, room: float = 1
 ) -> Fitted:
-    """Commits, so that no connection to the database waits for LaTeX."""
+    async with typesetting(session, user_id):
+        return await fit(paper, design, room)
+
+
+@asynccontextmanager
+async def typesetting(session: AsyncSession, user_id: uuid.UUID) -> AsyncIterator[None]:
+    """For whatever runs LaTeX. It's one of the day's. Commits, so that no connection to the
+    database waits for it."""
     fine = await use_one(session, user_id, "set_document")
     await session.commit()
     if not fine:
@@ -104,7 +113,7 @@ async def set_in_type(
         said = f"That was preview or PDF number {limit} today. Word files still work."
         raise ApiError(429, "daily_limit", said)
     try:
-        return await fit(paper, design, room)
+        yield
     except LatexFailed as exc:
         log.exception("LaTeX failed")
         said = "We couldn't make a PDF of this, and we've been told why. The Word file still works."

@@ -32,6 +32,9 @@ from careerpilot.reading.skills import LINES_OF_WORK, catalog, with_implied
 
 # Someone who works in a language with ease.
 FLUENT = "c1"
+# A skill is often asked for when this share of the jobs does. With fewer jobs than this, one or two
+# would decide it.
+OFTEN, ENOUGH = 0.03, 40
 
 
 @dataclass(frozen=True)
@@ -137,6 +140,16 @@ def worth_learning(viewer: Viewer, reach: Sequence[Opening], most: int) -> list[
         gaps.append(Gap(catalog().skills[slug].name, asked_by, opens))
     gaps.sort(key=lambda gap: (gap.opens, gap.asked_by), reverse=True)
     return gaps[:most]
+
+
+async def often_asked(session: AsyncSession, viewer: Viewer) -> list[str]:
+    """The skills that jobs within reach often ask for, the most common first. While there are
+    too few jobs to tell, it could be any skill."""
+    openings = await read_openings(session, viewer) if viewer.matcher else []
+    reach = [opening for opening in openings if opening.within_reach]
+    if len(reach) < ENOUGH:
+        return list(catalog().skills)
+    return [slug for slug, asked_by in _ranked(reach) if asked_by >= OFTEN * len(reach)]
 
 
 def _ranked(

@@ -37,7 +37,7 @@ _STILL = re.compile(NOW, re.IGNORECASE)
 _TITLED = re.compile(r"\S+(?: \S+){0,3}:")
 # What a line about how to reach someone begins with.
 _HOW = re.compile(r"\+\d|\S+@|(?:tel|phone|mobile|puh|email|e-mail)\w*\b", re.IGNORECASE)
-_ON_REQUEST = re.compile(
+ON_REQUEST = re.compile(
     r"\b(?:request|interview|pyydettäessä|pyynnöstä|haastattelu\w*|begäran|intervju\w*|anfrage|"
     r"wunsch)\b",
     re.IGNORECASE,
@@ -127,7 +127,7 @@ def _goes_on(above: str, line: str, width: int, wrapped: bool) -> bool:
 
 def _names_someone(lines: Sequence[str]) -> bool:
     """Consultants write what they did for their customers under this heading, too."""
-    if any(is_contact_line(line) or _ON_REQUEST.search(line) for line in lines):
+    if any(is_contact_line(line) or ON_REQUEST.search(line) for line in lines):
         return True
     first = next(line for line in lines if line)
     name = re.split(r"[,;:(|\u2013\u2014]| - ", join_lines([first]))[0].strip()

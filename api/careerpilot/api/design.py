@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter
 
-from careerpilot.api.files import set_in_type
+from careerpilot.api.files import set_in_type, typesetting
 from careerpilot.api.problems import LIMIT, NONE, in_plain_words
 from careerpilot.api.schemas import (
     ERROR_RESPONSES,
@@ -20,6 +20,8 @@ from careerpilot.api.schemas import (
     PreviewOut,
     ReadingIn,
     ReadingOut,
+    ShorterOut,
+    SpareOut,
     TypefaceOut,
 )
 from careerpilot.applications import board
@@ -27,11 +29,15 @@ from careerpilot.core.auth import CurrentUserDep
 from careerpilot.core.db import SessionDep
 from careerpilot.cv.changes import key_of, key_of_own
 from careerpilot.cv.document import kinds_in_order, language_written
+from careerpilot.cv.shorter import spare
 from careerpilot.cv.wording import WORDINGS
 from careerpilot.db import repositories
 from careerpilot.db.models import Profile
+from careerpilot.insights.market import often_asked
+from careerpilot.jobs.search import read_viewer
 from careerpilot.profile.store import ProfileParts, read_parts
 from careerpilot.typeset import store
+from careerpilot.typeset.advice import MOST_ADVISED
 from careerpilot.typeset.design import (
     COLOURS,
     TYPEFACES,
@@ -41,7 +47,7 @@ from careerpilot.typeset.design import (
     styles_for,
 )
 from careerpilot.typeset.example import example_cv, example_letter
-from careerpilot.typeset.fit import NEARLY_EMPTY
+from careerpilot.typeset.fit import NEARLY_EMPTY, enough
 from careerpilot.typeset.ink import Ink
 from careerpilot.typeset.pages import pictures
 from careerpilot.typeset.paper import CvPaper, Paper
@@ -139,12 +145,14 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
     design = body.choices.design(paper.written)
     fitted = await set_in_type(session, user.id, paper, design)
     printed = fitted.printed
-    asks = body.show == "cv" and not example and design.pages is None and printed.pages > 1
+    theirs = body.show == "cv" and not example
+    asks = theirs and design.pages is None and printed.pages > 1
     return PreviewOut(
         pages=[b64encode(page).decode() for page in await pictures(printed.pdf)],
         size=measures(design, fitted.squeeze).size,
         tighter=fitted.tighter,
         fits=fitted.fits,
+        crowded=theirs and not application and fitted.crowded,
         advice=await store.advice_on(session, user.id, fitted.length) if asks else None,
         nearly_empty=printed.pages > 1 and printed.last_page < NEARLY_EMPTY,
         left_out=left_out(paper, design),
@@ -152,6 +160,25 @@ async def preview(body: PreviewIn, user: CurrentUserDep, session: SessionDep) ->
         title=paper.title,
         application=application,
         example=example,
+    )
+
+
+@router.post("/shorter", responses=LIMIT)
+async def shorter(body: Choices, user: CurrentUserDep, session: SessionDep) -> ShorterOut:
+    """What they could take off their CV so that it fits on as many pages as they want. When they
+    haven't said how many, that's as many as the guides say."""
+    profile = await repositories.get_or_create_profile(session, user.id, user.email)
+    paper = await store.own_cv(session, profile)
+    design = body.design(paper.written)
+    pages = design.pages or MOST_ADVISED
+    wanted = await often_asked(session, await read_viewer(session, user.id))
+    today = await board.today_for(session, user.id)
+    could_go = spare(profile, await read_parts(session, user.id), wanted, today)
+    async with typesetting(session, user.id):
+        gone = await enough(paper, design, pages, [each.key for each in could_go])
+    return ShorterOut(
+        pages=pages,
+        spare=[SpareOut.model_validate(each) for each in could_go if each.key in gone],
     )
 
 

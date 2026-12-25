@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DesignChoices, DesignPage, DesignPreview } from "@/lib/api/client";
+import type { DesignChoices, DesignPage, DesignPreview, Shorter } from "@/lib/api/client";
 import { DESIGN_PAGE, PIECE, PREVIEW } from "@/lib/design.fixture";
 
 import { DesignView } from "./design-view";
@@ -25,15 +25,22 @@ const names = () =>
   parts().getAllByRole("listitem").map((part) => part.textContent.replace(/[\d of]* on your CV$/, "").trim());
 /** What the preview was asked for last. */
 const asked = () => api.POST.mock.lastCall?.[1].body;
+/** What the API says from now on. */
+function answer(preview: Partial<DesignPreview>, shorter: Shorter = { pages: 1, spare: [] }) {
+  api.POST.mockImplementation((path: string) =>
+    Promise.resolve(says(path === "/design/shorter" ? shorter : { ...PREVIEW, ...preview })),
+  );
+}
 
 async function show(
   preview: Partial<DesignPreview> = {},
   choices: Partial<DesignChoices> = {},
   page: Partial<DesignPage> = {},
+  shorter?: Shorter,
 ) {
   const design = { ...DESIGN_PAGE, choices: { ...DESIGN_PAGE.choices, ...choices }, ...page };
   api.GET.mockImplementation((path: string) => Promise.resolve(says(path === "/design" ? design : { notices: [] })));
-  api.POST.mockResolvedValue(says({ ...PREVIEW, ...preview }));
+  answer(preview, shorter);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <DesignView />
@@ -164,7 +171,7 @@ describe("DesignView", () => {
     // It shows at once, and the CV gets new pictures when it's saved.
     await waitFor(() => expect(tick("Intern Halla Labs From 2021").checked).toBe(false));
     expect(jobs().textContent).toBe("Work experience  1 of 2 on your CV");
-    const saved = (left_out: boolean) => ["/profile/cv/entries/{key}", { params: { path: { key: "intern" } }, body: { left_out } }];
+    const saved = (left_out: boolean) => ["/profile/cv/entries", { body: { keys: ["intern"], left_out } }];
     expect(api.PUT.mock.lastCall).toEqual(saved(true));
     await waitFor(() => expect(api.POST).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("Saved")).toBeTruthy();
@@ -188,12 +195,79 @@ describe("DesignView", () => {
     await waitFor(() => expect(tick("MSc in Computer Science Tampere University").checked).toBe(true));
   });
 
-  it("leads to the sections when the CV is too long for any size of type", async () => {
-    window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
-    Element.prototype.scrollIntoView = vi.fn();
-    await show({ pages: ["A", "B", "C", "D"], advice: { pages: null, why: "long" } });
-    fireEvent.click(button("Choose what stays"));
-    expect(document.activeElement).toBe(parts().getByRole("button", { name: /^Work experience/ }));
+  describe("when the CV is too long", () => {
+    const TWO: Shorter = {
+      pages: 1,
+      spare: [
+        { key: "intern", why: "Ended more than ten years ago." },
+        { key: "msc", why: "Ended more than ten years ago." },
+      ],
+    };
+
+    beforeEach(() => {
+      window.matchMedia = vi.fn(() => ({ matches: true }) as MediaQueryList);
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    it("says what could go, takes it off and puts it back", async () => {
+      await show({ fits: false, crowded: true, pages: ["AAAA", "BBBB"] }, { pages: 1 }, {}, TWO);
+      expect(await screen.findByText("Without these it fits on one page:")).toBeTruthy();
+      expect(screen.getByText(/that's easy to read\.$/)).toBeTruthy();
+      // The reason stands there once for both.
+      expect(screen.getAllByText("Ended more than ten years ago.")).toHaveLength(1);
+      expect(screen.getByText("Intern").nextSibling?.textContent).toBe("MSc in Computer Science");
+
+      answer({});
+      api.PUT.mockResolvedValue(says({}));
+      button("Take them off").focus();
+      fireEvent.click(button("Take them off"));
+      expect(await screen.findByText("Off your CV now, and still on your profile:")).toBeTruthy();
+      const both = { keys: ["intern", "msc"] };
+      expect(api.PUT.mock.lastCall).toEqual(["/profile/cv/entries", { body: { ...both, left_out: true } }]);
+      expect(await screen.findByText("1 page, text at 10.5 pt")).toBeTruthy();
+      // It's the same button, so the keyboard stays there.
+      expect(document.activeElement).toBe(button("Put them back"));
+
+      answer({ fits: false, crowded: true, pages: ["AAAA", "BBBB"] }, TWO);
+      fireEvent.click(button("Put them back"));
+      await waitFor(() =>
+        expect(api.PUT.mock.lastCall).toEqual(["/profile/cv/entries", { body: { ...both, left_out: false } }]),
+      );
+      expect(document.activeElement).toBe(radio("1"));
+      expect(await screen.findByRole("button", { name: "Take them off" })).toBeTruthy();
+    });
+
+    it("says what would make room for larger type, and lets them choose themselves", async () => {
+      const one = { ...TWO, spare: TWO.spare.slice(0, 1) };
+      await show({ crowded: true, tighter: true, size: 9 }, { pages: 1 }, {}, one);
+      expect(await screen.findByText("Without this there's room for larger type:")).toBeTruthy();
+      expect(button("Take it off")).toBeTruthy();
+      fireEvent.click(button("Choose myself"));
+      expect(document.activeElement).toBe(parts().getByRole("button", { name: /^Work experience/ }));
+    });
+
+    it("says what else would help when nothing could go", async () => {
+      await show({ fits: false, crowded: true, pages: ["AAAA", "BBBB"] }, { pages: 1 });
+      expect(await screen.findByText(/Fewer points under your older jobs would help, or one more page\.$/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Take/ })).toBeNull();
+    });
+
+    it("goes for two pages when no size of type helps", async () => {
+      await show({ pages: ["A", "B", "C", "D"], advice: { pages: null, why: "long" } });
+      answer({ fits: false, crowded: true, pages: ["A", "B", "C"] }, { ...TWO, pages: 2 });
+      fireEvent.click(button("See what could go"));
+      await waitFor(() => expect(document.activeElement).toBe(radio("2")));
+      await waitFor(() => expect(kept().pages).toBe(2));
+      expect(await screen.findByText("Without these it fits on two pages:")).toBeTruthy();
+    });
+
+    it("leaves the CV for one job to its own page", async () => {
+      address.params = new URLSearchParams("for=b");
+      await show({ pages: ["A", "B", "C", "D"], application: "b", advice: { pages: null, why: "long" } });
+      fireEvent.click(button("Choose what stays"));
+      expect(document.activeElement).toBe(parts().getByRole("button", { name: /^Work experience/ }));
+      expect(api.PUT).not.toHaveBeenCalled();
+    });
   });
 
   it("has the headings in the language of the profile, until they pick another", async () => {
@@ -229,7 +303,7 @@ describe("DesignView", () => {
     await show({ pages: ["AAAA", "BBBB"], advice: { pages: 1, why: "uploaded" } });
     expect(radio("As needed").checked).toBe(true);
     expect(screen.getByText(/^We suggest one page\./)).toBeTruthy();
-    api.POST.mockResolvedValue(says({ ...PREVIEW, size: 9.5, tighter: true }));
+    answer({ size: 9.5, tighter: true });
     fireEvent.click(button("Make it one page"));
     expect(radio("1").checked).toBe(true);
     await waitFor(() => expect(kept().pages).toBe(1));

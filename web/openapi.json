@@ -6597,39 +6597,23 @@
         }
       }
     },
-    "/profile/cv/entries/{key}": {
+    "/profile/cv/entries": {
       "put": {
         "tags": [
           "cvs"
         ],
         "summary": "Keep Off Cv",
-        "description": "Keep a job, a project or a section of their own off every CV, or put it on them again. It\nstays on the profile.",
-        "operationId": "keep_off_cv_profile_cv_entries__key__put",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Key"
-            }
-          }
-        ],
+        "description": "Keep jobs, projects or sections of their own off every CV, or put them on it again. They\nstay on the profile.",
+        "operationId": "keep_off_cv_profile_cv_entries_put",
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CvEntryIn"
+                "$ref": "#/components/schemas/CvEntriesIn"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -6682,7 +6666,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/profile/cv/noticed": {
@@ -7444,6 +7433,83 @@
           },
           "404": {
             "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/design/shorter": {
+      "post": {
+        "tags": [
+          "design"
+        ],
+        "summary": "Shorter",
+        "description": "What they could take off their CV so that it fits on as many pages as they want. When they\nhaven't said how many, that's as many as the guides say.",
+        "operationId": "shorter_design_shorter_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Choices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShorterOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10242,6 +10308,29 @@
         ],
         "title": "CvDocumentOut",
         "description": "Someone's profile as a CV. Their name and how to reach them come from the profile."
+      },
+      "CvEntriesIn": {
+        "properties": {
+          "left_out": {
+            "type": "boolean",
+            "title": "Left Out"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "left_out",
+          "keys"
+        ],
+        "title": "CvEntriesIn"
       },
       "CvEntryIn": {
         "properties": {
@@ -15391,6 +15480,10 @@
             "type": "boolean",
             "title": "Fits"
           },
+          "crowded": {
+            "type": "boolean",
+            "title": "Crowded"
+          },
           "advice": {
             "anyOf": [
               {
@@ -15446,6 +15539,7 @@
           "size",
           "tighter",
           "fits",
+          "crowded",
           "advice",
           "nearly_empty",
           "left_out",
@@ -17116,6 +17210,27 @@
         ],
         "title": "SharesOut"
       },
+      "ShorterOut": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "spare": {
+            "items": {
+              "$ref": "#/components/schemas/SpareOut"
+            },
+            "type": "array",
+            "title": "Spare"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "spare"
+        ],
+        "title": "ShorterOut"
+      },
       "SkillGapOut": {
         "properties": {
           "skill": {
@@ -17213,6 +17328,25 @@
           "where"
         ],
         "title": "SourceLineOut"
+      },
+      "SpareOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "why"
+        ],
+        "title": "SpareOut",
+        "description": "Something that a CV could do without."
       },
       "SpokenLanguage": {
         "properties": {

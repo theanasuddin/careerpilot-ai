@@ -93,9 +93,9 @@ async def test_a_preview_of_their_own(desk: Desk) -> None:
     [page] = seen.pop("pages")
     assert base64.b64decode(page).startswith(b"\x89PNG")
     assert seen == {
-        "size": 11, "tighter": False, "fits": True, "advice": None, "nearly_empty": False,
-        "left_out": [], "odd_headings": [], "title": "Test Person, CV", "application": None,
-        "example": False,
+        "size": 11, "tighter": False, "fits": True, "crowded": False, "advice": None,
+        "nearly_empty": False, "left_out": [], "odd_headings": [], "title": "Test Person, CV",
+        "application": None, "example": False,
     }  # fmt: skip
     # Looking doesn't save anything.
     assert (await desk.done("GET", "/design"))["choices"]["style"] == "classic"
@@ -117,6 +117,44 @@ async def test_a_preview_of_their_own(desk: Desk) -> None:
     assert (seen["example"], seen["left_out"]) == (False, ["\U0001f680"])
     assert seen["application"] == desk.application
     assert (await desk.preview("letter", application=desk.application))["example"] is False
+
+
+async def test_what_could_go(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
+    points = [f"Did thing number {part} by hand and wrote down how it went" for part in range(14)]
+    projects = [
+        {"title": f"Weather station {year}", "end_date": str(year), "highlights": points}
+        for year in range(2009, 2015)
+    ]
+    await desk.done("PUT", "/profile/items/project", items=projects)
+    referees = {"heading": "References", "lines": ["Available on request"]}
+    await desk.done("PUT", "/profile/sections", sections=[referees])
+    one_page = {"pages": 1}
+    before = await desk.preview(choices=one_page)
+    assert (before["fits"], before["crowded"], len(before["pages"])) == (False, True, 2)
+    # The CV for one job has suggestions of its own.
+    for_a_job = await desk.preview(choices=one_page, application=desk.application)
+    assert for_a_job["crowded"] is False
+
+    found = await desk.done("POST", "/design/shorter", **one_page)
+    assert found["pages"] == 1
+    pieces = {piece["key"]: piece for piece in (await desk.done("GET", "/design"))["pieces"]}
+    # The oldest first, and only as many as it takes. The line about references is in nobody's way.
+    names = [pieces[each["key"]]["name"] for each in found["spare"]]
+    assert names == [f"Weather station {year}" for year in range(2009, 2009 + len(names))]
+    assert {each["why"] for each in found["spare"]} == {
+        "Jobs within your reach rarely ask for this."
+    }
+
+    # All of it in one go.
+    keys = [each["key"] for each in found["spare"]]
+    profile = await desk.done("PUT", "/profile/cv/entries", keys=keys, left_out=True)
+    on_cv = [each["on_cv"] for each in profile["items"] if each["kind"] == "project"]
+    assert on_cv.count(False) == len(keys)
+    after = await desk.preview(choices=one_page)
+    assert (after["fits"], after["crowded"], len(after["pages"])) == (True, False, 1)
+    assert (await desk.done("POST", "/design/shorter", **one_page))["spare"] == []
+    # Someone who hasn't said how many pages they want hears what the guides say.
+    assert (await desk.done("POST", "/design/shorter", style="classic"))["pages"] == 2
 
 
 async def test_how_many_pages(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:

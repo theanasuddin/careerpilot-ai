@@ -448,6 +448,9 @@ flowchart LR
   them on the profile (`cv/entries.py`), and the page has a tick for each.
 - `typeset/advice.py` suggests how many pages a CV should have. It looks at how long the CV is, how many
   pages the one they uploaded had, and how long they've worked.
+- When a CV is too long for the pages someone wants, or only fits in small type, `POST /design/shorter`
+  says what it could do without, and why (`cv/shorter.py`, decision 15). LaTeX tries how many of those have
+  to go.
 - A design can limit how many skills a CV names. `cv/skills.py` picks them: first those that the job asks
   for, then those that the most jobs, projects and studies show. `typeset/points.py` ends all points the
   same way.
