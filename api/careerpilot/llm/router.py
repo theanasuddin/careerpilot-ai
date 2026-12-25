@@ -51,6 +51,7 @@ Purpose = Literal[
     "run_agent",
     "check_goal",
     "pick_jobs",
+    "plan_text",
     "write_text",
     "suggest_cv",
     "fix_text",
@@ -77,6 +78,13 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "pick_jobs": (GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B, GROQ_QWEN),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
+    # What a letter should say. That takes a model that weighs one thing against another, so
+    # Qwen comes last here. It would open with a hobby project.
+    "plan_text": (
+        thinking(GROQ_GPT_OSS_120B, "medium", needs=1_800),
+        CLOUDFLARE_GPT_OSS_120B,
+        GROQ_QWEN,
+    ),
     # A letter or an answer to a form. Qwen writes the way people do, in two seconds. The next
     # one lists facts unless it thinks for longer.
     "write_text": (
@@ -171,7 +179,19 @@ async def ask_for_text(
     session: AsyncSession, settings: Settings, purpose: Purpose, **question: Unpack[Question]
 ) -> Answer[str]:
     """The same for plain text. Models write better there than inside JSON. Commits."""
-    return await _ask(session, settings, purpose, None, read_text, **question)
+    return await ask_and_read(session, settings, purpose, read_text, **question)
+
+
+async def ask_and_read[T](
+    session: AsyncSession,
+    settings: Settings,
+    purpose: Purpose,
+    read: Callable[[str], T],
+    **question: Unpack[Question],
+) -> Answer[T]:
+    """For plain text in a certain form. `read` raises ValueError when it isn't in that form, and
+    the next model gets asked. Commits."""
+    return await _ask(session, settings, purpose, None, read, **question)
 
 
 async def _ask[T](

@@ -18145,6 +18145,7 @@
             "type": "string",
             "enum": [
               "read",
+              "plan",
               "draft",
               "check",
               "fix"

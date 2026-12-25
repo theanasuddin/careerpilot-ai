@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Rewrite, Step, Steps, TellSteps
 from careerpilot.letters.claims import Grounds
+from careerpilot.letters.plan import PLAN_SYSTEM, Plan, read_plan
 from careerpilot.letters.questions import to_tell_first
 from careerpilot.letters.review import RestsOn, Review, Sentence, review
 from careerpilot.letters.style import ANOTHER_GAP, LONG, SAID_TWICE
@@ -30,12 +31,14 @@ from careerpilot.llm.router import (
     SOONEST_ANSWER,
     NoModelAvailable,
     ask,
+    ask_and_read,
     ask_for_text,
     first_free,
 )
 
 # At most, and at least. A model that thinks first needs most of it for that.
 MAX_OUTPUT, MIN_OUTPUT = 4_500, 600
+MAX_PLAN_OUTPUT, MIN_PLAN_OUTPUT = 3_000, 500
 MAX_ANSWER_OUTPUT, MIN_ANSWER_OUTPUT = 4_000, 500
 MAX_FIX_OUTPUT, MIN_FIX_OUTPUT = 1_600, 700
 # How often the sentences with a problem go back.
@@ -249,15 +252,17 @@ class Writer:
         user_id: uuid.UUID | None = None,
         tell: TellSteps | None = None,
         models: tuple[Model, ...] = ROUTES["write_text"],
+        planners: tuple[Model, ...] = (),
         seconds: float = MAX_SECONDS,
         system: str = SYSTEM,
+        plan_system: str = PLAN_SYSTEM,
     ) -> None:
         self.grounds = grounds
         self.named: dict[str, RestsOn] = {}
         self._steps = Steps(tell)
         self._session, self._settings, self._user_id = session, settings, user_id
-        self._models = models
-        self._system = system
+        self._models, self._planners = models, planners
+        self._system, self._plan_system = system, plan_system
         self._question: str | None = None
         self._ends = time.monotonic() + seconds
 
@@ -269,9 +274,10 @@ class Writer:
         """Raises NoModelAvailable when there's no draft. After that, there's always a letter."""
         await self._steps.begin("read", "Reading the ad and your profile")
         await self._steps.done("Read the ad and your profile", self._what_there_is())
+        plan = await self._planned() if self._planners else None
         await self._steps.begin("draft", "Writing a first draft")
         try:
-            paragraphs, made_by = await self._draft(short=short)
+            paragraphs, made_by = await self._draft(plan, short=short)
         except NoModelAvailable:
             await self._steps.failed("No first draft", "Every model is busy right now.")
             raise
@@ -372,6 +378,36 @@ class Writer:
 
     # The draft
 
+    async def _planned(self) -> Plan | None:
+        """What the letter should say. When no model has time for that, the writer decides."""
+        await self._steps.begin("plan", "Planning the letter")
+        try:
+            answer = await ask_and_read(
+                self._session,
+                self._settings,
+                "plan_text",
+                read_plan,
+                system=self._plan_system,
+                user=self._sources(),
+                max_output=MAX_PLAN_OUTPUT,
+                min_output=MIN_PLAN_OUTPUT,
+                user_id=self._user_id,
+                models=self._planners,
+                temperature=0.4,
+                seconds=self._left,
+                patience=PATIENCE,
+            )
+        except NoModelAvailable:
+            await self._steps.failed(
+                "No plan this time",
+                "Every model that could make one is busy, so the writer decides what to say.",
+            )
+            return None
+        plan = answer.value
+        shared = plan.in_common and f"What you have in common: \u201c{plan.in_common}\u201d"
+        await self._steps.done("Planned the letter", shared, made_by=answer.model.label)
+        return plan
+
     def _instructions(self, *, short: bool) -> str:
         return self._system.replace("{shape}", _SHORT_SHAPE if short else _SHAPE)
 
@@ -387,7 +423,7 @@ class Writer:
             min_output=MIN_OUTPUT,
         )
 
-    async def _draft(self, *, short: bool) -> tuple[_Paragraphs, str]:
+    async def _draft(self, plan: Plan | None, *, short: bool) -> tuple[_Paragraphs, str]:
         models = self._models
         best: tuple[_Paragraphs, str] | None = None
         enough = TOO_SHORT_WHEN_SHORT if short else TOO_SHORT
@@ -398,7 +434,7 @@ class Writer:
                     self._settings,
                     "write_text",
                     system=self._instructions(short=short),
-                    user=self._sources(),
+                    user=f"{self._sources()}\n\nTHE PLAN\n{plan}" if plan else self._sources(),
                     max_output=MAX_OUTPUT,
                     min_output=MIN_OUTPUT,
                     user_id=self._user_id,

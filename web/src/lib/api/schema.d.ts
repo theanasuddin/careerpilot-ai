@@ -4705,7 +4705,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "read" | "draft" | "check" | "fix";
+            kind: "read" | "plan" | "draft" | "check" | "fix";
             /** Title */
             title: string;
             /**
