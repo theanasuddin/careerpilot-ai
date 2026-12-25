@@ -7,7 +7,7 @@ import pytest
 
 from careerpilot.letters.claims import check_claims
 from careerpilot.letters.review import RestsOn, advice_on, review
-from careerpilot.letters.sides import only_about_them, parts_of
+from careerpilot.letters.sides import only_about_them, parts_of, speaks_past_them
 from careerpilot.letters.style import habits_in, same_starts
 from careerpilot.letters.text import (
     contracted,
@@ -543,6 +543,29 @@ def test_a_letter_says_a_thing_once() -> None:
 )
 def test_what_only_tells_them_about_themselves(sentence: str, flat: bool) -> None:
     assert only_about_them(sentence, "Tulva Payments Oy") is flat
+
+
+@pytest.mark.parametrize(
+    ("sentence", "name"),
+    [
+        ("Tulva runs card payments, and the numbers have to add up.", "Tulva"),
+        ("At Tulva Payments, every number has to add up.", "Tulva Payments"),
+        # These speak to them, or about both.
+        ("You run card payments, and the numbers have to add up.", None),
+        ("At Tulva you run card payments.", None),
+        ("I've paid with a Tulva card for years.", None),
+        ("Tulva is where I'd like to learn how payments work.", None),
+        ("Card payments have to add up.", None),
+    ],
+)
+def test_a_letter_says_you_to_its_reader(sentence: str, name: str | None) -> None:
+    assert speaks_past_them(sentence, "Tulva Payments Oy") == name
+    said = [str(habit) for each in review(sentence, grounds()).sentences for habit in each.habits]
+    advice = f"\u201c{name}\u201d: You're writing to them, so say \u201cyou\u201d."
+    assert (advice in said) is (name is not None)
+    # Somebody else may read a form.
+    in_a_form = review(sentence, grounds().with_question("Why Tulva?")).sentences
+    assert not any("writing to them" in str(habit) for each in in_a_form for habit in each.habits)
 
 
 def test_a_paragraph_has_to_lead_somewhere() -> None:

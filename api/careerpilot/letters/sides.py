@@ -92,6 +92,20 @@ def only_about_them(sentence: str, company: str = "") -> bool:
     return all(part.side == "employer" for part in parts_of(sentence, company))
 
 
+_YOU = re.compile(r"\byou(?:rs?|'\w+)?\b", re.IGNORECASE)
+
+
+def speaks_past_them(sentence: str, company: str) -> str | None:
+    """The employer's name, where a letter says it and means its reader: "Tulva runs card
+    payments." """
+    plain = sentence.replace("\u2019", "'")
+    names = "|".join(re.escape(name) for name in names_of(company))
+    if not names or not (match := re.search(rf"\b(?:{names})\b", plain, re.IGNORECASE)):
+        return None
+    about_them = all(part.side == "employer" for part in parts_of(plain, company))
+    return match[0] if about_them and not _YOU.search(plain) else None
+
+
 def parts_of(sentence: str, company: str = "") -> list[Part]:
     plain = sentence.replace("\u2019", "'")
     names = [re.escape(name) for name in names_of(company)]

@@ -17,7 +17,7 @@ from careerpilot.letters.claims import (
     says_again,
 )
 from careerpilot.letters.plan import Plan
-from careerpilot.letters.sides import Side, only_about_them
+from careerpilot.letters.sides import Side, only_about_them, speaks_past_them
 from careerpilot.letters.style import (
     ANOTHER_GAP,
     LEADS_NOWHERE,
@@ -28,6 +28,7 @@ from careerpilot.letters.style import (
     Habit,
     habits_in,
     same_starts,
+    says_the_name,
 )
 from careerpilot.letters.text import LineKind, lines_of, words_in
 from careerpilot.llm.grounding import Line
@@ -149,6 +150,8 @@ def review(
             ends = index == len(line.sentences) - 1 and (index or not begins)
             if ends and not in_a_form and only_about_them(sentence, grounds.company):
                 habits.append(LEADS_NOWHERE)
+            if not in_a_form and (name := speaks_past_them(sentence, grounds.company)):
+                habits.append(says_the_name(name))
             if plan and plan.has_no_such_gap(sentence, grounds.own):
                 habits.append(NOT_ASKED)
             elif NOT_YET.search(sentence) and not in_a_form and (names := find_skills(sentence)):

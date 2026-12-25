@@ -77,10 +77,10 @@ class Fixes(BaseModel):
 
 
 _FIRST = """\
-1. One short sentence about what the reader's team builds or has to get right, said to them as \
-"you". The next one leads over to the person's own work, with something from IN BOTH or something \
-that has to go right on both sides. Then comes CLOSEST: what that work was for, how they did it \
-and what came of it."""
+1. One short sentence about what the reader's team builds or has to get right, with "you" or \
+"your" in it in place of the company's name. The next one leads over to the person's own work, \
+with something from IN BOTH or something that has to go right on both sides. Then comes CLOSEST: \
+where that was, what it was for, how they did it and what came of it."""
 # A question shows interest and can't claim anything. Asked for a reason instead, models came up
 # with "because I made a page faster".
 _START = """\

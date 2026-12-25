@@ -51,7 +51,8 @@ it says about the employer in the ad. The rules look for these:
 
 The style check has the phrases from our writing guide and from the letters recruiters complain about,
 in groups with one piece of advice each. It also finds sentences over 32 words, three in a row that
-begin the same way, and eight words in a row from the ad.
+begin the same way, eight words in a row from the ad, and the employer's name where a letter could say
+"you".
 
 Qwen writes first. Its letters sound most like a person, and it takes two seconds. gpt-oss-120b on Groq
 corrects first, because it's better at doing what it's told.
@@ -96,7 +97,7 @@ report more than once", on a profile that doesn't say so.
   and it shows people what their profile is missing.
 - Rules don't tell whether a letter is any good. I read seven letters and three answers by the real
   models before anyone else used this, and most of the checks above came from that. Seven more letters
-  led to the plan, and an eighth to the rule about gaps that aren't in it. I also read the plans for 700
-  real ads and four made-up people.
+  led to the plan, and the three after that to the rules about gaps that aren't in it and about saying
+  "you". I also read the plans for 700 real ads and four made-up people.
 - `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
   every change to the prompts or the models (section 10 of `docs/deploy.md`).

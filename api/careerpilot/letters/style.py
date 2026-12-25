@@ -336,6 +336,10 @@ LEADS_NOWHERE = Habit(None, "They know what they do. Say what it has to do with 
 MANY_GAPS = Habit(None, "That's a long list of what you haven't done. Name what matters most.")
 
 
+def says_the_name(company: str) -> Habit:
+    return Habit(_quoted(company), "You're writing to them, so say \u201cyou\u201d.")
+
+
 def copied_from(sentence: str, ad: Iterable[str], own: Iterable[str] = ()) -> str | None:
     """The longest run of words that's also in the ad, when it's too long to be chance. The
     names of tools don't count: everyone writes those the same way."""
