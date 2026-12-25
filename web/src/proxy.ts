@@ -32,12 +32,30 @@ function isAppPath(pathname: string): boolean {
   return APP_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
+/** Another site can send someone to this page with a link or a text in the address. */
+function bringsAnAd({ nextUrl: { searchParams }, headers }: NextRequest): boolean {
+  // Old browsers don't say where someone comes from.
+  const from = headers.get("sec-fetch-site");
+  const theirs = from === "same-origin" || from === "none";
+  return !theirs && !searchParams.has("ask") && ["title", "text", "url"].some((name) => searchParams.has(name));
+}
+
+/** Then nothing is opened or read before they press the button. */
+function askFirst(request: NextRequest): NextResponse {
+  const url = request.nextUrl.clone();
+  url.searchParams.set("ask", "1");
+  return NextResponse.redirect(url);
+}
+
 /**
  * Optimistic routing only: send signed-out visitors to sign-in and signed-in ones past
  * it. The API checks the token on every request, so this is about comfort, not security.
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // It only sends people on, wherever they come from.
+  if (pathname === "/jobs/share") return NextResponse.next();
+  if (pathname === "/jobs/add" && bringsAnAd(request)) return askFirst(request);
   // The demo needs no account, and nothing from Supabase.
   if (request.cookies.get(DEMO_COOKIE)?.value && isAppPath(pathname)) return NextResponse.next();
 

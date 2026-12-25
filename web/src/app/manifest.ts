@@ -19,8 +19,21 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // Puts the installed app in the Share menu of a phone. public/share.js takes what comes.
+    share_target: {
+      action: "/jobs/share",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        title: "title",
+        text: "text",
+        url: "url",
+        files: [{ name: "files", accept: ["image/*", "application/pdf", ".pdf", ".docx", "text/html", ".html"] }],
+      },
+    },
     shortcuts: [
       { name: "Find jobs", url: "/jobs" },
+      { name: "Add a job", url: "/jobs/add" },
       { name: "Your board", url: "/applications" },
       { name: "Ask the agent", url: "/agent" },
     ],

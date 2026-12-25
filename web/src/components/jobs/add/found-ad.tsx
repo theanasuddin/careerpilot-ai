@@ -158,7 +158,7 @@ function TheAd({
             >
               Open
               <ArrowUpRight className="size-4" aria-hidden="true" />
-              <span className="sr-only">(opens in a new tab)</span>
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
           ) : null}
           <Button variant="ghost" size="sm" onClick={onChangeText}>

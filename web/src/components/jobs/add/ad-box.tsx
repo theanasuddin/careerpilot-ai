@@ -192,7 +192,9 @@ export function AdBox({
         </Button>
         {children}
         <p id={`${id}-hint`} className="min-w-0 flex-1 basis-60 text-xs leading-relaxed text-fg-muted">
-          Or drop one here: a PDF, a Word file, a saved page, or screenshots of the ad.
+          <span className="pointer-fine:hidden">A</span>
+          <span className="hidden pointer-fine:inline">Or drop one here: a</span> PDF, a Word file, a saved page, or
+          screenshots of the ad.
         </p>
       </div>
     </section>

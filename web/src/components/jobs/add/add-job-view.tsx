@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, CircleAlert, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { addJobHref, isPicture, linkIn, siteOf, textOfAd, type Given } from "@/l
 import { useAddJob, useLook } from "@/lib/api/adding";
 import { useAddToBoard } from "@/lib/api/applications";
 import type { JobFactsInput, Look } from "@/lib/api/client";
+import { arrivedWith, takeShared } from "@/lib/arrivals";
 import { exampleAd } from "@/lib/example-ad";
 
 import { JobBackLink } from "../back-link";
@@ -69,6 +70,8 @@ export function AddJobView() {
   const [draft, setDraft] = useState("");
   // Where the ad is, when we couldn't open it and its text has to come another way.
   const [link, setLink] = useState<string | null>(null);
+  // A phone couldn't hand over what someone shared.
+  const [lost, setLost] = useState(false);
   // The jobs on a page that has several. They stay while someone tries one after the other.
   const [list, setList] = useState<Look["jobs"]>([]);
   // A job that's in opens by itself.
@@ -86,6 +89,7 @@ export function AddJobView() {
     add.reset();
     setDraft("");
     setLink(null);
+    setLost(false);
     setList([]);
     setOpening(false);
   }
@@ -105,6 +109,7 @@ export function AddJobView() {
   }
 
   function give(next: Given) {
+    setLost(false);
     look.mutate(next, {
       onSuccess: (found) => {
         if (found.job && !found.ad) return open(found.job.id);
@@ -131,26 +136,30 @@ export function AddJobView() {
     look.reset();
   }
 
-  // Something that came along in the address: from the search, or shared by another app.
-  const shared = ["title", "text", "url"].map((name) => params.get(name)?.trim()).filter(Boolean).join("\n");
-  const mayBegin = !params.has("ask");
-  const takeShared = useEffectEvent(() => {
+  // Something came along: from our own search, the bookmark button or another app.
+  const receive = useEffectEvent(async () => {
+    const arrival = params.has("shared") ? await takeShared() : arrivedWith(params, window.location.hash);
+    if (!arrival) return;
     window.history.replaceState(null, "", addJobHref({ toBoard }));
     startAgain();
-    setDraft(shared);
-    if (mayBegin) give({ kind: "text", text: shared });
+    setDraft(arrival.draft ?? "");
+    setLink(arrival.link ?? null);
+    setLost(arrival.lost ?? false);
+    if (arrival.given) give(arrival.given);
   });
   useEffect(() => {
-    if (!shared) return;
-    const timer = setTimeout(() => takeShared());
+    const timer = setTimeout(() => void receive());
     return () => clearTimeout(timer);
-  }, [shared]);
+  }, [params]);
 
   useEffect(() => {
     if (ad) heading.current?.focus();
-    // Whatever they paste next takes the place of what's there. On a phone the keyboard would cover
-    // what we have to say.
-    else if (why && window.matchMedia("(pointer: fine)").matches) box.current?.select();
+    // On a phone the keyboard would cover what we have to say.
+    else if (why && window.matchMedia("(pointer: fine)").matches) {
+      box.current?.focus();
+      // Whatever they paste next takes the place of what's there.
+      box.current?.select();
+    }
   }, [ad, why]);
 
   return (
@@ -196,16 +205,19 @@ export function AddJobView() {
         <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
           <div className="space-y-6">
             {why && said && !(why === "list" && list.length) ? (
-              <div role="alert" className="flex items-start gap-3 rounded-xl bg-surface/50 p-4 ring-1 ring-line md:px-6">
-                <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
-                <p className="text-sm leading-relaxed text-fg">
-                  {said}
-                  {/* This one says so itself. */}
-                  {TEXT_HELPS.has(why) && link && why !== "by_hand"
-                    ? " Open the ad yourself, copy all of its text and paste it here."
-                    : null}
-                </p>
-              </div>
+              <Notice>
+                {said}
+                {/* This one says so itself. */}
+                {TEXT_HELPS.has(why) && link && why !== "by_hand"
+                  ? " Open the ad yourself, copy all of its text and paste it here."
+                  : null}
+              </Notice>
+            ) : null}
+            {lost ? (
+              <Notice>
+                What you shared didn&apos;t arrive, which can happen the first time. Add it here. From now on it comes
+                along by itself.
+              </Notice>
             ) : null}
             <AdBox
               ref={box}
@@ -251,6 +263,15 @@ export function AddJobView() {
           <Ways inDemo={inDemo} />
         </div>
       )}
+    </div>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-xl bg-surface/50 p-4 ring-1 ring-line md:px-6">
+      <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+      <p className="text-sm leading-relaxed text-fg">{children}</p>
     </div>
   );
 }

@@ -1,9 +1,24 @@
-import { ClipboardPaste, ImageIcon, Link2, type LucideIcon } from "lucide-react";
+import { Bookmark, ClipboardPaste, ImageIcon, Link2, Share2, type LucideIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
-function Way({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+import { useClientValue } from "@/components/ui/use-client-value";
+import { cn } from "@/lib/cn";
+
+import { BookmarkButton } from "./bookmark-button";
+
+function Way({
+  icon: Icon,
+  title,
+  className,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <li className="flex gap-3">
+    <li className={cn("flex gap-3", className)}>
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill text-accent-text ring-1 ring-line">
         <Icon className="size-4" aria-hidden="true" />
       </span>
@@ -18,6 +33,7 @@ function Way({ icon: Icon, title, children }: { icon: LucideIcon; title: string;
 /** Which way works for which ad. */
 export function Ways({ inDemo }: { inDemo: boolean }) {
   const id = useId();
+  const onAndroid = useClientValue(() => /Android/i.test(navigator.userAgent), false);
   return (
     <section aria-labelledby={id} className="space-y-5">
       <h2 id={id} className="text-sm font-semibold text-fg">
@@ -38,6 +54,15 @@ export function Ways({ inDemo }: { inDemo: boolean }) {
             ? "A PDF, a Word file or a saved page. Pictures are read by a model, which needs an account."
             : "A PDF, a Word file or a saved page. From a screenshot or a photo a model copies the words, and you compare them with the picture."}
         </Way>
+        <Way icon={Bookmark} title="The page you have open" className="hidden pointer-fine:flex">
+          <BookmarkButton />
+        </Way>
+        {onAndroid ? (
+          <Way icon={Share2} title="From other apps">
+            Put Landswell on your home screen from your browser&apos;s menu. Then it&apos;s in the Share menu of your
+            other apps and takes links, texts and screenshots.
+          </Way>
+        ) : null}
       </ul>
     </section>
   );

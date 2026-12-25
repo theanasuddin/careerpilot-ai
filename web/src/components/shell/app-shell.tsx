@@ -11,6 +11,7 @@ import { CommandPalette } from "./command-palette";
 import { MobileHeader } from "./mobile-header";
 import { PaletteProvider } from "./palette-context";
 import { QueryProvider } from "./query-provider";
+import { ShareWorker } from "./share-worker";
 import { Sidebar } from "./sidebar";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -35,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <CommandPalette />
           <MessageDialog />
+          <ShareWorker />
         </MessageProvider>
       </PaletteProvider>
     </QueryProvider>
