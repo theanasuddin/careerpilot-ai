@@ -165,7 +165,7 @@ async function walkThrough(page: Page, camera: Camera): Promise<void> {
   await camera.off(() => loaded(paper, isSet));
   await camera.say("Letter and CV come out as PDFs set in LaTeX, in the style and typeface she picks.");
   await camera.hold(0.8);
-  for (const style of ["Timeline", "Pilot"]) {
+  for (const style of ["Timeline", "Shoreline"]) {
     await camera.press(page.getByRole("radiogroup", { name: "Style" }).getByText(style, { exact: true }));
     await camera.off(() => loaded(isSet));
     await camera.hold(0.7);
