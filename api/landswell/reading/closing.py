@@ -89,6 +89,14 @@ def read_closing(blocks: Sequence[Block], listed: date) -> Closing | None:
     return None
 
 
+def closing_day(said: str, listed: date) -> date | None:
+    """The day in a field for it: "31.1.2027 klo 16", or a whole period, "7.1.-31.1.2027"."""
+    last = max(days_in(said), key=lambda named: named.start, default=None)
+    if last is None:
+        return None
+    return last.in_year(last.year) if last.year else _day(last, listed)
+
+
 def _pieces(blocks: Sequence[Block]) -> list[str]:
     """The sentences of an ad. "Application deadline" as a heading goes with what's under it."""
     pieces: list[str] = []
