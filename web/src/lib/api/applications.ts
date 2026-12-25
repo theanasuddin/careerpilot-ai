@@ -65,7 +65,7 @@ function inList(queryClient: QueryClient, id: string, change: (application: Appl
 }
 
 /** Shows an application's new state on its page, on the board and wherever its job is listed. */
-function applicationChanged(queryClient: QueryClient, application: ApplicationDetail) {
+export function applicationChanged(queryClient: QueryClient, application: ApplicationDetail) {
   queryClient.setQueryData(applicationKey(application.id), application);
   inList(queryClient, application.id, () => application);
   dropNudge(queryClient, (nudge) => nudge.application_id === application.id);

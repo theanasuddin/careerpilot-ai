@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Annotated, Any, Literal, Self
 from zoneinfo import available_timezones
 
@@ -11,6 +11,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PlainSerializer,
     StringConstraints,
     computed_field,
     field_validator,
@@ -27,6 +28,10 @@ from landswell.db.usage import Share
 from landswell.documents.draft import Draft
 from landswell.documents.extract import FileKind
 from landswell.documents.naming import FileNames
+from landswell.interviews.planned import Kind as InterviewKind
+from landswell.interviews.practice import Kind as RemarkKind
+from landswell.interviews.topics import Focus as InterviewFocus
+from landswell.interviews.topics import Topic as QuestionTopic
 from landswell.jobs.finding import WhyNoAd
 from landswell.jobs.listing import JobSort, Places, Search
 from landswell.jobs.search import EmploymentType, Verdict, WorkMode
@@ -280,8 +285,10 @@ class EmailSettingsIn(BaseModel):
     # An email during the day about a new job with this score or a better one.
     alerts: bool
     alerts_from: Annotated[int, Field(ge=60, le=100)]
-    # One the evening before a saved job closes, and one on Fridays about the week.
+    # One the evening before a saved job closes, one the evening before an interview, and one on
+    # Fridays about the week.
     closing: bool
+    interviews: bool
     weekly: bool
 
     @field_validator("timezone")
@@ -317,6 +324,7 @@ class EmailSwitches(BaseModel):
     daily: bool
     alerts: bool
     closing: bool
+    interviews: bool
     weekly: bool
 
 
@@ -504,6 +512,8 @@ class JobSkillOut(BaseModel):
     # Whether it's on the person's profile, directly or through another skill: someone who
     # knows Next.js knows React.
     have: bool
+    # The skill that brings it along when their profile doesn't name it: Linux, for Ubuntu.
+    through: str | None
 
 
 class MatchOut(BaseModel):
@@ -1012,6 +1022,241 @@ class NextStep(BaseModel):
     on: date | None = None
 
 
+# "13:00", on the person's own clock.
+Clock = Annotated[time, PlainSerializer(lambda at: at.strftime("%H:%M"), return_type=str)]
+
+
+class InterviewIn(BaseModel):
+    """What an invitation says."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    on: date
+    at: Clock | None = None
+    kind: InterviewKind | None = None
+    minutes: Annotated[int, Field(ge=5, le=600)] | None = None
+    # An address, or the link to the call.
+    place: Annotated[str | None, Field(max_length=1000), AfterValidator(_blank_to_none)] = None
+    people: Annotated[
+        list[
+            Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+        ],
+        Field(max_length=10),
+    ] = []
+    notes: Annotated[str | None, Field(max_length=2000), AfterValidator(_blank_to_none)] = None
+
+    @field_validator("at")
+    @classmethod
+    def _to_the_minute(cls, at: time | None) -> time | None:
+        return at and at.replace(second=0, microsecond=0, tzinfo=None)
+
+
+class InterviewOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    on: date
+    at: Clock | None
+    kind: InterviewKind | None
+    minutes: int | None
+    place: str | None
+    people: list[str]
+    notes: str | None
+    over: bool
+
+
+class InvitationIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+
+
+class MomentOut(BaseModel):
+    """A day and a time that an invitation names."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    on: date
+    at: Clock | None
+    minutes: int | None
+
+
+class InvitationOut(BaseModel):
+    """What we found in an invitation. Nothing of it is kept."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None
+    kind: InterviewKind | None
+    # More than one when they offer several times.
+    moments: list[MomentOut]
+    place: str | None
+    people: list[str]
+    notes: str | None
+    # "They wrote 13:00 CET, which is 14:00 for you."
+    remarks: list[str]
+
+
+class HelpOut(BaseModel):
+    """Something for an answer. "say" is ready to be said, "profile" and "ad" are lines from
+    there, "yours" is what the person said somewhere before, and "you" is what only they know."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal["say", "profile", "ad", "yours", "you"]
+    # "What you've done"
+    label: str
+    text: str
+    where: str | None
+
+
+class RemarkOut(BaseModel):
+    """What someone hears about an answer they've practised."""
+
+    kind: RemarkKind
+    text: str
+    # Their own words, or a line of their profile.
+    quote: str | None = None
+
+
+class TryOut(BaseModel):
+    """An answer they've practised."""
+
+    id: uuid.UUID
+    # The question, or the one that came after it.
+    asked: str
+    answer: str
+    # How long they spoke. Null when they typed.
+    seconds: int | None
+    remarks: list[RemarkOut]
+    # What they'd be asked next.
+    next_question: str | None
+    # The model that had a part in the remarks, if one did.
+    made_by: str | None
+    created_at: datetime
+
+
+class InterviewQuestionOut(BaseModel):
+    """What may come up, or what the person wants to ask."""
+
+    id: uuid.UUID
+    topic: QuestionTopic
+    question: str
+    then_ask: str | None
+    # The line of the ad that brings it up, or our own reason, which has no `where`.
+    why: "SourceLineOut | None"
+    outline: list[HelpOut]
+    notes: str
+    # Whether they're done with it, whether it's on the page for the day, and whether someone has
+    # really asked it.
+    ready: bool
+    chosen: bool
+    asked: bool
+    # Nobody practises their notice period.
+    can_practise: bool
+    # The oldest first.
+    tries: list[TryOut]
+
+
+class KeyPointOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    text: str
+    where: str | None
+
+
+class GoodToKnowOut(BaseModel):
+    """A rule that helps, and who says so."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    text: str
+    source: str | None
+    url: str | None
+
+
+class PreparationOut(BaseModel):
+    """Everything for the interviews of an application, with the profile as it is now."""
+
+    # "writing" while a model words the questions. They're there already.
+    status: Literal["none", "writing", "ready"]
+    # Why the questions are in the plain words of the rules.
+    problem: Problem | None
+    retry_at: datetime | None
+    made_by: str | None
+    # What the next talk is mostly about, when its name tells. The questions are in that order.
+    focus: InterviewFocus | None
+    questions: list[InterviewQuestionOut]
+    # Those they could ask.
+    for_them: list[InterviewQuestionOut]
+    # What to get across, and whether they've written it themselves.
+    points: list[KeyPointOut]
+    own_points: bool
+    # What to say about something that the ad insists on and the profile doesn't show.
+    gap: str | None
+    good_to_know: list[GoodToKnowOut]
+    # Whether there's a model that can write down what someone says.
+    can_hear: bool
+    practice_left: int
+    practice_a_day: int
+
+
+Points = Annotated[
+    list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]],
+    Field(max_length=5),
+]
+
+
+class PreparationChange(BaseModel):
+    # Null brings back what the rules chose.
+    points: Points | None
+
+
+InterviewQuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)
+]
+
+
+class InterviewQuestionIn(BaseModel):
+    question: InterviewQuestionText
+    # For them, and not for the person.
+    for_them: bool = False
+    # Someone has really asked it.
+    asked: bool = False
+
+
+class InterviewQuestionChange(BaseModel):
+    """Only what's there changes. The words can only change in a question of their own."""
+
+    question: InterviewQuestionText | None = None
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
+    ready: bool | None = None
+    chosen: bool | None = None
+    asked: bool | None = None
+
+
+class TryIn(BaseModel):
+    answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+    seconds: Annotated[int, Field(ge=1, le=600)] | None = None
+    # When it answers the question that came after the last answer.
+    asked: InterviewQuestionText | None = None
+
+
+class HeardOut(BaseModel):
+    """What someone said in a recording. The recording is gone by now."""
+
+    text: str
+    seconds: int
+
+
+class SpokenOut(BaseModel):
+    """One way to answer a question, from what the profile says."""
+
+    text: str
+    # What in it nothing backs up.
+    doubts: list[str]
+    # What only the person can tell, when the profile has nothing on it.
+    asks: str | None
+    made_by: str | None
+
+
 class LetterStandingOut(BaseModel):
     """How far the cover letter is."""
 
@@ -1057,6 +1302,8 @@ class ApplicationOut(ApplicationRefOut):
     job: JobSummaryOut
     applied_on: date | None
     next: NextStep | None
+    # The one that comes next.
+    interview: InterviewOut | None
     letter: LetterStandingOut | None
     cv: CvStandingOut | None
     # When it came to this stage.
@@ -1086,6 +1333,8 @@ class EventOut(BaseModel):
 class ApplicationDetailOut(ApplicationOut):
     # Where to send it: the employer's form, or else the ad.
     apply_url: str | None
+    # Those that are over too, in the order they're held.
+    interviews: list[InterviewOut]
     # The newest first.
     events: list[EventOut]
 
@@ -1624,6 +1873,8 @@ class AskedSkillOut(BaseModel):
     skill: str
     asked_by: int
     known: bool
+    # The skill of theirs that brings it along, when their profile doesn't name it.
+    through: str | None
 
 
 class SkillGapOut(BaseModel):
@@ -1812,6 +2063,7 @@ class StepOut(BaseModel):
         "list_applications",
         "draft_cover_letter",
         "suggest_cv_changes",
+        "prepare_interview",
         "open_link",
         "add_job",
         "save_jobs",

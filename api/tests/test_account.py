@@ -3,6 +3,7 @@
 import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from datetime import date
 from typing import Any
 
 import httpx
@@ -18,6 +19,10 @@ from landswell.db.models import (
     Application,
     ApplicationText,
     Base,
+    Interview,
+    InterviewPrep,
+    InterviewQuestion,
+    InterviewTry,
     Job,
     ModelCall,
     Preferences,
@@ -80,8 +85,19 @@ async def ids(app: FastAPI, user: uuid.UUID) -> dict[Opening, int]:
                     application_id=application.id, kind="letter", status="draft",
                     body="I like boats.",
                 ),
+                Interview(
+                    application_id=application.id, name="First interview",
+                    held_on=date(2027, 1, 14), people=["Petra Salo"],
+                ),
+                InterviewPrep(application_id=application.id, points=["I like boats."]),
+                question := InterviewQuestion(
+                    application_id=application.id, position=1, topic="motive",
+                    question="Why boats?",
+                ),
             ]
         )  # fmt: skip
+        await session.flush()
+        session.add(InterviewTry(question_id=question.id, asked="Why boats?", answer="They float."))
         await session.commit()
     return ids
 
@@ -133,6 +149,9 @@ async def test_the_export_has_everything(
     saved = body["applications"][0]
     assert saved["job_id"] == ids[FERRIES]
     assert saved["application_texts"][0]["body"] == "I like boats."
+    assert saved["interviews"][0]["people"] == ["Petra Salo"]
+    assert saved["interview_preps"][0]["points"] == ["I like boats."]
+    assert saved["interview_questions"][0]["interview_tries"][0]["answer"] == "They float."
     run = body["agent_runs"][0]
     assert (run["goal"], run["agent_steps"][0]["title"]) == ("Find me a boat", "Looked for boats")
     # The numbers say which jobs they are, also one that only an answer talks about.
@@ -150,7 +169,7 @@ async def test_no_table_is_forgotten() -> None:
         about = {key.column.table.name for key in table.foreign_keys}
         if "profiles" in about:
             assert any(owner in table.c for owner in OWNERS), name
-        elif about & {"applications", "agent_runs", "documents"}:
+        elif about & {"applications", "agent_runs", "documents", *INSIDE}:
             assert name in INSIDE, name
     for name, columns in LEFT_OUT.items():
         assert columns <= set(TABLES[name].c.keys()), name

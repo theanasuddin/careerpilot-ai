@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { isoDay } from "@/lib/applications";
+
 import { StartHere } from "./start-here";
 
 let letter: { state: string } | null;
+let interview: { on: string } | null = null;
 vi.mock("@/lib/api/queries", () => ({
   usePicks: () => ({
     data: { jobs: [{ job: { id: 3, match: { score: 64 } } }, { job: { id: 7, match: { score: 81 } } }] },
@@ -12,7 +15,7 @@ vi.mock("@/lib/api/queries", () => ({
 }));
 vi.mock("@/lib/api/applications", () => ({
   useApplications: () => ({
-    data: { items: [{ id: "a", letter, job: { company: { name: "Kaarnavene Labs" } } }] },
+    data: { items: [{ id: "a", letter, interview, job: { company: { name: "Kaarnavene Labs" } } }] },
   }),
 }));
 
@@ -34,6 +37,15 @@ describe("StartHere", () => {
     letter = { state: "approved" };
     render(<StartHere />);
     expect(links()).toEqual(["/jobs/7", "/agent", "/applications", "/insights"]);
+  });
+
+  it("leads to the next interview", () => {
+    letter = null;
+    interview = { on: isoDay(new Date()) };
+    render(<StartHere />);
+    interview = null;
+    expect(links()).toEqual(["/jobs/7", "/agent", "/applications/a/interview", "/applications", "/insights"]);
+    expect(screen.getByText(/^Mira talks to Kaarnavene Labs today\. /)).toBeTruthy();
   });
 
   it("ticks off what they've tried, and remembers it", () => {

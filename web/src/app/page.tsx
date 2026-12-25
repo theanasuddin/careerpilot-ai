@@ -43,6 +43,7 @@ const WHAT_IT_IS = {
         "A score against your CV, with the reasons",
         "Cover letters, answers and a CV for each job, held to what's on your profile",
         "A board for your applications",
+        "Likely questions for each interview, with what on your profile answers them, and practice",
       ],
     },
   ],
@@ -78,7 +79,7 @@ export default function LandingPage() {
             <p className="max-w-prose text-base leading-relaxed text-fg-muted md:text-lg">
               Landswell reads employers&apos; job boards every four hours, scores each opening
               against your CV and tells you why it fits or doesn&apos;t. When one looks right, it
-              helps you write the application.
+              helps you write the application and get ready for the interview.
             </p>
             <p className="max-w-prose text-sm text-fg-muted">
               Made for software, data and AI roles in Finland and the rest of Europe.

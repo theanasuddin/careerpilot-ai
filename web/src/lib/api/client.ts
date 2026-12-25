@@ -76,6 +76,23 @@ export type ApplicationDetail = Schemas["ApplicationDetailOut"];
 export type ApplicationEvent = Schemas["EventOut"];
 export type ApplicationInput = Schemas["ApplicationIn"];
 export type NextStep = Schemas["NextStep"];
+/** A talk with an employer: when, where and with whom. */
+export type Interview = Schemas["InterviewOut"];
+export type InterviewInput = Schemas["InterviewIn"];
+/** What we found in an invitation that someone pasted. */
+export type Invitation = Schemas["InvitationOut"];
+export type Moment = Schemas["MomentOut"];
+/** Likely questions, what helps with each, and what to have at hand on the day. */
+export type Preparation = Schemas["PreparationOut"];
+export type InterviewQuestion = Schemas["InterviewQuestionOut"];
+export type InterviewQuestionInput = Schemas["InterviewQuestionIn"];
+export type InterviewQuestionChange = Schemas["InterviewQuestionChange"];
+/** Something for an answer: a line of the profile, or what only the person knows. */
+export type Help = Schemas["HelpOut"];
+/** An answer that someone has practised, and what to make of it. */
+export type Try = Schemas["TryOut"];
+export type TryInput = Schemas["TryIn"];
+export type Remark = Schemas["RemarkOut"];
 /** Something on the board that slips, and what it's about. */
 export type Nudge = Schemas["NudgeOut"];
 /** How far the letter for an application is. */

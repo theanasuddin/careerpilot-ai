@@ -11,6 +11,8 @@ from pathlib import Path
 
 from landswell.applications.board import Outcome, Stage
 from landswell.cv.changes import TextKind
+from landswell.interviews.planned import Kind
+from landswell.interviews.topics import Topic
 from landswell.jobs.listing import Search
 from landswell.typeset.ink import Ink
 
@@ -72,6 +74,44 @@ class Wording:
 
 
 @dataclass(frozen=True)
+class Talk:
+    """An interview, in so many days, or so many days ago when that's less than nothing."""
+
+    name: str
+    days: int
+    at: time
+    minutes: int
+    kind: Kind
+    place: str | None = None
+    people: tuple[str, ...] = ()
+    notes: str | None = None
+
+
+@dataclass(frozen=True)
+class Try:
+    """An answer she practised. `spoken` is the name of a recording of it, read by a machine."""
+
+    days: int
+    at: time
+    text: str
+    spoken: str | None = None
+
+
+@dataclass(frozen=True)
+class Rehearsed:
+    """What she has done with a question."""
+
+    topic: Topic
+    # A few words of the question as our rules ask it, or all of it when it's one of her own.
+    says: str
+    notes: str = ""
+    ready: bool = False
+    # Whether they've asked her this.
+    asked: bool = False
+    tries: tuple[Try, ...] = ()
+
+
+@dataclass(frozen=True)
 class Progress:
     """How far she got with a job."""
 
@@ -81,6 +121,8 @@ class Progress:
     # What's next, and in how many days.
     next_step: tuple[str, int] | None = None
     notes: tuple[Note, ...] = ()
+    talks: tuple[Talk, ...] = ()
+    rehearsed: tuple[Rehearsed, ...] = ()
     texts: tuple[Written, ...] = ()
     wordings: tuple[Wording, ...] = ()
     # When she last looked at her CV for it.
@@ -444,12 +486,49 @@ find one. I'd also like to work next to two meteorologists, because I have quest
             Moved(12, _at(19, 0), "applied"),
             Moved(5, _at(15, 30), "interview"),
         ),
-        next_step=("Technical interview, 13:00 on Teams", 2),
         notes=(
             Note(5, _at(15, 32), "Petra from HR called, half an hour. There are seven developers, "
                  "and two of them work on the map. Next is a talk with those two."),
             Note(3, _at(20, 45), "Read up on PostGIS before the interview. They'll ask how I'd "
                  "find the vans closest to an address."),
+        ),
+        talks=(
+            Talk("First call", -5, _at(15, 0), 30, "phone", people=("Petra Niemi, HR",)),
+            Talk("Technical interview", 2, _at(13, 0), 60, "video",
+                 place="Teams, the link is in Petra's email",
+                 people=("Joonas Virta, works on the map", "Aino Salo, works on the map"),
+                 notes="Have your editor open. You'll look at some code together."),
+        ),
+        rehearsed=(
+            Rehearsed("opening", "about yourself", tries=(
+                Try(2, _at(20, 30), spoken="opening.ogg", text="""\
+I'm a backend developer at Saunavuoro, here in Tampere. People use our service to book the sauna \
+or the laundry room in their building. I built it in Python, and I look after it too. The part I \
+enjoy most is finding out why something is slow. Before that I studied computer science, and I \
+helped first-year students with Java. I stopped at your ad because of the map. Somebody looks at \
+it all day, so it should be fast. That's work I'd like to do."""),
+            )),
+            Rehearsed("work", "Make the map", ready=True, notes="""\
+The search at Saunavuoro: 2 s, then 300 ms. Query plan first, then the index on room and start time.
+Ask them which part is slow, the data or the drawing.""", tries=(
+                Try(2, _at(20, 45), """\
+We had a page at Saunavuoro that showed the free times, and people complained about it. They \
+didn't know whether it was doing anything. I looked at what the database did, and it read the \
+whole table for every search. So we added an index and changed the query a bit, and then the \
+complaints stopped. It was the first time I'd looked at a query plan."""),
+                Try(1, _at(21, 5), """\
+At Saunavuoro the search for free times took 2 seconds, and people pressed the button twice \
+because nothing happened. I looked at the query plan first. It read every booking we'd ever had \
+to find the few for one evening. So I added an index on the room and the start time, tried it on \
+a copy of the real data, and it went down to 300 milliseconds. With your map I'd begin the same \
+way: first find out what people wait for, the data or the drawing."""),
+            )),
+            Rehearsed("language", "suomeksi", notes="""\
+Moi, olen Mira. Olen ohjelmistokehittäjä Tampereelta. Opiskelen suomea joka tiistai, ja ymmärrän \
+jo enemmän kuin puhun."""),
+            Rehearsed("practical", "like to earn", asked=True, ready=True, notes="""\
+I told Petra 4,400. She said that's within what they pay."""),
+            Rehearsed("for_them", "How do you find the vans closest to an address today?"),
         ),
     ),
     CLINICS: Progress(
@@ -467,6 +546,16 @@ find one. I'd also like to work next to two meteorologists, because I have quest
                  "I said I'd ask before moving anyone else's. Elina liked that."),
             Note(2, _at(16, 10), "Offer by phone: 4,300 euros a month, hybrid, and a Finnish "
                  "course on work time. They'd like to hear from me soon."),
+        ),
+        talks=(
+            Talk("First interview", -14, _at(16, 0), 75, "on_site", place="Their office in Kaleva",
+                 people=("Sami Aho, team lead", "Elina Koski, product")),
+        ),
+        rehearsed=(
+            Rehearsed("own", "How do you find out what people need when they can't tell you?",
+                      asked=True, notes="""\
+Watch them use it. I sat next to three residents while they booked a sauna, and two of them looked \
+for the button in the wrong corner."""),
         ),
     ),
     READING: Progress(

@@ -16,6 +16,7 @@ from landswell.db.models import (
     Application,
     ApplicationCv,
     ApplicationText,
+    Interview,
     Job,
     JobFeedback,
     JobRequirements,
@@ -151,6 +152,41 @@ async def test_nothing_planned(app: FastAPI, user_id: uuid.UUID, ids: dict[Openi
     await change(app, update(Application).values(stage="offer", updated_at=then))
     [(_, text)] = await said(app, user_id)
     assert text == "You have an offer for Backend Engineer. When do they want an answer?"
+
+
+async def interview(app: FastAPI, application_id: uuid.UUID, *, days: int) -> None:
+    """One that was so many days ago, or is so many days ahead."""
+    async with app.state.sessionmaker() as session:
+        session.add(
+            Interview(
+                application_id=application_id, name="First call", held_on=today() - days * DAY
+            )
+        )
+        await session.commit()
+
+
+async def test_after_an_interview(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    application = await put(app, user_id, ids[SAUNAS], "interview", days=9)
+    await interview(app, application, days=1)
+    assert await said(app, user_id) == [
+        (
+            "How did it go at Borealis?",
+            "Write down what they asked while you remember it, and when you'll hear back.",
+        )
+    ]
+    # Another one is coming, so there's something planned.
+    await interview(app, application, days=-3)
+    assert await nudges(app, user_id) == []
+    await change(app, delete(Interview))
+    await interview(app, application, days=6)
+    assert await said(app, user_id) == [
+        (
+            "What's next with Borealis?",
+            "Your last interview for Backend Engineer was 6 days ago, and nothing is planned.",
+        )
+    ]
 
 
 @pytest.mark.parametrize(

@@ -16,8 +16,8 @@ export function useComingUp() {
   return comingUp(data?.items ?? [], DAYS);
 }
 
-/** What someone planned to do about their applications this week, what they missed, and which of
- * the jobs they saved close soon. */
+/** The interviews of this week, what someone planned to do about their applications, what they
+ * missed, and which of the jobs they saved close soon. */
 export function ComingUp() {
   const planned = useComingUp();
   if (!planned.length) return null;
@@ -36,7 +36,7 @@ export function ComingUp() {
             <div className="min-w-0 space-y-0.5 [overflow-wrap:anywhere]">
               <h3 className="text-fg group-hover:text-accent-text">
                 <Link
-                  href={`/applications/${id}`}
+                  href={kind === "interview" ? `/applications/${id}/interview` : `/applications/${id}`}
                   className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-hue"
                 >
                   {text}

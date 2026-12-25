@@ -3,7 +3,17 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { followRun } from "./agent";
 import type { AgentStart, Chat, Run } from "./client";
-import { agentKey, applicationKey, applicationsKey, chatKey, cvKey, jobListKey, meKey, textsKey } from "./keys";
+import {
+  agentKey,
+  applicationKey,
+  applicationsKey,
+  chatKey,
+  cvKey,
+  jobListKey,
+  meKey,
+  preparationKey,
+  textsKey,
+} from "./keys";
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -19,6 +29,7 @@ const OTHERS = {
   application: applicationKey("a7"),
   letter: textsKey("a7"),
   cv: cvKey("a7"),
+  questions: preparationKey("a7"),
 };
 
 function run(changes: Partial<Run> = {}): Run {
@@ -105,9 +116,10 @@ describe("follow", () => {
   it.each([
     ["search_jobs", []],
     ["save_jobs", ["jobs", "board", "application"]],
-    ["update_application", ["jobs", "board", "application"]],
+    ["update_application", ["jobs", "board", "application", "questions"]],
     ["draft_cover_letter", ["jobs", "board", "application", "letter"]],
     ["suggest_cv_changes", ["jobs", "board", "application", "cv"]],
+    ["prepare_interview", ["jobs", "board", "application", "questions"]],
     ["change_preferences", ["jobs", "me"]],
   ] as const)("looks again at what %s changed, as soon as it's done", async (kind, changed) => {
     const old = () =>

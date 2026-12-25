@@ -18,13 +18,14 @@ because made-up ads would prove nothing about the scores.
 
 - Mira is made up, and so is every employer she wrote to. What we say about a real employer has to be
   true, so real ones appear only with their own ads and scores. Her dates count back from today, so an
-  application is always two weeks old.
+  application is always two weeks old, and her next interview always two working days ahead.
 - The copy is stored like anyone's data. The demo is the app itself, with the same pages, the same API
   and the same checks. Visitors can move cards, settle the one sentence in her letter that nobody can
   back up, change the profile and see the scores change.
 - No model works for a visitor. What the agent does is a recording of a real run on Mira's search,
   played back with its steps and its question. So is the letter that they can watch being written, for
-  one of her jobs. The rest of what models wrote is there already. Whoever asks for something new is
+  one of her jobs. The rest of what models wrote is there already, such as the questions for her interview
+  and the remarks on two answers she has practised, one of them spoken. Whoever asks for something new is
   told why it needs an account.
 - The copy is gone after a day, or when they leave. We don't ask who they are.
 
@@ -51,8 +52,8 @@ The token for a copy isn't one of Supabase's. It opens that copy and nothing els
 - A copy takes about half a megabyte, so there's room for 80 at a time. One address gets ten an hour,
   and each copy takes 500 changes.
 - The recordings get old. A new one is made when the story changes, after a week, and every day for the
-  question about her applications. Until the models have made it, the last one plays, or the goal isn't
-  offered.
+  questions about her applications and her interview, because their answers name days. Until the models
+  have made it, the last one plays, or the goal isn't offered.
 - The letter is written again when the instructions for letters change, when a new check finds something
   in it, or after a month. We only keep one that the checks have nothing to say about, by the model that
   writes most people's letters. So visitors see one of the better ones, and the checks are the same that

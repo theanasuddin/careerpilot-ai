@@ -24,10 +24,12 @@ from landswell.demo.stage import DEMO_DAY, queue_demo_day, set_the_stage
 from landswell.demo.visitors import clear_out
 from landswell.documents.service import READ_CV, read_in_background
 from landswell.emails.closing import CLOSING_NOTE, put_closing, queue_closing
+from landswell.emails.interview import INTERVIEW_NOTE, put_interviews, queue_interviews
 from landswell.emails.outbox import SEND_EMAIL, prune_emails, send_stored
 from landswell.emails.owner import OWNER_REPORT, put_report, queue_report
 from landswell.emails.week import WEEK_NOTE, put_week, queue_weeks
 from landswell.emails.welcome import put_welcomes
+from landswell.interviews import store as interviews
 from landswell.jobs.cleanup import close_unread_jobs, delete_old_jobs
 from landswell.jobs.reading import ENGLISH_AD, read_ads, write_english
 from landswell.jobs.refresh import (
@@ -100,6 +102,11 @@ async def _closing_note(context: Context, payload: dict[str, Any]) -> object:
     return await put_closing(context.session, context.settings, who, day)
 
 
+async def _interview_note(context: Context, payload: dict[str, Any]) -> object:
+    who, day = uuid.UUID(payload["user_id"]), date.fromisoformat(payload["day"])
+    return await put_interviews(context.session, context.settings, who, day)
+
+
 async def _week_note(context: Context, payload: dict[str, Any]) -> object:
     who, day = uuid.UUID(payload["user_id"]), date.fromisoformat(payload["day"])
     return await put_week(context.session, context.settings, who, day)
@@ -121,6 +128,11 @@ async def _demo_ahead(context: Context, payload: dict[str, Any]) -> object:
     return await ahead.take_turn(context.sessions, context.settings, ahead.Turn.of(payload))
 
 
+async def _prepare_interview(context: Context, payload: dict[str, Any]) -> object:
+    who = uuid.UUID(payload["application_id"])
+    return await interviews.get_ready_behind(context.session, context.settings, who)
+
+
 async def _send_email(context: Context, payload: dict[str, Any]) -> object:
     return await send_stored(context.session, context.settings, uuid.UUID(payload["email_id"]))
 
@@ -132,8 +144,10 @@ HANDLERS: dict[str, Handler] = {
     DAILY_ROUND: _daily_round,
     ALERT_LOOK: _alert_look,
     CLOSING_NOTE: _closing_note,
+    INTERVIEW_NOTE: _interview_note,
     WEEK_NOTE: _week_note,
     OWNER_REPORT: _owner_report,
+    interviews.PREPARE: _prepare_interview,
     SEND_EMAIL: _send_email,
     DEMO_DAY: _demo_day,
     ahead.DEMO_AHEAD: _demo_ahead,
@@ -146,7 +160,7 @@ class TickSummary:
     queued: int = 0
     rounds: int = 0
     alerts: int = 0
-    # Notes about jobs that close and about the week, and welcomes.
+    # Notes about jobs that close, interviews and the week, and welcomes.
     notes: int = 0
     done: int = 0
     failed: int = 0
@@ -177,8 +191,8 @@ async def run_tick(
         summary.rounds = await queue_rounds(session, emails=settings.can_email)
         if settings.can_email:
             summary.alerts = await queue_alerts(session)
-            summary.notes = await queue_closing(session) + await queue_weeks(session)
-            summary.notes += await put_welcomes(session, settings)
+            summary.notes = await queue_closing(session) + await queue_interviews(session)
+            summary.notes += await queue_weeks(session) + await put_welcomes(session, settings)
             if settings.owner_email:
                 await queue_report(session)
         if settings.has_demo:

@@ -36,6 +36,7 @@ from landswell.agent.changes import (
     save,
 )
 from landswell.agent.desk import Desk
+from landswell.agent.interviews import about_interviews, get_ready
 from landswell.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
 from landswell.agent.links import add_found, open_link
 from landswell.agent.papers import draft_letter, tailor_cv
@@ -310,6 +311,17 @@ async def suggest_cv_changes(ctx: Context, why: Why, id: int, again: YesNo = Fal
     return await tailor_cv(ctx.context, why, id, again=again)
 
 
+@tool(strict_mode=False, failure_error_function=_tool_failed)
+async def prepare_interview(
+    ctx: Context,
+    why: Why,
+    id: Annotated[int | None, Field(description="Empty for their next interview")] = None,
+    again: Annotated[YesNo, Field(description="Choose new questions")] = False,
+) -> str:
+    """Put together what an interview is likely to ask, with what on their profile answers it."""
+    return await get_ready(ctx.context, why, id, again=again)
+
+
 class JobToSave(BaseModel):
     id: int
     note: Annotated[str, Field(description="Why this one, in a sentence that starts with You")]
@@ -478,15 +490,18 @@ def _short_schema(schema: Any) -> Any:
 
 TOOLS: list[FunctionTool] = [
     search_jobs, read_ads, skill_gaps, read_profile, list_applications, draft_cover_letter,
-    suggest_cv_changes, save_jobs, update_application, change_preferences, add_job,
+    suggest_cv_changes, prepare_interview, save_jobs, update_application, change_preferences,
+    add_job,
 ]  # fmt: skip
 for each in TOOLS:
     each.params_json_schema = _short_schema(each.params_json_schema)
 
 
 def tools_for(desk: Desk) -> list[FunctionTool]:
-    """Each tool goes along with every question, so the one for links is only there with one."""
-    return [tool for tool in TOOLS if tool is not add_job or desk.links]
+    """Each tool goes along with every question, so the one for links is only there with one, and
+    the one for interviews when there's any talk of them."""
+    needed = {add_job.name: desk.links, prepare_interview.name: about_interviews(desk)}
+    return [tool for tool in TOOLS if needed.get(tool.name, True)]
 
 
 def _in_words(wanted: Wanted) -> str:

@@ -30,7 +30,7 @@ from landswell.demo import DEMO_PERSON
 from landswell.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from landswell.matching import explain
 from landswell.matching.evidence import Evidence
-from landswell.matching.related import is_known, once_each
+from landswell.matching.related import comes_from, is_known, once_each
 from landswell.matching.score import Ad, Fit
 from landswell.matching.service import Matcher, ad_of
 from landswell.matching.words import (
@@ -101,7 +101,12 @@ def _match(fit: Fit) -> MatchOut:
 def _skills(slugs: Iterable[str], viewer: Viewer) -> list[JobSkillOut]:
     known = catalog().skills
     return [
-        JobSkillOut(slug=slug, name=known[slug].name, have=is_known(slug, viewer.skills))
+        JobSkillOut(
+            slug=slug,
+            name=known[slug].name,
+            have=is_known(slug, viewer.skills),
+            through=known[other].name if (other := comes_from(slug, viewer.skills)) else None,
+        )
         for slug in slugs
         if slug in known
     ]

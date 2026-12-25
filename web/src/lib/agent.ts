@@ -80,11 +80,17 @@ const WRITTEN: Partial<Record<RunStep["kind"], { name: string; action: string; h
     hint: "Say yes or no to each change",
     path: "/cv",
   },
+  prepare_interview: {
+    name: "Interview questions",
+    action: "See the questions and practise",
+    hint: "See what on your profile answers each, and practise",
+    path: "/interview",
+  },
 };
 
 export type Written = { name: string; action: string; hint: string; job: string; href: string };
 
-/** The letter or the CV that a step was about, or null when it wrote nothing. */
+/** The letter, the CV or the questions that a step was about, or null when it wrote nothing. */
 export function writtenBy({ kind, status, jobs: [job] }: Pick<RunStep, "kind" | "status" | "jobs">): Written | null {
   const found = WRITTEN[kind];
   if (!found || status !== "done" || !job?.application_id) return null;
@@ -103,6 +109,7 @@ export function nextHint(steps: Pick<RunStep, "kind" | "status">[]): string {
   const did = (kind: RunStep["kind"]) => steps.some((step) => step.kind === kind && step.status === "done");
   if (did("draft_cover_letter")) return "Write it again, but shorter";
   if (did("suggest_cv_changes")) return "Do the same for the next one";
+  if (did("prepare_interview")) return "What should I ask them at the end?";
   if (did("add_job")) return "Write a letter for it";
   if (did("list_applications")) return "Which one should I ask about first?";
   return "Why is the first one better than the second?";

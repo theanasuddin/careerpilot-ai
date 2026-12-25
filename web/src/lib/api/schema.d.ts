@@ -978,6 +978,248 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interviews/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read An Invitation
+         * @description What an invitation says. Rules read it, and nothing of it is kept.
+         */
+        post: operations["read_an_invitation_interviews_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Interview
+         * @description The application goes on to the interviews, if it isn't there yet.
+         */
+        post: operations["add_interview_applications__application_id__interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/{interview_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Interview */
+        put: operations["change_interview_interviews__interview_id__put"];
+        post?: never;
+        /** Remove Interview */
+        delete: operations["remove_interview_interviews__interview_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/{interview_id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar File
+         * @description The interview as a file that every calendar can open.
+         */
+        get: operations["calendar_file_interviews__interview_id__calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Preparation */
+        get: operations["read_preparation_applications__application_id__preparation_get"];
+        put?: never;
+        /**
+         * Prepare
+         * @description Put likely questions together, or do it again. Rules choose them, and a model words them
+         *     for this job, which takes a few seconds. What the person has done something with stays. In the
+         *     demo no model gets asked, but one has worded those for her next interview.
+         */
+        post: operations["prepare_applications__application_id__preparation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Preparation
+         * @description What to get across, in their own words.
+         */
+        patch: operations["change_preparation_applications__application_id__preparation_patch"];
+        trace?: never;
+    };
+    "/applications/{application_id}/preparation/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page For The Day
+         * @description Time, place, people, what to get across and what to ask, in the design of the CV.
+         */
+        get: operations["page_for_the_day_applications__application_id__preparation_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/preparation/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Question
+         * @description One that the person expects, that they want to ask, or that came up in an interview.
+         */
+        post: operations["add_question_applications__application_id__preparation_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Question */
+        delete: operations["delete_question_interviews_questions__question_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Question */
+        patch: operations["change_question_interviews_questions__question_id__patch"];
+        trace?: never;
+    };
+    "/interviews/questions/{question_id}/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show An Example
+         * @description One way to say it aloud, from the profile and the person's own notes. Nothing of it is
+         *     kept until they take it over. It counts as one of the day's answers.
+         */
+        post: operations["show_an_example_interviews_questions__question_id__example_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/questions/{question_id}/heard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Down
+         * @description What someone says in a recording of three minutes at most. The recording isn't kept.
+         */
+        post: operations["write_down_interviews_questions__question_id__heard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/questions/{question_id}/tries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Practise
+         * @description An answer, typed or written down from a recording, and what to make of it. Rules look at
+         *     it, and a model adds what a listener would. The demo has only the rules.
+         */
+        post: operations["practise_interviews_questions__question_id__tries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/tries/{try_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Answer */
+        delete: operations["forget_answer_interviews_tries__try_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/texts": {
         parameters: {
             query?: never;
@@ -1892,6 +2134,7 @@ export interface components {
             /** Applied On */
             applied_on: string | null;
             next: components["schemas"]["NextStep"] | null;
+            interview: components["schemas"]["InterviewOut"] | null;
             letter: components["schemas"]["LetterStandingOut"] | null;
             cv: components["schemas"]["CvStandingOut"] | null;
             /**
@@ -1901,6 +2144,8 @@ export interface components {
             moved_at: string;
             /** Apply Url */
             apply_url: string | null;
+            /** Interviews */
+            interviews: components["schemas"]["InterviewOut"][];
             /** Events */
             events: components["schemas"]["EventOut"][];
         };
@@ -1949,6 +2194,7 @@ export interface components {
             /** Applied On */
             applied_on: string | null;
             next: components["schemas"]["NextStep"] | null;
+            interview: components["schemas"]["InterviewOut"] | null;
             letter: components["schemas"]["LetterStandingOut"] | null;
             cv: components["schemas"]["CvStandingOut"] | null;
             /**
@@ -1995,6 +2241,8 @@ export interface components {
             asked_by: number;
             /** Known */
             known: boolean;
+            /** Through */
+            through: string | null;
         };
         /** BestMatchesOut */
         BestMatchesOut: {
@@ -2032,6 +2280,19 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** Body_write_down_interviews_questions__question_id__heard_post */
+        Body_write_down_interviews_questions__question_id__heard_post: {
+            /**
+             * Recording
+             * Format: binary
+             */
+            recording: string;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
         };
         /**
          * BreakdownOut
@@ -2902,6 +3163,8 @@ export interface components {
             alerts_from: number;
             /** Closing */
             closing: boolean;
+            /** Interviews */
+            interviews: boolean;
             /** Weekly */
             weekly: boolean;
         };
@@ -2919,6 +3182,8 @@ export interface components {
             alerts_from: number;
             /** Closing */
             closing: boolean;
+            /** Interviews */
+            interviews: boolean;
             /** Weekly */
             weekly: boolean;
             /** Available */
@@ -2940,6 +3205,8 @@ export interface components {
             alerts: boolean;
             /** Closing */
             closing: boolean;
+            /** Interviews */
+            interviews: boolean;
             /** Weekly */
             weekly: boolean;
         };
@@ -3224,6 +3491,20 @@ export interface components {
             /** Chat Id */
             chat_id?: string | null;
         };
+        /**
+         * GoodToKnowOut
+         * @description A rule that helps, and who says so.
+         */
+        GoodToKnowOut: {
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Source */
+            source: string | null;
+            /** Url */
+            url: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3242,6 +3523,34 @@ export interface components {
             environment: string;
         };
         /**
+         * HeardOut
+         * @description What someone said in a recording. The recording is gone by now.
+         */
+        HeardOut: {
+            /** Text */
+            text: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /**
+         * HelpOut
+         * @description Something for an answer. "say" is ready to be said, "profile" and "ad" are lines from
+         *     there, "yours" is what the person said somewhere before, and "you" is what only they know.
+         */
+        HelpOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "say" | "profile" | "ad" | "yours" | "you";
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** Where */
+            where: string | null;
+        };
+        /**
          * Ink
          * @description Every shape goes round one stroke of the pen: x, y, x, y and so on, from the top left.
          */
@@ -3257,6 +3566,154 @@ export interface components {
         InsightsOut: {
             market: components["schemas"]["MarketOut"] | null;
             progress: components["schemas"]["ProgressOut"];
+        };
+        /**
+         * InterviewIn
+         * @description What an invitation says.
+         */
+        InterviewIn: {
+            /** Name */
+            name: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** At */
+            at?: string | null;
+            /** Kind */
+            kind?: ("video" | "phone" | "on_site" | "recorded" | "task") | null;
+            /** Minutes */
+            minutes?: number | null;
+            /** Place */
+            place?: string | null;
+            /**
+             * People
+             * @default []
+             */
+            people: string[];
+            /** Notes */
+            notes?: string | null;
+        };
+        /** InterviewOut */
+        InterviewOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** At */
+            at: string | null;
+            /** Kind */
+            kind: ("video" | "phone" | "on_site" | "recorded" | "task") | null;
+            /** Minutes */
+            minutes: number | null;
+            /** Place */
+            place: string | null;
+            /** People */
+            people: string[];
+            /** Notes */
+            notes: string | null;
+            /** Over */
+            over: boolean;
+        };
+        /**
+         * InterviewQuestionChange
+         * @description Only what's there changes. The words can only change in a question of their own.
+         */
+        InterviewQuestionChange: {
+            /** Question */
+            question?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Ready */
+            ready?: boolean | null;
+            /** Chosen */
+            chosen?: boolean | null;
+            /** Asked */
+            asked?: boolean | null;
+        };
+        /** InterviewQuestionIn */
+        InterviewQuestionIn: {
+            /** Question */
+            question: string;
+            /**
+             * For Them
+             * @default false
+             */
+            for_them: boolean;
+            /**
+             * Asked
+             * @default false
+             */
+            asked: boolean;
+        };
+        /**
+         * InterviewQuestionOut
+         * @description What may come up, or what the person wants to ask.
+         */
+        InterviewQuestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "opening" | "motive" | "work" | "skill" | "story" | "gap" | "language" | "practical" | "for_them" | "own";
+            /** Question */
+            question: string;
+            /** Then Ask */
+            then_ask: string | null;
+            why: components["schemas"]["SourceLineOut"] | null;
+            /** Outline */
+            outline: components["schemas"]["HelpOut"][];
+            /** Notes */
+            notes: string;
+            /** Ready */
+            ready: boolean;
+            /** Chosen */
+            chosen: boolean;
+            /** Asked */
+            asked: boolean;
+            /** Can Practise */
+            can_practise: boolean;
+            /** Tries */
+            tries: components["schemas"]["TryOut"][];
+        };
+        /** InvitationIn */
+        InvitationIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * InvitationOut
+         * @description What we found in an invitation. Nothing of it is kept.
+         */
+        InvitationOut: {
+            /** Name */
+            name: string | null;
+            /** Kind */
+            kind: ("video" | "phone" | "on_site" | "recorded" | "task") | null;
+            /** Moments */
+            moments: components["schemas"]["MomentOut"][];
+            /** Place */
+            place: string | null;
+            /** People */
+            people: string[];
+            /** Notes */
+            notes: string | null;
+            /** Remarks */
+            remarks: string[];
         };
         /**
          * InvitedIn
@@ -3488,6 +3945,8 @@ export interface components {
             name: string;
             /** Have */
             have: boolean;
+            /** Through */
+            through: string | null;
         };
         /** JobSummaryOut */
         JobSummaryOut: {
@@ -3540,6 +3999,13 @@ export interface components {
             /** Feedback */
             feedback: ("good" | "bad") | null;
             application: components["schemas"]["ApplicationRefOut"] | null;
+        };
+        /** KeyPointOut */
+        KeyPointOut: {
+            /** Text */
+            text: string;
+            /** Where */
+            where: string | null;
         };
         /** KindedItemIn */
         KindedItemIn: {
@@ -3813,6 +4279,21 @@ export interface components {
             models: components["schemas"]["ModelUseOut"][];
         };
         /**
+         * MomentOut
+         * @description A day and a time that an invitation names.
+         */
+        MomentOut: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** At */
+            at: string | null;
+            /** Minutes */
+            minutes: number | null;
+        };
+        /**
          * NewJobOut
          * @description A job from a link that the person gave the agent, before it's added.
          */
@@ -3922,7 +4403,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "plan" | "send_it" | "finish" | "follow_up" | "skip_employer" | "decide";
+            kind: "look_back" | "plan" | "send_it" | "finish" | "follow_up" | "skip_employer" | "decide";
             /** Key */
             key: string;
             /** Title */
@@ -4097,6 +4578,48 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** PreparationChange */
+        PreparationChange: {
+            /** Points */
+            points: string[] | null;
+        };
+        /**
+         * PreparationOut
+         * @description Everything for the interviews of an application, with the profile as it is now.
+         */
+        PreparationOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "writing" | "ready";
+            /** Problem */
+            problem: ("models_busy" | "models_missing" | "broke_off") | null;
+            /** Retry At */
+            retry_at: string | null;
+            /** Made By */
+            made_by: string | null;
+            /** Focus */
+            focus: ("first" | "technical" | "team" | "final") | null;
+            /** Questions */
+            questions: components["schemas"]["InterviewQuestionOut"][];
+            /** For Them */
+            for_them: components["schemas"]["InterviewQuestionOut"][];
+            /** Points */
+            points: components["schemas"]["KeyPointOut"][];
+            /** Own Points */
+            own_points: boolean;
+            /** Gap */
+            gap: string | null;
+            /** Good To Know */
+            good_to_know: components["schemas"]["GoodToKnowOut"][];
+            /** Can Hear */
+            can_hear: boolean;
+            /** Practice Left */
+            practice_left: number;
+            /** Practice A Day */
+            practice_a_day: number;
         };
         /** PreviewIn */
         PreviewIn: {
@@ -4362,6 +4885,21 @@ export interface components {
             application_id: string;
             /** Company */
             company: string;
+        };
+        /**
+         * RemarkOut
+         * @description What someone hears about an answer they've practised.
+         */
+        RemarkOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "time" | "works" | "change" | "fact";
+            /** Text */
+            text: string;
+            /** Quote */
+            quote?: string | null;
         };
         /**
          * ReplyIn
@@ -4660,7 +5198,7 @@ export interface components {
              * What
              * @enum {string}
              */
-            what: "read_cv" | "add_job" | "open_link" | "read_picture" | "add_employer" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "try_email";
+            what: "read_cv" | "add_job" | "open_link" | "read_picture" | "add_employer" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "prepare_interview" | "practise_answer" | "hear_answer" | "try_email";
             /** Left */
             left: number;
             /** A Day */
@@ -4739,6 +5277,20 @@ export interface components {
              */
             level: "a1" | "a2" | "b1" | "b2" | "c1" | "c2" | "native";
         };
+        /**
+         * SpokenOut
+         * @description One way to answer a question, from what the profile says.
+         */
+        SpokenOut: {
+            /** Text */
+            text: string;
+            /** Doubts */
+            doubts: string[];
+            /** Asks */
+            asks: string | null;
+            /** Made By */
+            made_by: string | null;
+        };
         /** StepOut */
         StepOut: {
             /** Position */
@@ -4747,7 +5299,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "search_jobs" | "read_jobs" | "pick_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "open_link" | "add_job" | "save_jobs" | "update_application" | "change_preferences" | "wait";
+            kind: "search_jobs" | "read_jobs" | "pick_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "prepare_interview" | "open_link" | "add_job" | "save_jobs" | "update_application" | "change_preferences" | "wait";
             /** Title */
             title: string;
             /** Why */
@@ -4877,6 +5429,43 @@ export interface components {
             /** Answers A Day */
             answers_a_day: number;
             recorded?: components["schemas"]["RecordedLetterOut"] | null;
+        };
+        /** TryIn */
+        TryIn: {
+            /** Answer */
+            answer: string;
+            /** Seconds */
+            seconds?: number | null;
+            /** Asked */
+            asked?: string | null;
+        };
+        /**
+         * TryOut
+         * @description An answer they've practised.
+         */
+        TryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Asked */
+            asked: string;
+            /** Answer */
+            answer: string;
+            /** Seconds */
+            seconds: number | null;
+            /** Remarks */
+            remarks: components["schemas"]["RemarkOut"][];
+            /** Next Question */
+            next_question: string | null;
+            /** Made By */
+            made_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** TypefaceOut */
         TypefaceOut: {
@@ -8450,6 +9039,1041 @@ export interface operations {
             };
         };
     };
+    read_an_invitation_interviews_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_interview_applications__application_id__interviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    change_interview_interviews__interview_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    remove_interview_interviews__interview_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    calendar_file_interviews__interview_id__calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A file for a calendar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_preparation_applications__application_id__preparation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparationOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    prepare_applications__application_id__preparation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparationOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    change_preparation_applications__application_id__preparation_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreparationChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreparationOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    page_for_the_day_applications__application_id__preparation_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page for the day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_question_applications__application_id__preparation_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewQuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestionOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_question_interviews_questions__question_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    change_question_interviews_questions__question_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewQuestionChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewQuestionOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    show_an_example_interviews_questions__question_id__example_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpokenOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    write_down_interviews_questions__question_id__heard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_write_down_interviews_questions__question_id__heard_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    practise_interviews_questions__question_id__tries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TryOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    forget_answer_interviews_tries__try_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                try_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     read_texts_applications__application_id__texts_get: {
         parameters: {
             query?: never;
@@ -11515,7 +13139,7 @@ export interface operations {
     stop_one_kind_emails_stop__token__post: {
         parameters: {
             query: {
-                kind: "daily" | "alert" | "closing" | "week";
+                kind: "daily" | "alert" | "closing" | "interview" | "week";
             };
             header?: never;
             path: {

@@ -330,7 +330,8 @@ def _step(row: AgentStep) -> Step:
 
 # Steps that did something for certain jobs, and didn't just look at them.
 _ABOUT_THESE = (
-    "add_job", "draft_cover_letter", "suggest_cv_changes", "save_jobs", "update_application",
+    "add_job", "draft_cover_letter", "prepare_interview", "save_jobs", "suggest_cv_changes",
+    "update_application",
 )  # fmt: skip
 
 

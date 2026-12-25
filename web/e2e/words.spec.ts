@@ -25,6 +25,26 @@ test("what the models wrote", async ({ page }) => {
     note("The letter", "No model has written one to show yet.");
   }
 
+  await test.step("the interview", async () => {
+    await menu.getByRole("link", { name: "Today" }).click();
+    await page.getByRole("link", { name: "Practise for an interview" }).click();
+    const likely = page.getByRole("region", { name: "Likely questions" });
+    const questions = likely.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 4 }) });
+    await expect(questions.first()).toBeVisible();
+    note("The questions", await likely.innerText());
+    note("For them", await page.getByRole("region", { name: "What to ask them" }).innerText());
+    // Two answers that she has practised, one of them out loud.
+    const practised = questions.filter({ hasText: "Practised" });
+    for (let index = 0; index < (await practised.count()); index++) {
+      await practised.nth(index).getByRole("button").first().click();
+      await practised.nth(index).getByRole("link", { name: "Practise this one" }).click();
+      await page.getByRole("button", { name: /earlier answers?$/ }).click();
+      note("An answer", await page.getByRole("main").filter({ visible: true }).innerText());
+      await page.getByRole("link", { name: "Back to your preparation" }).click();
+      await expect(practised.first()).toBeVisible();
+    }
+  });
+
   const openAgent = () => menu.getByRole("link", { name: "Agent" }).click();
   await openAgent();
   const goals = page.getByRole("region", { name: "Pick a goal" }).getByRole("button");

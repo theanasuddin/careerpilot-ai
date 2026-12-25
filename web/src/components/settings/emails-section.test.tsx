@@ -19,6 +19,7 @@ const SETTINGS: EmailSettings = {
   alerts: true,
   alerts_from: 85,
   closing: true,
+  interviews: true,
   weekly: true,
   available: true,
   address: "mira@example.com",
@@ -55,6 +56,7 @@ describe("EmailsSection", () => {
     fireEvent.change(screen.getByLabelText("When"), { target: { value: "18" } });
     fireEvent.click(screen.getByRole("radio", { name: "90" }));
     fireEvent.click(screen.getByRole("switch", { name: /the evening before a saved job closes/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /evening before an interview/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await screen.findByText("Saved");
@@ -66,6 +68,7 @@ describe("EmailsSection", () => {
         alerts: true,
         alerts_from: 90,
         closing: false,
+        interviews: false,
         weekly: true,
       },
     });

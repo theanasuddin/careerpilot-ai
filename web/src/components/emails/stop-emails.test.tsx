@@ -22,8 +22,8 @@ function show(token?: string) {
   );
 }
 
-const ALL_ON: EmailSwitches = { daily: true, alerts: true, closing: true, weekly: true };
-const ALL_OFF: EmailSwitches = { daily: false, alerts: false, closing: false, weekly: false };
+const ALL_ON: EmailSwitches = { daily: true, alerts: true, closing: true, interviews: true, weekly: true };
+const ALL_OFF: EmailSwitches = { daily: false, alerts: false, closing: false, interviews: false, weekly: false };
 
 let stored: EmailSwitches;
 beforeEach(() => {

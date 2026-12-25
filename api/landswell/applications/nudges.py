@@ -18,14 +18,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from landswell.cv import store as cvs
-from landswell.db.models import Application, Job, JobFeedback, Preferences, PutOff
+from landswell.db.models import Application, Interview, Job, JobFeedback, Preferences, PutOff
+from landswell.interviews import planned
 from landswell.jobs.search import JobRow, at_companies, select_jobs
 from landswell.letters import store as letters
 from landswell.llm.plain import tidy_line
 
-Kind = Literal["plan", "send_it", "finish", "follow_up", "skip_employer", "decide"]
+Kind = Literal["look_back", "plan", "send_it", "finish", "follow_up", "skip_employer", "decide"]
 # The most pressing first, and how long each stays away after "Not now".
 QUIET: dict[Kind, timedelta] = {
+    "look_back": timedelta(days=30),
     "plan": timedelta(days=3),
     "send_it": timedelta(days=3),
     "finish": timedelta(days=5),
@@ -37,6 +39,8 @@ MOST = 3
 # How long we wait before we say anything.
 UNPLANNED, UNSENT, UNFINISHED = timedelta(days=1), timedelta(days=2), timedelta(days=5)
 UNDECIDED, UNANSWERED = timedelta(days=10), timedelta(days=14)
+# As long as people remember what they were asked.
+JUST_NOW = timedelta(days=4)
 # This many jobs at one employer turned down, none of them liked, says something about the
 # employer.
 TURNED_DOWN, LATELY = 3, timedelta(days=90)
@@ -64,6 +68,7 @@ async def find_nudges(session: AsyncSession, user_id: uuid.UUID) -> list[Nudge]:
     zone = ZoneInfo(wants.timezone)
     drafts = await letters.standings(session, user_id)
     tailored = await cvs.standings(session, user_id)
+    interviews = await planned.of_everyone(session, user_id)
     rows = await session.execute(
         select_jobs(user_id).where(Application.id.is_not(None), Application.stage != "closed")
     )
@@ -73,7 +78,7 @@ async def find_nudges(session: AsyncSession, user_id: uuid.UUID) -> list[Nudge]:
         application = row.application
         assert application is not None
         papers = _Papers(drafts.get(application.id), tailored.get(application.id))
-        if nudge := _about(row, papers, now, zone):
+        if nudge := _about(row, papers, interviews.get(application.id, ()), now, zone):
             found.append(nudge)
     found += await _employers(session, user_id, wants.excluded_companies, now)
     off = set(
@@ -121,7 +126,13 @@ class _Papers:
         return max([before, *(paper.at for paper in (self.letter, self.cv) if paper)])
 
 
-def _about(row: JobRow, papers: _Papers, now: datetime, zone: ZoneInfo) -> tuple[int, Nudge] | None:
+def _about(
+    row: JobRow,
+    papers: _Papers,
+    interviews: Sequence[Interview],
+    now: datetime,
+    zone: ZoneInfo,
+) -> tuple[int, Nudge] | None:
     """What slips with one application, and for how many days it has."""
     application, job = row.application, row.job
     assert application is not None
@@ -139,6 +150,19 @@ def _about(row: JobRow, papers: _Papers, now: datetime, zone: ZoneInfo) -> tuple
         key = f"{kind}:{application.id}" + (f":{stage}" if kind == "plan" else "")
         return days, Nudge(kind, key, said, text, application.id, job.company_name)
 
+    if stage == "interview" and interviews:
+        here = now.astimezone(zone)
+        last = planned.last_of(interviews, here)
+        if last is None or planned.next_of(interviews, here):
+            return None
+        days = (today - last.held_on).days
+        if days <= JUST_NOW.days:
+            key = f"look_back:{application.id}:{last.id}"
+            waits = "Write down what they asked while you remember it, and when you'll hear back."
+            said = f"How did it go at {company}?"
+            return days, Nudge("look_back", key, said, waits, application.id, job.company_name)
+        waits = f"Your last interview for {title} was {days} days ago, and nothing is planned."
+        return nudge("plan", days, f"What's next with {company}?", waits)
     if stage in ("interview", "offer"):
         days = since(application.updated_at)
         said = f"What's next with {company}?"

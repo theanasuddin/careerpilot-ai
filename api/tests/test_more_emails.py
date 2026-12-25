@@ -1,10 +1,10 @@
-"""The welcome, the note before a job closes, and the week on Fridays: who gets one when, and what
-it says."""
+"""The welcome, the notes before a job closes and before an interview, and the week on Fridays: who
+gets one when, and what it says."""
 
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import asdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -21,12 +21,15 @@ from landswell.db.models import (
     ApplicationEvent,
     ApplicationText,
     Email,
+    Interview,
+    InterviewPrep,
     Job,
     JobRequirements,
     Preferences,
     Profile,
 )
 from landswell.emails.closing import put_closing, queue_closing, what_is_done
+from landswell.emails.interview import put_interviews, queue_interviews
 from landswell.emails.week import FRIDAY, Week, in_a_sentence, put_week, queue_weeks
 from landswell.emails.welcome import put_welcomes
 from landswell.letters.store import Standing
@@ -202,6 +205,120 @@ def test_what_is_done_for_a_job(letter: Any, cv: Any, said: list[tuple[str, bool
     now = datetime.now(UTC)
     found = what_is_done(letter and Standing(letter, now), cv and CvStanding(cv, now))
     assert list(found) == said
+
+
+# The evening before an interview
+
+
+async def invited(app: FastAPI, application_id: uuid.UUID, on: date, **said: Any) -> None:
+    """They wrote it down the day before yesterday."""
+    row = {"name": "Technical interview", "created_at": datetime.now(UTC) - 2 * DAY} | said
+    async with app.state.sessionmaker() as session:
+        session.add(Interview(application_id=application_id, held_on=on, **row))
+        await session.commit()
+
+
+@pytest.mark.db
+async def test_when_they_hear_about_an_interview(
+    app: FastAPI, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    today = here()
+    application = await save(app, user_id, ids[PIPELINES], stage="interview")
+    await invited(app, application, today + DAY)
+
+    async def due(now: datetime | None = None) -> int:
+        async with app.state.sessionmaker() as session:
+            return await queue_interviews(session, now or at(today, 18))
+
+    assert [await due(at(today, *time)) for time in ((16, 59), (17, 0), (21, 59), (22, 0))] == [
+        0, 1, 1, 0,
+    ]  # fmt: skip
+    assert await due(at(today - DAY, 18)) == 0 and await due(at(today + DAY, 18)) == 0
+    async with app.state.sessionmaker() as session:
+        assert await queue_interviews(session, at(today, 18)) == 1
+        assert await queue_interviews(session, at(today, 18, 1)) == 0
+
+    # They've only just written it down.
+    await change(app, update(Interview).values(created_at=at(today, 17, 30)))
+    assert await due() == 0 and await due(at(today, 18, 31)) == 1
+    await change(app, update(Interview).values(created_at=at(today, 9)))
+    await change(app, update(Application).values(stage="closed", outcome="rejected"))
+    assert await due() == 0
+    await change(app, update(Application).values(stage="interview", outcome=None))
+    assert await due() == 1
+    await change(app, update(Preferences).values(interview_enabled=False))
+    assert await due() == 0
+
+
+@pytest.mark.db
+async def test_what_they_hear_about_it(
+    app: FastAPI, settings: Settings, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    today = here()
+    application = await save(app, user_id, ids[SAUNAS], stage="interview")
+    call = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc"
+    await invited(
+        app, application, today + DAY, starts_at=time(13), minutes=60, kind="video", place=call,
+        people=["Petra Salo, Team Lead", "Jari Koski"], notes="Meeting ID: 123 456",
+    )  # fmt: skip
+    async with app.state.sessionmaker() as session:
+        assert await put_interviews(session, settings, user_id, today)
+        assert await put_interviews(session, settings, user_id, today) is None
+        # They hadn't looked at the page yet. Now it's there.
+        prep = await session.get_one(InterviewPrep, application)
+        assert (prep.status, prep.made_by, prep.problem) == ("ready", None, None)
+    [email] = await emails(app, "interview")
+    assert email.subject == "Tomorrow at 13:00: Technical interview at Borealis"
+    page = f"{WEB}/applications/{application}/interview"
+    assert (
+        "Tomorrow, 13:00 to 14:00\n"
+        "Technical interview\n"
+        "Backend Engineer at Borealis.\n"
+        "On Microsoft Teams, with Petra Salo (Team Lead) and Jari Koski.\n"
+        "Meeting ID: 123 456\n"
+        f"Open your preparation: {page}\n"
+        f"Open Microsoft Teams: {call}\n"
+    ) in email.plain
+    first, across, gap, ask = (
+        email.plain.index(each)
+        for each in (
+            "Your interview is tomorrow", "WHAT TO GET ACROSS", "IF THEY ASK ABOUT KUBERNETES",
+            "WHAT TO ASK THEM",
+        )
+    )  # fmt: skip
+    assert first < across < gap < ask
+    assert "I haven't worked with Kubernetes yet" in email.plain
+    assert "You get one of these the evening before an interview." in email.plain
+    assert "Stop these emails" in email.html
+
+    # Two on one day are for different employers. Each has its own page.
+    other = await save(app, user_id, ids[PIPELINES], stage="interview")
+    await invited(app, application, today + 2 * DAY, name="Final interview", starts_at=time(15))
+    await invited(
+        app, other, today + 2 * DAY, name="First call", starts_at=time(9, 30), kind="on_site",
+        place="Kalevankatu 12, Helsinki",
+    )  # fmt: skip
+    async with app.state.sessionmaker() as session:
+        assert await put_interviews(session, settings, user_id, today + DAY)
+        assert await put_interviews(session, settings, user_id, today + 3 * DAY) is None
+    [_, email] = sorted(await emails(app, "interview"), key=lambda each: each.created_at)
+    assert email.subject == "Tomorrow at 09:30: First call at Acme, and 1 more"
+    assert "WHAT TO GET ACROSS" not in email.plain
+    assert email.plain.index("First call\n") < email.plain.index("Final interview\n")
+    assert "api=1&query=Kalevankatu+12%2C+Helsinki" in email.plain
+
+
+@pytest.mark.db
+async def test_a_task_is_due(
+    app: FastAPI, settings: Settings, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    application = await save(app, user_id, ids[SAUNAS], stage="interview")
+    await invited(app, application, here() + DAY, name="Take-home task", kind="task")
+    async with app.state.sessionmaker() as session:
+        assert await put_interviews(session, settings, user_id, here())
+    [email] = await emails(app, "interview")
+    assert email.subject == "Due tomorrow: Take-home task for Borealis"
+    assert "It's due tomorrow" in email.plain and "WHAT TO GET ACROSS" not in email.plain
 
 
 # The week

@@ -46,6 +46,7 @@ async def _out(session: SessionDep, settings: Settings, user: CurrentUserDep) ->
         alerts=wants.alerts_enabled,
         alerts_from=wants.alert_threshold,
         closing=wants.closing_enabled,
+        interviews=wants.interview_enabled,
         weekly=wants.weekly_enabled,
         available=settings.can_email,
         address=user.email,
@@ -76,6 +77,7 @@ async def save_settings(
         "alerts_enabled": body.alerts,
         "alert_threshold": body.alerts_from,
         "closing_enabled": body.closing,
+        "interview_enabled": body.interviews,
         "weekly_enabled": body.weekly,
     }
     await repositories.save_quietly(session, Preferences.user_id == user.id, values)
@@ -133,6 +135,7 @@ async def save_switches(
         "digest_enabled": body.daily,
         "alerts_enabled": body.alerts,
         "closing_enabled": body.closing,
+        "interview_enabled": body.interviews,
         "weekly_enabled": body.weekly,
     }
     whose = Preferences.email_token == token
@@ -145,7 +148,9 @@ async def save_switches(
 
 @router.post("/stop/{token}", responses=NONE)
 async def stop_one_kind(
-    token: uuid.UUID, kind: Literal["daily", "alert", "closing", "week"], session: SessionDep
+    token: uuid.UUID,
+    kind: Literal["daily", "alert", "closing", "interview", "week"],
+    session: SessionDep,
 ) -> EmailSwitches:
     whose = Preferences.email_token == token
     return _switches(await repositories.save_quietly(session, whose, {SWITCHES[kind]: False}))
@@ -167,6 +172,7 @@ def _switches(wants: Preferences | None) -> EmailSwitches:
         daily=wants.digest_enabled,
         alerts=wants.alerts_enabled,
         closing=wants.closing_enabled,
+        interviews=wants.interview_enabled,
         weekly=wants.weekly_enabled,
     )
 

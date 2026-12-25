@@ -23,6 +23,9 @@ Share = Literal[
     "write_answer",
     "write_sentence",
     "suggest_cv",
+    "prepare_interview",
+    "practise_answer",
+    "hear_answer",
     "try_email",
 ]
 Action = Literal[Share, "send_message", "set_document", "change_in_demo"]
@@ -46,6 +49,11 @@ DAILY_LIMITS: dict[Action, int] = {
     "write_sentence": 40,
     # Up to two questions each.
     "suggest_cv": 8,
+    # One question each. Practising is what these are for, so there's room for a long evening.
+    "prepare_interview": 8,
+    "practise_answer": 40,
+    # A recording of up to three minutes. The free plan hears 7,200 seconds a day.
+    "hear_answer": 30,
     "try_email": 3,
     "send_message": 10,
     # Previews and PDFs. Each takes our server up to a second, and it has 4 hours a month.

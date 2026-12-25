@@ -37,7 +37,7 @@ export function CardHeader({
         !alone && "mb-5",
       )}
     >
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
         <h2 id={id} className="text-lg font-semibold leading-tight text-fg">
           {title}
         </h2>

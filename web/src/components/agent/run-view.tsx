@@ -111,7 +111,8 @@ function EndedEarly({ run, onAskAgain, pending }: { run: Run; onAskAgain: () => 
   );
 }
 
-/** A letter to read, or CV changes to go through. They wait on the application's page. */
+/** A letter to read, CV changes to go through, or questions to practise. They wait on the
+ * application's pages. */
 function WrittenList({ written }: { written: Written[] }) {
   return (
     <ul className="animate-fade space-y-3">

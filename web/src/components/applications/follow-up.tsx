@@ -1,20 +1,19 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { LoaderCircle, Mail } from "lucide-react";
-import { useId, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { buttonClasses } from "@/components/ui/button-classes";
-import { CopyButton } from "@/components/ui/copy-button";
 import { DialogPanel } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import { useChangeApplication, useFollowedUp } from "@/lib/api/applications";
 import type { Application, FullProfile } from "@/lib/api/client";
 import { useProfile } from "@/lib/api/queries";
 import { dayLabel, followUpDay, followUpMessage } from "@/lib/applications";
+
+import { OwnEmail } from "./own-email";
 
 /** A button that opens a message to an employer who hasn't answered. */
 export function FollowUp({ application }: { application: Application }) {
@@ -47,8 +46,7 @@ function Message({
   person: FullProfile | undefined;
   onDone: () => void;
 }) {
-  const id = useId();
-  const [{ subject, body }, setMessage] = useState(() => followUpMessage(application, person));
+  const [message, setMessage] = useState(() => followUpMessage(application, person));
   const sent = useFollowedUp();
   const close = useChangeApplication();
   const pending = sent.isPending || close.isPending;
@@ -56,32 +54,7 @@ function Message({
 
   return (
     <div className="space-y-4">
-      <Field id={`${id}-subject`} label="Subject">
-        <Input
-          id={`${id}-subject`}
-          value={subject}
-          onChange={(event) => setMessage({ subject: event.target.value, body })}
-        />
-      </Field>
-      <Field id={`${id}-body`} label="Message">
-        <Textarea
-          id={`${id}-body`}
-          rows={9}
-          className="field-sizing-content"
-          value={body}
-          onChange={(event) => setMessage({ subject, body: event.target.value })}
-        />
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        <a
-          href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll("\n", "\r\n"))}`}
-          className={buttonClasses("secondary", "sm")}
-        >
-          <Mail aria-hidden="true" />
-          Open in my email
-        </a>
-        <CopyButton text={body} label="Copy the message" />
-      </div>
+      <OwnEmail message={message} onChange={setMessage} />
       <div className="space-y-3 border-t border-line pt-4">
         <p className="text-sm text-fg-muted">
           Once it&apos;s sent, we&apos;ll note it down and remind you on {dayLabel(lookAgain)} to look for an answer.

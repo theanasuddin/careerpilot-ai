@@ -1,4 +1,4 @@
-import { CalendarDays, FileText } from "lucide-react";
+import { CalendarDays, Check, FileText, PenLine } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { buttonClasses } from "@/components/ui/button-classes";
@@ -188,6 +188,43 @@ export function BoardPicture() {
           </div>
         ))}
       </div>
+    </Picture>
+  );
+}
+
+const REMARKS = [
+  { icon: Check, tone: "text-success", title: "What works", said: "The search took two seconds, and now it takes a third of one." },
+  { icon: PenLine, tone: "text-accent-text", title: "What to change", said: "Say first how you found out what was slow." },
+];
+
+export function InterviewPicture() {
+  return (
+    <Picture
+      label="A question for an interview, with what on the profile answers it, and two remarks on an answer that was practised."
+      className="space-y-4"
+    >
+      <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-fg-muted">
+        <span>Technical interview, Pikkulokki Logistics</span>
+        <span className="font-mono">3 of 5</span>
+      </p>
+      <p className="text-base font-semibold leading-snug">
+        We need the map that dispatchers look at all day to be faster. What have you done that comes closest?
+      </p>
+      <div className="border-l-2 border-line pl-4">
+        <p className="text-xs text-fg-muted">What you&apos;ve done</p>
+        <p>Cut the search for free times from 2 s to 300 ms with a better index.</p>
+      </div>
+      <ul className="space-y-3 rounded-lg bg-fill p-4 ring-1 ring-line">
+        {REMARKS.map(({ icon: Icon, tone, title, said }) => (
+          <li key={title} className="flex gap-3">
+            <Icon className={cn("mt-1 size-4 shrink-0", tone)} />
+            <span>
+              <span className="block font-medium">{title}</span>
+              <span className="block text-fg-muted">{said}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </Picture>
   );
 }

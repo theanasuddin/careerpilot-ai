@@ -24,12 +24,17 @@ const EMAILS: { name: keyof EmailSwitches; label: string; hint: string }[] = [
     hint: "With what's ready for it and what isn't.",
   },
   {
+    name: "interviews",
+    label: "The evening before an interview",
+    hint: "When and where it is, and what to have at hand.",
+  },
+  {
     name: "weekly",
     label: "Your week, on Fridays",
     hint: "What you sent, who answered, and which jobs are still open.",
   },
 ];
-const NONE: EmailSwitches = { daily: false, alerts: false, closing: false, weekly: false };
+const NONE: EmailSwitches = { daily: false, alerts: false, closing: false, interviews: false, weekly: false };
 
 export function StopEmails() {
   const token = useSearchParams().get("token");

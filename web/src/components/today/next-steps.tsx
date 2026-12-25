@@ -13,12 +13,13 @@ import { useComingUp } from "./coming-up";
 import { Section } from "./section";
 
 /** Where to go with those that lead to an application. */
-const LINKS: Partial<Record<Nudge["kind"], { label: string; hash?: string }>> = {
-  plan: { label: "Plan it", hash: "#next-step" },
+const LINKS: Partial<Record<Nudge["kind"], { label: string; at?: string }>> = {
+  plan: { label: "Plan it", at: "#next-step" },
   send_it: { label: "Send it" },
   finish: { label: "Go on with it" },
   decide: { label: "Have a look" },
-  follow_up: { label: "Follow up", hash: "#next-step" },
+  follow_up: { label: "Follow up", at: "#next-step" },
+  look_back: { label: "Write it down", at: "/interview" },
 };
 
 function SkipEmployer({ name }: { name: string }) {
@@ -51,7 +52,7 @@ function Action({ nudge: { kind, application_id: id, employer } }: { nudge: Nudg
   if (kind === "follow_up" && application) return <FollowUp application={application} />;
   const link = LINKS[kind];
   return id && link ? (
-    <ButtonLink size="sm" variant="secondary" href={`/applications/${id}${link.hash ?? ""}`}>
+    <ButtonLink size="sm" variant="secondary" href={`/applications/${id}${link.at ?? ""}`}>
       {link.label}
     </ButtonLink>
   ) : null;

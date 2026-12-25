@@ -20,7 +20,7 @@ const TIME_TO_ASK = 10;
 const LIKE: Record<OpenStage, string> = {
   saved: "Send the application",
   applied: "Ask how it's going",
-  interview: "Interview with the team lead",
+  interview: "Ask when they'll decide",
   offer: "Answer the offer",
 };
 

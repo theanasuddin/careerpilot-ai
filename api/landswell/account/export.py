@@ -18,11 +18,16 @@ from landswell.db.models import Base, Job
 # The columns that say whose a row is.
 OWNERS = ("user_id", "added_by")
 
-# Rows that are part of something else, with the column that says what.
+# Rows that are part of something else, with the column that says what. What has parts of its own
+# comes before them.
 INSIDE = {
     "application_events": "application_id",
     "application_texts": "application_id",
     "application_cvs": "application_id",
+    "interviews": "application_id",
+    "interview_preps": "application_id",
+    "interview_questions": "application_id",
+    "interview_tries": "question_id",
     "agent_steps": "run_id",
 }
 
@@ -57,14 +62,17 @@ async def everything_about(session: AsyncSession, user_id: uuid.UUID) -> dict[st
         if owner is not None and name not in NOT_THEIRS:
             rows = await _rows(session, table, owner, [user_id])
             found[NAMES.get(name, name)] = [_without(row, owner.name) for row in rows]
+    parts_of: dict[str, list[dict[str, Any]]] = {}
     for name, column in INSIDE.items():
         belongs_to = tables[name].c[column]
         whole = next(iter(belongs_to.foreign_keys)).column.table.name
+        wholes = parts_of.get(whole) or found.get(whole) or []
         parts = defaultdict[Any, list[dict[str, Any]]](list)
-        for row in await _rows(session, tables[name], belongs_to, _ids(found[whole])):
+        for row in await _rows(session, tables[name], belongs_to, _ids(wholes)):
             parts[row[column]].append(_without(row, column))
-        for each in found[whole]:
+        for each in wholes:
             each[name] = parts[each["id"]]
+        parts_of[name] = [part for some in parts.values() for part in some]
     found["jobs"] = await _named(session, _job_ids(found))
     return found
 

@@ -23,6 +23,7 @@ from landswell.db.models import (
     Application,
     DailyUsage,
     InternalSetting,
+    Interview,
     Preferences,
     Profile,
 )
@@ -458,6 +459,15 @@ async def test_goals_to_begin_with(
         "Which of my applications need a follow-up?",
         "What should I learn next to get more strong matches?",
     ]
+    # Who has an interview wants to get ready for it.
+    async with app.state.sessionmaker() as session:
+        at_acme = select(Application.id).where(Application.job_id == ids[FERRIES]).scalar_subquery()
+        tomorrow = datetime.now(UTC).date() + timedelta(days=1)
+        session.add(Interview(application_id=at_acme, name="Technical", held_on=tomorrow))
+        await session.commit()
+    [first, second, *_] = (await agent.get("/agent"))["suggestions"]
+    assert first == "Help me get ready for my interview at Acme"
+    assert second.startswith("Find new senior Java developer")
 
     # Someone who signed in a minute ago.
     newcomer = Agent(client, auth(make_token(user_id=uuid.uuid4())))

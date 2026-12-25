@@ -188,7 +188,7 @@ async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID
     return found
 
 
-def _names(question: str, company: str) -> bool:
+def names_company(question: str, company: str) -> bool:
     """ "Why Wolt?" has an answer that no one else can use."""
     said = f" {fold(question)} "
     return any(f" {fold(name)} " in said for name in names_of(company))
@@ -226,7 +226,7 @@ async def earlier_answers(
     given = [
         EarlierAnswer(text.question or "", text.body, company, text.approved_at or text.updated_at)
         for text, company in rows
-        if only_they_know(text.question or "") or not _names(text.question or "", company)
+        if only_they_know(text.question or "") or not names_company(text.question or "", company)
     ]
     found: dict[str, EarlierAnswer] = {}
     for question in questions:

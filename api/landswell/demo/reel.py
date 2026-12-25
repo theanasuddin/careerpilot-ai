@@ -26,7 +26,9 @@ from landswell.applications import board
 from landswell.core.config import Settings
 from landswell.core.live import Live, Tell
 from landswell.db.models import AgentRun, AgentStep, DemoRun, Job
-from landswell.demo.stage import VERSION, ZONE
+from landswell.demo import NotKept
+from landswell.demo.days import ZONE
+from landswell.demo.versions import VERSION
 from landswell.demo.visitors import own_copy
 from landswell.llm.router import Model
 
@@ -44,26 +46,20 @@ class Goal:
     text: str
     # An answer about her board names days that are another day's tomorrow.
     of_the_day: bool = False
-    # Visitors should see that it asks before it saves anything, so a run that doesn't is no use.
-    saves: bool = False
+    # What a run has to have done to be of any use here. When it saves something, visitors see
+    # that it asks first.
+    does: str | None = None
 
 
 GOALS = (
     Goal(
         "Find new backend jobs in Tampere or Helsinki that don't need Finnish and shortlist five",
-        saves=True,
+        does="save_jobs",
     ),
+    Goal("Help me get ready for my next interview", of_the_day=True, does="prepare_interview"),
     Goal("Which of my applications need a follow-up?", of_the_day=True),
     Goal("What should I learn next to get more strong matches?"),
 )
-
-
-class NotKept(Exception):
-    """A run that isn't fit to be shown, and when it's worth trying again."""
-
-    def __init__(self, reason: str, retry_at: datetime | None = None) -> None:
-        super().__init__(reason)
-        self.retry_at = retry_at
 
 
 class Frame(TypedDict):
@@ -179,18 +175,18 @@ async def record(
         await session.commit()
 
 
-def _not_for_show(steps: Iterable[Step], goal: Goal) -> str | None:
+def _not_for_show(steps: Sequence[Step], goal: Goal) -> str | None:
     """Nothing went wrong in it, and we can do again what it did."""
+    did = [step.kind for step in steps]
     for step in steps:
         if step.status != "done":
             return f"\u201c{step.title}\u201d {step.status}."
-        if step.proposal and "jobs" not in step.proposal:
+        if step.proposal and step.kind != "save_jobs":
             return f"It changed something: \u201c{step.title}\u201d."
-    questions = sum(step.proposal is not None for step in steps)
-    if questions > 1:
+    if did.count("save_jobs") > 1:
         return "It asked for a yes more than once."
-    if goal.saves and not questions:
-        return "It saved nothing."
+    if goal.does and goal.does not in did:
+        return f"It never got to {goal.does}."
     return None
 
 

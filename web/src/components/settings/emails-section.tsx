@@ -35,16 +35,17 @@ const emailsSchema = z.object({
   alerts: z.boolean(),
   alerts_from: z.number().int().min(60).max(100),
   closing: z.boolean(),
+  interviews: z.boolean(),
   weekly: z.boolean(),
 });
 
 type EmailsValues = z.infer<typeof emailsSchema>;
 
-const FIELDS = ["daily", "hour", "timezone", "alerts", "alerts_from", "closing", "weekly"] as const;
+const FIELDS = ["daily", "hour", "timezone", "alerts", "alerts_from", "closing", "interviews", "weekly"] as const;
 
 function toValues(settings: EmailSettings): EmailsValues {
-  const { daily, hour, timezone, alerts, alerts_from, closing, weekly } = settings;
-  return { daily, hour, timezone, alerts, alerts_from, closing, weekly };
+  const { daily, hour, timezone, alerts, alerts_from, closing, interviews, weekly } = settings;
+  return { daily, hour, timezone, alerts, alerts_from, closing, interviews, weekly };
 }
 
 export function EmailsSection({ inDemo = false }: { inDemo?: boolean }) {
@@ -60,7 +61,7 @@ export function EmailsSection({ inDemo = false }: { inDemo?: boolean }) {
           The demo has nobody to write to. With an account, you get an email at the hour you choose, with
           up to five jobs and a reason for each, on days when there&apos;s something to say. When a new job
           fits you very well, another one comes right away. You also hear from us the evening before a job
-          on your board closes, and on Fridays about your week.
+          on your board closes or an interview, and on Fridays about your week.
         </p>
       ) : (
         <Emails />
@@ -193,6 +194,11 @@ function EmailsForm({ settings }: { settings: EmailSettings }) {
             label="A note the evening before a saved job closes"
             hint="It says whether your letter and your CV for the job are ready. You get none for a job you saved that same afternoon."
             {...register("closing")}
+          />
+          <Switch
+            label="The evening before an interview"
+            hint="When and where it is, who you'll meet, what to get across and what to ask them."
+            {...register("interviews")}
           />
           <Switch
             label="Your week, on Fridays"

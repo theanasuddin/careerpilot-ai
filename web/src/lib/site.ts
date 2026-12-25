@@ -6,7 +6,7 @@ export const REPOSITORY = "https://github.com/theanasuddin/landswell";
 export const AUTHOR = { name: "Anas Uddin", url: "https://anas-uddin.vercel.app" };
 
 export const ABOUT =
-  "Landswell reads employers' job boards every four hours, scores each opening against your CV, says why it fits and helps you write the application.";
+  "Landswell reads employers' job boards every four hours, scores each opening against your CV, says why it fits, and helps with the application and the interview.";
 
 /** The pages that anyone may find. Everything else needs an account. */
 export const PUBLIC_PAGES = ["/", "/demo", "/film", "/privacy"] as const;

@@ -54,7 +54,7 @@ _ROLE_WORD = (
     r"president|vp|svp|evp|c[eotfip]o|ciso|professor|dean|founder|owner|advisor|consultant|"
     r"engineer|architect|developer|assistant|"
     r"\w*päällikkö|\w*johtaja|\w*rekrytoija|\w*esihenkilö|\w*esimies|\w*asiantuntija|"
-    r"\w*koordinaattori|professori|dekaani|"
+    r"\w*koordinaattori|\w*vetäjä|professori|dekaani|"
     r"\w*chef|\w*ledare|rekryterare|\w*ansvarig|\w*leder|\w*leiter(?:in)?|recruiterin)"
 )
 _ROLE = re.compile(rf"\b{_ROLE_WORD}\b", re.IGNORECASE)
@@ -143,7 +143,7 @@ def _cards(lines: Sequence[str]) -> Iterator[str]:
     """What stands under a name belongs to that person, up to the next name."""
     card: list[str] = []
     for line in lines:
-        if any(True for _ in _names_in(line)):
+        if any(True for _ in names_in(line)):
             if _reaches("\n".join(card)):
                 yield "\n".join(card)
             card = []
@@ -157,13 +157,13 @@ def _reaches(text: str) -> bool:
 
 
 @dataclass(frozen=True)
-class _Name:
+class Name:
     text: str
     start: int
     end: int
 
 
-def _names_in(text: str) -> Iterator[_Name]:
+def names_in(text: str) -> Iterator[Name]:
     """Two to four words with capital letters in a row, without the roles and other words."""
     for run in _CAPITALS.finditer(text):
         start: int | None = None
@@ -176,7 +176,7 @@ def _names_in(text: str) -> Iterator[_Name]:
             if start is not None:
                 name = _WORDS_BETWEEN.sub("", run[0][start:end])
                 if 2 <= len(name.split()) <= 4:
-                    yield _Name(name, run.start() + start, run.start() + start + len(name))
+                    yield Name(name, run.start() + start, run.start() + start + len(name))
             start = None
 
 
@@ -187,7 +187,7 @@ def _is_other(word: str) -> bool:
 def contacts_in(text: str) -> Iterator[Contact]:
     if len(text) > _LONGEST_SENTENCE or _FOR_OTHERS.search(text):
         return
-    names = list(_names_in(text))
+    names = list(names_in(text))
     for match in _EMAIL.finditer(text):
         local, domain = match[1], match[2].lower()
         if _LIKE_THIS.fullmatch(local):
@@ -219,7 +219,7 @@ def contacts_in(text: str) -> Iterator[Contact]:
             yield Contact(phone=phone)
 
 
-def _nearest(names: Sequence[_Name], start: int, end: int) -> _Name | None:
+def _nearest(names: Sequence[Name], start: int, end: int) -> Name | None:
     """The last name before an address, or the first one right after it."""
     before = [name for name in names if name.end <= start and start - name.end <= _NEAR]
     after = [name for name in names if 0 <= name.start - end <= 30]
@@ -268,19 +268,20 @@ def _nominative(name: str, text: str) -> str:
 
 def _contact(
     text: str,
-    name: _Name,
+    name: Name,
     spelled: str | None,
     *,
     email: str | None = None,
     phone: str | None = None,
 ) -> Contact:
-    return Contact(spelled or name.text, _role(text, name), email, phone)
+    return Contact(spelled or name.text, role_of(text, name), email, phone)
 
 
-def _role(text: str, name: _Name) -> str | None:
+def role_of(text: str, name: Name) -> str | None:
     """What they do, from right before the name or right after it."""
     if after := _ROLE_AFTER.match(text[name.end : name.end + _AROUND]):
         said = " ".join((after["inside"] or after["next"]).split()).strip(" ,.")
+        said = said.removeprefix("our ").removeprefix("the ")
         first = said.split()[0]
         if _ROLE.search(said) and (first[0].isupper() or _ROLE.fullmatch(first)):
             return said

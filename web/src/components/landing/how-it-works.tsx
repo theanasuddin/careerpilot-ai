@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { AgentPicture, BoardPicture, LetterPicture, ProfilePicture, ScorePicture } from "./pictures";
+import { AgentPicture, BoardPicture, InterviewPicture, LetterPicture, ProfilePicture, ScorePicture } from "./pictures";
 
 const STEPS: { title: string; body: string; picture: ReactNode }[] = [
   {
@@ -27,6 +27,11 @@ const STEPS: { title: string; body: string; picture: ReactNode }[] = [
     title: "Keep track of them all",
     body: "Your applications sit on one board, from saved to offer. Every morning you get an email with the few new jobs worth your time, and the app tells you when an employer has been quiet for too long.",
     picture: <BoardPicture />,
+  },
+  {
+    title: "Get ready for the interview",
+    body: "Paste the invitation, and your board knows the day, the place and the people. You see what they're likely to ask about this job, and what on your CV answers it. Practise out loud or in writing, and get a few remarks and the question that would come next.",
+    picture: <InterviewPicture />,
   },
 ];
 

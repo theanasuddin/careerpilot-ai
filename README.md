@@ -25,8 +25,8 @@
 
 Landswell looks for the jobs worth applying to. It reads the job boards of close to 50 employers in
 Finland and the rest of Europe every four hours, scores each opening against your CV, and tells you why
-it fits or doesn't. When one looks right, it helps you write the application. It's made for software,
-data and AI roles.
+it fits or doesn't. When one looks right, it helps you write the application and get ready for the
+interview. It's made for software, data and AI roles.
 
 [The demo](https://landswell.vercel.app/demo) needs no account. You get a copy of a made-up person's
 job search over the real jobs, and it's yours for a day. If you'd rather watch,
@@ -87,6 +87,13 @@ profile is in Finnish, Swedish or German, so are the headings and dates.
   <img src="docs/images/design-dark.png" alt="The page where people choose the design of their documents. Pictures of the five styles, a list of typefaces, and beside them a whole CV in the style Shoreline, with thin red lines that fade out.">
 </picture>
 
+### Gets you ready for the interview
+
+Paste the invitation, and Landswell reads the day, the time, the place and the people from it. You see
+what they're likely to ask about this job, each question with its reason and with what on your profile
+answers it. Practise by speaking or typing, and get a few remarks and the question that would come next.
+The evening before, an email brings what you need on the day.
+
 ### Keeps track, and comes to you
 
 A board has your applications, from saved to offer. Every morning you get an email with the few new jobs
@@ -136,7 +143,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 2. [Collect jobs from public ATS feeds](docs/decisions/0002-job-collection.md)
 3. [Rules read job ads, free models read CVs](docs/decisions/0003-models-and-rules.md)
 4. [Arithmetic makes the scores, models compare and explain](docs/decisions/0004-scores.md)
-5. [One agent with eleven tools, which asks before it changes anything](docs/decisions/0005-agent.md)
+5. [One agent with twelve tools, which asks before it changes anything](docs/decisions/0005-agent.md)
 6. [Models write letters, rules check them, and the person decides](docs/decisions/0006-letters.md)
 7. [A CV for one job is the profile and a list of changes](docs/decisions/0007-cv-changes.md)
 8. [The app comes to people once a day, with a few jobs and by email](docs/decisions/0008-daily-round.md)
@@ -149,6 +156,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 15. [A CV is a choice from the profile](docs/decisions/0015-what-stays-off-a-cv.md)
 16. [People bring ads from anywhere, and rules read them](docs/decisions/0016-ads-from-anywhere.md)
 17. [Each skill goes by its own name](docs/decisions/0017-one-name-one-skill.md)
+18. [Rules choose what to practise for an interview, and a model finds the words](docs/decisions/0018-interviews.md)
 
 </details>
 

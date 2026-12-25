@@ -4,9 +4,9 @@ the bottom."""
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, exists, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.agent.answer import JobNote
@@ -14,9 +14,17 @@ from landswell.agent.jobs import listed_label, place_label
 from landswell.agent.stages import day_label
 from landswell.applications.nudges import Nudge, find_nudges
 from landswell.core.config import Settings
-from landswell.db.models import Application, Job, JobRequirements, Preferences, Profile
+from landswell.db.models import (
+    Application,
+    Interview,
+    Job,
+    JobRequirements,
+    Preferences,
+    Profile,
+)
 from landswell.emails.outbox import off_url
 from landswell.emails.page import Item, JobCard, Link, Listing
+from landswell.interviews import planned
 from landswell.jobs.search import JobRow, Viewer, select_jobs
 from landswell.llm.plain import tidy_line
 from landswell.matching.words import strength
@@ -78,32 +86,49 @@ class Due:
     on: date
     # What they planned, or None for the last day to apply.
     step: str | None
+    interview: Interview | None = None
 
 
 async def coming_up(
     session: AsyncSession, user_id: uuid.UUID, today: date, *, steps: timedelta, closing: timedelta
 ) -> list[Due]:
-    """What they've planned from now on and what they've missed, and saved jobs that close. Both
-    are for so many days ahead."""
-    planned = Application.next_on <= today + steps
+    """Interviews, what they've planned from now on and what they've missed, and saved jobs that
+    close. All are for so many days ahead."""
+    steps_until = today + steps
+    has_a_step = Application.next_on <= steps_until
+    has_one = exists().where(
+        Interview.application_id == Application.id, Interview.held_on.between(today, steps_until)
+    )
     closes = and_(
         Application.stage == "saved",
         Job.closed_at.is_(None),
         JobRequirements.closes_on.between(today, today + closing),
     )
     rows = await session.execute(
-        select_jobs(user_id).where(Application.stage != "closed", or_(planned, closes))
+        select_jobs(user_id).where(Application.stage != "closed", or_(has_a_step, has_one, closes))
     )
+    interviews = await planned.of_everyone(session, user_id)
+    now = await planned.now_for(session, user_id)
     found: list[Due] = []
     for each in rows:
         row = JobRow(*each)
         application = row.application
         assert application is not None
-        if application.next_on and application.next_on <= today + steps:
+        if application.next_on and application.next_on <= steps_until:
             found.append(Due(row, application.next_on, application.next_step))
+        found += [
+            Due(row, each.held_on, planned.title_of(each), each)
+            for each in interviews.get(application.id, ())
+            if today <= each.held_on <= steps_until and not planned.is_over(each, now)
+        ]
         if (on := last_day(row)) and today <= on <= today + closing:
             found.append(Due(row, on, None))
-    return sorted(found, key=lambda due: (due.on, due.row.job.id))
+    return sorted(found, key=_in_order)
+
+
+def _in_order(due: Due) -> tuple[date, time, int]:
+    at = due.interview.starts_at if due.interview else None
+    return due.on, at or time.min, due.row.job.id
 
 
 def last_day(row: JobRow) -> date | None:
@@ -120,10 +145,11 @@ def _reminder(due: Due, today: date, web: str) -> Item:
     assert due.row.application is not None
     days = (due.on - today).days
     near = {-1: "Yesterday", 0: "Today", 1: "Tomorrow"}
+    page = f"{web}/applications/{due.row.application.id}"
     return Item(
         due.step or "Last day to apply",
         about=f"{tidy_line(due.row.job.title, 90)}, {due.row.job.company_name}",
-        url=f"{web}/applications/{due.row.application.id}",
+        url=f"{page}/interview" if due.interview else page,
         when=near.get(days, f"{due.on:%a %-d %b}"),
         late=days < 0,
     )
@@ -140,4 +166,6 @@ def _step(nudge: Nudge, web: str) -> Item:
     page = f"applications/{nudge.application_id}" if nudge.application_id else "today"
     if nudge.kind in ("plan", "follow_up"):
         page += "#next-step"
+    if nudge.kind == "look_back":
+        page += "/interview"
     return Item(nudge.title, about=nudge.text, url=f"{web}/{page}")

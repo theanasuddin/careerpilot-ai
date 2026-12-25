@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 /** One line of a bar chart: a name, a bar and its number. The whole line can be a link. */
 export function BarRow({
   name,
+  note,
   icon: Icon,
   iconTone,
   value,
@@ -16,6 +17,8 @@ export function BarRow({
   href,
 }: {
   name: string;
+  /** A few words below the name. `says` has them too. */
+  note?: string;
   icon?: LucideIcon;
   iconTone?: string;
   value: number;
@@ -31,7 +34,14 @@ export function BarRow({
     <>
       <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
         {Icon ? <Icon className={cn("size-3.5 shrink-0", iconTone)} aria-hidden="true" /> : null}
-        <span className="min-w-0 wrap-break-word leading-snug">{name}</span>
+        <span className="min-w-0 wrap-break-word leading-snug">
+          {name}
+          {note ? (
+            <span className="block text-xs text-fg-muted" aria-hidden="true">
+              {note}
+            </span>
+          ) : null}
+        </span>
         <span className="sr-only">{says}</span>
       </span>
       <span className="flex items-center gap-2" aria-hidden="true">

@@ -10,7 +10,13 @@ from fastapi.sse import EventSourceResponse
 from sqlalchemy import func, not_, or_, select
 
 from landswell.agent import runs
-from landswell.api.agent_views import chat_refs, picks_out, runs_out, suggestions
+from landswell.api.agent_views import (
+    chat_refs,
+    next_employer,
+    picks_out,
+    runs_out,
+    suggestions,
+)
 from landswell.api.schemas import (
     ERROR_RESPONSES,
     AgentOut,
@@ -101,6 +107,7 @@ async def read_agent(user: CurrentUserDep, session: SessionDep) -> AgentOut:
             await read_viewer(session, user.id),
             await repositories.get_preferences(session, user.id),
             await count_stages(session, user.id),
+            await next_employer(session, user.id),
         ),
         runs_left=await left_today(session, user.id, "run_agent"),
         runs_a_day=RUNS_A_DAY,

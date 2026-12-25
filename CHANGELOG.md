@@ -14,6 +14,15 @@ New:
   Android phones Landswell is in the Share menu once it's on your home screen.
 - The agent takes links too: "Is this one a good fit for me?" It shows you the job and asks before it
   adds it.
+- Get ready for an interview. Paste the invitation, and Landswell reads the day, the time, the place and
+  the people from it. Then it shows what they're likely to ask about this job, each question with its
+  reason and with what on your profile answers it.
+- Practise an answer, out loud or in writing. You get a few remarks and the question that would come next,
+  and never a grade.
+- One page for the day: when and where, who you'll meet, what to get across and what to ask. It's also a
+  PDF in the design of your CV, and an email brings it the evening before.
+- Tell the agent about an interview, and it puts it on your board after your yes. Or ask it to help you
+  prepare.
 - Jobs say what they pay and whom to ask, when the ad does.
 - You can correct a job that you added, or delete it.
 
@@ -24,6 +33,8 @@ Better:
 - An ad that names a skill in detail, such as "AWS (EC2, S3, RDS)", asks for it once. So do your gaps and
   the numbers under Insights.
 - "Your week" counts only applications that are still sent, not those you moved back to Saved.
+- Insights says why a skill counts as yours when your profile doesn't name it: "You know Linux", beside
+  Ubuntu.
 
 ## 1.1.0, 25 December 2026
 

@@ -4,7 +4,7 @@ import smtplib
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -21,6 +21,7 @@ from landswell.db.models import (
     AgentRun,
     Application,
     Email,
+    Interview,
     Job,
     JobRequirements,
     Preferences,
@@ -504,6 +505,39 @@ async def test_reminders_under_the_jobs(
     assert below.startswith("Yesterday: Ask how it's going\nBackend Developer, Acme\n")
     assert "\n\nToday: Call Laura\nBackend Engineer, Borealis\n" in below
     assert "Today: Call Laura. 1 new job fits you." in part(got, "html")
+
+
+@pytest.mark.db
+async def test_an_interview_today(
+    app: FastAPI, settings: Settings, mail: MailServer, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    today, day = here(), timedelta(days=1)
+    async with app.state.sessionmaker() as session:
+        application = Application(user_id=user_id, job_id=ids[SAUNAS], stage="interview")
+        session.add(application)
+        await session.flush()
+        its = {"application_id": application.id}
+        session.add_all(
+            [
+                Interview(**its, name="Final interview", held_on=today + day),
+                Interview(**its, name="Technical interview", held_on=today, starts_at=time(23, 58)),
+                Interview(**its, name="First call", held_on=today - day),
+            ]
+        )
+        await session.commit()
+    ours = mail.settings(settings)
+    await go(app, ours, user_id)
+    await tick(app, ours)
+    [got] = mail.got
+    assert got["Subject"] == "Today: Technical interview, 23:58, Borealis"
+    [_, below] = part(got, "plain").split("COMING UP\n\n")
+    first, second = below.split("\n\n")[:2]
+    link = f"{WEB}/applications/{application.id}/interview"
+    assert first.splitlines() == [
+        "Today: Technical interview, 23:58", "Backend Engineer, Borealis", link,
+    ]  # fmt: skip
+    assert second.startswith("Tomorrow: Final interview\n")
+    assert "First call" not in below
 
 
 @pytest.mark.db

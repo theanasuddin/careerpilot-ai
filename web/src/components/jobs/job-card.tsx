@@ -57,13 +57,18 @@ export function JobChips({ job }: { job: JobSummary }) {
   );
 }
 
-/** A skill the ad names, with a check mark when it's on the profile. */
+/** A skill the ad names, with a check mark when it's on the profile, or when one there brings it along. */
 export function SkillName({ skill }: { skill: JobSkill }) {
   return (
-    <span className={cn("inline-flex items-center gap-1", skill.have && "text-fg")}>
+    <span
+      className={cn("inline-flex items-center gap-1", skill.have && "text-fg")}
+      title={skill.through ? `You know ${skill.through}` : undefined}
+    >
       {skill.have ? <Check className="size-3 shrink-0 text-success" aria-hidden="true" /> : null}
       {skill.name}
-      {skill.have ? <span className="sr-only"> (on your profile)</span> : null}
+      {skill.have ? (
+        <span className="sr-only"> ({skill.through ? `you know ${skill.through}` : "on your profile"})</span>
+      ) : null}
     </span>
   );
 }

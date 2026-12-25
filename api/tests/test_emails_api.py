@@ -28,9 +28,10 @@ WANTS = {
     "alerts": True,
     "alerts_from": 85,
     "closing": True,
+    "interviews": True,
     "weekly": True,
 }
-ALL_ON = {"daily": True, "alerts": True, "closing": True, "weekly": True}
+ALL_ON = {"daily": True, "alerts": True, "closing": True, "interviews": True, "weekly": True}
 ALL_OFF = dict.fromkeys(ALL_ON, False)
 
 
@@ -79,6 +80,7 @@ async def test_changing_them(app: FastAPI, client: httpx.AsyncClient, me: dict[s
         "alerts": False,
         "alerts_from": 90,
         "closing": False,
+        "interviews": False,
         "weekly": False,
     }
     saved = await client.put("/emails/settings", headers=me, json=wants)
@@ -207,6 +209,7 @@ async def test_the_button_of_a_mail_program(
     stopped = dict(ALL_ON)
     for kind, switch in (
         ("closing", "closing"),
+        ("interview", "interviews"),
         ("alert", "alerts"),
         ("week", "weekly"),
         ("daily", "daily"),

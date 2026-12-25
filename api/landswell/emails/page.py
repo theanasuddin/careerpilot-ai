@@ -56,7 +56,7 @@ class Jobs:
 @dataclass(frozen=True)
 class Item:
     text: str
-    # A line below it, such as the job it's about.
+    # A line below it, such as the job it's about. Empty when there's nothing more to say.
     about: str
     url: str = ""
     # "Today" or "Thu 14 January", for something with a day.
@@ -418,11 +418,15 @@ def _item(item: Item) -> str:
             f'<td class="line" valign="top" width="92" style="{line}padding:12px 12px 12px 0;">'
             f'<span {_text(14, color, bold=True)}">{escape(item.when)}</span></td>\n'
         )
+    about = (
+        f'\n<div {_text(13, "muted")}margin-top:1px;">{escape(item.about)}</div>'
+        if item.about
+        else ""
+    )
     return f"""\
 <tr>
 {when}<td class="line" valign="top" style="{line}padding:12px 0;">
-{_linked(item, 14)}
-<div {_text(13, "muted")}margin-top:1px;">{escape(item.about)}</div>
+{_linked(item, 14)}{about}
 </td>
 </tr>"""
 

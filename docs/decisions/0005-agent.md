@@ -1,7 +1,7 @@
-# 5. One agent with eleven tools, which asks before it changes anything
+# 5. One agent with twelve tools, which asks before it changes anything
 
-Date: 2026-12-22. Status: accepted. The four tools for applications came later the same day, and the
-one for links on 2026-12-25.
+Date: 2026-12-22. Status: accepted. The four tools for applications came later the same day, the one for
+links on 2026-12-25, and the one for interviews on 2026-12-26.
 
 ## Context
 
@@ -14,7 +14,7 @@ to 6,000 to 18,000.
 
 ## Decision
 
-One agent, built with the OpenAI Agents SDK, has eleven tools and can do nothing else:
+One agent, built with the OpenAI Agents SDK, has twelve tools and can do nothing else:
 
 | Tool | What it does |
 | --- | --- |
@@ -25,6 +25,7 @@ One agent, built with the OpenAI Agents SDK, has eleven tools and can do nothing
 | `list_applications` | returns the board: how each application stands, and what's next |
 | `draft_cover_letter` | has a letter written for one job |
 | `suggest_cv_changes` | has the CV compared with the ad of one job |
+| `prepare_interview` | has the likely questions put together for an interview, or reads the ones that are there |
 | `add_job` | opens a link that the person wrote, and adds the job behind it |
 | `save_jobs` | puts jobs on the person's list, with a note on each |
 | `update_application` | writes down that they applied, have an interview or heard no, and what they do next |
@@ -40,6 +41,17 @@ So an ad can't send the agent to another page, and nothing about the person can 
 address. The page is opened the way it is when they add a job by hand (decision 16), and they see
 the title, the employer and the rest before they say yes. A job that's here already takes no yes.
 Without a link in the goal the agent doesn't have this tool at all, so it costs nothing then.
+
+An interview goes on the board with `update_application`. Rules read the day, the time, the place and the
+people from what the person wrote, the way they read an invitation that's pasted (decision 18), and the
+model says which application it's for and which day it understood. When the two don't say the same, the
+agent has to look again. The question before the yes shows all of it: "Technical interview, on Thu 10
+January at 13:00, on Microsoft Teams, with Petra Salo". When there are several times on offer, the next
+step is to choose one.
+
+`prepare_interview` is only there when there's an interview ahead or the person talks of one, so it costs
+nothing otherwise. The agent hears the first eight questions and what on the profile answers each. It
+never hears what the person has written down or practised, or which questions are about pay and permits.
 
 A letter needs no yes before it's written, because it stays a draft until the person approves it
 on the application's page. Every suggestion for the CV waits for its own yes there too. The agent
@@ -66,7 +78,7 @@ a job that the answer only names in passing, because without a card there'd be n
 A small model reads the goal while the agent begins. It decides whether the goal has anything to do
 with work, so a request for a recipe costs one short question and gets one sentence back. It also
 names what the person asked for: a job from their link, jobs on their list, a letter, changes to the
-CV, an update.
+CV, questions for an interview, an update.
 
 Models take shortcuts. If an answer recommends an ad that the agent hasn't read, or if the person
 asked for one of those things and the agent hasn't tried, it's sent back once. The same goes for
@@ -84,7 +96,7 @@ ones". Each person has ten runs a day, and one at a time.
 ## Options we turned down
 
 - Several agents that hand work to each other: every hand-over is another question, with all
-  of the context again. One agent with eleven tools gets by without.
+  of the context again. One agent with twelve tools gets by without.
 - The claim check and the style check as tools, which was our first plan: a model could skip them.
   The code that writes a letter always runs both.
 - A loop of our own instead of the SDK: asking a model again is easy, but stopping for a yes and
@@ -101,8 +113,8 @@ ones". Each person has ten runs a day, and one at a time.
 The first tries took 4 to 23 seconds on Groq's best model, 37 on Qwen and 100 on Cloudflare.
 
 The instructions and ten tools take about 2,700 tokens of every question. With six tools it was
-1,700. That's the price of each new tool, so the next one has to be worth it. The eleventh takes 200
-and only comes along with a link.
+1,700. That's the price of each new tool, so the next one has to be worth it. The two that came last take
+about 200 each, and only come along with a link or an interview.
 
 A run works inside the request that started it, because a serverless function stops with its
 last request. Closing the page doesn't stop the run: the function works on until it's over,

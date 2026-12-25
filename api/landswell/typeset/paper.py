@@ -101,17 +101,63 @@ class LetterPaper:
         return paragraphs(self.text)
 
 
+@dataclass(frozen=True)
+class DayLine:
+    text: str
+    # What stands in front of it in bold, and behind it in a quiet voice.
+    lead: str = ""
+    aside: str = ""
+
+
+@dataclass(frozen=True)
+class DayPart:
+    heading: str
+    lines: tuple[DayLine, ...]
+
+
+@dataclass(frozen=True)
+class DayPaper:
+    """The page for the day of an interview. It's for the person, and nobody else gets it."""
+
+    sender: Sender
+    # "Technical interview"
+    name: str
+    job: str
+    company: str
+    # "Monday 28 December 2026, 13:00 to 14:00"
+    when: str
+    # An address, or "Microsoft Teams" with the link to the call behind it.
+    place: str
+    address: str
+    # "28 December", for the file.
+    day: str
+    parts: tuple[DayPart, ...]
+    written: PaperLanguage = "en"
+
+    @property
+    def kind(self) -> str:
+        return "interview"
+
+    @property
+    def heading(self) -> str:
+        return f"Interview at {as_people_say(self.company)}"
+
+
 type Paper = CvPaper | LetterPaper
+type Printable = Paper | DayPaper
 
 
-def title_of(paper: Paper) -> str:
+def title_of(paper: Printable) -> str:
     """What stands at the top of the window that shows it: "Mira Lind, CV, Kaarnavene Labs"."""
     title = ", ".join(filter(None, (paper.sender.name, paper.kind, paper.company)))
     return title[0].upper() + title[1:]
 
 
-def file_name(paper: Paper, says: FileNames) -> str:
+def file_name(paper: Printable, says: FileNames) -> str:
     """Without its ending: "Mira-Lind-CV-Kaarnavene-Labs"."""
+    if isinstance(paper, DayPaper):
+        # Nobody has to see from the name whose it is.
+        return name_of_file(paper.kind, as_people_say(paper.company), paper.day)
     job = paper.job if says == "job" else ""
     company = "" if says == "short" else as_people_say(paper.company)
     return name_of_file(paper.sender.name, paper.kind, job, company, written=paper.written)
@@ -165,13 +211,13 @@ def sender_of(profile: Profile) -> Sender:
     )
 
 
-def words_of(paper: Paper, design: Design) -> Wording:
-    if isinstance(paper, LetterPaper):
-        return paper.words
-    return in_words_of(paper.cv, design).words
+def words_of(paper: Printable, design: Design) -> Wording:
+    if isinstance(paper, CvPaper):
+        return in_words_of(paper.cv, design).words
+    return WORDINGS[paper.written]
 
 
-def whose_page(paper: Paper, design: Design) -> str:
+def whose_page(paper: Printable, design: Design) -> str:
     """ "Mira Lind, page", for the foot of every page but the first."""
     name, page = paper.sender.name, words_of(paper, design).page
     return f"{name}, {page}" if name else page.capitalize()

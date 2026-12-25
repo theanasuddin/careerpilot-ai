@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from landswell.cv.document import without
 from landswell.typeset.design import Design, Squeeze
 from landswell.typeset.engine import Printed, run
-from landswell.typeset.paper import CvPaper, LetterPaper, Paper
+from landswell.typeset.paper import CvPaper, Printable
 from landswell.typeset.tex import as_tex
 
 # Each is a little closer than the one before.
@@ -58,14 +58,15 @@ class Fitted:
         return not self.fits or self.squeeze in STEPS[_COMFORTABLE + 1 :]
 
 
-async def fit(paper: Paper, design: Design, room: float = 1) -> Fitted:
+async def fit(paper: Printable, design: Design, room: float = 1) -> Fitted:
     """The room is the share of its pages that it may take, if there's a number to keep to."""
     # A letter that goes on overleaf doesn't get read to the end.
-    most = 1 if isinstance(paper, LetterPaper) else design.pages
+    one = not isinstance(paper, CvPaper)
+    most = 1 if one else design.pages
     chosen = await _set(paper, design, STEPS[0])
     pages, last_page = chosen.printed.pages, chosen.printed.last_page
     found = None
-    if isinstance(paper, LetterPaper) and chosen.length < _SHORT and design.spacing != "tight":
+    if one and chosen.length < _SHORT and design.spacing != "tight":
         found = await _set(paper, design, _ROOMY)
     elif most and most * room < chosen.length < most * _CLOSEST:
         found = await _closer(paper, design, most, len(STEPS), room)
@@ -109,7 +110,7 @@ async def enough(paper: CvPaper, design: Design, pages: int, spare: Sequence[str
 
 
 async def _closer(
-    paper: Paper, design: Design, pages: int, steps: int, room: float = 1
+    paper: Printable, design: Design, pages: int, steps: int, room: float = 1
 ) -> Fitted | None:
     """The first step that takes so few pages, in as few tries as possible."""
     found = tried = None
@@ -127,7 +128,7 @@ async def _closer(
     return found
 
 
-async def _set(paper: Paper, design: Design, squeeze: Squeeze) -> Fitted:
+async def _set(paper: Printable, design: Design, squeeze: Squeeze) -> Fitted:
     tex = as_tex(paper, design, squeeze)
     printed = await run(tex)
     return Fitted(tex, printed, squeeze, length=printed.pages - 1 + printed.last_page)

@@ -68,12 +68,12 @@ async def test_only_jobs_within_reach_count(
     # Selling is another line of work, one job needs Finnish and one is in Berlin.
     assert (found["jobs"], found["strong"], found["possible"]) == (2, 1, 1)
     assert found["skills"] == [
-        {"skill": "Python", "asked_by": 2, "known": True},
-        {"skill": "Apache Airflow", "asked_by": 1, "known": True},
-        {"skill": "Apache Kafka", "asked_by": 1, "known": False},
-        {"skill": "Apache Spark", "asked_by": 1, "known": True},
-        {"skill": "Scala", "asked_by": 1, "known": False},
-        {"skill": "SQL", "asked_by": 1, "known": True},
+        {"skill": "Python", "asked_by": 2, "known": True, "through": None},
+        {"skill": "Apache Airflow", "asked_by": 1, "known": True, "through": None},
+        {"skill": "Apache Kafka", "asked_by": 1, "known": False, "through": None},
+        {"skill": "Apache Spark", "asked_by": 1, "known": True, "through": None},
+        {"skill": "Scala", "asked_by": 1, "known": False, "through": None},
+        {"skill": "SQL", "asked_by": 1, "known": True, "through": None},
     ]
     assert [gap["skill"] for gap in found["to_learn"]] == ["Apache Kafka", "Scala"]
     assert found["employers"] == [
@@ -272,6 +272,21 @@ async def test_a_skill_by_the_names_of_its_parts(
     assert [job["id"] for job in answer.json()["items"]] == [ids[clusters]]
     asked = {s["skill"]: s["asked_by"] for s in (await market(client, me))["skills"]}
     assert asked["Kubernetes"] == 1
+
+
+async def test_a_skill_that_comes_with_one_of_theirs(
+    app: FastAPI, client: httpx.AsyncClient, user_id: uuid.UUID, me: dict[str, str]
+) -> None:
+    """It counts as theirs. Their profile doesn't name it, so it says which one stands for it."""
+    queries = Opening("Data Engineer", ("Python", "Spark SQL"), "Helsinki, Finland", "borealis")
+    ids = await set_up(app, user_id, queries)
+
+    asked = {s["skill"]: s for s in (await market(client, me))["skills"]}
+    assert (asked["Spark SQL"]["known"], asked["Spark SQL"]["through"]) == (True, "Apache Spark")
+    assert asked["Apache Spark"]["through"] is None
+    job = (await client.get(f"/jobs/{ids[queries]}", headers=me)).json()
+    named = {skill["name"]: (skill["have"], skill["through"]) for skill in job["skills"]}
+    assert (named["Python"], named["Spark SQL"]) == ((True, None), (True, "Apache Spark"))
 
 
 async def test_what_jobs_often_ask_for(

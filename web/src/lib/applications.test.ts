@@ -17,6 +17,7 @@ import {
   papersLabel,
   pastLabel,
   pastPhrase,
+  soonPhrase,
   stageBeforeClosing,
   whereLabel,
 } from "./applications";
@@ -67,6 +68,20 @@ describe("days", () => {
     expect(followUpDay(new Date(2026, 11, 14))).toBe("2026-12-28");
     expect(followUpDay(new Date(2026, 11, 22))).toBe("2027-01-04");
     expect(followUpDay(new Date(2026, 11, 8), 7)).toBe("2026-12-15");
+  });
+});
+
+describe("a day that's coming, in a sentence", () => {
+  it.each([
+    ["2026-12-22", "today"],
+    ["2026-12-23", "tomorrow"],
+    ["2026-12-24", "on Thursday"],
+    ["2026-12-28", "on Monday"],
+    // In a week it would be Tuesday again.
+    ["2026-12-29", "on 29 Dec"],
+    ["2027-01-14", "on 14 Jan 2027"],
+  ])("says when %s is", (day, said) => {
+    expect(soonPhrase(day, now)).toBe(said);
   });
 });
 
@@ -167,6 +182,19 @@ describe("the order on the board", () => {
     // On the board, whichever comes first counts.
     const soon = saved("soon", "2026-12-24");
     expect(inOrder([soon, both], now).map(({ id }) => id)).toEqual(["both", "soon"]);
+  });
+
+  it("puts an interview between the others, with its time", () => {
+    const talk = { name: "First call", on: "2026-12-23", at: "09:30" };
+    const invited = { ...application("invited", "2026-12-01T10:00:00Z", "2026-12-27"), interview: talk } as Application;
+    expect(comingUp([list[3]!, invited], 7, now)).toMatchObject([
+      { application: { id: "late" }, kind: "step" },
+      { application: { id: "invited" }, kind: "interview", on: "2026-12-23", text: "First call, 09:30" },
+      { application: { id: "invited" }, kind: "step", on: "2026-12-27", text: "Call them" },
+    ]);
+    const someday = { ...invited, interview: { ...talk, at: null } } as Application;
+    expect(comingUp([someday], 7, now)[0]!.text).toBe("First call");
+    expect(inOrder([list[2]!, invited], now).map(({ id }) => id)).toEqual(["invited", "later"]);
   });
 });
 

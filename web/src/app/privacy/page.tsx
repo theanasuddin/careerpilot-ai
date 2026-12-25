@@ -23,6 +23,7 @@ const KEPT = [
   "The jobs you want, the searches you keep, the jobs you saved or rated, and how well each opening fits you.",
   "The ads you added, with the people they name for questions. Nobody else sees them.",
   "Your applications, with their letters, answers, notes and dates.",
+  "Your interviews: when and where they are, who you'll meet, your notes, and the answers you've practised.",
   "What your documents look like, and your signature if you add one. When you take it from a photo, we keep only the ink.",
   "What you asked the agent, what it did and what it answered.",
   "The emails we sent you, and the feedback you sent us, with the page you were on and your browser.",
@@ -87,7 +88,7 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-bold tracking-tight text-fg md:text-4xl">Privacy</h1>
           <p>
             Landswell has to know a lot about you to be of any use. Here is what it keeps, who gets
-            to see it, and how you get rid of it. Last changed on 25 December 2026.
+            to see it, and how you get rid of it. Last changed on 26 December 2026.
           </p>
         </div>
 
@@ -152,6 +153,11 @@ export default function PrivacyPage() {
           <p>
             When you add an ad as a picture, a model copies the words out of it. A picture can show
             more than the ad, so look at it before you add it.
+          </p>
+          <p>
+            When you practise for an interview, a model reads your answer. If you say it out loud,
+            another one writes it down, and the recording is gone after that. No model gets the names
+            of the people you&apos;ll meet, unless you write them to the agent yourself.
           </p>
           <p>The score of a job comes from fixed rules. No model has a say in it.</p>
         </Part>

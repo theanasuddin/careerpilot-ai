@@ -90,7 +90,7 @@ export function nextUnrated(jobs: Pick<Ratings["jobs"][number], "rating">[], fro
 
 /** The ad alone, for someone who shouldn't see yet what Landswell makes of it. */
 export function withoutComparison(job: Job): Job {
-  const skills = (list: JobSkill[]) => list.map((skill) => ({ ...skill, have: false }));
+  const skills = (list: JobSkill[]) => list.map((skill) => ({ ...skill, have: false, through: null }));
   const lines = (list: RequirementLine[]) => list.map((line) => ({ ...line, met: null, facts: [] }));
   const found = job.requirements;
   return {

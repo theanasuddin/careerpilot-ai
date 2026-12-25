@@ -50,20 +50,24 @@ CLOSEST, MORE = 2, 2
 MAX_IN_BOTH = 2
 MAX_MISSING = 2
 
-_CHANGE = re.compile(r"\d\s?%|\bper ?cent\b|\btimes\b|\b(?:halv|doubl|tripl)", re.IGNORECASE)
+# "Three times as fast", but not "the search for free times".
+_CHANGE = re.compile(
+    rf"\d\s?%|\bper ?cent\b|\b(?:\d+|{IN_WORDS}) times\b|\btwice\b|\b(?:halv|doubl|tripl)",
+    re.IGNORECASE,
+)
 _NUMBER = re.compile(rf"\b(?:{IN_DIGITS}|{IN_WORDS})\b", re.IGNORECASE)
 _YEAR = re.compile(r"\b(?:19|20)\d\d\b")
 # Tools that every office has. They're nothing to have in common.
-_EVERYDAY = {
+EVERYDAY_TOOLS = {
     "Bitbucket", "CRM", "Claude", "Confluence", "ERP", "Excel", "Gemini", "Git", "GitHub",
     "GitLab", "Google Sheets", "Google Workspace", "Jira", "Microsoft 365", "Mistral", "Postman",
     "SharePoint",
 }  # fmt: skip
 # Many people know these and leave them out. "I haven't used SQL" could be false modesty.
-_TAKEN_FOR_GRANTED = _EVERYDAY | {"Bash", "CSS", "GDPR", "HTML", "Linux", "PowerShell", "SQL"}
+_TAKEN_FOR_GRANTED = EVERYDAY_TOOLS | {"Bash", "CSS", "GDPR", "HTML", "Linux", "PowerShell", "SQL"}
 # Kinds of work that someone has done or hasn't. Of the others, everyone has done a little:
 # distributed systems, observability, code reviews.
-_FIELDS = {
+FIELDS = {
     "A/B testing", "AI agents", "Android development", "Computer graphics", "Computer vision",
     "Deep learning", "Embedded systems", "Fine-tuning", "GPU computing",
     "High-performance computing", "Knowledge graphs", "LLM evaluation", "Large language models",
@@ -107,7 +111,7 @@ class Plan:
     @property
     def in_words(self) -> str:
         """For the person who watches."""
-        said = f"It opens with your {_in_short(self.opens)}"
+        said = f"It opens with your {in_short(self.opens)}"
         if self.in_both:
             # "Algorithms and data structures and machine learning" is hard to read.
             listed = any(" and " in name for name in self.in_both)
@@ -131,7 +135,7 @@ class Plan:
 
 def plan_for(grounds: Grounds, *, short: bool = False) -> Plan | None:
     """None when there's no work to choose from. A short letter has no room for a gap."""
-    chooser = _Chooser(grounds)
+    chooser = Chooser(grounds)
     if (opens := chooser.closest_entry()) is None:
         return None
     closest = chooser.lines_about(opens)
@@ -155,13 +159,15 @@ def _have_told(grounds: Grounds) -> bool:
     return grounds.gap is not None and not told.isdisjoint(grounds.gap.names)
 
 
-class _Chooser:
+class Chooser:
+    """Finds the work that shows most of what an ad asks for."""
+
     def __init__(self, grounds: Grounds) -> None:
         self._grounds = grounds
         self._entries = [entry for entry in grounds.entries if entry.lines]
 
     @cached_property
-    def _wanted(self) -> dict[str, float]:
+    def wanted(self) -> dict[str, float]:
         """How much the ad wants each skill."""
         weights: dict[str, float] = {}
         for line in self._grounds.ad:
@@ -178,7 +184,7 @@ class _Chooser:
         """How much of what the ad wants a line shows, apart from what's covered."""
         skills = _skills_of(text)
         return sum(
-            self._wanted.get(slug, 0) * part for slug, part in skills.items() if slug not in covered
+            self.wanted.get(slug, 0) * part for slug, part in skills.items() if slug not in covered
         )
 
     def closest_entry(self) -> Entry | None:
@@ -192,7 +198,7 @@ class _Chooser:
                 total += self._worth(line.text, shown)
                 shown |= skills_in(line.text)
             says = shown and any(line.text != entry.title for line in entry.lines)
-            share = _of(entry) * (1 if says else SAYS_LITTLE)
+            share = worth_of(entry) * (1 if says else SAYS_LITTLE)
             if says and entry.kind == "experience" and entry.ended <= A_YEAR:
                 total += HEAD_START
             return total * share, share
@@ -206,9 +212,9 @@ class _Chooser:
         # The line on top says what the work is, so it starts, unless another shows more.
         first = max(lines, key=lambda line: self._worth(line.text) + (line is lines[0]))
         rest = [line for line in lines if line is not first]
-        if _result_in(first.text) < 2:
+        if result_in(first.text) < 2:
             # The best result comes with it, even when it names none of the skills.
-            rest.sort(key=lambda line: (-_result_in(line.text), -self._worth(line.text)))
+            rest.sort(key=lambda line: (-result_in(line.text), -self._worth(line.text)))
         else:
             rest.sort(key=lambda line: -self._worth(line.text))
         return (first, *rest[: CLOSEST - 1])
@@ -219,9 +225,9 @@ class _Chooser:
         wanted = [
             skill.slug
             for skill in shown
-            if skill.slug in self._wanted and skill.name not in _EVERYDAY
+            if skill.slug in self.wanted and skill.name not in EVERYDAY_TOOLS
         ]
-        return sorted(wanted, key=lambda slug: (-self._wanted[slug], slug))
+        return sorted(wanted, key=lambda slug: (-self.wanted[slug], slug))
 
     def others(self, told: Sequence[Line], covered: set[str]) -> Iterable[Told]:
         """What else they've done: first what adds something the ad asks for, then what shows it
@@ -234,11 +240,11 @@ class _Chooser:
         ]
 
         def worth(each: Told) -> tuple[float, float]:
-            text, share = each.line.text, _of(each.entry)
+            text, share = each.line.text, worth_of(each.entry)
             if new := self._worth(text, covered):
                 return new * share, 0
             known = 1 if skills_in(text) and each.entry.on_cv else SAYS_LITTLE
-            return 0, (1 + self._worth(text) + _result_in(text)) * share * known
+            return 0, (1 + self._worth(text) + result_in(text)) * share * known
 
         for _ in range(min(MORE, len(left))):
             best = max(left, key=worth)
@@ -259,12 +265,13 @@ def _skills_of(text: str) -> dict[str, float]:
     }
 
 
-def _of(entry: Entry) -> float:
+def worth_of(entry: Entry) -> float:
+    """How much a piece of work says, by its kind and its age."""
     fades = next(worth for years, worth in _FADES if entry.ended <= years)
     return _WORTH.get(entry.kind, _WORTH_ELSE) * fades
 
 
-def _result_in(text: str) -> int:
+def result_in(text: str) -> int:
     """2 for what changed, such as "from 2 s to 300 ms", and 1 for another number."""
     if _CHANGE.search(text) or changes_in(text):
         return 2
@@ -287,7 +294,7 @@ def _with_label(entry: Entry, *lines: Line) -> str:
     return f"{told} ({label})" if label else told
 
 
-def _in_short(entry: Entry) -> str:
+def in_short(entry: Entry) -> str:
     """ "work at Havu", "project Bus times on a map"."""
     if entry.kind in ("project", "certificate", "publication"):
         return f"{entry.kind} {entry.title}"
@@ -305,9 +312,16 @@ def gap_in(
 ) -> Gap | None:
     """The tool or the field that the ad insists on most and the profile doesn't show. `must`
     has requirement lines as they're stored."""
+    return next(iter(gaps_in(must, known, ad)), None)
+
+
+def gaps_in(
+    must: Iterable[Mapping[str, Any]], known: frozenset[str], ad: Sequence[Line]
+) -> list[Gap]:
+    """All of them, and the one that the ad insists on most comes first."""
     names = catalog().skills
     said = [skills_in(line.text) for line in ad]
-    best: tuple[float, Gap] | None = None
+    found: list[tuple[float, Gap]] = []
     for line in must:
         asked = without_examples(slug for slug in line["skills"] if slug in names)
         missing = [slug for slug in asked if not is_nearly_known(slug, known)]
@@ -326,10 +340,9 @@ def gap_in(
             [names[slug].name for slug in missing[:MAX_MISSING]],
             names[near[0]].name if near else "",
         )
-        weight = whole + A_MENTION * min(mentions, MOST_MENTIONS)
-        if best is None or weight > best[0]:
-            best = weight, gap
-    return best and best[1]
+        found.append((whole + A_MENTION * min(mentions, MOST_MENTIONS), gap))
+    found.sort(key=lambda each: -each[0])
+    return [gap for _, gap in found]
 
 
 def _gap(missing: Sequence[str], near: str) -> Gap:
@@ -353,4 +366,4 @@ def _in_a_letter(name: str) -> str:
 
 
 def _is_worth_a_word(name: str) -> bool:
-    return name in _FIELDS or (not is_a_kind_of_work(name) and name not in _TAKEN_FOR_GRANTED)
+    return name in FIELDS or (not is_a_kind_of_work(name) and name not in _TAKEN_FOR_GRANTED)

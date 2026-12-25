@@ -22,7 +22,7 @@ from landswell.agent.jobs import (
     place_label,
     read_jobs,
 )
-from landswell.agent.stages import closing_label, next_step, tell_them
+from landswell.agent.stages import closing_label, tell_them
 from landswell.agent.steps import Step
 from landswell.cv.rules import listing
 from landswell.jobs.search import JobRow
@@ -183,7 +183,19 @@ _DEEDS = {
     "save_jobs": {"saved", "shortlisted", "bookmarked"},
     "draft_cover_letter": {"drafted", "wrote", "written"},
     "suggest_cv_changes": {"suggested", "tailored"},
-    "update_application": {"updated", "moved", "marked", "noted", "changed", "wrote", "written"},
+    "prepare_interview": {"prepared"},
+    "update_application": {
+        "updated",
+        "moved",
+        "marked",
+        "noted",
+        "changed",
+        "wrote",
+        "written",
+        "added",
+        "put",
+        "planned",
+    },
     "change_preferences": {"updated", "changed", "hid", "hidden"},
 }
 
@@ -299,6 +311,7 @@ STILL_TO_DO = {
     "draft_cover_letter": "call draft_cover_letter, and don't write a letter yourself",
     "suggest_cv_changes": "call suggest_cv_changes",
     "update_application": "call update_application",
+    "prepare_interview": "call prepare_interview",
 }
 _NOT_DONE = {
     "add_job": "I haven't opened your link.",
@@ -306,6 +319,7 @@ _NOT_DONE = {
     "draft_cover_letter": "I haven't written a letter.",
     "suggest_cv_changes": "I haven't gone through your CV.",
     "update_application": "I haven't changed anything on your board.",
+    "prepare_interview": "I haven't prepared any questions.",
 }
 
 
@@ -701,6 +715,7 @@ def _sentences(text: str) -> list[str]:
 _WAITS_FOR_YOU = {
     "draft_cover_letter": "Your letter is on its page, for you to read and approve.",
     "suggest_cv_changes": "The suggestions for your CV are on its page, for a yes or no to each.",
+    "prepare_interview": "The questions are on the interview's page, where you can practise them.",
 }
 
 
@@ -710,9 +725,9 @@ def rules_say(row: JobRow, desk: Desk) -> str:
         if step.kind in _WAITS_FOR_YOU and step.status == "done" and step.jobs == [row.job.id]:
             return _WAITS_FOR_YOU[step.kind]
     if row.application and row.application.stage != "saved":
-        stands = _told_by_us(row, desk)
-        step = next_step(row.application, desk.today)
-        return f"{stands} Next: {step}." if step else stands
+        first, *more = [*desk.whats_next(row), ""]
+        ahead = [f"Next: {first}." if first else "", *(f"Then: {each}." for each in more if each)]
+        return " ".join(filter(None, [_told_by_us(row, desk), *ahead]))
     viewer = desk.viewer
     fit = viewer.fit(row)
     if fit is None or row.found is None or viewer.matcher is None:
@@ -734,9 +749,10 @@ async def best_so_far(desk: Desk, text: str, most: int = 5) -> Answer:
         return Answer(f"{text} Before that it {listing(did)}.")
     ids = desk.read or desk.last_found
     best = sorted(ids, key=lambda job_id: desk.seen[job_id].score or 0, reverse=True)[:most]
+    # The board comes in the order in which its jobs need the person.
+    on_board = list(desk.stands)[:most] if _done(desk, "list_applications") else []
     async with desk.sessions() as session:
-        # The board comes in the order in which its jobs need the person.
-        rows = await read_jobs(session, desk.viewer, best or list(desk.stands)[:most])
+        rows = await read_jobs(session, desk.viewer, best or on_board)
     notes = tuple(JobNote(row.job.id, rules_say(row, desk), False) for row in rows)
     if notes and best:
         text += " These are the best jobs it had found by then."

@@ -5,8 +5,10 @@ from datetime import date
 from zoneinfo import ZoneInfo
 
 from landswell.applications.board import Outcome, Stage
-from landswell.db.models import Application
+from landswell.db.models import Application, Interview
+from landswell.interviews.planned import DUE, Kind, clock
 from landswell.jobs.search import JobRow
+from landswell.sources.text import fold
 
 STAGES: dict[Stage, str] = {
     "saved": "Saved",
@@ -20,6 +22,15 @@ ENDED: dict[Outcome, str] = {
     "rejected": "they said no",
     "no_answer": "no answer",
     "withdrawn": "you withdrew",
+}
+
+
+KINDS: dict[Kind, str] = {
+    "video": "a video call",
+    "phone": "a phone call",
+    "on_site": "at their place",
+    "recorded": "answers to record",
+    "task": "a task",
 }
 
 
@@ -67,11 +78,37 @@ def tell_them(row: JobRow, today: date, timezone: str) -> str:
     return f"{said} You applied on {day_label(applied_on, today)}." if applied_on else said
 
 
-def next_step(application: Application, today: date) -> str:
-    """ "Call Laura, on Tue 5 January 2027" """
-    if not application.next_step or application.stage == "closed":
-        return ""
-    return f"{application.next_step.rstrip('.')}{when_label(application.next_on, today)}"
+def whats_next(application: Application, interview: Interview | None, today: date) -> list[str]:
+    """What's ahead for an application, the soonest first: its next interview, and what the
+    person wants to do."""
+    if application.stage == "closed":
+        return []
+    ahead: list[tuple[date, str]] = []
+    if interview:
+        ahead.append((interview.held_on, interview_in_words(interview, today)))
+    if step := application.next_step:
+        said = f"{step.rstrip('.')}{when_label(application.next_on, today)}"
+        ahead.append((application.next_on or date.max, said))
+    return [said for _, said in sorted(ahead, key=lambda each: each[0])]
+
+
+def interview_in_words(interview: Interview, today: date) -> str:
+    """ "Technical interview, on Tue 5 January 2027 at 13:00, a video call" """
+    when = when_label(interview.held_on, today)
+    if interview.kind in DUE:
+        when = when.replace(", ", ", due ", 1)
+    if interview.starts_at:
+        when += f" at {clock(interview.starts_at)}"
+    kind = KINDS[interview.kind] if interview.kind else None  # type: ignore[index]
+    return ", ".join(filter(None, [f"{_called(interview)}{when}", kind]))
+
+
+def _called(interview: Interview) -> str:
+    """What it's called, unless that says who they'll meet. No model gets to know that."""
+    names = " ".join(person.partition(",")[0] for person in interview.people)
+    return (
+        "Interview" if {*fold(names).split()} & {*fold(interview.name).split()} else interview.name
+    )
 
 
 def closing_label(row: JobRow, today: date) -> str:

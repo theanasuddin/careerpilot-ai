@@ -33,6 +33,7 @@ const ABOUT_APPLICATIONS: RunStep["kind"][] = [
   "update_application",
   "draft_cover_letter",
   "suggest_cv_changes",
+  "prepare_interview",
 ];
 
 function JobLinks({ step: { kind, jobs } }: { step: RunStep }) {

@@ -26,13 +26,13 @@ class Board:
     """The API as one person sees it."""
 
     def __init__(self, client: httpx.AsyncClient, app: FastAPI, headers: dict[str, str]) -> None:
-        self._client, self._app, self._headers = client, app, headers
+        self.client, self.app, self.headers = client, app, headers
 
     async def ask(self, method: str, path: str, **body: Any) -> httpx.Response:
-        return await self._client.request(method, path, json=body or None, headers=self._headers)
+        return await self.client.request(method, path, json=body or None, headers=self.headers)
 
     async def get(self, path: str, **params: Any) -> Any:
-        response = await self._client.get(path, params=params, headers=self._headers)
+        response = await self.client.get(path, params=params, headers=self.headers)
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -49,7 +49,7 @@ class Board:
 
     async def time_passes(self, **span: Any) -> None:
         """Everything so far happened this long ago."""
-        async with self._app.state.sessionmaker() as session:
+        async with self.app.state.sessionmaker() as session:
             await session.execute(
                 update(ApplicationEvent).values(at=ApplicationEvent.at - timedelta(**span))
             )

@@ -86,6 +86,10 @@ CLOUDFLARE_GEMMA = Model(
     {"chat_template_kwargs": {"enable_thinking": False}},
     pictures=12,
 )
+# These write down what someone says. Groq's free plan takes two hours of it a day from each.
+GROQ_WHISPER = Model("groq", "whisper-large-v3")
+GROQ_WHISPER_TURBO = Model("groq", "whisper-large-v3-turbo")
+CLOUDFLARE_WHISPER = Model("cloudflare", "@cf/openai/whisper-large-v3-turbo")
 # What a picture costs at most, counted as text. Groq takes that much for a large one.
 PICTURE_TOKENS = 2_100
 
@@ -101,10 +105,36 @@ class Picture:
 
 
 @dataclass(frozen=True)
+class Recording:
+    # "answer.webm". Groq goes by the ending.
+    name: str
+    mime_type: str
+    data: bytes = field(repr=False)
+
+
+@dataclass(frozen=True)
 class Reply:
     text: str
     input_tokens: int
     output_tokens: int
+
+
+@dataclass(frozen=True)
+class Passage:
+    """A stretch of a recording, and how sure a model is that it heard anyone at all."""
+
+    text: str
+    # From 0 to 1.
+    silence: float = 0.0
+    # Below -1 it's mostly guessing.
+    certainty: float = 0.0
+
+
+@dataclass(frozen=True)
+class Heard:
+    passages: tuple[Passage, ...]
+    # How long the recording is.
+    seconds: float = 0.0
 
 
 class ModelError(Exception):
@@ -232,6 +262,52 @@ async def embed(
     return Embeddings(vectors, tokens)
 
 
+async def transcribe(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    model: Model,
+    recording: Recording,
+    *,
+    language: str,
+    hint: str,
+) -> Heard:
+    """What someone says in a recording. The `hint` has the names that may come up, in a sentence
+    of the kind they'd say. Raises ModelError when there's no answer."""
+    if model.provider == "groq":
+        payload = await _post(
+            client, settings, "groq", f"{settings.groq_url}/audio/transcriptions",
+            data={
+                "model": model.name, "language": language, "prompt": hint, "temperature": "0",
+                "response_format": "verbose_json",
+            },
+            files={"file": (recording.name, recording.data, recording.mime_type)},
+        )  # fmt: skip
+        found, about = payload, payload
+    else:
+        body = {
+            "audio": base64.b64encode(recording.data).decode(),
+            "language": language,
+            "initial_prompt": hint,
+            "vad_filter": True,
+        }
+        url = f"{_cloudflare(settings)}/ai/run/{model.name}"
+        payload = await _post(client, settings, "cloudflare", url, body)
+        found = payload.get("result") or payload
+        about = found.get("transcription_info") or {}
+    try:
+        passages = tuple(
+            Passage(
+                str(each["text"]).strip(),
+                float(each.get("no_speech_prob") or 0),
+                float(each.get("avg_logprob") or 0),
+            )
+            for each in found.get("segments") or [{"text": found["text"]}]
+        )
+        return Heard(passages, float(about.get("duration") or 0))
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ModelError("bad_answer", "The response has no text") from exc
+
+
 def _cloudflare(settings: Settings) -> str:
     return f"{settings.cloudflare_url}/accounts/{settings.cloudflare_account_id}"
 
@@ -272,12 +348,14 @@ async def _post(
     settings: Settings,
     provider: Provider,
     url: str,
-    body: dict[str, Any],
+    body: dict[str, Any] | None = None,
+    **form: Any,
 ) -> dict[str, Any]:
+    """`form` has the `data` and the `files` of a request that isn't in JSON."""
     rest = datetime.now(UTC) + REST_AFTER_FAILURE
     headers = {"Authorization": f"Bearer {key_for(settings, provider)}"}
     try:
-        response = await client.post(url, json=body, headers=headers)
+        response = await client.post(url, json=body, headers=headers, **form)
     except httpx.TimeoutException as exc:
         raise ModelError("timeout", "No answer in time", retry_at=rest) from exc
     except httpx.HTTPError as exc:

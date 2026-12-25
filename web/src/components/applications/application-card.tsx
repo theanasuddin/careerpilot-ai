@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, PenLine } from "lucide-react";
+import { CalendarDays, MessagesSquare, PenLine } from "lucide-react";
 import Link from "next/link";
 import type { DragEvent } from "react";
 
@@ -9,6 +9,7 @@ import { Dotted } from "@/components/ui/dotted";
 import type { Application } from "@/lib/api/client";
 import { appliedLabel, dayLabel, daysUntil, papersLabel, type Outcome, type Stage } from "@/lib/applications";
 import { cn } from "@/lib/cn";
+import { whenLabel } from "@/lib/interviews";
 import { placeLabel } from "@/lib/jobs";
 import { STRENGTH_TONES, STRENGTH_WORDS } from "@/lib/match";
 
@@ -29,6 +30,19 @@ export function NextLine({ next, className }: { next: NonNullable<Application["n
       <span>
         {next.on ? <span className="font-medium">{dayLabel(next.on)}: </span> : null}
         {next.text}
+      </span>
+    </p>
+  );
+}
+
+/** The next interview, with its time: "Tomorrow, 13:00: Technical interview". */
+export function InterviewLine({ interview }: { interview: NonNullable<Application["interview"]> }) {
+  return (
+    <p className="flex items-start gap-1.5 text-xs leading-relaxed text-fg [overflow-wrap:anywhere]">
+      <MessagesSquare className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span>
+        <span className="font-medium">{whenLabel({ ...interview, minutes: null })}: </span>
+        {interview.name}
       </span>
     </p>
   );
@@ -61,7 +75,7 @@ export function ApplicationCard({
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
-  const { job, stage, next, applied_on: appliedOn } = application;
+  const { job, stage, next, interview, applied_on: appliedOn } = application;
   const papers = papersLabel(application);
 
   function start(event: DragEvent) {
@@ -106,6 +120,7 @@ export function ApplicationCard({
         </div>
         {job.match ? <Score match={job.match} /> : null}
       </div>
+      {interview ? <InterviewLine interview={interview} /> : null}
       {next ? <NextLine next={next} /> : null}
       {papers ? (
         <p className="flex items-center gap-1.5 text-xs text-fg-muted">

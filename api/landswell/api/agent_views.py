@@ -22,7 +22,9 @@ from landswell.api.schemas import (
 )
 from landswell.applications.board import Stage
 from landswell.db.models import AgentRun, AgentStep, Application, Job, Preferences
+from landswell.interviews import planned
 from landswell.jobs.search import JobRow, Viewer, read_viewer, select_jobs
+from landswell.letters.text import as_people_say
 from landswell.reading.roles import ROLES
 from landswell.scout.round import picked_in
 
@@ -188,9 +190,21 @@ def chat_refs(runs: Iterable[AgentRun]) -> list[ChatRefOut]:
     return sorted(found, key=lambda chat: chat.updated_at, reverse=True)
 
 
-def suggestions(viewer: Viewer, wants: Preferences, board: Mapping[Stage, int]) -> list[str]:
+async def next_employer(session: AsyncSession, user_id: uuid.UUID) -> str | None:
+    """Who the person will talk to next."""
+    now = await planned.now_for(session, user_id)
+    if not (ahead := await planned.ahead_for(session, user_id, now)):
+        return None
+    theirs = select(Job.company_name).join(Application, Application.job_id == Job.id)
+    company = await session.scalar(theirs.where(Application.id == next(iter(ahead))))
+    return company and as_people_say(company)
+
+
+def suggestions(
+    viewer: Viewer, wants: Preferences, board: Mapping[Stage, int], talks_to: str | None
+) -> list[str]:
     """Goals to begin with, in the words of the person's own preferences. What's on their
-    board says which ones make sense."""
+    board says which ones make sense, and an interview goes before everything else."""
     if wants.job_titles:
         work = _in_a_sentence(wants.job_titles[0])
     elif viewer.matcher and viewer.matcher.person.wanted:
@@ -200,7 +214,8 @@ def suggestions(viewer: Viewer, wants: Preferences, board: Mapping[Stage, int]) 
         work = "software"
     place = f" in {wants.locations[0]}" if wants.locations else ""
     finnish = "" if viewer.levels.get("fi") in _GOOD_FINNISH else " that don't need Finnish"
-    found = [f"Find new {work} jobs{place}{finnish} and shortlist five"]
+    found = [f"Help me get ready for my interview at {talks_to}"] if talks_to else []
+    found.append(f"Find new {work} jobs{place}{finnish} and shortlist five")
     if viewer.matcher and board.get("saved"):
         found.append("Draft a letter for the best job I've saved")
     if board.get("applied"):

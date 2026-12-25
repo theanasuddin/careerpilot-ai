@@ -26,21 +26,27 @@ from landswell.llm.providers import (
     BGE_M3,
     CLOUDFLARE_GEMMA,
     CLOUDFLARE_GPT_OSS_120B,
+    CLOUDFLARE_WHISPER,
     EMBEDDINGGEMMA,
     GROQ_GPT_OSS_20B,
     GROQ_GPT_OSS_120B,
     GROQ_QWEN,
+    GROQ_WHISPER,
+    GROQ_WHISPER_TURBO,
     PICTURE_TOKENS,
     TIMEOUT,
     Embedder,
     Embeddings,
+    Heard,
     Model,
     ModelError,
     Picture,
+    Recording,
     Reply,
     complete,
     embed,
     is_configured,
+    transcribe,
 )
 from landswell.llm.schema import read_answer, read_text, strict_schema
 
@@ -57,8 +63,11 @@ Purpose = Literal[
     "suggest_cv",
     "fix_text",
     "read_picture",
+    "word_questions",
+    "coach_answer",
 ]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
+HearingPurpose = Literal["hear_answer"]
 
 
 def thinking(model: Model, effort: str, needs: int = 0) -> Model:
@@ -91,6 +100,10 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     # doing what it's told.
     "suggest_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    # Questions for an interview, and what to say about an answer to one. Both have to sound
+    # like a person who's curious, and someone is waiting.
+    "word_questions": (GROQ_QWEN, GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
+    "coach_answer": (GROQ_QWEN, GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
     # The two that can see. An ad is often longer than what the second one writes in a minute.
     "read_picture": (CLOUDFLARE_GEMMA, GROQ_QWEN),
 }
@@ -98,6 +111,8 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
 # here. The first one is used for the scores, because it did better on the first 40 ratings.
 # The other one is there to check that again when more people have rated jobs.
 EMBEDDERS: tuple[Embedder, ...] = (BGE_M3, EMBEDDINGGEMMA)
+# The larger one makes fewer mistakes with accents, and it's nearly as fast.
+LISTENERS: tuple[Model, ...] = (GROQ_WHISPER, GROQ_WHISPER_TURBO, CLOUDFLARE_WHISPER)
 REST_AFTER_REFUSED_TEXTS = timedelta(minutes=15)
 # With less time than this, there's no point in asking.
 SOONEST_ANSWER = 5.0
@@ -338,8 +353,55 @@ async def make_vectors(
     return found
 
 
+async def listen(
+    session: AsyncSession,
+    settings: Settings,
+    purpose: HearingPurpose,
+    recording: Recording,
+    *,
+    language: str,
+    hint: str,
+    user_id: uuid.UUID | None,
+    seconds: float,
+) -> Answer[Heard]:
+    """What someone says in a recording. Commits the session before it asks, as `ask` does."""
+    ends = time.monotonic() + seconds
+    candidates = [model for model in LISTENERS if is_configured(settings, model.provider)]
+    if not candidates:
+        raise NoModelAvailable(configured=False)
+    resting = await models_at_rest(session)
+    await session.commit()
+    comes_back: list[datetime] = []
+    for model in candidates:
+        if until := resting.get((model.provider, model.name)):
+            comes_back.append(until)
+            continue
+        started = time.monotonic()
+        if ends - started < SOONEST_ANSWER:
+            break
+        failure: ModelError | None = None
+        heard: Heard | None = None
+        async with httpx.AsyncClient(timeout=_timeout(ends - started)) as client:
+            try:
+                heard = await transcribe(
+                    client, settings, model, recording, language=language, hint=hint
+                )
+            except ModelError as exc:
+                failure = exc
+        session.add(call_made(purpose, model, started, user_id=user_id, failure=failure))
+        await session.commit()
+        if heard is not None:
+            took = round((time.monotonic() - started) * 1000)
+            return Answer(heard, model, milliseconds=took)
+        assert failure is not None
+        log.warning("%s: %s heard nothing (%s)", purpose, model.label, failure.status)
+        if failure.retry_at is not None:
+            comes_back.append(failure.retry_at)
+    raise NoModelAvailable(configured=True, retry_at=min(comes_back, default=None))
+
+
 def call_made(
-    purpose: Purpose | EmbeddingPurpose,
+    purpose: Purpose | EmbeddingPurpose | HearingPurpose,
     model: Model | Embedder,
     started: float,
     *,

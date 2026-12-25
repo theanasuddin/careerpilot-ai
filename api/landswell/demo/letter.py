@@ -20,12 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from landswell.core.config import Settings
 from landswell.core.steps import Step, TellSteps
-from landswell.db.models import Application, ApplicationText, DemoRun, Job, Profile
-from landswell.demo import DEMO_PERSON
-from landswell.demo.reel import NotKept
-from landswell.demo.stage import LETTER_VERSION
+from landswell.db.models import Application, ApplicationText, DemoRun, Profile
+from landswell.demo import DEMO_PERSON, NotKept
 from landswell.demo.story import HARBOURS
-from landswell.demo.visitors import own_copy
+from landswell.demo.versions import LETTER_VERSION
+from landswell.demo.visitors import application_for, own_copy
 from landswell.letters.claims import Grounds
 from landswell.letters.review import RestsOn, Sentence, review
 from landswell.letters.store import as_json, from_json, read_grounds
@@ -52,15 +51,6 @@ class Frame(TypedDict):
     steps: list[dict[str, Any]]
 
 
-async def _application(session: AsyncSession, user_id: uuid.UUID) -> Application | None:
-    """Hers for that job, or the one in a visitor's copy."""
-    return await session.scalar(
-        select(Application)
-        .join(Job, Job.id == Application.job_id)
-        .where(Application.user_id == user_id, Job.added_by == DEMO_PERSON, Job.company_name == FOR)
-    )
-
-
 # Recording
 
 
@@ -70,7 +60,7 @@ async def is_due(session: AsyncSession, now: datetime | None = None) -> bool:
     old = (now or datetime.now(UTC)) - GETS_OLD
     if kept is None or kept.story != LETTER_VERSION or kept.made_at < old:
         return True
-    if (application := await _application(session, DEMO_PERSON)) is None:
+    if (application := await application_for(session, DEMO_PERSON, FOR)) is None:
         return False
     # The checks may have learned something since.
     grounds = await read_grounds(session, application)
@@ -92,7 +82,7 @@ async def record_letter(sessions: async_sessionmaker[AsyncSession], settings: Se
         last = now
 
     async with own_copy(sessions) as user_id, sessions() as session:
-        application = await _application(session, user_id)
+        application = await application_for(session, user_id, FOR)
         if application is None:
             raise NotKept(f"She has nothing on her board for {FOR}.")
         grounds = await read_grounds(session, application)
@@ -157,7 +147,7 @@ async def on_show(session: AsyncSession, visitor: uuid.UUID) -> Application | No
     yet, or when they've taken the job off their board."""
     if await session.scalar(select(DemoRun.goal).where(DemoRun.goal == GOAL)) is None:
         return None
-    return await _application(session, visitor)
+    return await application_for(session, visitor, FOR)
 
 
 async def play(

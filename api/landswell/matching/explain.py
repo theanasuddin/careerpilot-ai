@@ -28,7 +28,7 @@ from landswell.llm.router import ROUTES, NoModelAvailable, ask
 from landswell.matching.evidence import Evidence, Met, level_name, years_label
 from landswell.matching.person import Person
 from landswell.profile.store import ProfileParts
-from landswell.reading.blocks import parse_blocks, split_sections
+from landswell.reading.blocks import parse_blocks, split_sections, states_a_fact
 from landswell.reading.language_names import LANGUAGE_NAMES
 
 # Raise this when the question or the checks change, so old answers aren't shown any more.
@@ -163,10 +163,10 @@ def _ad_lines(job: Job, found: JobRequirements) -> Iterable[Line]:
 def duties_of(job: Job, most: int) -> list[str]:
     """The first lines of each part of an ad that says what the work is."""
     return [
-        block.text
+        text
         for section in split_sections(parse_blocks(job.description_html))
         if section.kind == "duties"
-        for block in section.blocks[:most]
+        for text in [b.text for b in section.blocks if not states_a_fact(b.text)][:most]
     ]
 
 

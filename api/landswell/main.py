@@ -20,6 +20,7 @@ from landswell.api import (
     health,
     insights,
     internal,
+    interviews,
     invitations,
     jobs,
     language_models,
@@ -27,6 +28,7 @@ from landswell.api import (
     me,
     messages,
     numbers,
+    preparation,
     profile,
     ratings,
     searches,
@@ -98,6 +100,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(matches.router)
     app.include_router(ratings.router)
     app.include_router(applications.router)
+    app.include_router(interviews.router)
+    app.include_router(preparation.router)
     app.include_router(texts.router)
     app.include_router(cvs.router)
     app.include_router(design.router)

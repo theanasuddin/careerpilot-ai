@@ -543,6 +543,13 @@ def is_known(slug: str, skills: Set[str]) -> bool:
     return _worth(slug, skills) == 1
 
 
+def comes_from(slug: str, skills: Set[str]) -> str | None:
+    """Which of someone's skills brings this one along: AWS, for S3. None when they name it
+    themselves, or don't know it."""
+    near = None if slug in skills else nearest(slug, skills)
+    return near[0] if near and near[1] == 1 else None
+
+
 def is_nearly_known(slug: str, skills: Set[str]) -> bool:
     """Whether they have it or something that hardly differs: Vitest with Jest."""
     return _worth(slug, skills) >= NEARLY

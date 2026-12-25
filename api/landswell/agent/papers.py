@@ -71,7 +71,7 @@ async def draft_letter(
         own_words = desk.quoted(their_words or "")
         try:
             async with desk.sessions() as session:
-                application = await _on_their_board(session, desk, job_id)
+                application = await on_their_board(session, desk, job_id)
                 text_id = await letters.begin_letter(
                     session, application, own_words=own_words or None, short=short
                 )
@@ -115,7 +115,7 @@ async def tailor_cv(desk: Desk, why: str, job_id: int, *, again: bool) -> str:
         step.jobs = [job_id]
         try:
             async with desk.sessions() as session:
-                application = await _on_their_board(session, desk, job_id)
+                application = await on_their_board(session, desk, job_id)
                 await cvs.begin(session, application)
         except tuple(_NOT_NOW) as exc:
             return _gave_up(step, _NOT_NOW[type(exc)])
@@ -137,7 +137,7 @@ async def _job(session: AsyncSession, desk: Desk, job_id: int) -> JobRow | None:
     return rows[0] if rows else None
 
 
-async def _on_their_board(session: AsyncSession, desk: Desk, job_id: int) -> Application:
+async def on_their_board(session: AsyncSession, desk: Desk, job_id: int) -> Application:
     """The application, locked. A job that isn't on the board comes to it: that's where the
     person finds what was written, and it's easy to take off again."""
     kept = await board.keep(session, desk.user_id, job_id, by_agent=True, run_id=desk.run_id)

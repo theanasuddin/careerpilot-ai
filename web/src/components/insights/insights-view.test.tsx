@@ -12,8 +12,9 @@ const market: Market = {
   strong: 3,
   possible: 76,
   skills: [
-    { skill: "Python", asked_by: 57, known: true },
-    { skill: "Kubernetes", asked_by: 32, known: false },
+    { skill: "Python", asked_by: 57, known: true, through: null },
+    { skill: "Kubernetes", asked_by: 32, known: false, through: null },
+    { skill: "Ubuntu", asked_by: 25, known: true, through: "Linux" },
   ],
   to_learn: [{ skill: "Kubernetes", asked_by: 32, opens: 4 }],
   languages: [{ code: "fi", jobs: 17, strong: 2 }],
@@ -72,6 +73,8 @@ it("leads from each number to the jobs it counts", async () => {
   expect(link(/^Strong matches/).getAttribute("href")).toBe("/jobs?fit=strong");
   expect(link(/^Python\s*57 jobs, on your profile/).getAttribute("href")).toBe("/jobs?skill=Python&reach=1");
   expect(link(/^Kubernetes\s*32 jobs, not on your profile/).getAttribute("href")).toBe("/jobs?skill=Kubernetes&reach=1");
+  // The profile only says Linux, which brings Ubuntu along.
+  expect(link(/^Ubuntu\s*25 jobs, you know Linux/).getAttribute("href")).toBe("/jobs?skill=Ubuntu&reach=1");
   expect(link(/4 more strong matches/).textContent).toContain("32 jobs ask for it");
   expect(link(/^Wolt$/).getAttribute("href")).toBe("/jobs?company=wolt&fit=strong&fit=possible");
   // An ad that someone added has no employer's page to go to.

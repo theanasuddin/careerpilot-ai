@@ -2,7 +2,7 @@
 expose, so the browser's publishable key can't reach these tables directly."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
 from sqlalchemy import (
@@ -21,6 +21,7 @@ from sqlalchemy import (
     MetaData,
     SmallInteger,
     Text,
+    Time,
     UniqueConstraint,
     func,
     text,
@@ -130,8 +131,10 @@ class Preferences(Base):
     alert_threshold: Mapped[int] = mapped_column(
         SmallInteger, server_default=text("85"), nullable=False
     )
-    # One the evening before a saved job closes, and one on Fridays about the week.
+    # One the evening before a saved job closes, one the evening before an interview, and one on
+    # Fridays about the week.
     closing_enabled: Mapped[bool] = _yes()
+    interview_enabled: Mapped[bool] = _yes()
     weekly_enabled: Mapped[bool] = _yes()
     timezone: Mapped[str] = mapped_column(
         Text, server_default=text("'Europe/Helsinki'"), nullable=False
@@ -887,6 +890,135 @@ class ApplicationText(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
+# Interviews
+
+INTERVIEW_KINDS = ("video", "phone", "on_site", "recorded", "task")
+QUESTION_TOPICS = (
+    "opening", "motive", "work", "skill", "story", "gap", "language", "practical", "for_them",
+    "own",
+)  # fmt: skip
+
+
+def _of_application() -> Mapped[uuid.UUID]:
+    return mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.applications.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+
+class Interview(Base):
+    """One of the talks someone is invited to: when it is, where, and who with."""
+
+    __tablename__ = "interviews"
+    __table_args__ = (
+        CheckConstraint(f"kind is null or {_in_list('kind', INTERVIEW_KINDS)}", name="kind_known"),
+        Index("ix_interviews_application_id", "application_id", "held_on"),
+        Index("ix_interviews_held_on", "held_on"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    application_id: Mapped[uuid.UUID] = _of_application()
+    # "Technical interview"
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str | None] = mapped_column(Text)
+    # On the person's own clock.
+    held_on: Mapped[date] = mapped_column(Date, nullable=False)
+    starts_at: Mapped[time | None] = mapped_column(Time)
+    minutes: Mapped[int | None] = mapped_column(SmallInteger)
+    # An address or a link.
+    place: Mapped[str | None] = mapped_column(Text)
+    # "Petra Salo, team lead". No model ever gets these.
+    people: Mapped[list[str]] = _text_list()
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class InterviewPrep(Base):
+    """How far someone's preparation is for the interviews of one application."""
+
+    __tablename__ = "interview_preps"
+    __table_args__ = (CheckConstraint(_in_list("status", CV_STATUSES), name="status_known"),)
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.applications.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    status: Mapped[str] = mapped_column(Text, server_default=text("'ready'"), nullable=False)
+    # What they want to get across, once they've changed what the rules chose.
+    points: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # The model that worded the questions, or null when the rules did.
+    made_by: Mapped[str | None] = mapped_column(Text)
+    # Why no model did: "models_busy", "models_missing" or "broke_off".
+    problem: Mapped[str | None] = mapped_column(Text)
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class InterviewQuestion(Base):
+    """Something that may come up in an interview, or that the person wants to ask there. What
+    their profile has on it is looked up whenever someone looks."""
+
+    __tablename__ = "interview_questions"
+    __table_args__ = (
+        CheckConstraint(_in_list("topic", QUESTION_TOPICS), name="topic_known"),
+        Index("ix_interview_questions_application_id", "application_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    application_id: Mapped[uuid.UUID] = _of_application()
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    # What it's about, for the rules: the slug of a skill, or the name of a question they know.
+    about: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    # What they may ask after a good answer.
+    then_ask: Mapped[str | None] = mapped_column(Text)
+    # The line of the ad that brings it up: {"text": ..., "where": "Must have"}
+    why: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # What the person wants to say.
+    notes: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    # Whether it's on the page for the day, whether they're done with it, and whether someone
+    # really asked it.
+    chosen: Mapped[bool] = _no()
+    ready: Mapped[bool] = _no()
+    asked: Mapped[bool] = _no()
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class InterviewTry(Base):
+    """An answer someone practised, typed or said out loud. Recordings aren't kept."""
+
+    __tablename__ = "interview_tries"
+    __table_args__ = (Index("ix_interview_tries_question_id", "question_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.interview_questions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    # The question itself, or the one that came after it.
+    asked: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    # How long they spoke. Null when they typed.
+    seconds: Mapped[int | None] = mapped_column(SmallInteger)
+    # From landswell.interviews.coach.Remarks, once a model has looked at it.
+    remarks: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    made_by: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class Task(Base):
     """Background work, picked up by the tick endpoint that Supabase Cron calls every minute."""
 
@@ -942,7 +1074,7 @@ class ScoutedJob(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
-EMAIL_KINDS = ("welcome", "daily", "alert", "closing", "week", "owner", "message")
+EMAIL_KINDS = ("welcome", "daily", "alert", "closing", "interview", "week", "owner", "message")
 EMAIL_STATUSES = ("ready", "sent", "failed")
 
 

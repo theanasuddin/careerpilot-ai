@@ -57,6 +57,7 @@ import {
   nextRoundKey,
   nudgesKey,
   picksKey,
+  preparationsKey,
   profileKey,
   ratingReportKey,
   ratingsKey,
@@ -145,11 +146,13 @@ export function profileChanged(queryClient: QueryClient, profile: FullProfile) {
   papersChanged(queryClient);
 }
 
-/** CVs say what's on the profile, the design page lists it, and letters are checked against it. */
+/** CVs say what's on the profile, the design page lists it, letters are checked against it, and
+ * answers in an interview are made of it. */
 function papersChanged(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: cvsKey });
   void queryClient.invalidateQueries({ queryKey: designKey });
   void queryClient.invalidateQueries({ queryKey: allTextsKey });
+  void queryClient.invalidateQueries({ queryKey: preparationsKey });
 }
 
 export function useSaveProfile() {

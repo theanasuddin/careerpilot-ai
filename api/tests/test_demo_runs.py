@@ -32,7 +32,7 @@ from landswell.db.models import (
     Profile,
     Task,
 )
-from landswell.demo import DEMO_PERSON, ahead, reel
+from landswell.demo import DEMO_PERSON, ahead, interview, letter, reel
 from landswell.demo.ahead import Turn, begin, take_turn
 from landswell.demo.reel import GOALS, Goal, NotKept, goals_on_show, goals_to_record, record
 from landswell.demo.stage import ZONE, set_the_stage
@@ -47,7 +47,7 @@ from tests.letter_helpers import code
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
-SHORTLIST, FOLLOW_UP, LEARN = GOALS
+SHORTLIST, INTERVIEW, FOLLOW_UP, LEARN = GOALS
 MARINA = Opening("Python Developer", ("Python", "PostgreSQL"), "Helsinki, Finland", "marina")
 # What the agent says about the two that she hasn't saved.
 NOTES = {SAUNAS: "You know Python and Docker.", PIPELINES: "You wrote your thesis on data."}
@@ -135,10 +135,7 @@ async def test_a_run_is_kept(app: FastAPI, ids: dict[Opening, int], script: Scri
             ("read_jobs", "working"), ("read_jobs", "done"),
             ("save_jobs", "waiting"), ("save_jobs", "working"), ("save_jobs", "done"),
         ]  # fmt: skip
-        assert {goal.text for goal in await goals_to_record(session)} == {
-            FOLLOW_UP.text,
-            LEARN.text,
-        }
+        assert await goals_to_record(session) == [INTERVIEW, FOLLOW_UP, LEARN]
         assert await goals_on_show(session) == [SHORTLIST.text]
     # It worked on a copy. Mira's own board has only what the story put there.
     assert await count(app, Application, Application.user_id == DEMO_PERSON) == len(BOARD) + 2
@@ -195,8 +192,11 @@ async def test_a_run_that_is_not_fit_to_be_shown(
         await record_it(app)
     # Visitors should see that it asks first.
     script(says("Here are five for you."))
-    with pytest.raises(NotKept, match="saved nothing"):
+    with pytest.raises(NotKept, match="never got to save_jobs"):
         await record_it(app)
+    with pytest.raises(NotKept, match="never got to prepare_interview"):
+        script(says("Sleep well before it."))
+        await record_it(app, INTERVIEW)
     script(RuntimeError("The cable came loose"))
     with pytest.raises(RuntimeError):
         await record_it(app)
@@ -209,7 +209,8 @@ async def test_when_a_recording_is_out_of_date(
     app: FastAPI, ids: dict[Opening, int], script: Script
 ) -> None:
     for goal in GOALS:
-        script(*(saves(ids) if goal is SHORTLIST else [says("Nothing for now.")]))
+        does = {SHORTLIST: saves(ids), INTERVIEW: (calls("prepare_interview", "c1"), says("Go."))}
+        script(*does.get(goal, [says("Nothing for now.")]))
         await record_it(app, goal)
     now = datetime.now(UTC)
     async with app.state.sessionmaker() as session:
@@ -220,7 +221,7 @@ async def test_when_a_recording_is_out_of_date(
 
         assert await due() == []
         # What it says about her board names days, so that one is for a day only.
-        assert await due(now + timedelta(days=1)) == [FOLLOW_UP]
+        assert await due(now + timedelta(days=1)) == [INTERVIEW, FOLLOW_UP]
         assert await due(now + timedelta(days=8)) == list(GOALS)
         assert await goals_on_show(session, now + timedelta(days=1)) == [
             goal.text for goal in GOALS
@@ -276,6 +277,30 @@ async def test_watching_a_recording(
     # A question about the answer would need a model.
     more = await mira.ask("POST", "/agent/runs", goal=SHORTLIST.text, chat_id=done["chat_id"])
     assert code(more) == (403, "demo")
+
+
+async def test_getting_ready_for_an_interview(
+    app: FastAPI, client: httpx.AsyncClient, ids: dict[Opening, int], script: Script
+) -> None:
+    text = "Practise the question about the map first."
+    script(calls("prepare_interview", "c1", why="It's the next one"), says(text))
+    await record_it(app, INTERVIEW)
+    # Nobody's name gets to a model, and hers has none on the board of Mira either.
+    async with app.state.sessionmaker() as session:
+        [kept] = await session.scalars(select(DemoRun))
+        assert "Virta" not in str(kept.frames)
+    mira = await visit(client)
+    done = (await mira.states("/agent/runs", goal=INTERVIEW.text))[-1]
+    [step] = done["steps"]
+    assert (step["kind"], step["status"], done["answer"]["text"]) == (
+        "prepare_interview",
+        "done",
+        text,
+    )
+    # The step leads to the visitor's own preparation.
+    path = f"/applications/{step['jobs'][0]['application_id']}/preparation"
+    assert (await mira.done("GET", path))["status"] == "ready"
+    assert step["found"].split(" ")[1:3] == ["likely", "questions"]
 
 
 async def test_saying_no_or_only_one_of_them(
@@ -369,15 +394,17 @@ async def test_first_the_runs_and_then_the_words(
         session.add(MatchExplanation(user_id=user_id, job_id=job_id, **words))
         await session.commit()
 
-    async def letter_recorded(*_: Any) -> None:
-        done.append("the letter")
-
-    async def letter_is_due(*_: Any) -> bool:
-        return "the letter" not in done
-
     monkeypatch.setattr(ahead, "record", recorded)
-    monkeypatch.setattr(ahead, "record_letter", letter_recorded)
-    monkeypatch.setattr(ahead, "is_due", letter_is_due)
+    for name, what in (("record_letter", letter), ("record_interview", interview)):
+
+        async def kept(*_: Any, name: str = name) -> None:
+            done.append(name)
+
+        async def is_due(*_: Any, name: str = name) -> bool:
+            return name not in done
+
+        monkeypatch.setattr(ahead, name, kept)
+        monkeypatch.setattr(what, "is_due", is_due)
     monkeypatch.setattr(explain, "explain", explained)
     async with app.state.sessionmaker() as session:
         await begin(session)
@@ -394,10 +421,10 @@ async def test_first_the_runs_and_then_the_words(
             break
         turn = Turn.of(found[-1].payload)
     # Everything is done, and the one that no model had words for wasn't tried twice.
-    assert set(done[:4]) == {"the letter", *GOALS}
-    on_board = set(done[4:])
-    assert len(done[4:]) == len(on_board) and ids[PIPELINES] in on_board
-    assert turn.skip == [ids[MARINA]] and turn.runs == 4
+    assert set(done[:6]) == {"record_letter", "record_interview", *GOALS}
+    on_board = set(done[6:])
+    assert len(done[6:]) == len(on_board) and ids[PIPELINES] in on_board
+    assert turn.skip == [ids[MARINA]] and turn.runs == 6
     assert ids[FERRIES] in on_board and ids[SAUNAS] in on_board
     # The ads that are gone count too, because someone may open their page.
     assert len(on_board) == len(BOARD) + 3
@@ -414,6 +441,7 @@ async def test_when_every_model_is_busy(
 
     monkeypatch.setattr(ahead, "record", fails)
     monkeypatch.setattr(ahead, "record_letter", fails)
+    monkeypatch.setattr(ahead, "record_interview", fails)
     monkeypatch.setattr(explain, "explain", fails)
     today = Turn(datetime.now(ZONE).date().isoformat())
 
@@ -428,10 +456,10 @@ async def test_when_every_model_is_busy(
     problem = NotKept("It changed something.")
     turn, wait = await after(turn)
     assert turn.runs == 2 and wait < timedelta(minutes=4)
-    # After eight of them it goes on with the words.
+    # After so many of them it goes on with the words.
     problem = NoModelAvailable(configured=True, retry_at=None)
-    turn, wait = await after(replace(turn, number=9, runs=8))
-    assert (turn.number, turn.runs) == (10, 8) and wait > timedelta(minutes=29)
+    turn, wait = await after(replace(turn, number=11, runs=ahead.MOST_RUNS))
+    assert (turn.number, turn.runs) == (12, ahead.MOST_RUNS) and wait > timedelta(minutes=29)
 
     # Neither yesterday's turn nor another story's goes on, and there's an end to it.
     before = len(await turns(app))

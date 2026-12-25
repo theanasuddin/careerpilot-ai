@@ -18,13 +18,14 @@ from landswell.tasks.queue import enqueue
 
 SEND_EMAIL = "send_email"
 # The last two go to whoever looks after the app, whatever people's settings say.
-Kind = Literal["welcome", "daily", "alert", "closing", "week", "owner", "message"]
+Kind = Literal["welcome", "daily", "alert", "closing", "interview", "week", "owner", "message"]
 TO_THE_OWNER = ("owner", "message")
 # Those that someone can do without, and what switches each of them off.
 SWITCHES: dict[Kind, str] = {
     "daily": "digest_enabled",
     "alert": "alerts_enabled",
     "closing": "closing_enabled",
+    "interview": "interview_enabled",
     "week": "weekly_enabled",
 }
 # Before anything else that nobody waits for.

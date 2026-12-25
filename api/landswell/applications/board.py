@@ -18,6 +18,8 @@ from landswell.db.models import (
     ApplicationCv,
     ApplicationEvent,
     ApplicationText,
+    Interview,
+    InterviewQuestion,
     Preferences,
 )
 
@@ -150,6 +152,8 @@ async def see_if_started(session: AsyncSession, application: Application) -> Non
         select(
             exists().where(ApplicationText.application_id == application.id)
             | exists().where(ApplicationCv.application_id == application.id)
+            | exists().where(Interview.application_id == application.id)
+            | exists().where(InterviewQuestion.application_id == application.id)
         )
     )
     application.started = application.next_step is not None or (events or 0) > 1 or bool(written)

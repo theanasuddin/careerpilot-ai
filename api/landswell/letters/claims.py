@@ -275,6 +275,37 @@ def taken_up(old: str, new: str, ad: Iterable[Line]) -> list[str]:
     ]
 
 
+# An answer said aloud
+
+
+@dataclass(frozen=True)
+class SaidAloud:
+    # Tools they say they've worked with, which their profile doesn't have.
+    tools: tuple[str, ...] = ()
+    # "Your profile has about 5.5 years of related work.", when they've claimed more.
+    years: str | None = None
+
+
+def said_aloud(sentences: Iterable[str], grounds: Grounds) -> SaidAloud:
+    """What doesn't go together with the profile. Someone who tells a story says a lot that no
+    profile has, and all of it may be true, so only tools and years count here."""
+    tools: list[str] = []
+    found = _Found()
+    side: Side | None = None
+    for sentence in sentences:
+        for part in parts_of(sentence, grounds.company):
+            side = part.side or side
+            if side == "employer" or part.wish or NOT_YET.search(part.text):
+                continue
+            tools += [
+                name
+                for slug, name in _skills(part.text, grounds.about)
+                if slug not in grounds.skills and not is_a_kind_of_work(name)
+            ]
+            _check_years(part.text, grounds, found)
+    return SaidAloud(tuple(dict.fromkeys(tools)), next(iter(found.doubts), None))
+
+
 # The person
 
 

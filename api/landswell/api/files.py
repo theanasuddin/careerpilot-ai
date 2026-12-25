@@ -19,7 +19,7 @@ from landswell.typeset.design import Design, Squeeze
 from landswell.typeset.engine import LatexFailed
 from landswell.typeset.fit import Fitted, fit
 from landswell.typeset.pages import in_one
-from landswell.typeset.paper import CvPaper, LetterPaper, Paper, file_name
+from landswell.typeset.paper import CvPaper, DayPaper, LetterPaper, Paper, Printable, file_name
 from landswell.typeset.store import read_choices
 
 log = logging.getLogger(__name__)
@@ -71,6 +71,13 @@ async def letter_with_cv(
     return _download(await in_one(first, second), name, "pdf")
 
 
+async def day_as_pdf(session: AsyncSession, user_id: uuid.UUID, paper: DayPaper) -> Response:
+    """In the design of their CV. Commits."""
+    design = (await read_choices(session, user_id)).design(paper.written)
+    fitted = await set_in_type(session, user_id, paper, design)
+    return _download(fitted.printed.pdf, file_name(paper, design.file_names), "pdf")
+
+
 def _download(data: bytes, name: str, format: FileFormat) -> Response:
     kind, ending = _KINDS[format]
     return Response(
@@ -94,7 +101,7 @@ async def _how_close(
 
 
 async def set_in_type(
-    session: AsyncSession, user_id: uuid.UUID, paper: Paper, design: Design, room: float = 1
+    session: AsyncSession, user_id: uuid.UUID, paper: Printable, design: Design, room: float = 1
 ) -> Fitted:
     async with typesetting(session, user_id):
         return await fit(paper, design, room)

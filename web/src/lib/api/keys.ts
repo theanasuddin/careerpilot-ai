@@ -32,6 +32,9 @@ export const applicationKey = (id: string) => [...applicationPagesKey, id] as co
 /** The letter and the answers of an application. */
 export const allTextsKey = ["texts"] as const;
 export const textsKey = (applicationId: string) => [...allTextsKey, applicationId] as const;
+/** What someone has for the interviews of an application. */
+export const preparationsKey = ["preparation"] as const;
+export const preparationKey = (applicationId: string) => [...preparationsKey, applicationId] as const;
 export const cvsKey = ["cv"] as const;
 export const cvKey = (applicationId: string) => [...cvsKey, applicationId] as const;
 /** How many pages each of them takes. That changes with the design, too. */

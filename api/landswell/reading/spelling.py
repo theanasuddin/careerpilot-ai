@@ -107,8 +107,8 @@ def is_english(text: str) -> bool:
 
 def _in_small_letters(text: str) -> list[str]:
     """Every language has an "a", and none of our lists has the halves of "don't"."""
-    found = re.findall(r"(?<![\w'\u2019])[^\W\d_]{2,}+(?![\w'\u2019])", text)
-    return [word for word in found if word.islower()]
+    found = re.findall(r"[\w'\u2019]+", text)
+    return [word for word in found if len(word) > 1 and word.isalpha() and word.islower()]
 
 
 @cache

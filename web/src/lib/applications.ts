@@ -69,6 +69,15 @@ export function pastPhrase(iso: string, now: Date = new Date()): string {
   return nearDay(iso, now)?.toLowerCase() ?? `on ${dateLabel(iso, now)}`;
 }
 
+/** The same for a day that's coming: "tomorrow", "on Monday", or "on 14 Jan" when it's further off. */
+export function soonPhrase(iso: string, now: Date = new Date()): string {
+  const near = nearDay(iso, now)?.toLowerCase();
+  if (near) return near;
+  const days = daysUntil(iso, now);
+  const thisWeek = days > 0 && days < 7;
+  return `on ${thisWeek ? dayOf(iso).toLocaleDateString("en-GB", { weekday: "long" }) : dateLabel(iso, now)}`;
+}
+
 function nearDay(iso: string, now: Date): string | undefined {
   return { "-1": "Yesterday", "0": "Today", "1": "Tomorrow" }[String(daysUntil(iso, now))];
 }
@@ -153,18 +162,21 @@ export function lastDay({ stage, job }: Application, now: Date = new Date()): st
 /** What has a date comes first, the soonest on top. After that, whatever moved last. */
 export function inOrder(applications: Application[], now: Date = new Date()): Application[] {
   const due = (each: Application) =>
-    [each.next?.on, lastDay(each, now)].filter((on) => on != null).toSorted()[0] ?? "9999";
+    [each.next?.on, each.interview?.on, lastDay(each, now)].filter((on) => on != null).toSorted()[0] ?? "9999";
   return applications.toSorted((a, b) => due(a).localeCompare(due(b)) || b.moved_at.localeCompare(a.moved_at));
 }
 
-export type Due = { application: Application; kind: "step" | "closing"; on: string; text: string };
+export type Due = { application: Application; kind: "step" | "interview" | "closing"; on: string; text: string };
 
-/** What someone has to do in the coming days, and what they should have done by now. */
+/** Interviews and whatever else someone has to do in the coming days, and what they should have
+ * done by now. */
 export function comingUp(applications: Application[], days: number, now: Date = new Date()): Due[] {
   const due = applications.flatMap((application): Due[] => {
-    const { next } = application;
+    const { next, interview } = application;
     const closes = lastDay(application, now);
+    const talk = interview && [interview.name, interview.at].filter(Boolean).join(", ");
     return [
+      ...(interview ? [{ application, kind: "interview" as const, on: interview.on, text: talk! }] : []),
       ...(next?.on ? [{ application, kind: "step" as const, on: next.on, text: next.text }] : []),
       ...(closes ? [{ application, kind: "closing" as const, on: closes, text: "Last day to apply" }] : []),
     ];

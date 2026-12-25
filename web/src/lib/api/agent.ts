@@ -17,20 +17,23 @@ import {
   jobsKey,
   meKey,
   picksKey,
+  preparationsKey,
   ratingReportKey,
 } from "./keys";
 
 const lists = [applicationsKey, applicationPagesKey, jobsKey, jobPagesKey];
 
-/** What's out of date once a step of this kind is done. A letter puts its job on the board. */
+/** What's out of date once a step of this kind is done. A letter puts its job on the board, and so
+ * do the questions for an interview. */
 const CHANGED: Partial<Record<RunStep["kind"], readonly (readonly string[])[]>> = {
   // A link to a job board brings in all of its jobs.
   open_link: [jobsKey],
   add_job: lists,
   save_jobs: lists,
-  update_application: lists,
+  update_application: [...lists, preparationsKey],
   draft_cover_letter: [...lists, allTextsKey],
   suggest_cv_changes: [...lists, cvsKey],
+  prepare_interview: [...lists, preparationsKey],
   change_preferences: [meKey, jobsKey, jobPagesKey, ratingReportKey],
 };
 

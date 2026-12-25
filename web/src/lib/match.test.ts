@@ -43,7 +43,7 @@ describe("nextUnrated", () => {
 
 describe("withoutComparison", () => {
   it("leaves nothing that gives the score away", () => {
-    const skill = { slug: "python", name: "Python", have: true };
+    const skill = { slug: "amazon-s3", name: "Amazon S3", have: true, through: "AWS" };
     const line = {
       text: "Python",
       english: null,
@@ -73,7 +73,7 @@ describe("withoutComparison", () => {
 
     expect(plain.match).toBeNull();
     expect(plain.breakdown).toBeNull();
-    expect(plain.skills[0].have).toBe(false);
+    expect(plain.skills[0]).toMatchObject({ have: false, through: null });
     expect(plain.requirements?.must[0]).toMatchObject({ text: "Python", met: null, facts: [] });
     expect(plain.requirements?.must_skills[0].have).toBe(false);
     expect(plain.requirements?.languages[0].your_level).toBeNull();

@@ -11,7 +11,7 @@ import { inOrder, isGoodNews, pastLabel, STAGES, whereLabel, type Stage } from "
 import { cn } from "@/lib/cn";
 import { STRENGTH_TONES, STRENGTH_WORDS } from "@/lib/match";
 
-import { NextLine } from "./application-card";
+import { InterviewLine, NextLine } from "./application-card";
 import type { Move } from "./board";
 import { MoveMenu } from "./move-menu";
 
@@ -71,7 +71,7 @@ export function ApplicationsTable({ applications, onMove }: { applications: Appl
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((application) => {
-            const { job, stage, next, applied_on: appliedOn } = application;
+            const { job, stage, next, interview, applied_on: appliedOn } = application;
             return (
               <tr key={application.id} className="align-top transition-colors hover:bg-surface">
                 <th scope="row" className="max-w-72 px-4 py-3 font-normal">
@@ -93,6 +93,7 @@ export function ApplicationsTable({ applications, onMove }: { applications: Appl
                   {appliedOn ? pastLabel(appliedOn) : null}
                 </td>
                 <td className="max-w-64 space-y-1.5 px-4 py-3">
+                  {interview ? <InterviewLine interview={interview} /> : null}
                   {next ? <NextLine next={next} /> : null}
                   {stage === "saved" ? <ClosingChip job={job} /> : null}
                 </td>

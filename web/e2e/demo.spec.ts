@@ -171,10 +171,12 @@ test.describe("on a phone", () => {
     await openDemo(page);
     const key = (await context.cookies()).find(({ name }) => name === "cp-demo")!.value;
     const board = await request.get(`${API}/applications`, { headers: { Authorization: `Bearer ${key}` } });
-    const [application] = (await board.json()).items;
+    const { items } = await board.json();
+    const [application] = items;
+    const invited = `/applications/${items.find(({ interview }: { interview: object | null }) => interview).id}`;
     const pages = ["/today", "/jobs", `/jobs/${application.job.id}`, "/jobs/add", "/applications"]
       .concat([`/applications/${application.id}`, "/documents", "/documents/design", "/profile", "/insights"])
-      .concat(["/agent", "/settings", "/privacy"]);
+      .concat([`${invited}/interview`, `${invited}/interview/practice`, "/agent", "/settings", "/privacy"]);
     for (const path of pages) {
       await test.step(path, async () => {
         await page.goto(path);

@@ -30,16 +30,17 @@ export function AskedSkills({ market }: { market: Market }) {
             ]}
           />
           <ul className="mt-3">
-            {market.skills.map(({ skill, asked_by, known }) => (
+            {market.skills.map(({ skill, asked_by, known, through }) => (
               <BarRow
                 key={skill}
                 name={skill}
+                note={through ? `You know ${through}` : undefined}
                 icon={known ? Check : Minus}
                 iconTone={known ? "text-success" : "text-fg-muted"}
                 value={asked_by}
                 most={most}
                 strong={known}
-                says={`${jobsCount(asked_by)}, ${known ? "on your profile" : "not on your profile"}`}
+                says={`${jobsCount(asked_by)}, ${through ? `you know ${through}` : known ? "on your profile" : "not on your profile"}`}
                 href={jobsAsking(skill)}
               />
             ))}

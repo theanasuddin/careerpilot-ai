@@ -170,22 +170,27 @@ async def test_the_letter_takes_turns_with_the_runs(
 
     async def no_run(_sessions: Any, _settings: Any, goal: Goal) -> None:
         tried.append(goal.text)
-        raise NotKept("It saved nothing.")
+        raise NotKept("It never got to save_jobs.")
 
     async def no_letter(*_: Any) -> None:
         tried.append(GOAL)
         raise NoModelAvailable(configured=True, retry_at=None)
 
+    async def no_interview(*_: Any) -> None:
+        tried.append("the interview")
+        raise NotKept("It heard nothing in the recording.")
+
     monkeypatch.setattr(ahead, "record", no_run)
     monkeypatch.setattr(ahead, "record_letter", no_letter)
+    monkeypatch.setattr(ahead, "record_interview", no_interview)
     turn = Turn(datetime.now(ZONE).date().isoformat())
-    for _ in range(5):
+    for _ in range(7):
         await take_turn(app.state.sessionmaker, settings, turn)
         async with app.state.sessionmaker() as session:
             tasks = select(Task).where(Task.kind == ahead.DEMO_AHEAD).order_by(Task.id.desc())
             turn = Turn.of((await session.scalars(tasks)).first().payload)
-    assert tried == [GOAL, *(goal.text for goal in GOALS), GOAL]
-    assert turn.runs == 5
+    assert tried == [GOAL, "the interview", *(goal.text for goal in GOALS), GOAL]
+    assert turn.runs == 7
 
 
 # Watching

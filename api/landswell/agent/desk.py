@@ -11,14 +11,15 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from landswell.agent.deadline import Deadline
-from landswell.agent.stages import how_it_stands, next_step
+from landswell.agent.stages import how_it_stands, whats_next
 from landswell.agent.steps import Steps
 from landswell.applications.board import Stage, count_stages
 from landswell.core.config import Settings
-from landswell.db.models import Preferences
+from landswell.db.models import Application, Interview, Preferences
 from landswell.db.repositories import get_preferences
+from landswell.interviews import planned
 from landswell.jobs.finding import links_in
-from landswell.jobs.search import JobRow, Viewer, read_viewer
+from landswell.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from landswell.letters.text import sentences_of
 from landswell.llm.plain import tidy_line
 from landswell.profile.store import ProfileParts, read_parts
@@ -58,6 +59,11 @@ class Desk:
     deadline: Deadline = field(default_factory=Deadline)
     # What the person typed: the goal, the one before it, and what came with a yes or a no.
     they_wrote: list[str] = field(default_factory=list)
+    # How many of those came with a yes or a no. They're the last ones.
+    comments: int = 0
+    # Their next interviews by application, the soonest first, and the jobs those are for.
+    ahead: dict[uuid.UUID, Interview] = field(default_factory=dict)
+    invited_to: list[int] = field(default_factory=list)
     # Jobs that a tool has returned in this run or the one before it. An answer can't name
     # any other.
     seen: dict[int, SeenJob] = field(default_factory=dict)
@@ -79,13 +85,28 @@ class Desk:
     tried: set[str] = field(default_factory=set)
     # Weak matches that the agent wanted to save, and was told so.
     warned: set[int] = field(default_factory=set)
+    # Days that the agent gave an interview and that the person hasn't written, by job. It was
+    # told so.
+    doubted: set[tuple[int, date]] = field(default_factory=set)
     # Calls that a tool couldn't do anything with, for whoever looks after the app.
     wrong_calls: list[str] = field(default_factory=list)
 
     @property
+    def now(self) -> datetime:
+        """What the person's own clock says."""
+        return datetime.now(ZoneInfo(self.preferences.timezone))
+
+    @property
     def today(self) -> date:
         """The day it is where the person lives."""
-        return datetime.now(ZoneInfo(self.preferences.timezone)).date()
+        return self.now.date()
+
+    @property
+    def lately(self) -> list[str]:
+        """What the person typed, the latest first. What they say with a no puts right what they
+        said before."""
+        first = len(self.they_wrote) - self.comments
+        return [*reversed(self.they_wrote[first:]), *self.they_wrote[:first]]
 
     @property
     def links(self) -> list[str]:
@@ -154,8 +175,7 @@ class Desk:
                 score=fit.total if fit else None,
             )
             if row.application:
-                step = next_step(row.application, self.today)
-                self.stands[row.job.id] = "; ".join(filter(None, [self.standing(row), step]))
+                self.stands[row.job.id] = "; ".join([self.standing(row), *self.whats_next(row)])
             else:
                 # They may have taken it off their board while a run waited for them.
                 self.stands.pop(row.job.id, None)
@@ -167,6 +187,22 @@ class Desk:
         if row.application is None:
             return ""
         return how_it_stands(row, self.today, self.preferences.timezone)
+
+    def whats_next(self, row: JobRow) -> list[str]:
+        if row.application is None:
+            return []
+        return whats_next(row.application, self.ahead.get(row.application.id), self.today)
+
+    async def look_ahead(self, session: AsyncSession) -> None:
+        """Get to know their next interviews, as they are now."""
+        self.ahead = await planned.ahead_for(session, self.user_id, self.now)
+        there = select_jobs(self.user_id).where(Application.id.in_(self.ahead))
+        rows = {
+            row.application.id: row
+            for each in await session.execute(there)
+            if (row := JobRow(*each)).application
+        }
+        self.invited_to = self.saw(rows[each] for each in self.ahead)
 
     def tells(self, text: str) -> str:
         self.told.append(text)
@@ -210,15 +246,16 @@ async def open_desk(
         viewer = await read_viewer(session, user_id)
         parts = await read_parts(session, user_id)
         preferences = await get_preferences(session, user_id)
-        stages = await count_stages(session, user_id)
-    return Desk(
-        sessions=sessions,
-        settings=settings,
-        user_id=user_id,
-        viewer=viewer,
-        parts=parts,
-        preferences=preferences,
-        board=stages,
-        steps=steps,
-        run_id=run_id,
-    )
+        desk = Desk(
+            sessions=sessions,
+            settings=settings,
+            user_id=user_id,
+            viewer=viewer,
+            parts=parts,
+            preferences=preferences,
+            board=await count_stages(session, user_id),
+            steps=steps,
+            run_id=run_id,
+        )
+        await desk.look_ahead(session)
+    return desk

@@ -22,8 +22,14 @@ export function ExternalLink({
   children: ReactNode;
 }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} className={buttonClasses(variant)}>
-      {children}
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onClick}
+      className={buttonClasses(variant, "md", "max-w-full")}
+    >
+      <span className="truncate">{children}</span>
       <ArrowUpRight aria-hidden="true" />
       <span className="sr-only">(opens in a new tab)</span>
     </a>

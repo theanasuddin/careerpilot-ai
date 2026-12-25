@@ -203,6 +203,32 @@ _ORDER: tuple[tuple[re.Pattern[str], SectionKind], ...] = (
 )
 
 
+# "Reports to: Head of Data", "Workplace model: Hybrid", "Sijainti: Tampere"
+_FACT = re.compile(
+    r"\A\W*+(?:(?:"
+    r"(?:(?:direct(?:ly)?|dotted line) )?report(?:s|ing)?(?: line| to)?|(?:line |hiring )?manager|"
+    r"department|division|business (?:unit|area)|(?:job |official )?title|role|position|"
+    r"(?:work(?:place|ing)?|office|employment|contract|job) (?:model|type|form|mode|arrangement|"
+    r"family|level|location|hours|time|percentage|id)|(?:type|form) of (?:contract|employment)|"
+    r"locations?|workplace|based in|office|employment|contract|duration|seniority|level|"
+    r"start(?:ing)?(?: date)?|salary(?: range)?|compensation|pay(?: range)?|working languages?|"
+    r"workload|pensum|travel|deadline|apply by|(?:job|req(?:uisition)?|reference) (?:id|number|no)|"
+    r"important(?: note)?|note|"
+    r"sijainti|osasto|esihenkilö|työsuhde|työn muoto|palkka|aloitus|"
+    r"plats|ort|avdelning|chef|anställning(?:sform)?|lön|omfattning|placering|sted|afdeling|løn|"
+    r"standort|abteilung|gehalt|vertragsart|arbeitszeit"
+    r")\s*+:"
+    r"|(?:employment|the (?:role|position)|this (?:role|position)) (?:is|requires) "
+    r"(?:subject to|(?:a )?(?:background|security))|please note\b)",
+    re.IGNORECASE,
+)
+
+
+def states_a_fact(text: str) -> bool:
+    """Ads put facts among the duties, such as who you'd report to. They aren't work."""
+    return _FACT.match(text) is not None
+
+
 def classify_heading(text: str) -> SectionKind | None:
     """What a heading introduces, or None when it doesn't say."""
     words = fold(text)

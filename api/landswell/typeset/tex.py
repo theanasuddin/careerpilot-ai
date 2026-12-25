@@ -22,11 +22,15 @@ from landswell.typeset.ink import Ink
 from landswell.typeset.paper import (
     CvPaper,
     CvPart,
+    DayLine,
+    DayPaper,
+    DayPart,
     Languages,
     LetterPaper,
     Line,
     Own,
     Paper,
+    Printable,
     Sender,
     Skills,
     Summary,
@@ -62,10 +66,13 @@ HEAD = r"""\documentclass{article}
 """
 
 
-def as_tex(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> str:
+def as_tex(paper: Printable, design: Design, squeeze: Squeeze | None = None) -> str:
     title, code = title_of(paper), WORDINGS[paper.written].code
     about = f"pdftitle={{{latex(title)}}}, pdfauthor={{{latex(paper.sender.name)}}}"
     ink = paper.ink if isinstance(paper, LetterPaper) and design.signature else None
+    if isinstance(paper, DayPaper) and design.style == "compact":
+        # There the name gets less than half of the line, which is too narrow for a heading.
+        design = replace(design, name="centre")
     return "\n".join(
         [
             _ABOUT.format(title=" ".join(title.split()), site=SITE) + HEAD,
@@ -76,14 +83,20 @@ def as_tex(paper: Paper, design: Design, squeeze: Squeeze | None = None) -> str:
             *([r"\frenchspacing"] if paper.written != "en" else []),
             *([_signature(ink)] if ink else []),
             r"\begin{document}",
-            _header(paper.sender, paper.headline),
-            _letter(paper, design)
-            if isinstance(paper, LetterPaper)
-            else _cv(paper, design, together=squeeze is not None and squeeze.together),
+            *_whole(paper, design, together=squeeze is not None and squeeze.together),
             r"\end{document}",
             "",
         ]
     )
+
+
+def _whole(paper: Printable, design: Design, *, together: bool) -> list[str]:
+    if isinstance(paper, DayPaper):
+        return [_day_header(paper), _day(paper)]
+    header = _header(paper.sender, paper.headline)
+    if isinstance(paper, LetterPaper):
+        return [header, _letter(paper, design)]
+    return [header, _cv(paper, design, together=together)]
 
 
 def left_out(paper: Paper, design: Design) -> list[str]:
@@ -265,6 +278,36 @@ def _letter(paper: LetterPaper, design: Design) -> str:
             "\\begin{cvletter}\n" + "\n\n".join(text) + "\n\\end{cvletter}",
         ]
     )
+
+
+def _day_header(paper: DayPaper) -> str:
+    about = r" \cvbar ".join(latex(each) for each in (paper.name, paper.job) if each)
+    place = link(paper.address, paper.place) if paper.address else latex(paper.place)
+    return "\n  ".join(
+        [
+            rf"\cvheader{{{latex(paper.heading)}}}{{{about}}}%",
+            f"{{{_side_by_side([latex(paper.when)])}}}%",
+            f"{{{place}}}\n",
+        ]
+    )
+
+
+def _day(paper: DayPaper) -> str:
+    return "\n\n".join(map(_day_part, paper.parts)) + "\n"
+
+
+def _day_part(part: DayPart) -> str:
+    texts = [rf"\cvitem{{{_day_line(line)}}}" for line in part.lines]
+    return "\n".join([rf"\cvsection{{{latex(part.heading)}}}", "\n\\cvskip{3pt}\n".join(texts)])
+
+
+def _day_line(line: DayLine) -> str:
+    lead = rf"\textbf{{{latex(line.lead)}}}" if line.lead else ""
+    aside = rf"\cvquiet{{{latex(line.aside)}}}" if line.aside else ""
+    said = [latex(each) for each in line.text.splitlines() if each.strip()]
+    if lead and len(said) > 1:
+        said, lead = [lead, *said], ""
+    return " ".join(filter(None, [lead, r" \newline ".join(said), aside]))
 
 
 def _signature(ink: Ink) -> str:

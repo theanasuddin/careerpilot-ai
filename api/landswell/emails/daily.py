@@ -174,7 +174,10 @@ def _subject(
     if first is None:
         return None
     if first.step:
-        return f"Today: {first.step}"
+        # "Today: Technical interview, 13:00, Kaarnavene Labs"
+        return f"Today: {first.step}" + (
+            f", {first.row.job.company_name}" if first.interview else ""
+        )
     left = (first.on - today).days
     when = {0: "Last day to apply", 1: "Apply by tomorrow"}.get(left, f"{left} days left to apply")
     return f"{when}: {named(first.row.job)}"

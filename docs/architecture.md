@@ -289,7 +289,7 @@ the same jobs, among them a second embedding model that's only there for this co
 flowchart LR
   goal[A goal] --> run[A run]
   run -->|what was said so far| models[Free models in turn]
-  models -->|the next call| tools[Ten tools]
+  models -->|the next call| tools[Up to twelve tools]
   tools -->|what they found| run
   tools -->|a change| person{Yes or no}
   person --> run
@@ -307,6 +307,7 @@ flowchart LR
 | `links.py` | the job behind a link that the person wrote |
 | `applications.py`, `stages.py` | the board as the agent sees it, and updates to it |
 | `papers.py` | letters and CV changes, made by the same code as on the application's page |
+| `interviews.py` | interviews that the person writes about, and the likely questions for them |
 | `desk.py`, `deadline.py` | what a run knows about the person and the jobs, and how long it has |
 | `models.py` | the model behind the SDK, which asks ours in turn |
 | `answer.py` | the check on what the model wrote |
@@ -458,6 +459,38 @@ can change. Decision 11 has the reasons and the guides they follow. Typos are am
 (`cv/typos.py`), and `POST /profile/cv/noticed/correct` puts one right everywhere it stands. Decision 12
 says how word lists find them.
 
+## Interviews
+
+An application can have several interviews, and what someone prepares belongs to the application. So a
+second round starts with what the first one left. Decision 18 has the reasons.
+
+| File in `interviews/` | What's in it |
+| --- | --- |
+| `invitation.py` | reads the day, the time, the place and the people from an invitation |
+| `planned.py`, `calendar.py` | the interviews of an application, and the file for a calendar |
+| `topics.py`, `duties.py`, `asking.py` | which questions are likely, why, what on the profile helps with each, and what to ask back |
+| `wording.py` | a model words the questions, and each is held to the ad and the profile |
+| `store.py` | keeps the questions, the notes on them and the practised answers |
+| `speech.py` | a recording to words, with Whisper |
+| `practice.py`, `coach.py` | the remarks on an answer: what rules can count, and what a model adds |
+| `rights.py` | what nobody has to answer, for jobs in Finland |
+| `day.py` | what's needed on the day. `typeset/` makes the PDF |
+
+The questions are there within a moment, because rules choose them. The model's words follow a few
+seconds later, and if every model is busy, the plain questions stay. When someone adds an interview the
+scheduler does the same in the background, so the page is ready before they look
+(`get_ready_soon`). Their order follows the kind of interview. When someone has them chosen again, the
+ones they've written on, practised or marked stay.
+
+What helps with an answer isn't stored. `outline_of` looks it up each time: the line of the profile that
+comes closest, what they told another employer, and what only they can add. The question they were asked
+at one employer comes up at the next, with their own notes on it.
+
+`interviews` holds the days, `interview_preps` how far the preparation is, `interview_questions` the
+questions with the notes, and `interview_tries` the answers with their remarks. A recording is in none of
+them. The interview itself is one of the things that Today, the board and the daily email show as coming
+up (`emails/parts.py`), next to steps and last days to apply.
+
 ## How documents get set
 
 Every CV and letter can be downloaded as a PDF, a Word file or LaTeX, and all of them look the way the
@@ -568,6 +601,7 @@ asked for, 85 unless they change it. The same question to a model decides.
 | Daily | in the morning, at the hour they like | the picks, what's planned for today and tomorrow, saved jobs that close soon, the next steps |
 | Alert | within the hour | a new job that fits very well |
 | Closing | the evening before a saved job closes | what's ready for it and what isn't |
+| Interview | the evening before an interview | when and where it is, who's there, what to get across, what to ask |
 | Week | on Friday afternoon | what the week brought, what's still open, what comes next |
 
 Rules write all of them. A model has a part only in why a job was picked. Without anything to say
@@ -636,6 +670,9 @@ over the real jobs (`demo/`). Decision 9 has the reasons.
   of `letters/write.py`, and kept only when the checks find nothing in it. Playing it back goes through
   the same code as writing one (`written_by` in `letters/store.py`), so the letter ends up in their copy
   with its checks, and they can edit it, approve it or switch back to the one from before.
+- Her next interview is always two working days ahead (`days.py`). Models have worded its questions and
+  looked at two answers that she practised, once, the way they do it for everybody (`interview.py`). One
+  of the two was spoken: a machine reads it out (`scripts/demo_voice.py`), and Whisper writes it down.
 - Whatever needs a model, a file or an address answers with what to do instead (`not_in_the_demo` in
   `core/auth.py`).
 
@@ -738,8 +775,8 @@ Since then it goes by steps, each with a [milestone on GitHub](https://github.co
 | Step | Adds |
 | --- | --- |
 | 1 (live) | The name Landswell, new emails, names for files, what search engines need |
-| 2 | Any ad from anywhere: a link to any page, or its text, without filling in a form |
-| 3 | Preparing for an interview |
+| 2 (live) | Any ad from anywhere: a link to any page, its text, a file or a picture |
+| 3 (live) | Preparing for an interview: the invitation, likely questions, practice, and a page for the day |
 | 4 | Letters that sound like the person who sends them, and a choice of model |
 | 5 | Certificates and other documents, and which of them to attach |
 | 6 | Knowing the employer before a letter gets written |

@@ -25,7 +25,7 @@ from landswell.jobs.search import (
     with_details,
 )
 from landswell.jobs.visible import listed_for
-from landswell.matching.related import is_known, unmet, with_wholes
+from landswell.matching.related import comes_from, is_known, unmet, with_wholes
 from landswell.matching.score import POSSIBLE, SPEAKS_IT, STRONG, Ad, Fit
 from landswell.matching.service import AD_COLUMNS, Matcher, ad_from
 from landswell.reading.language_names import LANGUAGE_NAMES
@@ -175,11 +175,19 @@ class Asked:
     skill: str
     asked_by: int
     known: bool
+    # The skill of theirs that brings it along, when their profile doesn't name it.
+    through: str | None
 
 
 def most_asked(viewer: Viewer, reach: Iterable[Opening], most: int) -> list[Asked]:
+    names = catalog().skills
     return [
-        Asked(catalog().skills[slug].name, asked_by, is_known(slug, viewer.skills))
+        Asked(
+            names[slug].name,
+            asked_by,
+            is_known(slug, viewer.skills),
+            names[other].name if (other := comes_from(slug, viewer.skills)) else None,
+        )
         for slug, asked_by in _ranked(reach)[:most]
     ]
 

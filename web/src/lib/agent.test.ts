@@ -147,6 +147,7 @@ describe("nextHint", () => {
     expect(nextHint([looked, step({ kind: "draft_cover_letter", status: "failed" })])).toBe(
       "Which one should I ask about first?",
     );
+    expect(nextHint([looked, step({ kind: "prepare_interview" })])).toBe("What should I ask them at the end?");
   });
 });
 
@@ -157,6 +158,10 @@ describe("what a run wrote", () => {
   it("is on the application's page", () => {
     expect(writtenBy(letter)).toMatchObject({ name: "Cover letter", job: "Data Engineer at Acme", href: "/applications/a7#letter" });
     expect(writtenBy({ ...letter, kind: "suggest_cv_changes" })).toMatchObject({ name: "CV", href: "/applications/a7/cv" });
+    expect(writtenBy({ ...letter, kind: "prepare_interview" })).toMatchObject({
+      name: "Interview questions",
+      href: "/applications/a7/interview",
+    });
   });
 
   it("isn't there when nothing came of it, or when the application is gone", () => {

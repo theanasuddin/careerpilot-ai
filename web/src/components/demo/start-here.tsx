@@ -8,6 +8,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { useClientValue } from "@/components/ui/use-client-value";
 import { useApplications } from "@/lib/api/applications";
 import { useBestMatches, usePicks } from "@/lib/api/queries";
+import { soonPhrase } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 
 const TRIED_KEY = "cp:demo-tried";
@@ -30,6 +31,7 @@ export function StartHere() {
   const byFit = picks?.jobs.map((pick) => pick.job).toSorted((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0));
   const job = byFit?.[0] ?? best?.items[0];
   const draft = applications?.items.find(({ letter }) => letter?.state === "draft");
+  const invited = applications?.items.find(({ interview }) => interview);
   const ideas: Idea[] = [
     {
       key: "score",
@@ -50,6 +52,16 @@ export function StartHere() {
             title: "Settle a sentence in a cover letter",
             body: `The letter to ${draft.job.company.name} says something that isn't on Mira's CV. Decide what happens to it, or watch a new one being written.`,
             href: `/applications/${draft.id}#letter`,
+          },
+        ]
+      : []),
+    ...(invited?.interview
+      ? [
+          {
+            key: "interview",
+            title: "Practise for an interview",
+            body: `Mira talks to ${invited.job.company.name} ${soonPhrase(invited.interview.on)}. See what they're likely to ask, and answer one of the questions.`,
+            href: `/applications/${invited.id}/interview`,
           },
         ]
       : []),

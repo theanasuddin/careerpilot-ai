@@ -158,7 +158,7 @@ async def test_the_board_begins_with_what_needs_them(there: Board) -> None:
     said = await call(desk, "list_applications")
 
     found = "5 jobs: 1 saved, 2 applied, 1 at interview, 1 closed"
-    assert said.startswith(f"{found}.\nid | title | employer | stage | next step | letter and CV")
+    assert said.startswith(f"{found}.\nid | title | employer | stage | what's next | letter and CV")
     table = rows_of(said)
     assert [int(row[0]) for row in table] == [
         there.ids[each] for each in (PIPELINES, BERLIN, FERRIES, SAUNAS, OLD)

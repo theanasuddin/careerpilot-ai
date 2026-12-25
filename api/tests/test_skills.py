@@ -4,6 +4,7 @@ import pytest
 
 from landswell.matching import related
 from landswell.matching.related import (
+    comes_from,
     is_known,
     is_nearly_known,
     names_for,
@@ -210,6 +211,10 @@ def test_what_is_nearest() -> None:
     assert nearest("kubernetes", {"docker", "containers"}) == ("docker", 0.4)
     assert is_known("amazon-s3", {"aws"})
     assert is_known("dns", {"networking"})
+    assert comes_from("amazon-s3", {"aws"}) == "aws"
+    assert (
+        comes_from("amazon-s3", {"aws", "amazon-s3"}) is comes_from("aws-lambda", {"aws"}) is None
+    )
     assert not is_known("aws-lambda", {"aws"})
     assert is_nearly_known("aws-lambda", {"aws"})
     assert is_nearly_known("vitest", {"jest"})

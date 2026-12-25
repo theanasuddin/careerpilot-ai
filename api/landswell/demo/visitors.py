@@ -29,6 +29,11 @@ from landswell.db.models import (
     Base,
     DemoVisitor,
     Document,
+    Interview,
+    InterviewPrep,
+    InterviewQuestion,
+    InterviewTry,
+    Job,
     Match,
     MatchExplanation,
     MatchProfile,
@@ -105,6 +110,21 @@ async def find_visitor(session: AsyncSession, token: str) -> uuid.UUID | None:
         select(DemoVisitor.user_id).where(
             DemoVisitor.token_hash == _hashed(token),
             DemoVisitor.created_at > datetime.now(UTC) - LASTS,
+        )
+    )
+
+
+async def application_for(
+    session: AsyncSession, user_id: uuid.UUID, company: str
+) -> Application | None:
+    """Hers for a job at one of the employers that don't exist, or the one in a visitor's copy."""
+    return await session.scalar(
+        select(Application)
+        .join(Job, Job.id == Application.job_id)
+        .where(
+            Application.user_id == user_id,
+            Job.added_by == DEMO_PERSON,
+            Job.company_name == company,
         )
     )
 
@@ -204,10 +224,19 @@ async def _copy_everything(session: AsyncSession, visitor: uuid.UUID) -> None:
 
     await _copy(session, Application, user_id=mine, id=theirs(Application.id), run_id=null())
     ids = select(Application.id).where(Application.user_id == DEMO_PERSON)
-    for table in (ApplicationEvent, ApplicationText, ApplicationCv):
+    for table in (ApplicationEvent, ApplicationCv, InterviewPrep):
         of = theirs(table.application_id)
-        own = {"id": theirs(table.id)} if table is ApplicationText else {}
-        await _copy(session, table, table.application_id.in_(ids), application_id=of, **own)
+        await _copy(session, table, table.application_id.in_(ids), application_id=of)
+    for table in (ApplicationText, Interview, InterviewQuestion):
+        of = theirs(table.application_id)
+        await _copy(
+            session, table, table.application_id.in_(ids), application_id=of, id=theirs(table.id)
+        )
+    asked = select(InterviewQuestion.id).where(InterviewQuestion.application_id.in_(ids))
+    await _copy(
+        session, InterviewTry, InterviewTry.question_id.in_(asked),
+        id=theirs(InterviewTry.id), question_id=theirs(InterviewTry.question_id),
+    )  # fmt: skip
 
 
 async def _copy(

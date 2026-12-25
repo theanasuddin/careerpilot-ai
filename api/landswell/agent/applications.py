@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from landswell.agent.changes import Proposal
 from landswell.agent.days import applied_when
 from landswell.agent.desk import Desk
+from landswell.agent.interviews import Invited, in_words, invited, put_on_board
 from landswell.agent.jobs import read_jobs
-from landswell.agent.stages import ENDED, STAGES, day_label, next_step, when_label
+from landswell.agent.stages import ENDED, STAGES, day_label, when_label
 from landswell.applications import board
 from landswell.applications.board import ORDER, Outcome, Stage
 from landswell.cv import store as cvs
@@ -43,8 +44,9 @@ class OnBoard:
 
 
 async def read_board(session: AsyncSession, desk: Desk) -> list[OnBoard]:
-    """What needs the person first comes first: a step with a date, then an offer or an
-    interview, then the applications that have waited longest, then the best of the rest."""
+    """What needs the person first comes first: an interview or a step with a date, then an offer,
+    then the applications that have waited longest, then the best of the rest."""
+    await desk.look_ahead(session)
     rows = await session.execute(select_jobs(desk.user_id).where(Application.id.is_not(None)))
     by_letter = await letters.standings(session, desk.user_id)
     by_cv = await cvs.standings(session, desk.user_id)
@@ -52,9 +54,11 @@ async def read_board(session: AsyncSession, desk: Desk) -> list[OnBoard]:
     def comes_first(each: OnBoard) -> tuple[Any, ...]:
         application, fit = each.application, desk.viewer.fit(each.row)
         over = application.stage == "closed"
+        coming = desk.ahead.get(application.id)
+        days = (application.next_on, coming and coming.held_on)
         return (
             over,
-            (None if over else application.next_on) or date.max,
+            min([] if over else filter(None, days), default=date.max),
             -ORDER[application.stage],
             -fit.total if fit and application.stage == "saved" else 0,
             application.moved_at,
@@ -68,7 +72,7 @@ async def read_board(session: AsyncSession, desk: Desk) -> list[OnBoard]:
     return sorted(there, key=comes_first)
 
 
-COLUMNS = "id | title | employer | stage | next step | letter and CV | fit"
+COLUMNS = "id | title | employer | stage | what's next | letter and CV | fit"
 _LETTER = {"writing": "letter being written", "draft": "letter drafted", "approved": "letter ready"}
 _CV = {"writing": "CV being read", "open": "CV suggestions to go through", "ready": "CV ready"}
 
@@ -77,13 +81,12 @@ def board_table(desk: Desk, there: Sequence[OnBoard]) -> str:
     """As text for the model."""
     lines = [COLUMNS]
     for each in there[:ROWS]:
-        job, application = each.row.job, each.application
-        fit = desk.viewer.fit(each.row)
-        stage, step = desk.standing(each.row), next_step(application, desk.today)
+        job, fit = each.row.job, desk.viewer.fit(each.row)
+        stage, ahead = desk.standing(each.row), "; ".join(desk.whats_next(each.row))
         letter, cv = each.letter, each.cv
         papers = ", ".join(filter(None, [letter and _LETTER[letter.state], cv and _CV[cv.state]]))
         cells = [
-            str(job.id), tidy_line(job.title, 60), job.company_name, stage, step, papers,
+            str(job.id), tidy_line(job.title, 60), job.company_name, stage, ahead, papers,
             str(fit.total) if fit else "?",
         ]  # fmt: skip
         lines.append(" | ".join(cell.replace("|", "/") for cell in cells))
@@ -119,8 +122,9 @@ class Update(BaseModel):
     outcome: Annotated[Outcome | None, Field(description="How it ended, when it's closed")] = None
     applied_on: Annotated[date | None, Field(description="The day they applied")] = None
     next_step: Annotated[
-        str | None, Field(description="What they do next, such as Call Laura")
-    ] = None  # fmt: skip
+        str | None,
+        Field(description="What they do next: Call Laura, or Technical interview at 13:00"),
+    ] = None
     next_on: Annotated[date | None, Field(description="The day for that")] = None
     note: Annotated[str | None, Field(description="What else to remember")] = None
 
@@ -144,21 +148,41 @@ async def propose_updates(desk: Desk, updates: Iterable[Update]) -> Proposal | s
     wanted = {update.id: update for update in updates}
     if len(wanted) > CHANGE_AT_ONCE:
         return f"At most {CHANGE_AT_ONCE} applications at once."
+    alone = len(wanted) == 1
+    updates_of: dict[int, Update] = {}
+    interviews: dict[int, Invited] = {}
+    jobs: list[dict[str, Any]] = []
     async with desk.sessions() as session:
         rows = {row.job.id: row for row in await read_jobs(session, desk.viewer, wanted)}
-    jobs: list[dict[str, Any]] = []
-    wrong = [
-        f"#{job_id} isn't a job from your tools. Look with list_applications or search_jobs."
-        for job_id in wanted
-        if job_id not in rows
-    ]
-    for job_id, row in rows.items():
-        update = _completed(desk, row.application, wanted[job_id], alone=len(wanted) == 1)
-        if problem := _problem_with(desk, row.application, update):
-            wrong.append(f"#{job_id}: {problem}")
-        elif said := _in_words(row.application, update, desk.today):
+        wrong = [
+            f"#{job_id} isn't a job from your tools. Look with list_applications or search_jobs."
+            for job_id in wanted
+            if job_id not in rows
+        ]
+        for job_id, row in rows.items():
+            application = row.application
+            update = _completed(desk, application, wanted[job_id], alone=alone)
+            if problem := _problem_with(desk, application, update):
+                wrong.append(f"#{job_id}: {problem}")
+                continue
+            found = await invited(
+                session, desk, job_id, application,
+                stage=update.stage, step=update.next_step or "", on=update.next_on, alone=alone,
+            )  # fmt: skip
+            if isinstance(found, str):
+                wrong.append(f"#{job_id}: {found}")
+                continue
+            if found:
+                update = _without_the_talk(application, update, found)
+                interviews[job_id] = found
+            updates_of[job_id] = update
+    for job_id, update in updates_of.items():
+        row, talk = rows[job_id], interviews.get(job_id)
+        coming = in_words(talk, desk.today) if talk and talk.details else None
+        if said := _in_words(row.application, update, coming, desk.today):
             stored = update.model_dump(mode="json", exclude_none=True)
-            jobs.append({"id": job_id, "note": said, "update": stored})
+            job = {"id": job_id, "note": said, "update": stored}
+            jobs.append(job | ({"interview": talk.as_json()} if talk and coming else {}))
         else:
             stands = desk.standing(row) or "not on their board"
             wrong.append(f"#{job_id} is like that already: {stands}.")
@@ -179,13 +203,27 @@ def _completed(
     if saved and update.applied_on and not update.stage:
         new["stage"] = "applied"
     if update.applied_on or (saved and update.stage == "applied"):
-        theirs = applied_when(desk.they_wrote, desk.today)
+        theirs = applied_when(desk.lately, desk.today)
         first, second = (theirs, update.applied_on) if alone else (update.applied_on, theirs)
         new["applied_on"] = first or second or desk.today
-    if step := update.next_step or (update.next_on and application and application.next_step):
+    step = update.next_step
+    if update.next_on and not step:
+        # A day on its own is that of the interview they've just told us about.
+        step = "Interview" if update.stage == "interview" else application and application.next_step
+    if step:
         new["next_step"] = tidy_line(step, MAX_STEP).rstrip(".")
     if update.note:
         new["note"] = tidy_line(update.note, MAX_NOTE)
+    return update.model_copy(update=new)
+
+
+def _without_the_talk(application: Application | None, update: Update, found: Invited) -> Update:
+    """What's left to change once an interview has a place of its own."""
+    new: dict[str, Any] = {}
+    if found.choice or found.is_the_step:
+        new |= {"next_step": found.choice, "next_on": None}
+    if update.stage is None and (application is None or application.stage in ("saved", "applied")):
+        new["stage"] = "interview"
     return update.model_copy(update=new)
 
 
@@ -211,7 +249,9 @@ def _problem_with(desk: Desk, application: Application | None, update: Update) -
     return None
 
 
-def _in_words(application: Application | None, update: Update, today: date) -> str:
+def _in_words(
+    application: Application | None, update: Update, interview: str | None, today: date
+) -> str:
     """ "From Saved to Applied on 3 December. Next: Call Laura, on Tue 5 January 2027." """
     said: list[str] = []
     if application is None:
@@ -228,6 +268,8 @@ def _in_words(application: Application | None, update: Update, today: date) -> s
             said[0] += f" {day}"
         else:
             said.append(f"Applied {day}")
+    if interview:
+        said.append(interview)
     planned = application and (application.next_step, application.next_on)
     if update.next_step and (update.next_step, update.next_on) != planned:
         said.append(f"Next: {update.next_step}{when_label(update.next_on, today)}")
@@ -251,11 +293,14 @@ async def apply_updates(desk: Desk, jobs: Sequence[dict[str, Any]]) -> None:
                 )  # fmt: skip
             if update.applied_on:
                 application.applied_on = update.applied_on
+            if coming := job.get("interview"):
+                await put_on_board(session, application, coming, desk.today)
             if update.next_step:
                 await board.plan(session, application, update.next_step, update.next_on)
             if update.note:
                 await board.add_note(session, application, update.note, by_agent=True)
         await session.commit()
+        await desk.look_ahead(session)
         desk.saw(await read_jobs(session, desk.viewer, [job["id"] for job in jobs]))
 
 
