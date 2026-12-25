@@ -21,7 +21,13 @@ from careerpilot.letters.claims import Grounds
 from careerpilot.letters.plan import Plan, plan_for
 from careerpilot.letters.questions import to_tell_first
 from careerpilot.letters.review import RestsOn, Review, Sentence, review
-from careerpilot.letters.style import ANOTHER_GAP, LEADS_NOWHERE, LONG, SAID_TWICE
+from careerpilot.letters.style import (
+    ANOTHER_GAP,
+    LEADS_NOWHERE,
+    LONG,
+    NOT_ASKED,
+    SAID_TWICE,
+)
 from careerpilot.letters.text import contracted, halved, names_of, sentences_of, words_in
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.plain import has_link, tidy_sentence
@@ -78,19 +84,22 @@ and what came of it."""
 # A question shows interest and can't claim anything. Asked for a reason instead, models came up
 # with "because I made a page faster".
 _START = """\
-Then the part of "The work" that they'd like to start with, and the first question they'd ask \
-about it."""
+what they'd like to start with, from the lines marked "The work", and the first question they'd \
+ask about it."""
+_GAP = 'GAP, in a plain sentence such as "I haven\'t used Kafka yet, only RabbitMQ." Then '
+# Asked for one all the same, a model said that it hadn't used AI much yet.
+_NO_GAP = " Nothing about what they haven't done."
 _SHAPE = f"""\
 The letter has 140 to 210 words in four paragraphs:
 {_FIRST}
 2. MORE, and when that was: before this one, at the same time, in their free time.
-3. GAP, in a plain sentence such as "I haven't used Kafka yet, only RabbitMQ." {_START}
+3. {{gap}}{_START}{{no_gap}}
 4. One sentence with something concrete they could show, such as a test, a design or a choice \
 they made."""
 _SHORT_SHAPE = f"""\
 The letter has 70 to 110 words. Two short paragraphs is what they asked for:
 {_FIRST}
-2. One thing of MORE. {_START}"""
+2. MORE. Then {_START}{{no_gap}}"""
 # Two, because a model with one example writes that one again.
 _EXAMPLES = """\
 Here are two for other people and other jobs. Write like this, and take over none of their facts.
@@ -122,7 +131,6 @@ that two people can't get the same room. (Thesis, 2024)
 IN BOTH: Java
 MORE: Fix bugs in an invoicing service and write a test for each. Moved its nightly export from a \
 shared folder to S3. (Trainee, Kide, since June 2024)
-GAP: I haven't worked with Kubernetes yet, only with Docker.
 
 LETTER 2
 You plan shifts for nurses, and nobody can be in two places at once. A room can't be booked twice \
@@ -132,8 +140,8 @@ library. Most of the work went into what happens when two people click at the sa
 Since June I've been a trainee at Kide, where I fix bugs in an invoicing service and write a test \
 for each of them. I also moved its nightly export from a shared folder to S3.
 
-I haven't worked with Kubernetes, only with Docker. The part I'd like to start with is the link to \
-the hospitals' own calendars. I'd ask first which of the two is right when they disagree.
+The part I'd like to start with is the link to the hospitals' own calendars. I'd ask first which \
+of the two is right when they disagree, and who gets the call when a shift is left without a nurse.
 
 I'd be glad to walk you through the booking code and the bug that took me a week."""
 _SOUND = """\
@@ -280,6 +288,7 @@ class Writer:
         self._session, self._settings, self._user_id = session, settings, user_id
         self._models = models
         self._system = system
+        self._plan: Plan | None = None
         self._question: str | None = None
         self._ends = time.monotonic() + seconds
 
@@ -291,7 +300,7 @@ class Writer:
         """Raises NoModelAvailable when there's no draft. After that, there's always a letter."""
         await self._steps.begin("read", "Reading the ad and your profile")
         await self._steps.done("Read the ad and your profile", self._what_there_is())
-        plan = plan_for(self.grounds)
+        plan = self._plan = plan_for(self.grounds, short=short)
         if plan:
             await self._steps.begin("plan", "Choosing what goes in")
             await self._steps.done("Chose what goes in", plan.in_words)
@@ -398,12 +407,19 @@ class Writer:
 
     # The draft
 
-    def _instructions(self, *, short: bool) -> str:
-        return self._system.replace("{shape}", _SHORT_SHAPE if short else _SHAPE)
+    def _instructions(self, plan: Plan | None, *, short: bool) -> str:
+        """A letter isn't asked for a gap that its plan doesn't have, or a model makes one up. What
+        the person said about the job can have one, though."""
+        shape = _SHORT_SHAPE if short else _SHAPE
+        has_one = plan is None or plan.gap is not None
+        shape = shape.replace("{gap}", _GAP if has_one else "Now ")
+        shape = shape.replace("{no_gap}", "" if has_one or self.grounds.own else _NO_GAP)
+        return self._system.replace("{shape}", shape)
 
     async def who_would_write(self, *, short: bool) -> Model | None:
         """The model that a letter would come from right now."""
-        prompt = self._instructions(short=short) + self._sources(plan_for(self.grounds))
+        plan = plan_for(self.grounds, short=short)
+        prompt = self._instructions(plan, short=short) + self._sources(plan)
         return await first_free(
             self._session,
             self._settings,
@@ -423,7 +439,7 @@ class Writer:
                     self._session,
                     self._settings,
                     "write_text",
-                    system=self._instructions(short=short),
+                    system=self._instructions(plan, short=short),
                     user=self._sources(plan),
                     max_output=MAX_OUTPUT,
                     min_output=MIN_OUTPUT,
@@ -562,7 +578,7 @@ class Writer:
         return found
 
     def _review(self, paragraphs: _Paragraphs) -> Review:
-        return review(_joined(paragraphs), self.grounds, named=self.named)
+        return review(_joined(paragraphs), self.grounds, named=self.named, plan=self._plan)
 
     async def _fixed(
         self, found: Review, models: tuple[Model, ...]
@@ -649,7 +665,8 @@ class Writer:
 
 def _too_much(sentence: Sentence) -> bool:
     """Whether a text is better off without it."""
-    return any(habit in sentence.habits for habit in (SAID_TWICE, ANOTHER_GAP, LEADS_NOWHERE))
+    needless = (SAID_TWICE, ANOTHER_GAP, NOT_ASKED, LEADS_NOWHERE)
+    return any(habit in sentence.habits for habit in needless)
 
 
 def _another_first(models: tuple[Model, ...], asked: str) -> tuple[Model, ...]:

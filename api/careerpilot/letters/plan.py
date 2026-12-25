@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from careerpilot.letters.claims import Entry, Gap, Grounds
-from careerpilot.llm.grounding import Line, skills_in
+from careerpilot.letters.claims import CONFESSES, Entry, Gap, Grounds
+from careerpilot.llm.grounding import Line, skills_in, stems_of
 from careerpilot.matching.explain import shortened
 from careerpilot.matching.related import nearest
 from careerpilot.reading.numbers import IN_DIGITS, IN_WORDS, changes_in
@@ -116,9 +116,19 @@ class Plan:
             said += f". It's open about {missing}, which your profile doesn't show"
         return f"{said}."
 
+    def has_no_such_gap(self, sentence: str, own: Sequence[Line] = ()) -> bool:
+        """Whether a model confesses something that isn't in the plan, nor in what the person said
+        about this job: "I haven't used AI much yet"."""
+        if not CONFESSES.search(sentence) or any(CONFESSES.search(line.text) for line in own):
+            return False
+        gap = " ".join(self.gap.names) if self.gap else ""
+        said = " ".join([gap, *(line.text for line in own)])
+        same_words = stems_of(sentence).keys() & stems_of(gap).keys()
+        return not same_words and not skills_in(sentence) & skills_in(said)
 
-def plan_for(grounds: Grounds) -> Plan | None:
-    """None when there's no work to choose from."""
+
+def plan_for(grounds: Grounds, *, short: bool = False) -> Plan | None:
+    """None when there's no work to choose from. A short letter has no room for a gap."""
     chooser = _Chooser(grounds)
     if (opens := chooser.closest_entry()) is None:
         return None
@@ -128,8 +138,8 @@ def plan_for(grounds: Grounds) -> Plan | None:
         opens=opens,
         closest=closest,
         in_both=tuple(_names(shown)[:MAX_IN_BOTH]),
-        more=tuple(chooser.others(closest, covered=set(shown))),
-        gap=None if _have_told(grounds) else grounds.gap,
+        more=tuple(chooser.others(closest, covered=set(shown)))[: 1 if short else MORE],
+        gap=None if short or _have_told(grounds) else grounds.gap,
     )
 
 

@@ -169,6 +169,50 @@ def test_a_gap_they_have_told_about_isnt_told_twice() -> None:
     assert plan and plan.gap is None
 
 
+def test_a_short_letter_has_a_short_plan() -> None:
+    there = asking(REPORTS, SHOP, gap=Gap(("Go",), "I haven't worked with Go yet."))
+    whole, short = plan_for(there), plan_for(there, short=True)
+    assert whole and short and (short.opens, short.closest) == (whole.opens, whole.closest)
+    assert (len(whole.more), len(short.more)) == (2, 1)
+    assert whole.gap and short.gap is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "is_its_own"),
+    [
+        ("I haven't used AI to improve my work yet.", True),
+        ("Kafka is new to me.", True),
+        ("I haven't trained large models yet.", False),
+        ("I haven't run an LLM in production.", False),
+        ("I've never used Go, and I'm still learning Rust.", True),
+        ("I haven't had the chance to try it.", True),
+        # Nobody confesses anything here.
+        ("No two people have the same seat, which I made sure of.", False),
+        ("I'd ask first what you haven't tried.", False),
+        ("I don't know yet how you test it, so I'd ask that first.", False),
+        ("I've never had an outage since, and I don't have to restart it.", False),
+    ],
+)
+def test_a_model_confesses_only_what_the_plan_says(sentence: str, is_its_own: bool) -> None:
+    gap = Gap(("large language models",), "I haven't worked with large language models yet.")
+    plan = plan_for(asking(REPORTS, gap=gap))
+    assert plan and plan.has_no_such_gap(sentence) is is_its_own
+
+
+@pytest.mark.parametrize(
+    ("said", "is_its_own"),
+    [
+        ("I run Kafka at home.", False),
+        ("I've never worked with payments, and I'd like to.", False),
+        ("I bought my first bike with Tulva.", True),
+    ],
+)
+def test_what_they_say_themselves_can_be_told(said: str, is_its_own: bool) -> None:
+    plan = plan_for(asking(REPORTS))
+    own = [Line(said, "Said about this job")]
+    assert plan and plan.has_no_such_gap("I haven't used Kafka at work.", own) is is_its_own
+
+
 def test_there_is_no_plan_without_work() -> None:
     assert plan_for(asking()) is None
 

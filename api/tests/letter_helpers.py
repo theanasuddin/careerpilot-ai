@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from careerpilot.letters.claims import Entry, Grounds
+from careerpilot.letters.claims import Entry, Gap, Grounds
 from careerpilot.llm.grounding import Line, skills_in
 from tests.cv_helpers import model_reply
 
@@ -57,6 +57,7 @@ def grounds(*own_words: str, company: str = "Tulva Payments Oy") -> Grounds:
         profile=PROFILE,
         whole_profile=PROFILE,
         own=tuple(Line(text, "Said about this job") for text in own_words),
+        gap=Gap(("Apache Kafka",), "I haven't worked with Apache Kafka yet."),
         skills=skills_in(SKILLS),
         languages={"fi": "b1", "en": "c1"},
         entries=(

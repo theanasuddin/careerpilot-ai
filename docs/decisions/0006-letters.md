@@ -31,6 +31,11 @@ The model gets this plan with the ad and the profile as numbered lines. It also 
 people with the letters that came of them, and writes plain text. Then rules look up every sentence and
 find the lines it rests on.
 
+When there's no gap in the plan, the instructions say to leave out what they haven't done. Asked for the
+gap all the same, the model made one up: "I haven't used AI to improve my work yet." A sentence like that
+now goes back, unless the person said it about this job themselves. A short letter has one more thing
+they've done instead of two, and no gap.
+
 The claim check first works out whose thought each part of a sentence is. "Because you work with
 banks, I'd expect the checks I wrote to matter" has a part about the employer, a wish and a part about
 the person. What it says about the person has to be on their profile or in their own words, and what
@@ -91,6 +96,7 @@ report more than once", on a profile that doesn't say so.
   and it shows people what their profile is missing.
 - Rules don't tell whether a letter is any good. I read seven letters and three answers by the real
   models before anyone else used this, and most of the checks above came from that. Seven more letters
-  led to the plan. I also read the plans for 700 real ads and four made-up people.
+  led to the plan, and an eighth to the rule about gaps that aren't in it. I also read the plans for 700
+  real ads and four made-up people.
 - `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
   every change to the prompts or the models (section 10 of `docs/deploy.md`).

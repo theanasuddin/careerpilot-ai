@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Step
 from careerpilot.db.models import ModelCall
-from careerpilot.letters.claims import Gap
 from careerpilot.letters.plan import plan_for
 from careerpilot.letters.write import Writer
 from careerpilot.llm.router import NoModelAvailable
@@ -102,16 +101,49 @@ async def test_a_draft_without_problems_is_the_letter(
 
 async def test_a_letter_is_written_from_a_plan(session: AsyncSession, settings: Settings) -> None:
     groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]))
-    there = replace(grounds(), gap=Gap(("Snowflake",), "I haven't worked with Snowflake yet."))
-    written = await Writer(session, settings, there).letter("Mira Lind")
+    written = await Writer(session, settings, grounds()).letter("Mira Lind")
 
     said = asked(groq)[0]["messages"][1]["content"]
-    assert said.endswith(f"\n\nTHE PLAN\n{plan_for(there)}")
-    assert said.endswith("\nGAP: I haven't worked with Snowflake yet.")
+    assert said.endswith(f"\n\nTHE PLAN\n{plan_for(grounds())}")
+    assert said.endswith("\nGAP: I haven't worked with Apache Kafka yet.")
     assert "NOT DONE YET" not in said
     plan = written.steps[1]
     assert (plan.kind, plan.title, plan.status) == ("plan", "Chose what goes in", "done")
     assert plan.found and plan.found.startswith("It opens with your work at Kuura Retail")
+    assert GAP in asked(groq)[0]["messages"][0]["content"]
+
+
+GAP = "GAP, in a plain sentence such as \"I haven't used"
+
+
+async def test_a_letter_without_a_gap_isnt_asked_for_one(
+    session: AsyncSession, settings: Settings
+) -> None:
+    own_idea = "I haven't used AI to improve my work yet, only my own intuition."
+    groq = respx.post(GROQ).mock(
+        side_effect=[draft([FIRST, SECOND], [THIRD, own_idea], [OFFER]), fixes(s4="")]
+    )
+    written = await Writer(session, settings, replace(grounds(), gap=None)).letter("Mira Lind")
+
+    first, again = asked(groq)
+    assert GAP not in first["messages"][0]["content"]
+    assert "Nothing about what they haven't done." in first["messages"][0]["content"]
+    assert "There's no need to say what you haven't done" in again["messages"][1]["content"]
+    assert own_idea not in written.body
+    assert written.steps[4].changes[0]["now"] == ""
+
+
+async def test_the_person_may_say_what_they_havent_done(
+    session: AsyncSession, settings: Settings
+) -> None:
+    said = "I haven't used Kafka at work, and I run it at home."
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]))
+    written = await Writer(session, settings, grounds(said)).letter("Mira Lind")
+
+    [question] = asked(groq)
+    assert GAP not in question["messages"][0]["content"]
+    assert "Nothing about what they haven't done." not in question["messages"][0]["content"]
+    assert KAFKA in written.body
 
 
 async def test_without_any_work_the_model_chooses(
@@ -298,7 +330,7 @@ async def test_half_a_letter_is_not_enough(session: AsyncSession, settings: Sett
 async def test_a_short_letter_is_when_it_is_asked_for(
     session: AsyncSession, settings: Settings
 ) -> None:
-    groq = respx.post(GROQ).mock(side_effect=[draft([FIRST, SECOND], [KAFKA])])
+    groq = respx.post(GROQ).mock(side_effect=[draft([FIRST, SECOND], [OFFER])])
 
     body, _ = await write(session, settings, short=True)
 
@@ -442,12 +474,12 @@ async def test_a_quarrel_is_not_for_a_model_to_make_up(
 
 async def test_one_gap_is_enough_for_a_letter(session: AsyncSession, settings: Settings) -> None:
     gap, more = "I haven't used Kafka yet.", "I haven't used Terraform or Kubernetes either."
-    paragraphs = ([FIRST, SECOND], [gap, more, THIRD])
+    paragraphs = ([FIRST, SECOND], [gap, more, THIRD], [OFFER])
     respx.post(GROQ).mock(side_effect=[draft(*paragraphs), fixes(s4="")])
 
-    written = await Writer(session, settings, grounds()).letter("Mira Lind", short=True)
+    body, _ = await write(session, settings)
 
-    assert gap in written.body and more not in written.body
+    assert gap in body and more not in body
 
 
 async def test_which_project_to_tell_about_is_not_a_question_for_the_person(

@@ -524,12 +524,26 @@ _NOT_QUITE = re.compile(
 _A_DEGREE: dict[Degree, str] = {
     "bachelor": "a bachelor's degree", "master": "a master's degree", "doctor": "a doctorate",
 }  # fmt: skip
+_NOT = (
+    r"(?:haven't|hadn't|don't|didn't|have not|had not|do not|did not|have never|never|no|not yet)"
+)
+_DONE = (
+    r"(?:used|worked|built|run|done|tried|know|touched|written|experience|spent|studied|designed|"
+    r"deployed|managed|maintained|operated|programmed|taught|led)"
+)
 # "New to", "still learning" and "haven't used".
 NOT_YET = re.compile(
-    r"\b(?:(?:haven't|hadn't|don't|didn't|have not|had not|do not|did not|have never|never|no|"
-    r"not yet)\s+(?:\w+\s+){0,2}?(?:used|worked|built|run|done|tried|had|have|know|touched|written|"
-    r"experience|spent|studied|designed|deployed|managed|maintained|operated|programmed|taught|led)|"
-    r"new to me|yet to|still learning|am learning|'m learning)\b",
+    rf"\b(?:{_NOT}\s+(?:\w+\s+){{0,2}}?(?:{_DONE}|had|have)|new to me|yet to|still learning|"
+    r"am learning|'m learning)\b",
+    re.IGNORECASE,
+)
+# Someone says it about themselves. "No two people have the same seat" isn't that, and neither is
+# "I've never had an outage" or "I don't know how you test it".
+CONFESSES = re.compile(
+    rf"\bi(?:'ve)? (?:still )?{_NOT}\s+(?:\w+\s+){{0,2}}?{_DONE}\b"
+    r"(?! (?:to|yet|how|what|whether|if|why|which|who|where|when)\b)|"
+    r"\bi (?:haven't had|don't have|do not have) (?:the|an?|any|much)\b|"
+    r"\bi(?:'ve| have) yet to\b|\bnew to me\b|\bi(?:'m| am) (?:still )?learning\b",
     re.IGNORECASE,
 )
 # A profile has dates, and a model doesn't know what day it is.

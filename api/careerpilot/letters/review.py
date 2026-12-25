@@ -16,11 +16,13 @@ from careerpilot.letters.claims import (
     in_common,
     says_again,
 )
+from careerpilot.letters.plan import Plan
 from careerpilot.letters.sides import Side, only_about_them
 from careerpilot.letters.style import (
     ANOTHER_GAP,
     LEADS_NOWHERE,
     MANY_GAPS,
+    NOT_ASKED,
     SAID_TWICE,
     SAME_START_HABIT,
     Habit,
@@ -111,8 +113,10 @@ def review(
     named: Mapping[str, RestsOn] | None = None,
     vouched: Collection[str] = (),
     kept: Collection[str] = (),
+    plan: Plan | None = None,
 ) -> Review:
-    """`named` has the lines that a model said it wrote a sentence from."""
+    """`named` has the lines that a model said it wrote a sentence from, and `plan` is what it had
+    to say. Only a model gets held to that. People may tell what they like."""
     lines: list[ReviewedLine] = []
     earlier: list[str] = []
     # A form may ask which tools someone hasn't used, or what they know about the employer. A
@@ -145,7 +149,9 @@ def review(
             ends = index == len(line.sentences) - 1 and (index or not begins)
             if ends and not in_a_form and only_about_them(sentence, grounds.company):
                 habits.append(LEADS_NOWHERE)
-            if NOT_YET.search(sentence) and not in_a_form and (names := find_skills(sentence)):
+            if plan and plan.has_no_such_gap(sentence, grounds.own):
+                habits.append(NOT_ASKED)
+            elif NOT_YET.search(sentence) and not in_a_form and (names := find_skills(sentence)):
                 if told_a_gap:
                     habits.append(ANOTHER_GAP)
                 elif len(names) > MOST_GAPS:

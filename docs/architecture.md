@@ -322,9 +322,9 @@ Writing goes like this (`letters/write.py`):
    out, also from what the person wrote about the job. So do interests, references and all other
    sections with a heading of their own, which only our checks go by (decision 14).
 2. `plan.py` settles what goes in: the work it opens with, what that work and the ad have in common,
-   what else they've done, and the one gap to be open about. Only rules, no model.
-3. A model writes four paragraphs of plain text from this plan. The instructions show it two plans of
-   other people, and the letters that came of them.
+   what else they've done, and the one gap to be open about, if there is one. Only rules, no model.
+3. A model writes four paragraphs of plain text from this plan, or two when the person wants a short
+   letter. The instructions show it two plans of other people, and the letters that came of them.
 4. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
    `claims.py` holds what it says about the person to the profile, and what it says about the employer
    to the ad. `style.py` looks for the phrases that make a letter sound like a machine or like nobody
