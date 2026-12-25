@@ -17,6 +17,7 @@ from lxml.etree import _Element
 from landswell.ads.facts import could_be_title
 from landswell.ads.found import OtherJob
 from landswell.ads.labels import is_button
+from landswell.ads.someone import names_someone
 from landswell.ads.tidy import SKIPPED, Piece, pieces_of, says_more_than, text_of
 from landswell.reading.roles import roles_in
 from landswell.sources.text import fold
@@ -132,7 +133,7 @@ def jobs_on(page: _Element, url: str) -> list[OtherJob]:
         *folders, name = parts.path.strip("/").split("/")
         is_a_job = re.search(r"\d{4}|[^_-][_-]+[^_-]+[_-]+[^_-]", f"{name}?{parts.query}"[:300])
         title = _title_of(link)
-        if is_a_job and title and roles_in(title):
+        if is_a_job and title and (names_someone(title) or roles_in(title)):
             kind = (parts.netloc, len(folders), folders[0] if folders else "")
             alike[kind].setdefault(address, OtherJob(title, address))
     jobs = list(max(alike.values(), key=len, default={}).values())

@@ -2,10 +2,11 @@
 
 import pytest
 
-from landswell.ads.employer import employer_in, owner_of
+from landswell.ads.employer import clean_name, employer_in, owner_of
 from landswell.ads.facts import clean_title, facts_in
 from landswell.ads.kind import lists_jobs
 from landswell.ads.look import NoAd, ad_in_text
+from landswell.ads.someone import names_someone
 from landswell.ads.tidy import tidy_html
 from landswell.sources.text import html_to_text
 from tests.ads_helpers import AD, COMPANY, TITLE, TODAY
@@ -224,6 +225,56 @@ def test_places(text: str, place: str | None) -> None:
 )
 def test_headings_of_lists(heading: str, is_a_list: bool) -> None:
     assert lists_jobs(heading) is is_a_list
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Senior Backend Developer (Go)",
+        "Head of Data",
+        "Verkkokaupan asiantuntija",
+        "Etsimme asiantuntijoita ja kehittäjiä",
+        "Systemutvecklare till Uppsala",
+        "Softwareentwickler:in (m/w/d)",
+        "Kommunikationskonsult",
+        "Summer internship 2027",
+        "Diplomityö: koneoppiminen satamissa",
+        "RVP, Nordics",
+        "Lead, Data Platform",
+    ],
+)
+def test_titles_with_a_word_for_someone(title: str) -> None:
+    assert names_someone(title)
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Harbours begin with you",
+        "Lead the change",
+        "Build the future of shipping",
+        "Life at Kaarnavene",
+        "RSVP",
+        "Headless commerce",
+        "Tule meille töihin",
+        "Karriere bei uns",
+    ],
+)
+def test_headings_without_one(heading: str) -> None:
+    assert not names_someone(heading)
+
+
+@pytest.mark.parametrize(
+    ("said", "name"),
+    [
+        ("Business, Sales & Marketing", None),
+        ("Senior Backend Developer", None),
+        ("Pikkulokki Logistics", "Pikkulokki Logistics"),
+        ("Venemaster", "Venemaster"),
+    ],
+)
+def test_what_can_be_an_employer(said: str, name: str | None) -> None:
+    assert clean_name(said) == name
 
 
 # HTML

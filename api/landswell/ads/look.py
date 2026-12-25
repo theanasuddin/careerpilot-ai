@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from landswell.ads.employer import owner_of
 from landswell.ads.facts import Facts, clean_title, facts_in
 from landswell.ads.found import FoundAd, OtherJob
-from landswell.ads.kind import is_a_wall, lists_jobs, reads_like_an_ad
+from landswell.ads.kind import is_a_front_page, is_a_wall, lists_jobs, reads_like_an_ad
 from landswell.ads.page import ad_alone, heading_of, jobs_on, read_page
 from landswell.ads.plain import text_to_html
 from landswell.ads.posting import SeveralJobs, posting_on
@@ -103,11 +103,14 @@ def ad_on_page(content: bytes, url: str, today: date, *, charset: str | None = N
         # Without data for search engines, it has to look like an ad.
         if is_a_wall(heading, around.text):
             raise NoAd("wall", f"{site} wants to see a person before it shows the ad.")
-        if (heading and lists_jobs(heading)) or not reads_like_an_ad(heading, shown):
+        if not reads_like_an_ad(heading, shown, url):
             if _says_closed(around.text):
                 raise NoAd("closed", f"{site} says that this job isn't open any more.")
             if others or (heading and lists_jobs(heading)):
                 raise _a_list(others)
+            if is_a_front_page(url):
+                said = "That page isn't about one job. Open the job you mean, and add its address."
+                raise NoAd("list", said)
             if len(html_to_text(shown)) < MIN_TEXT * 2:
                 raise NoAd("empty", f"{site} only shows its ads in a browser.")
             raise NoAd("other", f"We don't see a job ad on this page of {site}.")

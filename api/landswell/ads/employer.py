@@ -10,6 +10,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterator
 
+from landswell.ads.someone import ends_in_someone
 from landswell.reading.language_names import LANGUAGE_NAMES
 from landswell.reading.roles import roles_in
 from landswell.reading.skills import skill_named
@@ -203,28 +204,20 @@ def clean_name(said: str) -> str | None:
         return None
     name = " ".join(words)
     folded = fold(name)
-    if len(folded) < 2 or folded.isdigit() or all(fold(word) in _NOT_NAMES for word in words):
+    # "Business, Sales & Marketing" is a department.
+    letters = [each for word in words if (each := fold(word))]
+    if len(folded) < 2 or folded.isdigit() or all(word in _NOT_NAMES for word in letters):
         return None
     if fold(words[0]) in _NOT_NAMES and len(words) == 1:
         return None
     found = place([name])
     if (found.countries or found.regions) and not found.unread:
         return None
-    return None if _SOMEONE.search(name) and roles_in(name) else name
+    # "Senior Backend Developer" is nobody's name. "Pikkulokki Logistics" can be one.
+    return None if ends_in_someone(name) and roles_in(name) else name
 
 
 _LEGAL = re.compile(rf"\s{LEGAL_FORM}$")
-# "Senior Backend Developer" is nobody's name. "Pikkulokki Logistics" can be one.
-_SOMEONE = re.compile(
-    r"(?:developer|engineer|manager|designer|architect|specialist|consultant|analyst|scientist|"
-    r"lead(?:er)?|director|officer|coordinator|assistant|associate|researcher|administrator|"
-    r"tester|intern|trainee|student|writer|recruiter|executive|representative|advisor|partner|"
-    r"accountant|counsel|artist|programmer|technician|owner|master|expert|"
-    r"kehittäjä|insinööri|asiantuntija|päällikkö|johtaja|suunnittelija|harjoittelija|"
-    r"konsultti|arkkitehti|utvecklare|ingenjör|konsult|arkitekt|chef|ledare|udvikler|utvikler|"
-    r"ingeniør|entwickler(?:in)?|ingenieur(?:in)?|berater(?:in)?|leiter(?:in)?)s?$",
-    re.IGNORECASE,
-)
 
 
 def without_legal_form(name: str) -> str:

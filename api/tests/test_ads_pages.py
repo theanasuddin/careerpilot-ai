@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from landswell.ads.kind import is_a_front_page
 from landswell.ads.look import NoAd, decoded
 from landswell.reading.people import Contact
 from landswell.sources.text import html_to_text
@@ -199,6 +200,12 @@ def why_not(html: str) -> NoAd:
         "Lediga jobb",
         "Careers",
         "Open jobs",
+        "Business Operations - 2 positions",
+        "Hallinnon työpaikat",
+        "Katso avoimet työpaikat ja löydä uusi työ jo tänään",
+        "Etsi 157 avoimen työpaikan joukosta",
+        "Remote Python Jobs",
+        "Kesätyöpaikat 2027",
     ],
 )
 def test_a_list_of_jobs(heading: str) -> None:
@@ -274,6 +281,59 @@ def test_whether_a_job_is_still_open(line: str, closed: bool) -> None:
 
 def test_a_last_day_that_has_passed() -> None:
     assert look(page(HEADER + AD.replace("17 January 2027", "17 December 2026"))).closed
+
+
+# What a careers page has: every sign of an ad, only not the headings.
+CAREERS = """
+<h2>Why Kaarnavene Labs</h2>
+<p>We're looking for people with experience and curiosity. You will learn new skills every day, and
+your work has a purpose: small harbours that run by themselves.</p>
+<h2>Our benefits</h2>
+<p>A good salary, healthcare and a bicycle. Most of us have a degree, and many haven't.</p>
+<p>We work in two small houses by the water, and from home when the wind is too strong.</p>
+<h2>How to apply</h2><p>Send us your CV, also when nothing fits you right now.</p>
+"""
+
+
+@pytest.mark.parametrize("address", ["/en/careers", "/avoimet-tyopaikat/", "/", "/about/people"])
+def test_a_careers_page_is_no_ad(address: str) -> None:
+    with pytest.raises(NoAd) as caught:
+        look(page(f"<h1>Harbours begin with you</h1>{CAREERS}"), f"https://example.fi{address}")
+    if address == "/about/people":
+        assert caught.value.why == "other"
+    else:
+        assert caught.value.why == "list" and "Open the job you mean" in str(caught.value)
+
+
+def test_one_job_on_a_careers_page() -> None:
+    """A small employer can have its only ad there, and an ad can have a title of its own kind."""
+    one = page(f"<h1>{TITLE}</h1>{AD}")
+    assert look(one, "https://example.fi/careers").ad.title == TITLE
+    other = page(f"<h1>Growth and Partnerships</h1>{AD}")
+    assert look(other).ad.title == "Growth and Partnerships"
+    with pytest.raises(NoAd):
+        look(other, "https://example.fi/careers")
+
+
+@pytest.mark.parametrize(
+    ("address", "is_one"),
+    [
+        ("", True),
+        ("/", True),
+        ("/?language=en", True),
+        ("/en/careers", True),
+        ("/careers.html", True),
+        ("/fi/avoimet-ty%C3%B6paikat/", True),
+        ("/remote-python-jobs", True),
+        ("/careers?gh_jid=4567123", False),
+        ("/#/job/123", False),
+        ("/careers/backend-developer", False),
+        ("/jobs/4567123", False),
+        ("/tyopaikat/kesatyontekija-tampere", False),
+    ],
+)
+def test_where_the_part_about_jobs_begins(address: str, is_one: bool) -> None:
+    assert is_a_front_page(f"https://example.fi{address}") is is_one
 
 
 # What pages are made of

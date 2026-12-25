@@ -16,6 +16,7 @@ from landswell.ads.employer import (
     key_of,
 )
 from landswell.ads.labels import is_button, label_kind
+from landswell.ads.someone import names_someone
 from landswell.reading.blocks import classify_heading
 from landswell.reading.roles import roles_in
 from landswell.sources.locations import EUROPE, OUTSIDE_EUROPE, country_name, place
@@ -75,7 +76,8 @@ _AS_A = re.compile(
 _IN_OTHER_LANGUAGES = re.compile(
     r"\b(?:[Vv]i söker(?: nu)?(?: en| ett| dig som är)?|[Ss]om|[Vv]i leter etter en|[Vv]i søger en|"
     r"[Ww]ir suchen(?: eine?n?)?(?: \w+e[nr]?)?|[Aa]ls)\s(?P<title>[A-ZÄÖÅ][^.,;:!?\n()]{3,70}?)"
-    r"(?= (?:till|som|med|i|på|för|til|der|mit|im|in|bei|für|zur|zum|hos|du|vil|erwarten|bist)\b|"
+    r"(?= (?:till|som|med|i|på|för|til|der|mit|im|in|bei|für|zur|zum|hos|du|vil|kommer|får|blir|"
+    r"arbetar|jobbar|erwarten|bist)\b|"
     r"[.,;:!?\n(]|$)"
 )
 
@@ -141,7 +143,7 @@ def _title(said: dict[str, str], top: Sequence[str], company: str | None, text: 
     for pattern in (_LOOKING_FOR, _AS_A, _IN_OTHER_LANGUAGES):
         for found in pattern.finditer(text):
             title = clean_title(found["title"])
-            if title and roles_in(title) and len(title.split()) <= 9:
+            if title and len(title.split()) <= 9 and (names_someone(title) or roles_in(title)):
                 return title[0].upper() + title[1:]
     return None
 
@@ -153,7 +155,7 @@ def could_be_title(line: str) -> bool:
         return False
     if _LIKE_A_HEADING.match(line) and classify_heading(line) is not None:
         return False
-    return bool(roles_in(line))
+    return names_someone(line) or bool(roles_in(line))
 
 
 def _reads_like_a_title(line: str) -> bool:

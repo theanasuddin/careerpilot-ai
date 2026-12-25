@@ -5,19 +5,21 @@ careers page, a search and a page that asks whether you're a robot have titles a
 """
 
 import re
+from urllib.parse import unquote, urlsplit
 
+from landswell.ads.someone import names_someone
 from landswell.reading.blocks import parse_blocks, split_sections
-from landswell.reading.roles import roles_in
 from landswell.sources.text import html_to_text
 
 # An ad has at least this many signs of being one.
 _ENOUGH = 3
 _JOBS = (
-    r"(?:jobs?|positions?|vacanc(?:y|ies)|openings?|roles|opportunities|työpaikat|"
-    r"työpaikkaa|työpaikkoja|tehtävät|jobb|tjänster|stillinger|stellen(?:angebote)?|jobangebote)"
+    r"(?:jobs?|positions?|vacanc(?:y|ies)|openings?|roles|opportunities|\w{0,20}(?:työpaikat|"
+    r"työpaikkaa|työpaikkoja|stellen|jobb)|tehtävät|tjänster|stillinger|(?:stellen|job)angebote)"
 )
 _A_LIST = re.compile(
-    rf"^\d[\d ,.]*\+? .*\b{_JOBS}\b|"
+    rf"^\d[\d ,.]*\+? .*\b{_JOBS}\b|(?<![,\u2013-] )\b{_JOBS}(?: 20\d\d)?$|"
+    r"\bavoim(?:et|en|ien) työpaik(?:at|an|kojen)\b|"
     rf"^(?:(?:find|search|browse|see|view|explore|our|all|open|current|available|latest|new|"
     rf"job|more|avoimet|lediga|ledige|offene|aktuelle|uudet|uusimmat) )+(?:\w+ ){{0,2}}?{_JOBS}\b|"
     rf"\b{_JOBS} (?:in|at|for|near|with|from|i|på|bei|sijainnissa|paikkakunnalla)\b|"
@@ -54,9 +56,27 @@ _SIGNS = tuple(
 )
 
 
+# The last part of an address like /en/careers, /avoimet-tyopaikat or /remote-python-jobs.
+_ABOUT_JOBS = re.compile(
+    r"(?:^|[-_])(?:careers?|jobs|positions|vacancies|openings|opportunities|join-us|"
+    r"work-with-us|ty[öo]paikat|rekry|rekrytointi|ura|t[öo]ihin(?:-meille)?|jobb|lediga-tjanster|"
+    r"karri[äa]r|karriere|stillinger|stellen(?:angebote)?)(?:\.\w{2,5})?$",
+    re.IGNORECASE,
+)
+
+
 def lists_jobs(heading: str) -> bool:
     """ "23 open positions", "Software Engineer Jobs in Helsinki", "Avoimet työpaikat" """
     return _A_LIST.search(" ".join(heading.split())[:200]) is not None
+
+
+def is_a_front_page(url: str) -> bool:
+    """Where a site or its part about jobs begins. Single ads have a name or a number."""
+    parts = urlsplit(url)
+    if parts.fragment or re.search(r"\d", parts.query):
+        return False
+    last = unquote(parts.path).strip("/").rsplit("/", 1)[-1]
+    return not last or _ABOUT_JOBS.search(last[-60:]) is not None
 
 
 def is_a_wall(heading: str | None, text: str) -> bool:
@@ -64,9 +84,16 @@ def is_a_wall(heading: str | None, text: str) -> bool:
     return len(text) < 3_000 and _A_WALL.search(f"{heading or ''}\n{text}") is not None
 
 
-def reads_like_an_ad(title: str | None, html: str) -> bool:
-    text = html_to_text(html)
-    signs = sum(sign.search(text) is not None for sign in _SIGNS)
-    signs += title is not None and bool(roles_in(title))
+def reads_like_an_ad(title: str | None, html: str, url: str) -> bool:
+    """For a page that says nothing for search engines."""
+    if title is None or lists_jobs(title):
+        return False
     kinds = {section.kind for section in split_sections(parse_blocks(html))}
-    return signs + len(kinds & {"must", "nice", "duties"}) >= _ENOUGH and title is not None
+    doubts = (not names_someone(title)) + is_a_front_page(url)
+    if doubts:
+        # Careers pages talk about experience, benefits and applying as well, but not under one
+        # heading for the work and another for what it takes.
+        return doubts == 1 and "duties" in kinds and bool(kinds & {"must", "nice"})
+    text = html_to_text(html)
+    signs = 1 + sum(sign.search(text) is not None for sign in _SIGNS)
+    return signs + len(kinds & {"must", "nice", "duties"}) >= _ENOUGH
