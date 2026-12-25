@@ -306,6 +306,22 @@ async def test_an_ad_in_a_file(mira: Person, web: Sites) -> None:
     assert looked["job"]["id"] == job["id"]
 
 
+async def test_a_link_to_a_file(mira: Person, web: Sites) -> None:
+    """Some employers have their ads as a PDF."""
+    pdf, address = printed("printed"), "https://hiiskunta.example/avoimet/backend.pdf"
+    for content, kind in ((pdf, "application/pdf"), (pdf, "application/octet-stream")):
+        web.pages[address] = Site(content, headers={"Content-Type": kind})
+        looked = await mira.look(address)
+        assert (looked["ad"]["title"], looked["ad"]["company"]) == (TITLE, COMPANY)
+        assert looked["url"] == address
+    web.pages[address] = Site(scan_of(pdf), headers={"Content-Type": "application/pdf"})
+    looked = await mira.look(address)
+    assert (looked["ad"], looked["why"]) == (None, "unreadable")
+    assert looked["said"].endswith("Save it and add the file.")
+    web.pages[address] = Site(b"\0\1\2", headers={"Content-Type": "video/mp4"})
+    assert (await mira.look(address))["said"].startswith("We can read PDF and Word files")
+
+
 async def test_files_without_an_ad(mira: Person) -> None:
     looked = await mira.show(b"\xd0\xcf\x11\xe0 an old Word file")
     assert (looked["why"], looked["ad"], looked["job"]) == ("unreadable", None, None)

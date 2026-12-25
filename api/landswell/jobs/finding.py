@@ -6,6 +6,7 @@ because many sites turn programs away. An ad can be in a file as well, or in a p
 that we find this way nothing is stored: the person looks at it first.
 """
 
+import asyncio
 import re
 import uuid
 from collections.abc import Sequence
@@ -20,14 +21,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell import SITE
 from landswell.ads.employer import key_of
-from landswell.ads.files import SavedPage, Written
+from landswell.ads.files import Drawn, SavedPage, Written, open_files
 from landswell.ads.found import FoundAd, OtherJob
 from landswell.ads.look import MIN_TEXT, NoAd, WhyNot, ad_in_text, ad_on_page
 from landswell.ads.pictures import copy_out
 from landswell.core import outside
 from landswell.core.config import Settings
-from landswell.core.outside import CannotOpen, Outside, web_address
+from landswell.core.outside import CannotOpen, Outside, Page, web_address
 from landswell.db.models import Job
+from landswell.documents.extract import UnreadableFile
 from landswell.jobs.employers import CannotAdd, import_job_link
 from landswell.jobs.reading import read_ads
 from landswell.jobs.visible import listed_for, visible_to
@@ -41,6 +43,7 @@ from landswell.sources.urls import JobLink, canonical_url, job_in_page, parse_jo
 # and pasting, so we don't even knock.
 _BY_HAND = {"linkedin.com": "LinkedIn", "lnkd.in": "LinkedIn", "jobteaser.com": "JobTeaser"}
 _LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
+_WEB_PAGES = {"text/html", "application/xhtml+xml"}
 # What a phone shares has a title before the link, or a sentence.
 _MOST_AROUND_A_LINK = 200
 
@@ -109,7 +112,22 @@ async def look_at_link(
         page = await outside.open(url)
     except CannotOpen as exc:
         return Found(url=url, why=exc.why, said=str(exc))
+    if page.kind not in _WEB_PAGES:
+        return await _look_at_document(session, user_id, page)
     return await look_at_page(session, client, user_id, page.url, page.content, page.charset)
+
+
+async def _look_at_document(session: AsyncSession, user_id: uuid.UUID, page: Page) -> Found:
+    """Some links lead to a PDF or a Word file."""
+    try:
+        opened = await asyncio.to_thread(open_files, [page.content])
+        if isinstance(opened, Drawn):
+            # Reading it takes a model, and people have only so many pictures a day.
+            raise UnreadableFile("This link leads to a picture of an ad. Save it and add the file.")
+    except UnreadableFile as exc:
+        return Found(url=page.url, why="unreadable", said=str(exc))
+    found = await look_at_file(session, user_id, opened)
+    return replace(found, url=_to_keep(page.url))
 
 
 async def look_at_page(
