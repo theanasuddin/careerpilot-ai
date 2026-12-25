@@ -74,6 +74,13 @@ _OTHER_SITES = {
     *("smartrecruiters", "personio", "bamboohr", "talentadore", "recruiter", "example", "gmail"),
     *("webropol", "typeform", "calendly", "spotify", "vimeo", "wikipedia", "europa", "bit"),
     *("oikotie", "monster", "kuntarekry", "valtiolle", "laura", "rekrytointi", "thehub", "x"),
+    # Where many employers have their ads
+    *("academicpositions", "adzuna", "arbeitnow", "arbeitsagentur", "arbetsformedlingen"),
+    *("careerjet", "cvkeskus", "cvonline", "englishjobs", "eurojobs", "euraxess", "finn"),
+    *("himalayas", "infojobs", "irishjobs", "jobbnorge", "jobbsafari", "jobcrawls", "jobindex"),
+    *("jobsinhelsinki", "jobrapido", "jooble", "justjoin", "nofluffjobs", "pracuj", "remoteok"),
+    *("remotive", "stepstone", "talent", "totaljobs", "tyomarkkinatori", "welcometothejungle"),
+    *("wellfound", "weworkremotely", "workinfinland", "xing", "ycombinator"),
 }
 # Words with a capital letter that are nobody's name.
 _NOT_NAMES = set(
@@ -131,8 +138,7 @@ def employer_in(text: str, *, hints: Collection[str] = ()) -> str | None:
             add(name, 1)
     if not scores:
         return None
-    sites = Counter(found[1].lower() for found in _DOMAIN.finditer(text))
-    labels = {label.replace("-", "") for label in sites if label not in _OTHER_SITES}
+    labels = _sites_in(text)
     known = {key_of(hint) for hint in hints} - {""}
     for key in scores:
         often = letters.count(f" {key} ")
@@ -157,6 +163,18 @@ def employer_in(text: str, *, hints: Collection[str] = ()) -> str | None:
     longer = [key for key in scores if _longer(key, best) and scores[key] >= scores[best] / 2]
     best = max(longer, key=lambda key: scores[key], default=best)
     return spelled[best].most_common(1)[0][0]
+
+
+def _sites_in(text: str) -> set[str]:
+    """What's in the web and email addresses of an ad: `kaarnavene` for jobs@kaarnavene.fi."""
+    found = {match[1].lower() for match in _DOMAIN.finditer(text)}
+    return {label.replace("-", "") for label in found if label not in _OTHER_SITES}
+
+
+def has_a_site_in(text: str, name: str) -> bool:
+    """Whether the ad has a web or email address with this name."""
+    joined = key_of(name).replace(" ", "")
+    return any(_same_name(joined, label) for label in _sites_in(text))
 
 
 def owner_of(site: str, names: Collection[str]) -> str | None:

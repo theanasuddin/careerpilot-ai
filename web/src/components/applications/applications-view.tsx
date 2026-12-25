@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronRight, SquareKanban, Table2 } from "lucide-react";
+import { ChevronRight, Plus, SquareKanban, Table2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AddJobDialog } from "@/components/jobs/add-job-dialog";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldError } from "@/components/ui/field";
@@ -14,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UndoNote } from "@/components/ui/undo-note";
 import { useOnLeave } from "@/components/ui/use-on-leave";
+import { addJobHref } from "@/lib/adding";
 import { useApplications, useChangeApplication } from "@/lib/api/applications";
 import type { Application, ApplicationInput } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
@@ -163,7 +163,10 @@ export function ApplicationsView() {
         action={
           <div className="flex items-center gap-3">
             {applications.length ? <ViewSwitch view={view} onChange={(next) => show("view", next)} /> : null}
-            <AddJobDialog toBoard />
+            <ButtonLink href={addJobHref({ toBoard: true })} variant="secondary" size="sm">
+              <Plus aria-hidden="true" />
+              Add a job
+            </ButtonLink>
           </div>
         }
       />

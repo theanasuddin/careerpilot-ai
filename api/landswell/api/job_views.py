@@ -145,7 +145,10 @@ async def job_out(session: AsyncSession, job_id: int, user_id: uuid.UUID) -> Job
         first_seen_at=job.first_seen_at,
         last_seen_at=job.last_seen_at,
         closing_text=found.closing_text if found else None,
-        salary_text=found.salary["text"] if found and found.salary else None,
+        # What the person who added the job says about the pay isn't in the ad.
+        salary_text=found.salary["text"]
+        if found and found.salary and "salary" not in (job.stated or {})
+        else None,
         contacts=[ContactOut.model_validate(each) for each in found.contacts] if found else [],
         requirements=_requirements(found, viewer, evidence) if found else None,
         english=english,

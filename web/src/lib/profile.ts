@@ -156,7 +156,8 @@ export function dateRange({ start_date, end_date, is_current }: Dates): string {
 // Forms
 
 const tooLong = (max: number) => `Keep it under ${max.toLocaleString("en")} characters.`;
-const text = (max: number) => z.string().trim().max(max, tooLong(max));
+/** One line that can be empty. */
+export const text = (max: number) => z.string().trim().max(max, tooLong(max));
 
 /** The API's own rule: what people type, such as "github.com/me", counts as a link. */
 export function isWebAddress(value: string): boolean {
@@ -168,12 +169,16 @@ const NOT_A_LINK = "This doesn't look like a web address.";
 /** The API's rule too. */
 const PHONE = /^(?:[+(\d][\d\s()./-]{5,})?$/;
 
+export const phoneNumber = text(40).regex(PHONE, "Write it with digits, such as +358 40 123 4567.");
+export const webAddress = (max: number) =>
+  text(max).refine((value) => value === "" || isWebAddress(value), NOT_A_LINK);
+
 export const aboutSchema = z.object({
   full_name: text(120),
   headline: text(160),
   city: text(80),
   country: text(80),
-  phone: text(40).regex(PHONE, "Write it with digits, such as +358 40 123 4567."),
+  phone: phoneNumber,
   summary: text(2000),
   links: z
     .array(z.string().trim().max(500, tooLong(500)).refine(isWebAddress, NOT_A_LINK))
@@ -238,7 +243,7 @@ const itemSchema = z
     start_date: partialDate,
     end_date: partialDate,
     is_current: z.boolean(),
-    url: text(500).refine((value) => value === "" || isWebAddress(value), NOT_A_LINK),
+    url: webAddress(500),
     points: points(25),
   })
   .refine(

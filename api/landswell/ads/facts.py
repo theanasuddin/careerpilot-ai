@@ -6,21 +6,22 @@ sentences have to do: "We're looking for a backend developer to join Kaarnavene 
 """
 
 import re
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from landswell.ads.employer import (
     LEGAL_FORM,
     clean_name,
     employer_in,
+    has_a_site_in,
     key_of,
 )
-from landswell.ads.labels import is_button, label_kind
+from landswell.ads.labels import is_a_term, is_button, label_kind
 from landswell.ads.someone import names_someone
 from landswell.reading.blocks import classify_heading
 from landswell.reading.roles import roles_in
 from landswell.sources.locations import EUROPE, OUTSIDE_EUROPE, country_name, place
-from landswell.sources.text import fold
+from landswell.sources.text import employment_type_from, fold, work_mode_from
 
 # The lines above an ad, at most.
 TOP = 25
@@ -88,6 +89,8 @@ def facts_in(text: str, *, hints: Collection[str] = ()) -> Facts:
     lines = [line for line in lines if line]
     said = labelled(lines)
     top = list(_top(lines))
+    for kind, words in _terms([*top, said.get("location", "")]):
+        said.setdefault(kind, words)
     company = _company(said, top, text, hints)
     title = _title(said, top, company, text)
     return Facts(title, company, _location(said, top, title, text), said)
@@ -121,6 +124,17 @@ def _top(lines: Sequence[str]) -> Iterator[str]:
         for part in re.split(r"(?<!\s)\s++[\u00b7\u2022]\s++", line):
             if not is_button(part):
                 yield part
+
+
+def _terms(top: Iterable[str]) -> Iterator[tuple[str, str]]:
+    """ "Hybrid" and "Full-time" on lines of their own, or behind the place: "Tampere (Hybrid)"."""
+    for line in top:
+        for part in re.split(r"[|/,;()]", line):
+            if is_a_term(part):
+                if work_mode_from(part):
+                    yield "work_mode", part.strip()
+                if employment_type_from(part):
+                    yield "employment_type", part.strip()
 
 
 # The title
@@ -210,9 +224,11 @@ def _company(
         if re.search(rf"\s{LEGAL_FORM}$", name):
             return name
         key = key_of(name)
-        # Once above the ad, and once more in it. Departments and titles come up again as well.
+        # Once above the ad, and once more in it or in an address. Departments and titles come up
+        # again as well.
         if (
-            letters.count(f" {key} ") >= 2
+            len(key) > 2
+            and (letters.count(f" {key} ") >= 2 or has_a_site_in(text, name))
             and f" {key} " not in f" {title} "
             and not names_someone(name)
             and not all(word in _DEPARTMENTS for word in key.split())
@@ -285,7 +301,7 @@ _BASED_IN = re.compile(
 
 
 def _location(said: dict[str, str], top: Sequence[str], title: str | None, text: str) -> str | None:
-    if stated := said.get("location"):
+    if stated := _WITH_A_MODE.sub("", said.get("location", "")).strip():
         found = place([re.sub(r"\bglobally\b", "global", stated, flags=re.IGNORECASE)])
         if found.regions == {"global"} and not found.countries:
             return "Worldwide"
@@ -331,10 +347,14 @@ def _only_country(codes: Sequence[str]) -> list[str]:
 _SMALL = {"or", "and", "in", "tai", "ja", "och", "eller", "und", "oder", "remote", "the", "of"}
 
 
+_WITH_A_MODE = re.compile(
+    r"\((?:[^()]*(?:remote|hybrid|on-?site|etätyö|hybridi)[^()]*)\)", re.IGNORECASE
+)
+
+
 def _place_in_line(line: str) -> str | None:
     """ "Helsinki, Uusimaa, Finland (Hybrid)" is a place, and "Nordics' largest bank" isn't."""
-    line = re.sub(r"\((?:[^()]*(?:remote|hybrid|on-?site|etätyö|hybridi)[^()]*)\)", "", line,
-                  flags=re.IGNORECASE).strip(" ,-\u2013")  # fmt: skip
+    line = _WITH_A_MODE.sub("", line).strip(" ,-\u2013")
     if not 3 <= len(line) <= 80 or line.endswith((".", "!", "?", ":")):
         return None
     if any(word.islower() and word not in _SMALL for word in re.findall(r"[^\W\d_]+", line)):

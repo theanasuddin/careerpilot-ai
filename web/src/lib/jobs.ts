@@ -56,6 +56,9 @@ export const POSTED_OPTIONS = [
   { value: 30, label: "Past month" },
 ] as const;
 
+/** The API takes no more words. */
+export const LONGEST_SEARCH = 200;
+
 /** What the Jobs page is showing. Kept in the address bar so it survives reloads and links. */
 export type JobFilters = {
   q: string;
@@ -108,7 +111,7 @@ export function parseFilters(params: URLSearchParams): JobFilters {
   const posted = Number(params.get("posted"));
   const since = Date.parse(params.get("since") ?? "");
   return {
-    q: (params.get("q") ?? "").slice(0, 200),
+    q: (params.get("q") ?? "").slice(0, LONGEST_SEARCH),
     country: [...new Set(params.getAll("country").map((code) => code.toUpperCase()))],
     work_mode: pick(params.getAll("mode"), Object.keys(WORK_MODE_LABELS) as WorkMode[]),
     employment_type: pick(params.getAll("type"), Object.keys(EMPLOYMENT_LABELS) as EmploymentType[]),

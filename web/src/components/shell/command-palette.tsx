@@ -16,6 +16,7 @@ import {
   Mail,
   MessageSquareText,
   PaletteIcon,
+  Plus,
   Scale,
   Search,
   SlidersHorizontal,
@@ -31,10 +32,11 @@ import { ThemeIcon } from "@/components/theme/theme-icon";
 import { useThemePreference } from "@/components/theme/use-theme-preference";
 import { Kbd } from "@/components/ui/kbd";
 import { Problem } from "@/components/ui/problem";
+import { addJobHref, isAddress, siteOf } from "@/lib/adding";
 import { useAskAgent } from "@/lib/api/agent";
 import { useSearches } from "@/lib/api/searches";
 import { leaveDemo, signOut } from "@/lib/auth";
-import { filtersToSearch, NO_FILTERS } from "@/lib/jobs";
+import { filtersToSearch, LONGEST_SEARCH, NO_FILTERS } from "@/lib/jobs";
 import { searchHref } from "@/lib/searches";
 import { THEME_OPTIONS } from "@/lib/theme";
 
@@ -74,14 +76,32 @@ function Item({
 /** From this many words on, someone is more likely to talk to the agent than to search. */
 const A_SENTENCE = 4;
 
-/** Takes what someone typed to the Jobs page or to the agent. Listed below the pages and actions
- * that match. */
+/** Takes what someone typed to the Jobs page or to the agent, and the address of an ad to where it
+ * can be added. Listed below the pages and actions that match. */
 function WithTheirWords({ words, close }: { words: string; close: () => void }) {
   const router = useRouter();
   const ask = useAskAgent();
   // There it only plays back what it did before.
   const inDemo = useInDemo();
   const count = words.split(/\s+/).length;
+
+  if (isAddress(words)) {
+    return (
+      <Command.Group heading="With this link" forceMount className={groupClasses}>
+        <Item
+          value="Add the job at this address"
+          always
+          onSelect={() => {
+            close();
+            router.push(addJobHref({ link: words }));
+          }}
+        >
+          <Plus aria-hidden="true" />
+          <span className="truncate">Add the job on {siteOf(words)}</span>
+        </Item>
+      </Command.Group>
+    );
+  }
 
   const find = (
     <Item
@@ -90,7 +110,7 @@ function WithTheirWords({ words, close }: { words: string; close: () => void }) 
       always
       onSelect={() => {
         close();
-        router.push(`/jobs${filtersToSearch({ ...NO_FILTERS, q: words })}`);
+        router.push(`/jobs${filtersToSearch({ ...NO_FILTERS, q: words.slice(0, LONGEST_SEARCH) })}`);
       }}
     >
       <Search aria-hidden="true" />
@@ -171,7 +191,8 @@ function Palette({ close }: { close: () => void }) {
         <Command.Input
           value={typed}
           onValueChange={setTyped}
-          maxLength={200}
+          // Long enough for the address of an ad.
+          maxLength={2000}
           placeholder="Go to a page, find jobs or ask the agent"
           className="h-12 w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
         />
@@ -216,6 +237,14 @@ function Palette({ close }: { close: () => void }) {
           >
             <Target aria-hidden="true" />
             See your strong matches
+          </Item>
+          <Item
+            value="Add a job"
+            keywords={["link", "ad", "paste", "import", "url", "own", "file", "screenshot", "new"]}
+            onSelect={() => run(() => router.push(addJobHref()))}
+          >
+            <Plus aria-hidden="true" />
+            Add a job
           </Item>
           <Item
             value="Upload a CV"

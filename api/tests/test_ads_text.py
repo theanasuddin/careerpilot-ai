@@ -104,6 +104,38 @@ def test_the_employer_beside_the_place(line: str, employer: str | None) -> None:
     assert ad.location is not None and ad.location.startswith("Tampere")
 
 
+def test_an_address_confirms_the_employer() -> None:
+    """Its name is in the ad only once, above it, and in the address for questions."""
+    text = "Come and build software for harbours, in a team of five that likes to talk. " * 4
+    for asks, employer in (("rekry@hiillos.fi", "Hiillos Data"), ("rekry@kelopuu.fi", None)):
+        ad = ad_in_text(f"{TITLE}\nHiillos Data\nOulu\n\n{text}\nAsk {asks}", TODAY).ad
+        assert (ad.title, ad.company, ad.location) == (TITLE, employer, "Oulu")
+    # "SA" can be a department.
+    assert ad_in_text(f"{TITLE}\nSA, Oulu\n\n{text} SA, SA", TODAY).ad.company is None
+
+
+@pytest.mark.parametrize(
+    ("above", "mode", "kind"),
+    [
+        ("Tampere, Finland (Remote)", "remote", None),
+        ("Tampere, Pirkanmaa, Finland (On-site)\nPart-time", "onsite", "part_time"),
+        ("Full-time | Hybrid | Tampere, Finland", "hybrid", "full_time"),
+        ("Location: Tampere, Finland (Hybrid)\nPermanent position", "hybrid", "full_time"),
+        ("Tampere, Finland\nInternship, Hybrid work", "hybrid", "internship"),
+        ("Tampere, Finland\nRemote sensing", None, None),
+    ],
+)
+def test_how_someone_works_stands_above_the_ad(
+    above: str, mode: str | None, kind: str | None
+) -> None:
+    begins = "Kaarnavene Labs builds software for small harbours, and it has five people."
+    ad = ad_in_text(f"{TITLE}\n{COMPANY}\n{above}\n\n{begins * 3}", TODAY).ad
+    assert (ad.work_mode, ad.employment_type) == (mode, kind)
+    assert ad.location in ("Tampere, Finland", "Tampere, Pirkanmaa, Finland")
+    assert (ad.title, ad.company) == (TITLE, COMPANY)
+    assert ad.html.startswith("<p>Kaarnavene Labs builds") == (mode is not None)
+
+
 def test_bold_letters_from_linkedin() -> None:
     bold = {ord(letter): 0x1D5D4 + index for index, letter in enumerate(ascii_uppercase)}
     bold |= {ord(letter): 0x1D5EE + index for index, letter in enumerate(ascii_lowercase)}

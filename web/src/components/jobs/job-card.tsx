@@ -44,8 +44,9 @@ export function JobChips({ job }: { job: JobSummary }) {
         <Chip tone={isGoodNews(application) ? "success" : "muted"}>{whereLabel(application)}</Chip>
       ) : null}
       <ClosingChip job={job} />
-      {job.pasted ? <Chip>Added by you</Chip> : null}
+      {job.mine ? <Chip>Added by you</Chip> : null}
       {job.made_up ? <Chip>Made up for the demo</Chip> : null}
+      {job.salary ? <Chip>{job.salary}</Chip> : null}
       {job.work_mode ? <Chip>{WORK_MODE_LABELS[job.work_mode]}</Chip> : null}
       {job.employment_type ? <Chip>{EMPLOYMENT_LABELS[job.employment_type]}</Chip> : null}
       {job.language && job.language !== "en" ? <Chip>Ad in {languageName(job.language)}</Chip> : null}

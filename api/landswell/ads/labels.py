@@ -3,6 +3,8 @@ what's on their buttons."""
 
 import re
 
+from landswell.sources.text import employment_type_from, fold, work_mode_from
+
 _LABELS: dict[str, str] = {
     label: kind
     for kind, labels in {
@@ -56,9 +58,27 @@ _BUTTON = re.compile(
 )
 
 
+# What the words are made of that say how someone works, and for how long
+_TERMS = set(
+    """
+    hybrid hybridi hybridityo remote remotely etatyo onsite on site lahityo in office fully 100
+    full time part permanent temporary fixed term contract contractor freelance internship
+    trainee thesis summer regular kokoaikainen osa aikainen vakituinen maaraaikainen kesatyo
+    harjoittelija diplomityo work working workplace job employment position role type or and tai ja
+    """.split()  # noqa: SIM905
+)
+
+
 def label_kind(said: str) -> str | None:
     """Which fact comes after these words, or None when they aren't a label."""
     return _LABELS.get(said.strip().rstrip(":").strip().lower())
+
+
+def is_a_term(said: str) -> bool:
+    """ "Hybrid", "Full-time" or "Permanent position", and nothing else."""
+    words = fold(said).split()
+    known = work_mode_from(said) or employment_type_from(said)
+    return known is not None and _TERMS.issuperset(words)
 
 
 def is_button(line: str) -> bool:

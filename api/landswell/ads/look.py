@@ -116,8 +116,9 @@ def ad_on_page(content: bytes, url: str, today: date, *, charset: str | None = N
                 raise NoAd("empty", f"{site} only shows its ads in a browser.")
             raise NoAd("other", f"We don't see a job ad on this page of {site}.")
     ad.title = ad.title or around.title
-    facts = facts_in(around.text, hints=around.hints)
-    ad.company = ad.company or facts.company or owner_of(urlsplit(url).netloc, around.hints)
+    in_address = [label for label in site.split(".")[:-1] if len(label) > 3]
+    facts = facts_in(around.text, hints=[*around.names, *in_address])
+    ad.company = ad.company or facts.company or owner_of(site, around.names)
     if posting is None or said < min(MIN_TEXT, len(html_to_text(shown)) * _MOST_OF_IT):
         known = (ad.title, around.title, ad.company, ad.location, facts.location)
         ad.html = pieces_to_html(ad_alone(around.pieces, known))

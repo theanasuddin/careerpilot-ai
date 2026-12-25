@@ -12,7 +12,7 @@ beforeEach(() => void mutate.mockReset());
 afterEach(cleanup);
 
 const job = (stage: string | null) =>
-  ({ id: 1, pasted: false, application: stage && { id: "a", stage } }) as unknown as JobSummary;
+  ({ id: 1, mine: false, application: stage && { id: "a", stage } }) as unknown as JobSummary;
 const link = () => screen.queryByRole("link", { name: /^Apply on the employer's site/ });
 const question = () => screen.queryByText("Have you sent your application?");
 

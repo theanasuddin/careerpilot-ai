@@ -370,6 +370,14 @@ def test_the_owner_of_a_careers_site() -> None:
     assert look(page(f"<h1>{TITLE}</h1>{ad}", title=title)).ad.company is None
 
 
+def test_a_job_site_is_not_the_employer() -> None:
+    """The name in the address alone is only where the ad is."""
+    ad = AD.replace("Kaarnavene Labs builds", "We build").replace("At Kaarnavene Labs, we", "We")
+    html = page(f"<h1>{TITLE}</h1>{ad}", title=f"{TITLE} | Jobs in Helsinki")
+    for site in ("jobsinhelsinki.com", "hiiskunta.fi"):
+        assert look(html, f"https://{site}/jobs/1234").ad.company is None
+
+
 def test_encodings() -> None:
     said = "Työpaikka: kehittäjä"
     assert decoded(said.encode()) == said

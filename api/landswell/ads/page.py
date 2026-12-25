@@ -16,7 +16,7 @@ from lxml.etree import _Element
 
 from landswell.ads.facts import could_be_title
 from landswell.ads.found import OtherJob
-from landswell.ads.labels import is_button, label_kind
+from landswell.ads.labels import is_a_term, is_button, label_kind
 from landswell.ads.someone import names_someone
 from landswell.ads.tidy import SKIPPED, Piece, pieces_of, says_more_than, text_of
 from landswell.reading.roles import roles_in
@@ -83,8 +83,8 @@ class PageAd:
     pieces: list[Piece] = field(default_factory=list)
     # The ad with the lines above and beside it.
     text: str = ""
-    # Names that the employer may have.
-    hints: list[str] = field(default_factory=list)
+    # Names in the title of the page. One of them may be the employer's.
+    names: list[str] = field(default_factory=list)
 
 
 def heading_of(page: _Element) -> str | None:
@@ -104,7 +104,7 @@ def read_page(page: _Element, url: str, heading: str | None) -> PageAd:
     inside = set(_main_part(body).iter())
     ad = [index for index, piece in enumerate(pieces) if piece.source in inside]
     if not ad:
-        return PageAd(title=heading, hints=_hints(names, heading, url))
+        return PageAd(title=heading, names=_others_named(names, heading))
     above = _above(pieces[: ad[0]], heading)
     main = list(_without_others(pieces[ad[0] : ad[-1] + 1]))
     below = list(_without_others(pieces[ad[-1] + 1 :]))[:_BELOW]
@@ -113,7 +113,7 @@ def read_page(page: _Element, url: str, heading: str | None) -> PageAd:
         title=heading,
         pieces=main,
         text="\n".join([heading, *lines] if heading else lines),
-        hints=_hints(names, heading, url),
+        names=_others_named(names, heading),
     )
 
 
@@ -218,7 +218,7 @@ def _heading(body: _Element, names: Collection[str]) -> str | None:
     return first[0] if len(first) == 1 else None
 
 
-def _hints(names: Collection[str], heading: str | None, url: str) -> list[str]:
+def _others_named(names: Collection[str], heading: str | None) -> list[str]:
     """Names in the title of the page: "Backend Developer - Kaarnavene Labs | Jobs"."""
     parts = Counter[str]()
     for name in names:
@@ -227,8 +227,7 @@ def _hints(names: Collection[str], heading: str | None, url: str) -> list[str]:
             part = part.strip(" -\u2013\u2014|,:@")
             if 2 <= len(part) <= 60 and not roles_in(part) and not is_button(part):
                 parts[part] += 1
-    host = (urlsplit(url).hostname or "").removeprefix("www.").split(".")
-    return [*parts, *(label for label in host[:-1] if len(label) > 3)]
+    return list(parts)
 
 
 # Which part of the page is the ad
@@ -346,4 +345,7 @@ def _says_only(line: str, facts: Collection[str]) -> bool:
     rest = f" {fold(value if label_kind(label) else line)} "
     for fact in sorted(facts, key=len, reverse=True):
         rest = rest.replace(f" {fact} ", " ")
-    return all(word in ("at", "in", "hos", "i", "bei", "oy", "ab") for word in rest.split())
+    left = [
+        word for word in rest.split() if word not in ("at", "in", "hos", "i", "bei", "oy", "ab")
+    ]
+    return not left or is_a_term(" ".join(left))

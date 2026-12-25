@@ -455,6 +455,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look
+         * @description The job in a link or in the text of an ad. Without one, the answer says why.
+         */
+        post: operations["look_jobs_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/look/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look At Their Page
+         * @description The same for a page that someone's own browser has open. Many sites turn programs away,
+         *     and some only write their ads once they're in a browser.
+         */
+        post: operations["look_at_their_page_jobs_look_page_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/look/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look At Their Files
+         * @description The same for a file, or for several pictures of one ad. None of them is kept.
+         */
+        post: operations["look_at_their_files_jobs_look_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -472,8 +533,37 @@ export interface paths {
          */
         get: operations["list_jobs_jobs_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add
+         * @description Add a job. Only the person who adds it sees it.
+         */
+        post: operations["add_jobs_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Job */
+        get: operations["read_job_jobs__job_id__get"];
+        /**
+         * Correct
+         * @description Correct what a job of one's own says about itself. The ad stays as it is.
+         */
+        put: operations["correct_jobs__job_id__put"];
+        post?: never;
+        /**
+         * Delete
+         * @description Delete a job of one's own. Those from job boards can't be deleted.
+         */
+        delete: operations["delete_jobs__job_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -493,67 +583,6 @@ export interface paths {
         get: operations["job_filters_jobs_filters_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read Job */
-        get: operations["read_job_jobs__job_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete Job
-         * @description Delete an ad this person pasted in. Jobs from boards can't be deleted.
-         */
-        delete: operations["delete_job_jobs__job_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Import Job
-         * @description Add a job from its link on a supported board, along with the rest of that board.
-         */
-        post: operations["import_job_jobs_import_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/paste": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Paste Job
-         * @description Add a job from the text of its ad. Only the person who adds it sees it.
-         */
-        post: operations["paste_job_jobs_paste_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1991,6 +2020,11 @@ export interface components {
             /** Body */
             body: string;
         };
+        /** Body_look_at_their_files_jobs_look_files_post */
+        Body_look_at_their_files_jobs_look_files_post: {
+            /** Files */
+            files: string[];
+        };
         /** Body_upload_document_documents_post */
         Body_upload_document_documents_post: {
             /**
@@ -2200,6 +2234,31 @@ export interface components {
             kind: "clearance" | "citizenship" | "right_to_work" | "no_support" | "support";
             /** Text */
             text: string;
+        };
+        /** ContactIn */
+        ContactIn: {
+            /** Name */
+            name?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
+        /**
+         * ContactOut
+         * @description Someone an ad names for questions.
+         */
+        ContactOut: {
+            /** Name */
+            name: string | null;
+            /** Role */
+            role: string | null;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
         };
         /**
          * CvChangeOut
@@ -3078,6 +3137,39 @@ export interface components {
             of: number;
         };
         /**
+         * FoundAdOut
+         * @description What we could find out about a job, to look at and correct. What isn't certain is left
+         *     out.
+         */
+        FoundAdOut: {
+            /** Title */
+            title: string | null;
+            /** Company */
+            company: string | null;
+            /** Location */
+            location: string | null;
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Employment Type */
+            employment_type: ("full_time" | "part_time" | "contract" | "internship" | "thesis") | null;
+            /** Published On */
+            published_on: string | null;
+            /** Closes On */
+            closes_on: string | null;
+            /** Salary */
+            salary: string | null;
+            /** Contacts */
+            contacts: components["schemas"]["ContactOut"][];
+            /** Closing Text */
+            closing_text: string | null;
+            /** Salary Text */
+            salary_text: string | null;
+            /** Html */
+            html: string;
+            /** Closed */
+            closed: boolean;
+        };
+        /**
          * FoundCompanyOut
          * @description A job board we don't read yet.
          */
@@ -3179,6 +3271,33 @@ export interface components {
             /** Items */
             items: components["schemas"]["ProfileItemIn"][];
         };
+        /**
+         * JobFactsIn
+         * @description What someone says about a job that they add.
+         */
+        JobFactsIn: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location?: string | null;
+            /** Work Mode */
+            work_mode?: ("onsite" | "hybrid" | "remote") | null;
+            /** Employment Type */
+            employment_type?: ("full_time" | "part_time" | "contract" | "internship" | "thesis") | null;
+            /** Closes On */
+            closes_on?: string | null;
+            /** Salary */
+            salary?: string | null;
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts: components["schemas"]["ContactIn"][];
+            /** Url */
+            url?: string | null;
+        };
         /** JobFiltersOut */
         JobFiltersOut: {
             /** Countries */
@@ -3211,10 +3330,33 @@ export interface components {
             /** Last Refreshed At */
             last_refreshed_at: string | null;
         };
-        /** JobImportIn */
-        JobImportIn: {
+        /** JobIn */
+        JobIn: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location?: string | null;
+            /** Work Mode */
+            work_mode?: ("onsite" | "hybrid" | "remote") | null;
+            /** Employment Type */
+            employment_type?: ("full_time" | "part_time" | "contract" | "internship" | "thesis") | null;
+            /** Closes On */
+            closes_on?: string | null;
+            /** Salary */
+            salary?: string | null;
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts: components["schemas"]["ContactIn"][];
             /** Url */
-            url: string;
+            url?: string | null;
+            /** Published On */
+            published_on?: string | null;
+            /** Html */
+            html: string;
         };
         /** JobListOut */
         JobListOut: {
@@ -3274,8 +3416,10 @@ export interface components {
             closed_at: string | null;
             /** Closes On */
             closes_on: string | null;
-            /** Pasted */
-            pasted: boolean;
+            /** Salary */
+            salary: string | null;
+            /** Mine */
+            mine: boolean;
             /** Made Up */
             made_up: boolean;
             /** Finnish */
@@ -3312,6 +3456,10 @@ export interface components {
             last_seen_at: string;
             /** Closing Text */
             closing_text: string | null;
+            /** Salary Text */
+            salary_text: string | null;
+            /** Contacts */
+            contacts: components["schemas"]["ContactOut"][];
             requirements: components["schemas"]["RequirementsOut"] | null;
             english: components["schemas"]["EnglishVersionOut"] | null;
             /** Compared */
@@ -3320,21 +3468,6 @@ export interface components {
             explanation: components["schemas"]["ExplanationOut"] | null;
             /** Feedback Reasons */
             feedback_reasons: ("work" | "level" | "skills" | "language" | "place" | "employer")[];
-        };
-        /** JobPasteIn */
-        JobPasteIn: {
-            /** Title */
-            title: string;
-            /** Company */
-            company: string;
-            /** Location */
-            location?: string | null;
-            /** Url */
-            url?: string | null;
-            /** Text */
-            text: string;
-            /** Html */
-            html?: string | null;
         };
         /** JobRefOut */
         JobRefOut: {
@@ -3389,8 +3522,10 @@ export interface components {
             closed_at: string | null;
             /** Closes On */
             closes_on: string | null;
-            /** Pasted */
-            pasted: boolean;
+            /** Salary */
+            salary: string | null;
+            /** Mine */
+            mine: boolean;
             /** Made Up */
             made_up: boolean;
             /** Finnish */
@@ -3552,6 +3687,30 @@ export interface components {
             first: number;
             /** Last */
             last: number;
+        };
+        /** LookIn */
+        LookIn: {
+            /** Text */
+            text: string;
+            /** Html */
+            html?: string | null;
+        };
+        /**
+         * LookOut
+         * @description What we make of a link, a text, a page or a file.
+         */
+        LookOut: {
+            ad: components["schemas"]["FoundAdOut"] | null;
+            job: components["schemas"]["JobSummaryOut"] | null;
+            /** Url */
+            url: string | null;
+            why: components["schemas"]["WhyNoAd"] | null;
+            /** Said */
+            said: string | null;
+            /** Jobs */
+            jobs: components["schemas"]["OtherJobOut"][];
+            /** Copied By */
+            copied_by: string | null;
         };
         /**
          * MarketOut
@@ -3763,6 +3922,13 @@ export interface components {
             /** Place */
             place: string | null;
         };
+        /** OtherJobOut */
+        OtherJobOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /**
          * OwnSection
          * @description A part of a CV under a heading of the person's own, such as interests or references. It may
@@ -3797,6 +3963,16 @@ export interface components {
         OwnSectionsIn: {
             /** Sections */
             sections: components["schemas"]["OwnSection"][];
+        };
+        /**
+         * PageIn
+         * @description A page the way someone's own browser shows it.
+         */
+        PageIn: {
+            /** Url */
+            url: string;
+            /** Html */
+            html: string;
         };
         /** PickOut */
         PickOut: {
@@ -4457,7 +4633,7 @@ export interface components {
              * What
              * @enum {string}
              */
-            what: "read_cv" | "add_job" | "add_employer" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "try_email";
+            what: "read_cv" | "add_job" | "open_link" | "read_picture" | "add_employer" | "explain_match" | "run_agent" | "write_letter" | "write_answer" | "write_sentence" | "suggest_cv" | "try_email";
             /** Left */
             left: number;
             /** A Day */
@@ -4759,6 +4935,9 @@ export interface components {
             /** Education */
             education: number;
         };
+        WhyNoAd: components["schemas"]["WhyNot"] | ("not_an_address" | "not_public" | "no_such_site" | "not_allowed" | "refused" | "gone" | "unavailable" | "too_slow" | "too_long" | "in_circles") | ("by_hand" | "unreadable" | "busy");
+        /** @enum {string} */
+        WhyNot: "empty" | "wall" | "closed" | "list" | "other" | "too_short" | "too_long";
         /** WritingStepOut */
         WritingStepOut: {
             /**
@@ -6120,6 +6299,177 @@ export interface operations {
             };
         };
     };
+    look_jobs_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's share is used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    look_at_their_page_jobs_look_page_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    look_at_their_files_jobs_look_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_look_at_their_files_jobs_look_files_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's share is used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_jobs_jobs_get: {
         parameters: {
             query?: {
@@ -6186,16 +6536,18 @@ export interface operations {
             };
         };
     };
-    job_filters_jobs_filters_get: {
+    add_jobs_post: {
         parameters: {
-            query?: {
-                places?: ("mine" | "all") | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6203,7 +6555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobFiltersOut"];
+                    "application/json": components["schemas"]["JobOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -6226,6 +6578,15 @@ export interface operations {
             };
             /** @description Some fields need fixing */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's share is used up */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6293,7 +6654,69 @@ export interface operations {
             };
         };
     };
-    delete_job_jobs__job_id__delete: {
+    correct_jobs__job_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobFactsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such job among those they added */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_jobs__job_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -6329,7 +6752,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description No such job */
+            /** @description No such job among those they added */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6358,18 +6781,16 @@ export interface operations {
             };
         };
     };
-    import_job_jobs_import_post: {
+    job_filters_jobs_filters_get: {
         parameters: {
-            query?: never;
+            query?: {
+                places?: ("mine" | "all") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JobImportIn"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -6377,94 +6798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Not signed in, or the session has ended */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description The demo doesn't do this */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description The job is no longer on its board */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description There's no room for the rest of its board */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Some fields need fixing */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Today's additions are used up */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description The job board couldn't be read */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    paste_job_jobs_paste_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JobPasteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOut"];
+                    "application/json": components["schemas"]["JobFiltersOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -6487,15 +6821,6 @@ export interface operations {
             };
             /** @description Some fields need fixing */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Today's additions are used up */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };

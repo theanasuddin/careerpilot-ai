@@ -19,6 +19,8 @@ const NAMES: Record<Share["what"], string> = {
   explain_match: "Matches explained",
   read_cv: "CVs read by a model",
   add_job: "Jobs added by you",
+  open_link: "Links opened for you",
+  read_picture: "Pictures of ads read",
   add_employer: "Employers added by you",
   try_email: "Test emails",
 };

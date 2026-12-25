@@ -25,7 +25,14 @@ export type Company = Schemas["CompanyOut"];
 /** A job board we don't read yet, and what a look for an employer brought up. */
 export type FoundEmployer = Schemas["FoundCompanyOut"];
 export type EmployerLook = Schemas["CompanyLookOut"];
-export type JobPasteInput = Schemas["JobPasteIn"];
+/** What we make of a link, a text, a page or a file that someone gives us to add a job from. */
+export type Look = Schemas["LookOut"];
+export type FoundAd = Schemas["FoundAdOut"];
+/** Someone an ad names for questions. */
+export type Contact = Schemas["ContactOut"];
+/** What someone says about a job that they add. */
+export type JobFactsInput = Schemas["JobFactsIn"];
+export type JobInput = Schemas["JobIn"];
 export type Requirements = Schemas["RequirementsOut"];
 export type JobSkill = Schemas["JobSkillOut"];
 export type FullProfile = Schemas["FullProfileOut"];

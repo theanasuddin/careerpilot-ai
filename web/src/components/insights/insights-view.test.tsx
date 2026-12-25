@@ -74,7 +74,7 @@ it("leads from each number to the jobs it counts", async () => {
   expect(link(/^Kubernetes\s*32 jobs, not on your profile/).getAttribute("href")).toBe("/jobs?skill=Kubernetes&reach=1");
   expect(link(/4 more strong matches/).textContent).toContain("32 jobs ask for it");
   expect(link(/^Wolt$/).getAttribute("href")).toBe("/jobs?company=wolt&fit=strong&fit=possible");
-  // An ad someone pasted in has no employer's page to go to.
+  // An ad that someone added has no employer's page to go to.
   expect(screen.getByRole("rowheader", { name: "Acme" }).querySelector("a")).toBeNull();
 });
 

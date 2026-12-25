@@ -12,12 +12,15 @@ import { Dotted } from "@/components/ui/dotted";
 import { LoadError } from "@/components/ui/load-error";
 import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDeleteJob } from "@/lib/api/adding";
 import type { Job } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import { useDeleteJob, useJob, useSaveJob } from "@/lib/api/queries";
+import { useJob, useSaveJob } from "@/lib/api/queries";
 import { allPlacesLabel, minutesAgoLabel, openSince, placeLabel, postedPhrase } from "@/lib/jobs";
 
 import { JobBackLink, useJobBack } from "./back-link";
+import { ContactsCard } from "./contacts-card";
+import { CorrectJob } from "./correct-job";
 import { EnglishCard } from "./english-card";
 import { ExplanationCard } from "./explanation-card";
 import { FeedbackPanel } from "./feedback";
@@ -47,7 +50,7 @@ function DeleteButton({ job, backHref }: { job: Job; backHref: string }) {
         open={open}
         onOpenChange={setOpen}
         title={`Delete ${job.title}?`}
-        description="You added this ad yourself, so it's gone once you delete it. You can paste it in again."
+        description="You added this ad yourself, so it's gone once you delete it. You can add it again."
         confirm="Delete"
         pending={remove.isPending || remove.isSuccess}
         error={messageOf(remove.error)}
@@ -67,9 +70,11 @@ function listedSentence(job: Job): string {
 function Header({ job, backHref }: { job: Job; backHref: string }) {
   const save = useSaveJob(job.id);
   const places = allPlacesLabel(job);
+  // One sentence can have both.
+  const words = [...new Set([job.closed_at ? null : job.closing_text, job.salary_text])].filter((said) => said !== null);
   const facts = [
-    job.pasted || job.closed_at ? null : listedSentence(job),
-    job.closing_text && !job.closed_at ? `The ad says: \u201c${job.closing_text}\u201d` : null,
+    job.mine || job.closed_at ? null : listedSentence(job),
+    words.length ? `The ad says: ${words.map((said) => `\u201c${said}\u201d`).join(" ")}` : null,
     places ? `The job is in ${places}.` : null,
   ].filter(Boolean);
   return (
@@ -98,13 +103,18 @@ function Header({ job, backHref }: { job: Job; backHref: string }) {
       </div>
       {facts.length ? <p className="text-sm text-fg-muted">{facts.join(" ")}</p> : null}
       <SendIt job={job} applyUrl={job.closed_at ? null : (job.apply_url ?? job.url)}>
-        {job.url && !job.pasted ? (
+        {job.url && !job.mine ? (
           <ExternalLink href={job.url} variant="secondary">
             Original ad
           </ExternalLink>
         ) : null}
         <SaveButton job={job} save={save} />
-        {job.pasted ? <DeleteButton job={job} backHref={backHref} /> : null}
+        {job.mine ? (
+          <>
+            <CorrectJob job={job} />
+            <DeleteButton job={job} backHref={backHref} />
+          </>
+        ) : null}
       </SendIt>
       <Problem error={save.error} />
       {job.application ? <ApplicationNote application={job.application} /> : null}
@@ -158,6 +168,7 @@ export function JobDetail({ id }: { id: number }) {
             <EnglishCard job={job} />
             <ExplanationCard job={job} />
             <RequirementsCard job={job} />
+            <ContactsCard contacts={job.contacts} fromAd={!job.mine} />
 
             <Card aria-labelledby={adTitle}>
               <h2 id={adTitle} className="mb-4 text-lg font-semibold leading-tight text-fg">
@@ -169,7 +180,7 @@ export function JobDetail({ id }: { id: number }) {
             </Card>
 
             <p className="text-xs leading-relaxed text-fg-muted">
-              {job.pasted ? (
+              {job.mine ? (
                 <>You added this ad {postedPhrase(job.first_seen_at)}. Only you can see it.</>
               ) : job.made_up ? (
                 <>The ad was written for the demo. Landswell read it like any other.</>

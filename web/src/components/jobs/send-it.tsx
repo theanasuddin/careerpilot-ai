@@ -54,7 +54,7 @@ export function SendIt({
       <div className="flex flex-wrap items-center gap-3">
         {applyUrl && !sent ? (
           <ExternalLink href={applyUrl} variant="primary" onClick={() => setAsking(true)}>
-            {job.pasted ? "Open the ad" : "Apply on the employer's site"}
+            {job.mine ? "Open the ad" : "Apply on the employer's site"}
           </ExternalLink>
         ) : null}
         {children}

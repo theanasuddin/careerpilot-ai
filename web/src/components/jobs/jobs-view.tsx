@@ -6,18 +6,21 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClasses } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOnLeave } from "@/components/ui/use-on-leave";
+import { addJobHref, isAddress, siteOf } from "@/lib/adding";
 import { useJobFilterOptions, useJobs, useMe } from "@/lib/api/queries";
 import { useSearches } from "@/lib/api/searches";
 import { cn } from "@/lib/cn";
 import {
   activeFilterCount,
   filtersToSearch,
+  LONGEST_SEARCH,
   minutesAgoLabel,
   NO_FILTERS,
   parseFilters,
@@ -34,7 +37,6 @@ import {
 import type { Strength, Verdict } from "@/lib/match";
 import { newSinceLabel, suggestName } from "@/lib/searches";
 
-import { AddJobDialog } from "./add-job-dialog";
 import { JOB_BACK_KEY } from "./back-link";
 import { LinkedFilter, MultiFilterMenu, PlacesToggle, SetPlaces, SingleFilterMenu, SortMenu } from "./filter-menu";
 import { JobCard } from "./job-card";
@@ -45,9 +47,11 @@ const linkClasses = "font-medium text-accent-text underline-offset-4 hover:under
 
 /**
  * The search box keeps its own draft and sends it 300 ms after typing stops. When the address
- * bar changes for another reason (Clear all, the back button), the draft follows it.
+ * bar changes for another reason (Clear all, the back button), the draft follows it. The address of
+ * an ad is nothing to search for, so it offers to add that job instead.
  */
 function SearchBox({ value, onCommit }: { value: string; onCommit: (q: string) => void }) {
+  const router = useRouter();
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const [sent, setSent] = useState(value);
@@ -60,52 +64,74 @@ function SearchBox({ value, onCommit }: { value: string; onCommit: (q: string) =
     }
   }
 
+  const address = isAddress(draft) ? draft.trim() : null;
+  const words = draft.trim().slice(0, LONGEST_SEARCH);
+
   useEffect(() => {
-    const next = draft.trim();
-    if (next === sent) return;
+    if (address || words === sent) return;
     const timer = setTimeout(() => {
-      setSent(next);
-      onCommit(next);
+      setSent(words);
+      onCommit(words);
     }, 300);
     return () => clearTimeout(timer);
-  }, [draft, sent, onCommit]);
+  }, [address, words, sent, onCommit]);
 
   function sendNow(next: string) {
-    setSent(next.trim());
-    onCommit(next.trim());
+    setSent(next);
+    onCommit(next);
   }
 
+  useOnLeave(() => {
+    if (address) setDraft(sent);
+  });
+
   return (
-    <div className="relative">
-      <Search
-        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
-        aria-hidden="true"
-      />
-      <input
-        type="search"
-        aria-label="Search jobs"
-        placeholder="Search titles, skills or employers"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") sendNow(draft);
-        }}
-        className={cn(inputClasses, "h-11 pl-9 pr-9")}
-        maxLength={200}
-      />
-      {draft ? (
-        <button
-          type="button"
-          onClick={() => {
-            setDraft("");
-            sendNow("");
+    <div className="space-y-2">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          aria-label="Search jobs"
+          placeholder="Search titles, skills or employers"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            if (address) router.push(addJobHref({ link: address }));
+            else sendNow(words);
           }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-fg-muted hover:text-fg"
-        >
-          <X className="size-4" aria-hidden="true" />
-          <span className="sr-only">Clear search</span>
-        </button>
-      ) : null}
+          // The browser's own cross would stand beside ours.
+          className={cn(inputClasses, "h-11 pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden")}
+          // Long enough for the address of an ad.
+          maxLength={2000}
+        />
+        {draft ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft("");
+              sendNow("");
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-fg-muted hover:text-fg"
+          >
+            <X className="size-4" aria-hidden="true" />
+            <span className="sr-only">Clear search</span>
+          </button>
+        ) : null}
+      </div>
+      <p role="status" className="text-sm text-fg-muted empty:hidden">
+        {address ? (
+          <>
+            That&apos;s a link.{" "}
+            <Link href={addJobHref({ link: address })} className={linkClasses}>
+              Add the job on {siteOf(address)}
+            </Link>
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }
@@ -208,7 +234,12 @@ export function JobsView() {
       <PageHeader
         title="Jobs"
         description="Openings from the career sites of employers in Finland and across Europe."
-        action={<AddJobDialog />}
+        action={
+          <ButtonLink href={addJobHref()} variant="secondary" size="sm">
+            <Plus aria-hidden="true" />
+            Add a job
+          </ButtonLink>
+        }
       />
 
       {kept?.items.length ? <SearchTabs searches={kept.items} filters={filters} tabs={tabs} /> : null}

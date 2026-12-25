@@ -444,7 +444,8 @@ async def test_what_they_say_goes_before_what_the_ad_says(app: FastAPI, mira: Pe
     )  # fmt: skip
     assert (job["title"], job["cities"]) == ("Senior Backend Developer", ["Oulu"])
     assert (job["work_mode"], job["closes_on"]) == ("remote", "2027-02-01")
-    assert (job["salary"], job["salary_text"]) == ("€5,000 to €6,000 a month", "5000-6000 €/kk")
+    # The ad doesn't say so, they do.
+    assert (job["salary"], job["salary_text"]) == ("€5,000 to €6,000 a month", None)
     assert job["contacts"] == [ella] and job["closing_text"] is None
 
     # Newer rules read the ad again, and leave alone what somebody has said.

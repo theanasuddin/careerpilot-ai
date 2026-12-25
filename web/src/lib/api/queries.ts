@@ -24,7 +24,6 @@ import {
   type FullProfile,
   type Job,
   type JobList,
-  type JobPasteInput,
   type JobSummary,
   type Me,
   type NotedJob,
@@ -437,43 +436,6 @@ export function useJob(id: number) {
     queryKey: jobKey(id),
     queryFn: () => call(getApi().GET("/jobs/{job_id}", { params: { path: { job_id: id } } })),
     enabled: Number.isInteger(id) && id > 0,
-  });
-}
-
-function jobAdded(queryClient: QueryClient, job: Job) {
-  queryClient.setQueryData(jobKey(job.id), job);
-  void queryClient.invalidateQueries({ queryKey: jobsKey });
-}
-
-/** Add a job from its link. The rest of its board comes along. */
-export function useImportJob() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (url: string) => call(getApi().POST("/jobs/import", { body: { url } })),
-    onSuccess: (job) => jobAdded(queryClient, job),
-  });
-}
-
-/** Add a job from the text of its ad. Only the person who adds it sees it. */
-export function usePasteJob() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (body: JobPasteInput) => call(getApi().POST("/jobs/paste", { body })),
-    onSuccess: (job) => jobAdded(queryClient, job),
-  });
-}
-
-/** Delete an ad this person pasted in. */
-export function useDeleteJob() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) =>
-      call(getApi().DELETE("/jobs/{job_id}", { params: { path: { job_id: id } } })),
-    onSuccess: (_, id) => {
-      // The ad's own page is still open for a moment, and asking for it again would show an error.
-      void queryClient.invalidateQueries({ queryKey: jobKey(id), refetchType: "none" });
-      void queryClient.invalidateQueries({ queryKey: jobsKey });
-    },
   });
 }
 
