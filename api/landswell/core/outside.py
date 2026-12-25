@@ -61,9 +61,11 @@ Why = Literal[
 class CannotOpen(Exception):
     """Why a page stays closed. The message is shown to people."""
 
-    def __init__(self, why: Why, message: str) -> None:
+    def __init__(self, why: Why, message: str, *, status: int | None = None) -> None:
         super().__init__(message)
         self.why: Why = why
+        # What the site answered, if it did.
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -184,14 +186,15 @@ class _Asked:
     def check(self, host: str) -> None:
         """Raises CannotOpen unless the page is there."""
         if self.status in (404, 410):
-            raise CannotOpen(
-                "gone", f"{host} has no such page any more. The job may have been filled."
-            )
+            said = f"{host} has no such page any more. The job may have been filled."
+            raise CannotOpen("gone", said, status=self.status)
         if self.status == 503 or self.status in range(400, 500) or self.status > 599:
             # 503 is also how some sites say that they take us for a robot, which we are.
-            raise CannotOpen("refused", f"{host} doesn't let Landswell read this page.")
+            said = f"{host} doesn't let Landswell read this page."
+            raise CannotOpen("refused", said, status=self.status)
         if self.status >= 500:
-            raise CannotOpen("unavailable", f"{host} has a problem on its side at the moment.")
+            said = f"{host} has a problem on its side at the moment."
+            raise CannotOpen("unavailable", said, status=self.status)
 
     async def read(self, most: int, *, cut: bool = False) -> bytes | None:
         """Up to so many bytes. A longer page is None, or only its beginning with `cut`."""

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.13.*"
 
 [[package]]
@@ -455,7 +455,9 @@ dependencies = [
     { name = "defusedxml" },
     { name = "email-validator" },
     { name = "fastapi" },
+    { name = "httpcore" },
     { name = "httpx" },
+    { name = "lxml" },
     { name = "nh3" },
     { name = "openai-agents" },
     { name = "pydantic" },
@@ -486,7 +488,9 @@ requires-dist = [
     { name = "defusedxml", specifier = ">=0.7,<0.8" },
     { name = "email-validator", specifier = ">=2.4,<3" },
     { name = "fastapi", specifier = ">=0.168,<0.169" },
+    { name = "httpcore", specifier = ">=1.0.9,<2" },
     { name = "httpx", specifier = ">=0.29,<0.30" },
+    { name = "lxml", specifier = ">=6.2,<7" },
     { name = "nh3", specifier = ">=0.3,<0.4" },
     { name = "openai-agents", specifier = "==0.29.0" },
     { name = "pydantic", specifier = ">=2.14,<3" },

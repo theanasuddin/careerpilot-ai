@@ -1,0 +1,35 @@
+name: Links
+
+# Opens links to ads on real sites and says what the reader finds there: titles, places, days and
+# lengths, never a text. For after a change to the reader, or when a site doesn't work.
+# Actions > Links > Run workflow, with a few links.
+on:
+  workflow_dispatch:
+    inputs:
+      links:
+        description: Links to ads, with spaces between them
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    name: Read the ads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: api/uv.lock
+      - run: uv sync --locked
+      # The links come from someone else's web sites, so they never touch the command line.
+      - run: printf '%s\n' "$LINKS" | tr ' ' '\n' > links.txt
+        env:
+          LINKS: ${{ inputs.links }}
+      - run: uv run python -m landswell.scripts.read_links --from links.txt

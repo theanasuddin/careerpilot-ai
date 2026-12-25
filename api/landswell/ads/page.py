@@ -1,0 +1,297 @@
+"""The ad on a web page, when the page has no data about its job, or too little.
+
+Around an ad there are menus, a cookie notice, forms and other jobs. They give themselves away by
+what their boxes are called, and because they're made of links. What's left has the ad in it: the
+smallest part of the page that holds nearly all there is to read.
+"""
+
+import re
+from collections import Counter, defaultdict
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, field
+from urllib.parse import urljoin, urlsplit
+
+from lxml.etree import _Element
+
+from landswell.ads.facts import could_be_title
+from landswell.ads.found import OtherJob
+from landswell.ads.labels import is_button
+from landswell.ads.tidy import SKIPPED, Piece, pieces_of, pieces_to_html, text_of
+from landswell.reading.roles import roles_in
+from landswell.sources.text import fold
+
+# Smaller parts than this hold less than nearly everything.
+_NEARLY_ALL = 0.85
+# A box with a telling name and more than this in it is the page itself. A page with a cookie
+# notice often says so on its largest box.
+_TOO_MUCH = 0.4
+# Lines above the ad that can say where the job is, and lines beside or below it.
+_ABOVE = 12
+_BELOW = 60
+# With this many links to jobs that look alike, a page has a list of them.
+_A_LIST = 3
+MOST_JOBS = 40
+
+_NOT_THE_AD = {"nav", "dialog", "menu", "footer", "form"}
+_ROLES = {"navigation", "dialog", "alertdialog", "search", "menu", "menubar", "contentinfo"}
+_ALWAYS = (
+    r"cookie\w*|consent\w*|gdpr|onetrust|cybot\w*|usercentrics|didomi|truste|breadcrumbs?|"
+    r"newsletter|share|sharing|social|socials|skip|chat\w*|captcha|recaptcha"
+)
+_NAMES = re.compile(
+    rf"\b(?:{_ALWAYS}|related|similar|recommend\w*|suggest\w*|navbar|navigation|nav|menu|"
+    r"modal|popup|popover|overlay|toast|pagination|pager|login|signin|signup|subscribe|"
+    r"footer|advert\w*|ads|promo\w*|teaser|carousel|other jobs|more jobs|latest jobs|"
+    r"job alerts?)\b",
+    re.IGNORECASE,
+)
+_NOTICE = re.compile(rf"\b(?:{_ALWAYS})\b", re.IGNORECASE)
+# From here on it's about other jobs.
+_OTHERS = re.compile(
+    r"^(?:similar|related|other|more|recommended|latest|further) (?:open )?"
+    r"(?:jobs?|positions?|roles?|vacanc\w+|openings?|opportunit\w+|careers?)\b|"
+    r"^(?:people also viewed|you (?:might|may) also (?:like|be interested).*|"
+    r"jobs? (?:you may|you might|like this|for you|near).*|more from .{2,40}|explore more.*|"
+    r"see (?:also|more jobs).*|get notified.*|set alert.*|create (?:a )?job alert.*|"
+    r"samankaltais\w+.*|muita (?:avoimia )?(?:työpaikkoja|tehtäviä).*|lisää työpaikkoja.*|"
+    r"katso myös.*|liknande (?:jobb|tjänster|annonser).*|fler (?:lediga )?jobb.*|"
+    r"andra (?:jobb|lediga).*|ähnliche (?:jobs|stellen).*|weitere (?:jobs|stellen).*|"
+    r"lignende (?:jobs?|stillinger).*|flere (?:jobs?|stillinger).*)$",
+    re.IGNORECASE,
+)
+_SEPARATORS = re.compile(r"\s+[|\u00b7\u2022\u00bb\u203a]\s+|\s+[-\u2013\u2014]\s+|\s*::\s*")
+
+
+@dataclass
+class PageAd:
+    title: str | None = None
+    # The ad by itself.
+    html: str = ""
+    # The ad with the lines above and beside it.
+    text: str = ""
+    # Names that the employer may have.
+    hints: list[str] = field(default_factory=list)
+
+
+def heading_of(page: _Element) -> str | None:
+    """The title of the job that the page is about."""
+    body = page.find("body")
+    return None if body is None else _heading(body, list(_names_of(page)))
+
+
+def read_page(page: _Element, url: str, heading: str | None) -> PageAd:
+    """`heading` is what `heading_of` says about the page. The page is taken apart on the way."""
+    body = page.find("body")
+    if body is None:
+        return PageAd(title=heading)
+    names = [*_names_of(page), *_site_names(page)]
+    _drop_noise(body)
+    pieces = pieces_of(body)
+    inside = set(_main_part(body).iter())
+    ad = [index for index, piece in enumerate(pieces) if piece.source in inside]
+    if not ad:
+        return PageAd(title=heading, hints=_hints(names, heading, url))
+    above = _above(pieces[: ad[0]], heading)
+    main = list(_without_others(pieces[ad[0] : ad[-1] + 1]))
+    below = list(_without_others(pieces[ad[-1] + 1 :]))[:_BELOW]
+    lines = [piece.text for piece in [*above, *main, *below] if not is_button(piece.text)]
+    return PageAd(
+        title=heading,
+        html=pieces_to_html(without_surroundings(main, heading)),
+        text="\n".join([heading, *lines] if heading else lines),
+        hints=_hints(names, heading, url),
+    )
+
+
+def jobs_on(page: _Element, url: str) -> list[OtherJob]:
+    """The jobs that a page links to, when it's a list of them. The addresses of jobs look alike
+    and have a number or a title in them, which tells them from a menu with kinds of work."""
+    alike: dict[tuple[str, int, str], dict[str, OtherJob]] = defaultdict(dict)
+    for link in page.iter("a"):
+        place = (link.get("href") or "").strip()
+        address = urljoin(url, place).split("#")[0]
+        parts = urlsplit(address)
+        if not place or parts.scheme not in ("http", "https") or address == url.split("#")[0]:
+            continue
+        *folders, name = parts.path.strip("/").split("/")
+        is_a_job = re.search(r"\d{4}|[^-_]+(?:[-_][^-_]+){2}", f"{name}?{parts.query}")
+        title = _title_of(link)
+        if is_a_job and title and roles_in(title):
+            kind = (parts.netloc, len(folders), folders[0] if folders else "")
+            alike[kind].setdefault(address, OtherJob(title, address))
+    jobs = list(max(alike.values(), key=len, default={}).values())
+    return jobs[:MOST_JOBS] if len(jobs) >= _A_LIST else []
+
+
+def _title_of(link: _Element) -> str | None:
+    """The title of a job on its card, which can be one large link or have one that only says
+    "Read more"."""
+    lines = [line for piece in pieces_of(link) for line in piece.text.split("\n")]
+    lines += [link.get("aria-label") or "", link.get("title") or ""]
+    card = link
+    for _ in range(3):
+        if (above := card.getparent()) is None or len(text_of(above)) > 400:
+            break
+        card = above
+    lines += [text_of(heading) for heading in card.iter("h2", "h3", "h4", "h5")]
+    lines = [" ".join(line.split()) for line in lines]
+    return next((line for line in lines if could_be_title(line)), None)
+
+
+# What the page is called
+
+
+def _names_of(page: _Element) -> Iterator[str]:
+    """What the page says it's about, for other programs and for the tab."""
+    for meta in page.iter("meta"):
+        name = (meta.get("property") or meta.get("name") or "").lower()
+        if name in ("og:title", "twitter:title") and (said := meta.get("content")):
+            yield " ".join(said.split())
+    for title in page.iter("title"):
+        if said := text_of(title):
+            yield said
+
+
+def _site_names(page: _Element) -> Iterator[str]:
+    for meta in page.iter("meta"):
+        name = (meta.get("property") or meta.get("name") or "").lower()
+        if name in ("og:site_name", "application-name") and (said := meta.get("content")):
+            yield " ".join(said.split())
+
+
+def _heading(body: _Element, names: Collection[str]) -> str | None:
+    """The heading that the page and its tab have in common, or else the first that reads like
+    the title of a job."""
+    said = [text_of(heading) for heading in body.iter("h1")]
+    said += [text_of(heading) for heading in body.iter("h2")]
+    said = [heading for heading in said if 3 <= len(heading) <= 200 and not is_button(heading)]
+    known = [f" {fold(name)} " for name in names]
+    for heading in said:
+        if any(f" {fold(heading)} " in name for name in known) and roles_in(heading):
+            return heading
+    for heading in said:
+        if could_be_title(heading):
+            return heading
+    for name in names:
+        for part in _SEPARATORS.split(name):
+            if could_be_title(part):
+                return part.strip()
+    # A kind of work that we don't know, on a page that has it as its only large heading.
+    first = [heading for heading in map(text_of, body.iter("h1")) if 3 <= len(heading) <= 120]
+    return first[0] if len(first) == 1 else None
+
+
+def _hints(names: Collection[str], heading: str | None, url: str) -> list[str]:
+    """Names in the title of the page: "Backend Developer - Kaarnavene Labs | Jobs"."""
+    parts = Counter[str]()
+    for name in names:
+        rest = name.replace(heading, " | ") if heading else name
+        for part in re.split(rf"{_SEPARATORS.pattern}|\s*,\s*|\s+(?:at|hos|bei|hiring)\s+", rest):
+            part = part.strip(" -\u2013\u2014|,:@")
+            if 2 <= len(part) <= 60 and not roles_in(part) and not is_button(part):
+                parts[part] += 1
+    host = (urlsplit(url).hostname or "").removeprefix("www.").split(".")
+    return [*parts, *(label for label in host[:-1] if len(label) > 3)]
+
+
+# Which part of the page is the ad
+
+
+def _drop_noise(body: _Element) -> None:
+    whole = len(text_of(body)) or 1
+    for element in list(body.iter()):
+        if element is body or not isinstance(element.tag, str) or element.getparent() is None:
+            continue
+        if (_is_noise(element) and len(text_of(element)) < whole * _TOO_MUCH) or _is_a_notice(
+            element
+        ):
+            _drop(element)
+
+
+def _is_a_notice(element: _Element) -> bool:
+    """About cookies and the like. It can be longer than the ad."""
+    if element.tag in ("main", "article") or not _NOTICE.search(_name(element)):
+        return False
+    return element.find(".//h1") is None and element.find(".//main") is None
+
+
+def _is_noise(element: _Element) -> bool:
+    if element.tag in _NOT_THE_AD or (element.get("role") or "").lower() in _ROLES:
+        return True
+    return bool(_NAMES.search(_name(element)))
+
+
+def _name(element: _Element) -> str:
+    """The class, the id and the label of a box, in separate words: "job-similarJobs__list" is
+    "job similar Jobs list"."""
+    said = " ".join(element.get(name) or "" for name in ("class", "id", "aria-label"))
+    if len(said) > 1_000:
+        return ""
+    return re.sub(r"[-_:/]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", said))
+
+
+def _drop(element: _Element) -> None:
+    """Take a box out of the page, and leave the words that come after it."""
+    parent = element.getparent()
+    if parent is None:
+        return
+    if element.tail:
+        before = element.getprevious()
+        if before is None:
+            parent.text = (parent.text or "") + element.tail
+        else:
+            before.tail = (before.tail or "") + element.tail
+    parent.remove(element)
+
+
+def _main_part(body: _Element) -> _Element:
+    weights = _weights(body)
+    whole, here = weights[body], body
+    while True:
+        best = max(here, key=lambda child: weights.get(child, 0), default=None)
+        if best is None or weights.get(best, 0) < whole * _NEARLY_ALL:
+            return here
+        here = best
+
+
+def _weights(body: _Element) -> dict[_Element, int]:
+    """How much there is to read in each part, not counting links."""
+    weights: dict[_Element, int] = {}
+    for element in reversed(list(body.iter())):
+        if not isinstance(element.tag, str):
+            continue
+        said = len((element.text or "").strip())
+        for child in element:
+            said += weights.get(child, 0) + len((child.tail or "").strip())
+        weights[element] = 0 if element.tag in SKIPPED or element.tag == "a" else said
+    return weights
+
+
+# Which lines belong to it
+
+
+def _above(pieces: list[Piece], heading: str | None) -> list[Piece]:
+    """The lines between the title and the ad. The employer is often right above the title."""
+    title = next((index for index, piece in enumerate(pieces) if piece.text == heading), None)
+    if title is None:
+        return pieces[-_ABOVE:]
+    return [*pieces[max(0, title - 2) : title], *pieces[title + 1 :][:_ABOVE]]
+
+
+def _without_others(pieces: list[Piece]) -> Iterator[Piece]:
+    """Up to where the page goes on to other jobs."""
+    for index, piece in enumerate(pieces):
+        if len(piece.text) <= 80 and _OTHERS.match(piece.text.strip(" :")):
+            read = sum(len(each.text) for each in pieces[:index])
+            if read > sum(len(each.text) for each in pieces[index:]) / 2:
+                return
+        yield piece
+
+
+def without_surroundings(pieces: list[Piece], heading: str | None) -> list[Piece]:
+    """The ad without its title, which stands above it in the app, without buttons, and without
+    the other jobs below it."""
+    title = fold(heading or "")
+    top = [fold(piece.text) for piece in pieces[:8]]
+    begins = top.index(title) + 1 if title and title in top else 0
+    return [piece for piece in _without_others(pieces[begins:]) if not is_button(piece.text)]
