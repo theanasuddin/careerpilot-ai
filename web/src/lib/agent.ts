@@ -1,3 +1,4 @@
+import { withShortLinks } from "@/lib/adding";
 import type { Chat, ChatRef, Run, RunStep } from "@/lib/api/client";
 import { dateLabel, isoDay } from "@/lib/applications";
 
@@ -18,7 +19,7 @@ export function isOver(status: RunStatus): boolean {
 
 /** What a chat or a run is called. Nobody asked for the scout's, so it can't be a question. */
 export function titleOf({ scheduled, goal, created_at }: Pick<Run, "scheduled" | "goal" | "created_at">): string {
-  return scheduled ? `Daily picks, ${dateLabel(isoDay(new Date(created_at)))}` : goal;
+  return scheduled ? `Daily picks, ${dateLabel(isoDay(new Date(created_at)))}` : withShortLinks(goal);
 }
 
 /** A chat with the latest state of one of its runs, or with a run that has just begun. */
@@ -54,8 +55,15 @@ export function justDone(before: Pick<Run, "steps"> | undefined, run: Pick<Run, 
 }
 
 /** Whether a run has put anything on the board, or moved it there. */
-export function changedBoard(steps: Pick<RunStep, "kind" | "status">[]): boolean {
-  return steps.some(({ kind, status }) => status === "done" && (kind === "save_jobs" || kind === "update_application"));
+export function changedBoard(steps: Pick<RunStep, "kind" | "status" | "jobs">[]): boolean {
+  return steps.some(
+    ({ kind, status, jobs }) =>
+      status === "done" &&
+      (kind === "save_jobs" ||
+        kind === "update_application" ||
+        // A job from a link only goes there when they've asked for that.
+        (kind === "add_job" && jobs.some((job) => job.application_id))),
+  );
 }
 
 /** Where to find what a step wrote for a job. */
@@ -95,6 +103,7 @@ export function nextHint(steps: Pick<RunStep, "kind" | "status">[]): string {
   const did = (kind: RunStep["kind"]) => steps.some((step) => step.kind === kind && step.status === "done");
   if (did("draft_cover_letter")) return "Write it again, but shorter";
   if (did("suggest_cv_changes")) return "Do the same for the next one";
+  if (did("add_job")) return "Write a letter for it";
   if (did("list_applications")) return "Which one should I ask about first?";
   return "Why is the first one better than the second?";
 }

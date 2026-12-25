@@ -423,7 +423,7 @@ async def test_deleting_a_chat_keeps_the_saved_jobs(
 
 
 async def test_goals_that_make_no_sense(agent: Agent, ids: dict[Opening, int]) -> None:
-    for goal in ("", "  a ", "x" * 501):
+    for goal in ("", "  a ", "x" * 1_001):
         assert (await agent.ask("POST", "/agent/runs", goal=goal)).status_code == 422
     assert (await agent.get("/agent"))["runs_left"] == 10
 

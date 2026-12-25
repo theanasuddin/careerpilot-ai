@@ -3,6 +3,7 @@
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PulseDot } from "@/components/ui/pulse-dot";
+import { titleOf } from "@/lib/agent";
 import { useAgent } from "@/lib/api/agent";
 
 /** Says that the agent is at work, or that it can't go on without a yes or no. */
@@ -23,7 +24,7 @@ export function AgentNotice() {
           )}
           {waiting ? "The agent is waiting for your answer" : "The agent is at work"}
         </h2>
-        <p className="line-clamp-2 text-sm text-fg-muted [overflow-wrap:anywhere]">{chat.goal}</p>
+        <p className="line-clamp-2 text-sm text-fg-muted [overflow-wrap:anywhere]">{titleOf(chat)}</p>
       </div>
       <ButtonLink href={`/agent/${chat.id}`} variant={waiting ? "primary" : "secondary"}>
         {waiting ? "See what it asks" : "Watch it"}

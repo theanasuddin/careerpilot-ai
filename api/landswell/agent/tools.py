@@ -2,7 +2,8 @@
 
 None of them takes SQL or a web address, or sends anything to anyone. They work with one
 person's own data, and those that change something wait for that person's yes. Letters and CV
-changes don't: they're drafts until the person has gone through them.
+changes don't: they're drafts until the person has gone through them. A link that the person
+wrote is opened by its number.
 """
 
 from collections.abc import Sequence
@@ -36,6 +37,7 @@ from landswell.agent.changes import (
 )
 from landswell.agent.desk import Desk
 from landswell.agent.jobs import Wanted, describe, find_gaps, find_jobs, read_jobs, table
+from landswell.agent.links import add_found, open_link
 from landswell.agent.papers import draft_letter, tailor_cv
 from landswell.agent.stages import STAGES, stages_in_words
 from landswell.agent.steps import Step
@@ -157,7 +159,7 @@ _HOW_TO_ANSWER = (
 # By whether they asked for employers.
 _NOTHING_THERE = {
     False: "Try another word for the work, or fewer skills.",
-    True: "We may not follow this employer. They can add one of its jobs on the Jobs page.",
+    True: "We may not follow this employer. They can give you a link to one of its ads.",
 }
 
 
@@ -326,6 +328,22 @@ async def save_jobs(ctx: CallContext, why: Why, jobs: list[JobToSave]) -> str:
 
 @tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
       failure_error_function=_tool_failed)  # fmt: skip
+async def add_job(
+    ctx: CallContext,
+    why: Why,
+    link: Annotated[int, Field(description="The number of their link")] = 1,
+    save: Annotated[YesNo, Field(description="Put it on their board too, if they said so")] = False,
+) -> str:
+    """Open a link they wrote and add the job behind it. They see the job first."""
+    desk = ctx.context
+    step = desk.steps.of_call(ctx.tool_call_id)
+    if step is None or step.proposal is None:
+        return "Nothing was added."
+    return await add_found(desk, step) + _their_words(step)
+
+
+@tool(strict_mode=False, needs_approval=True, timeout=TOOL_SECONDS,
+      failure_error_function=_tool_failed)  # fmt: skip
 async def change_preferences(
     ctx: CallContext,
     why: Why,
@@ -413,6 +431,9 @@ async def propose(desk: Desk, name: str, sent: dict[str, Any]) -> Proposal | str
             jobs = [JobToSave.model_validate(job) for job in sent["jobs"]]
             return await propose_jobs(desk, [(job.id, job.note) for job in jobs])
         desk.tried.add(name)
+        if name == "add_job":
+            wanted = _Link.model_validate(sent)
+            return await open_link(desk, wanted.link, sent.get("why"), save=wanted.save)
         if name == "update_application":
             return await propose_updates(desk, map(Update.model_validate, sent["updates"]))
         change = _Change.model_validate(sent)
@@ -429,6 +450,11 @@ class _Change(BaseModel):
     what: What
     add: Names = []
     remove: Names = []
+
+
+class _Link(BaseModel):
+    link: Annotated[int, BeforeValidator(lambda sent: sent or 1)] = 1
+    save: YesNo = False
 
 
 def _short_schema(schema: Any) -> Any:
@@ -452,10 +478,15 @@ def _short_schema(schema: Any) -> Any:
 
 TOOLS: list[FunctionTool] = [
     search_jobs, read_ads, skill_gaps, read_profile, list_applications, draft_cover_letter,
-    suggest_cv_changes, save_jobs, update_application, change_preferences,
+    suggest_cv_changes, save_jobs, update_application, change_preferences, add_job,
 ]  # fmt: skip
 for each in TOOLS:
     each.params_json_schema = _short_schema(each.params_json_schema)
+
+
+def tools_for(desk: Desk) -> list[FunctionTool]:
+    """Each tool goes along with every question, so the one for links is only there with one."""
+    return [tool for tool in TOOLS if tool is not add_job or desk.links]
 
 
 def _in_words(wanted: Wanted) -> str:

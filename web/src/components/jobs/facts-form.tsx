@@ -101,7 +101,7 @@ export function FactsForm({
 
   return (
     <form onSubmit={handleSubmit(submit)} className="@container space-y-6" noValidate>
-      <div className="grid gap-x-4 gap-y-5 @md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-5 @md:grid-cols-2">
         <Field label="Job title" className="@md:col-span-2" {...title.around}>
           <Input autoComplete="off" {...title.control} />
         </Field>
@@ -146,7 +146,7 @@ export function FactsForm({
         <legend className="text-sm font-medium text-fg">Who to ask</legend>
         {people.fields.map((person, index) => (
           <div key={person.id} className="flex items-start gap-2 rounded-lg bg-fill p-3 ring-1 ring-line">
-            <div className="grid min-w-0 flex-1 gap-2 @md:grid-cols-2">
+            <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 @md:grid-cols-2">
               {(["name", "role", "email", "phone"] as const).map((part) => {
                 const partId = `${id}-${index}-${part}`;
                 const error = errors.contacts?.[index]?.[part]?.message;

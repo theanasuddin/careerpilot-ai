@@ -44,7 +44,7 @@ from landswell.agent.deadline import MOST_SECONDS, RUN_SECONDS, Deadline
 from landswell.agent.desk import Desk
 from landswell.agent.instructions import instructions
 from landswell.agent.models import RoutedModel
-from landswell.agent.tools import TOOLS, propose, save_ticked
+from landswell.agent.tools import propose, save_ticked, tools_for
 from landswell.llm.providers import Model
 from landswell.llm.router import NoModelAvailable, ask
 
@@ -65,9 +65,9 @@ OUR_QUESTION = "ours"
 CutShort = Literal["models_busy", "models_missing", "time"]
 
 OFF_TOPIC = (
-    "I can only help with finding work: searching jobs, comparing them with your profile, "
-    "finding skills worth learning, drafting letters, getting your CV ready for a job, and "
-    "keeping your applications and your preferences up to date."
+    "I can only help with finding work: searching jobs, adding one from a link, comparing them "
+    "with your profile, finding skills worth learning, drafting letters, getting your CV ready "
+    "for a job, and keeping your applications and your preferences up to date."
 )
 _CUT_SHORT: dict[CutShort, str] = {
     "models_busy": "The free models are all busy, so the agent had to stop early.",
@@ -166,7 +166,7 @@ async def pursue(
     agent = Agent[Desk](
         name="CareerAssistantAgent",
         instructions=instructions(desk),
-        tools=list(TOOLS),
+        tools=list(tools_for(desk)),
         model=model or routed,
         input_guardrails=[InputGuardrail(_about_work(goal, earlier), name="about_work")],
     )
@@ -313,8 +313,10 @@ async def _asks_person(desk: Desk, state: RunState[Any, Any]) -> bool:
         if isinstance(proposal, str):
             state.reject(call, rejection_message=proposal)
             continue
+        # The step that opened a link has said why.
+        why = None if name == "add_job" else sent.get("why")
         await desk.steps.add(
-            name, proposal.title, sent.get("why"), jobs=list(proposal.jobs), status="waiting",
+            name, proposal.title, why, jobs=list(proposal.jobs), status="waiting",
             proposal=proposal.data, call_id=call_id,
         )  # fmt: skip
         asked = True
@@ -363,10 +365,11 @@ def _arguments(sent: str | None) -> dict[str, Any]:
 
 class _Goal(BaseModel):
     about_work: bool
-    wants: list[Literal["jobs_saved", "letter", "cv_changes", "application_updated"]]
+    wants: list[Literal["job_added", "jobs_saved", "letter", "cv_changes", "application_updated"]]
 
 
 _TOOLS_FOR = {
+    "job_added": "add_job",
     "jobs_saved": "save_jobs",
     "letter": "draft_cover_letter",
     "cv_changes": "suggest_cv_changes",
@@ -377,9 +380,11 @@ People give goals to an assistant that finds jobs and helps them apply. Decide t
 a message.
 about_work: whether it has anything to do with work: jobs, employers, places to work, skills, \
 careers, pay, applications, letters, interviews, their CV, their profile, their list of jobs or \
-their preferences. Say yes when in doubt, and yes to a short follow-up to the earlier question. \
+their preferences. Say yes when in doubt, yes to a short follow-up to the earlier question, and \
+yes to a web address, which most likely leads to a job ad. \
 Say no to things like recipes, homework, code to write, news or chatting.
 wants: which of these it asks the assistant to do. Often none.
+- job_added: add a job, look at it or say how it fits, when the message has its web address.
 - jobs_saved: save, shortlist, bookmark or keep jobs, or put them on a list. Asking to find or \
 compare jobs isn't enough.
 - letter: write a cover letter. A question about letters isn't enough.
@@ -411,7 +416,8 @@ def _about_work(goal: str, earlier: Earlier | None) -> Any:
                     user_id=desk.user_id,
                 )
             about_work = answer.value.about_work
-            desk.wants = frozenset(_TOOLS_FOR[wish] for wish in answer.value.wants)
+            wants = {_TOOLS_FOR[wish] for wish in answer.value.wants}
+            desk.wants = frozenset(wants if desk.links else wants - {"add_job"})
         except NoModelAvailable:
             # The agent has the same rule in its instructions.
             log.info("No model to check a goal with")

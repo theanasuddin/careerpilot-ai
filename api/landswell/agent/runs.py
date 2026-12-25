@@ -112,7 +112,10 @@ async def reply(
         step.proposal = {**step.proposal, "ticked": ticked}
         # Saving none of them is a no.
         approved = bool(ticked)
-    step.status = "approved" if approved else "declined"
+    if approved:
+        step.status = "approved"
+    else:
+        _declined(step)
     step.comment = comment
     if not waiting:
         run.status = "working"
@@ -132,9 +135,16 @@ async def ask_to_stop(session: AsyncSession, user_id: uuid.UUID, run_id: uuid.UU
         run.stop_asked = True
     elif run.status == "waiting":
         for step in await steps_of(session, run_id, "waiting"):
-            step.status = "declined"
+            _declined(step)
         run.status, run.paused, run.finished_at = "stopped", None, func.now()
     await session.commit()
+
+
+def _declined(step: AgentStep) -> None:
+    step.status = "declined"
+    # Of an ad that they don't want, we keep nothing.
+    if step.proposal and "ad" in step.proposal:
+        step.proposal = None
 
 
 async def end_quiet_runs(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -319,7 +329,9 @@ def _step(row: AgentStep) -> Step:
 
 
 # Steps that did something for certain jobs, and didn't just look at them.
-_ABOUT_THESE = ("draft_cover_letter", "suggest_cv_changes", "save_jobs", "update_application")
+_ABOUT_THESE = (
+    "add_job", "draft_cover_letter", "suggest_cv_changes", "save_jobs", "update_application",
+)  # fmt: skip
 
 
 async def _earlier(sessions: async_sessionmaker[AsyncSession], desk: Any, run: AgentRun) -> Any:

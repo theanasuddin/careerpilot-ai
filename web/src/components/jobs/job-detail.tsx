@@ -142,7 +142,7 @@ export function JobDetail({ id }: { id: number }) {
       ) : (
         // The score comes right after the header on small screens. On large ones it's beside the
         // ad, and the verdict buttons stay in view.
-        <div data-wide className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-12">
+        <div data-wide className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-12">
           {/* React puts this in front of the page's own title, so tabs can be told apart. */}
           <title>{`${job.title}, ${job.company.name} | Landswell`}</title>
           <Header job={job} backHref={backHref} />

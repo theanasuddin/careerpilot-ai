@@ -24,6 +24,9 @@ const lists = [applicationsKey, applicationPagesKey, jobsKey, jobPagesKey];
 
 /** What's out of date once a step of this kind is done. A letter puts its job on the board. */
 const CHANGED: Partial<Record<RunStep["kind"], readonly (readonly string[])[]>> = {
+  // A link to a job board brings in all of its jobs.
+  open_link: [jobsKey],
+  add_job: lists,
   save_jobs: lists,
   update_application: lists,
   draft_cover_letter: [...lists, allTextsKey],

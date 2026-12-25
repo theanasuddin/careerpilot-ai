@@ -44,7 +44,8 @@ _WORDS = {
 class Proposal:
     # "Save 5 jobs"
     title: str
-    # {"jobs": [{"id", "note"}]} or {"change": {"what", "add", "remove"}, "says": [...]}
+    # {"jobs": [{"id", "note"}]}, {"change": {"what", "add", "remove"}, "says": [...]}, or
+    # {"job": {"title", "company", ...}, "ad": {...}} for one from a link.
     data: dict[str, Any]
     jobs: tuple[int, ...] = ()
 

@@ -1,17 +1,46 @@
 "use client";
 
 import { ArrowUp, LoaderCircle } from "lucide-react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useId, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { CheckNote } from "@/components/ui/check-note";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
 import { Problem } from "@/components/ui/problem";
+import { addJobHref, copiedIn } from "@/lib/adding";
 import { countOf, nextDay, timeLabel } from "@/lib/agent";
 import { useAgent } from "@/lib/api/agent";
+import { carry } from "@/lib/arrivals";
 import { cn } from "@/lib/cn";
 
 const SHORTEST = 3;
-const LONGEST = 500;
+const LONGEST = 1_000;
+
+/** Whoever pastes a whole ad wants to know about its job, and the agent only knows jobs that are
+ * in. */
+function TooLong({ paste, onLeave }: { paste: ReturnType<typeof copiedIn>; onLeave: () => void }) {
+  const router = useRouter();
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
+      <CheckNote className="text-sm!">
+        That&apos;s too long for a question. If it&apos;s a job ad, add it as a job first and ask about it then. A link
+        to it fits in here.
+      </CheckNote>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          carry({ kind: "text", ...paste });
+          onLeave();
+          router.push(addJobHref());
+        }}
+      >
+        Add it as a job
+      </Button>
+    </div>
+  );
+}
 
 function Left() {
   const { data: agent } = useAgent();
@@ -54,12 +83,22 @@ export function GoalBox({
 }) {
   const id = useId();
   const [draft, setDraft] = useState("");
+  const [tooLong, setTooLong] = useState<ReturnType<typeof copiedIn> | null>(null);
   const { data: agent } = useAgent();
   const goal = draft.trim();
   const ready = goal.length >= SHORTEST && !pending && agent?.runs_left !== 0;
 
   async function send() {
     if (ready && (await onSend(goal))) setDraft("");
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const paste = copiedIn(event.clipboardData);
+    const { value, selectionStart, selectionEnd } = event.currentTarget;
+    const fits = value.length - (selectionEnd - selectionStart) + paste.text.length <= LONGEST;
+    // The browser would put in as much as fits, and nobody would notice that the end is missing.
+    if (!fits) event.preventDefault();
+    setTooLong(fits ? null : paste);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -90,7 +129,11 @@ export function GoalBox({
           <textarea
             id={id}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setTooLong(null);
+            }}
+            onPaste={onPaste}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
             maxLength={LONGEST}
@@ -117,6 +160,7 @@ export function GoalBox({
           </div>
         </div>
       </div>
+      {tooLong ? <TooLong paste={tooLong} onLeave={() => setTooLong(null)} /> : null}
       <Problem error={error} />
     </form>
   );

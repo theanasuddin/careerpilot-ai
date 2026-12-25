@@ -260,6 +260,7 @@ flowchart LR
 | `run.py` | one run from the goal to the answer, and its limits |
 | `instructions.py` | what the agent is told about its work and about the person |
 | `tools.py`, `jobs.py`, `changes.py` | the tools, what they look up and what they may change |
+| `links.py` | the job behind a link that the person wrote |
 | `applications.py`, `stages.py` | the board as the agent sees it, and updates to it |
 | `papers.py` | letters and CV changes, made by the same code as on the application's page |
 | `desk.py`, `deadline.py` | what a run knows about the person and the jobs, and how long it has |

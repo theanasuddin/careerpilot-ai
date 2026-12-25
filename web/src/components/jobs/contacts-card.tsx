@@ -18,7 +18,7 @@ export function ContactsCard({ contacts, fromAd }: { contacts: Contact[]; fromAd
         title="Who to ask"
         description={fromAd ? "The ad names them for questions about the job." : undefined}
       />
-      <ul className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
         {contacts.map(({ name, role, email, phone }, index) => (
           <li key={index} className="min-w-0 space-y-1.5 text-sm">
             {name || role ? (

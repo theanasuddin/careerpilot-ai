@@ -30,6 +30,7 @@ function step(changes: Partial<RunStep> = {}): RunStep {
     jobs: [],
     proposal: null,
     comment: null,
+    link: null,
     model: "gpt-oss-120b on Groq",
     tokens: 1200,
     milliseconds: 800,
@@ -90,6 +91,9 @@ describe("a chat while its runs change", () => {
 describe("what a chat is called", () => {
   it("has the question as its name, or the day when nobody asked", () => {
     expect(titleOf(run())).toBe("Find data jobs");
+    expect(titleOf(run({ goal: "Which is better, https://www.acme.example/ad/1?utm=x or www.borealis.example/2?" }))).toBe(
+      "Which is better, acme.example or borealis.example?",
+    );
     expect(titleOf(run({ scheduled: true, created_at: "2025-12-22T10:00:00Z" }))).toBe("Daily picks, 22 Dec 2025");
   });
 });
@@ -119,6 +123,9 @@ describe("what a run is up to", () => {
     expect(changedBoard([step({ kind: "change_preferences" })])).toBe(false);
     expect(changedBoard([step({ kind: "save_jobs" })])).toBe(true);
     expect(changedBoard([step({ kind: "update_application" })])).toBe(true);
+    const job = { id: 7, title: "Data Engineer", company: "Acme" };
+    expect(changedBoard([step({ kind: "add_job", jobs: [{ ...job, application_id: null }] })])).toBe(false);
+    expect(changedBoard([step({ kind: "add_job", jobs: [{ ...job, application_id: "a7" }] })])).toBe(true);
   });
 
   it("has just done the steps that weren't done before", () => {

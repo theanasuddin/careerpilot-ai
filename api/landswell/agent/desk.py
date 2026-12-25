@@ -17,6 +17,7 @@ from landswell.applications.board import Stage, count_stages
 from landswell.core.config import Settings
 from landswell.db.models import Preferences
 from landswell.db.repositories import get_preferences
+from landswell.jobs.finding import links_in
 from landswell.jobs.search import JobRow, Viewer, read_viewer
 from landswell.letters.text import sentences_of
 from landswell.llm.plain import tidy_line
@@ -85,6 +86,11 @@ class Desk:
     def today(self) -> date:
         """The day it is where the person lives."""
         return datetime.now(ZoneInfo(self.preferences.timezone)).date()
+
+    @property
+    def links(self) -> list[str]:
+        """The web addresses that the person wrote, in their order."""
+        return list(dict.fromkeys(link for text in self.they_wrote for link in links_in(text)))
 
     @property
     def knows(self) -> set[int]:

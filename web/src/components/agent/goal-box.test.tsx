@@ -1,8 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { takeCarried } from "@/lib/arrivals";
+
 import { GoalBox } from "./goal-box";
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const agent = { runs_left: 3, runs_a_day: 10 };
 vi.mock("@/lib/api/agent", () => ({ useAgent: () => ({ data: agent }) }));
 
@@ -55,6 +59,33 @@ describe("GoalBox", () => {
     await press(busy);
     expect(send).not.toHaveBeenCalled();
     expect(screen.getByRole<HTMLButtonElement>("button").disabled).toBe(true);
+  });
+
+  it("offers to make a job of an ad that's too long for it", () => {
+    const box = show(async () => true);
+    const paste = (text: string) =>
+      fireEvent.paste(box, { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "<p>An ad</p>") } });
+    fireEvent.change(box, { target: { value: "Does this fit me? " } });
+    expect(paste("https://jobs.kaarnavene.example/ad/1")).toBe(true);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    const ad = "We build software for harbours. ".repeat(40);
+    // Nothing of it goes in, or its end would be missing without anyone noticing.
+    expect(paste(ad)).toBe(false);
+    expect(screen.getByRole("status").textContent).toContain("too long for a question");
+    fireEvent.click(screen.getByRole("button", { name: "Add it as a job" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/jobs/add");
+    expect(takeCarried()).toEqual({ draft: ad, given: { kind: "text", text: ad, html: "<p>An ad</p>" } });
+    expect(takeCarried()).toBeNull();
+    expect([box.value, screen.queryByRole("status")]).toEqual(["Does this fit me? ", null]);
+  });
+
+  it("forgets about the ad once they type on", () => {
+    const box = show(async () => true);
+    fireEvent.paste(box, { clipboardData: { getData: () => "a".repeat(1_001) } });
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "Find data jobs" } });
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says when there are new questions, once today's are used up", async () => {

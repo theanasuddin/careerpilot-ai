@@ -13458,7 +13458,7 @@
         "properties": {
           "goal": {
             "type": "string",
-            "maxLength": 500,
+            "maxLength": 1000,
             "minLength": 3,
             "title": "Goal"
           },
@@ -15736,6 +15736,115 @@
         ],
         "title": "ModelsOut"
       },
+      "NewJobOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "work_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "onsite",
+                  "hybrid",
+                  "remote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Mode"
+          },
+          "employment_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full_time",
+                  "part_time",
+                  "contract",
+                  "internship",
+                  "thesis"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employment Type"
+          },
+          "closes_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes On"
+          },
+          "salary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "company",
+          "location",
+          "work_mode",
+          "employment_type",
+          "closes_on",
+          "salary",
+          "url",
+          "save"
+        ],
+        "title": "NewJobOut",
+        "description": "A job from a link that the person gave the agent, before it's added."
+      },
       "NextRoundOut": {
         "properties": {
           "at": {
@@ -17077,12 +17186,23 @@
             },
             "type": "array",
             "title": "Changes"
+          },
+          "new_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewJobOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "jobs",
-          "changes"
+          "changes",
+          "new_job"
         ],
         "title": "ProposalOut",
         "description": "What the agent would change if the person says yes."
@@ -18538,6 +18658,8 @@
               "list_applications",
               "draft_cover_letter",
               "suggest_cv_changes",
+              "open_link",
+              "add_job",
               "save_jobs",
               "update_application",
               "change_preferences",
@@ -18600,6 +18722,17 @@
               }
             ]
           },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
           "comment": {
             "anyOf": [
               {
@@ -18641,6 +18774,7 @@
           "status",
           "jobs",
           "proposal",
+          "link",
           "comment",
           "model",
           "tokens",

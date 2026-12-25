@@ -118,6 +118,7 @@ def _step_out(
         proposal = ProposalOut(
             jobs=_noted(((job["id"], job["note"]) for job in jobs), cards),
             changes=step.proposal.get("says", []),
+            new_job=step.proposal.get("job"),
         )
     asked = step.asked or {}
     return StepOut(
@@ -129,6 +130,7 @@ def _step_out(
         status=step.status,  # type: ignore[arg-type]
         jobs=[refs[job_id] for job_id in step.jobs if job_id in refs],
         proposal=proposal,
+        link=(step.proposal or {}).get("link"),
         comment=step.comment,
         model=asked.get("model"),
         tokens=asked.get("input_tokens", 0) + asked.get("output_tokens", 0),

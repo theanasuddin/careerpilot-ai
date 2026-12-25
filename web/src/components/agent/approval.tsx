@@ -6,13 +6,14 @@ import { useId, useState } from "react";
 
 import { ScoreMark } from "@/components/jobs/score";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { Dotted } from "@/components/ui/dotted";
 import { Field, Input } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
 import { useReplyToAgent } from "@/lib/api/agent";
 import type { NotedJob, Proposal, Run, RunStep } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { placeLabel } from "@/lib/jobs";
+import { closingLabel, EMPLOYMENT_LABELS, placeLabel, WORK_MODE_LABELS } from "@/lib/jobs";
 
 /** A job to save with the reason for it, or an application with what would change. */
 function ProposedJob({
@@ -76,7 +77,56 @@ function ProposedJob({
   );
 }
 
-function wordsFor({ jobs, changes }: Proposal, update: boolean, kept: number): { yes: string; no: string } {
+/** The job behind a link, as we've read it. It isn't anywhere in the app yet. */
+function NewJob({ job }: { job: NonNullable<Proposal["new_job"]> }) {
+  const chips = [
+    job.closes_on && closingLabel(job.closes_on),
+    job.salary,
+    job.work_mode && WORK_MODE_LABELS[job.work_mode],
+    job.employment_type && EMPLOYMENT_LABELS[job.employment_type],
+  ].filter((chip) => typeof chip === "string");
+  return (
+    <div className="space-y-3 px-4 py-4 md:px-5">
+      <div className="space-y-1">
+        <p className="font-semibold leading-snug text-fg [overflow-wrap:anywhere]">{job.title}</p>
+        <Dotted className="text-sm text-fg-muted">
+          <span className="text-fg">{job.company}</span>
+          {job.location}
+        </Dotted>
+      </div>
+      {chips.length ? (
+        <ul aria-label="From the ad" className="flex flex-wrap gap-1.5">
+          {chips.map((chip) => (
+            <li key={chip} className="flex">
+              <Chip>{chip}</Chip>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="text-sm leading-relaxed text-fg-muted">
+        {job.save ? "It goes on your board too. " : null}Only you will see it, and you can correct it on its page.
+      </p>
+      {job.url ? (
+        <a
+          href={job.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-sm font-medium text-accent-text underline-offset-4 hover:underline"
+        >
+          Look at the ad <span className="sr-only">(opens in a new tab)</span>
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+function wordsFor(
+  { jobs, changes, new_job: added }: Proposal,
+  update: boolean,
+  kept: number,
+): { yes: string; no: string } {
+  if (added) return { yes: added.save ? "Add and save it" : "Add it", no: "Don't add it" };
   if (!jobs.length || (update && jobs.length === 1)) {
     return { yes: changes.length > 1 ? "Make these changes" : "Make this change", no: "Leave it as it is" };
   }
@@ -85,6 +135,13 @@ function wordsFor({ jobs, changes }: Proposal, update: boolean, kept: number): {
   return update
     ? { yes: `Change ${some}`, no: "Leave them as they are" }
     : { yes: `Save ${some}`, no: "Don't save any" };
+}
+
+/** What someone might want to add. */
+function hintFor({ jobs, new_job: added }: Proposal, update: boolean): string {
+  if (added) return "I know someone who works there";
+  if (update) return "It was last week, not today";
+  return jobs.length ? "Only jobs in Finland, please" : "Just for this month";
 }
 
 /** What the agent would like to change, and a yes or no. It waits until it has one. */
@@ -101,7 +158,7 @@ export function Approval({
   const reply = useReplyToAgent(run);
   const [left, setLeft] = useState<number[]>([]);
   const [comment, setComment] = useState("");
-  const { jobs, changes } = proposal;
+  const { jobs, changes, new_job: added } = proposal;
   const kept = jobs.map(({ job }) => job.id).filter((job) => !left.includes(job));
   const update = kind === "update_application";
   const words = wordsFor(proposal, update, kept.length);
@@ -117,7 +174,9 @@ export function Approval({
 
   return (
     <div className="mt-3 overflow-hidden rounded-xl bg-surface/50 ring-1 ring-hue/50">
-      {jobs.length ? (
+      {added ? (
+        <NewJob job={added} />
+      ) : jobs.length ? (
         <ul className="divide-y divide-line" aria-label={update ? "Applications to change" : "Jobs to save"}>
           {jobs.map((proposed) => (
             <ProposedJob
@@ -146,9 +205,7 @@ export function Approval({
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             maxLength={300}
-            placeholder={
-              update ? "It was last week, not today" : jobs.length ? "Only jobs in Finland, please" : "Just for this month"
-            }
+            placeholder={hintFor(proposal, update)}
           />
         </Field>
         <div className="flex flex-wrap gap-2">

@@ -131,7 +131,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 2. [Collect jobs from public ATS feeds](docs/decisions/0002-job-collection.md)
 3. [Rules read job ads, free models read CVs](docs/decisions/0003-models-and-rules.md)
 4. [Arithmetic makes the scores, models compare and explain](docs/decisions/0004-scores.md)
-5. [One agent with ten tools, which asks before it changes anything](docs/decisions/0005-agent.md)
+5. [One agent with eleven tools, which asks before it changes anything](docs/decisions/0005-agent.md)
 6. [Models write letters, rules check them, and the person decides](docs/decisions/0006-letters.md)
 7. [A CV for one job is the profile and a list of changes](docs/decisions/0007-cv-changes.md)
 8. [The app comes to people once a day, with a few jobs and by email](docs/decisions/0008-daily-round.md)

@@ -3810,6 +3810,30 @@ export interface components {
             /** Models */
             models: components["schemas"]["ModelUseOut"][];
         };
+        /**
+         * NewJobOut
+         * @description A job from a link that the person gave the agent, before it's added.
+         */
+        NewJobOut: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Employment Type */
+            employment_type: ("full_time" | "part_time" | "contract" | "internship" | "thesis") | null;
+            /** Closes On */
+            closes_on: string | null;
+            /** Salary */
+            salary: string | null;
+            /** Url */
+            url: string | null;
+            /** Save */
+            save: boolean;
+        };
         /** NextRoundOut */
         NextRoundOut: {
             /** At */
@@ -4250,6 +4274,7 @@ export interface components {
             jobs: components["schemas"]["NotedJobOut"][];
             /** Changes */
             changes: string[];
+            new_job: components["schemas"]["NewJobOut"] | null;
         };
         /** QualityOut */
         QualityOut: {
@@ -4720,7 +4745,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "search_jobs" | "read_jobs" | "pick_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "save_jobs" | "update_application" | "change_preferences" | "wait";
+            kind: "search_jobs" | "read_jobs" | "pick_jobs" | "skill_gaps" | "read_profile" | "list_applications" | "draft_cover_letter" | "suggest_cv_changes" | "open_link" | "add_job" | "save_jobs" | "update_application" | "change_preferences" | "wait";
             /** Title */
             title: string;
             /** Why */
@@ -4735,6 +4760,8 @@ export interface components {
             /** Jobs */
             jobs: components["schemas"]["JobRefOut"][];
             proposal: components["schemas"]["ProposalOut"] | null;
+            /** Link */
+            link: string | null;
             /** Comment */
             comment: string | null;
             /** Model */

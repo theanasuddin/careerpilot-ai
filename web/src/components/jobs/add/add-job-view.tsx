@@ -15,7 +15,7 @@ import { addJobHref, isPicture, linkIn, siteOf, textOfAd, type Given } from "@/l
 import { useAddJob, useLook } from "@/lib/api/adding";
 import { useAddToBoard } from "@/lib/api/applications";
 import type { JobFactsInput, Look } from "@/lib/api/client";
-import { arrivedWith, takeShared } from "@/lib/arrivals";
+import { arrivedWith, takeCarried, takeShared } from "@/lib/arrivals";
 import { exampleAd } from "@/lib/example-ad";
 
 import { JobBackLink } from "../back-link";
@@ -136,9 +136,10 @@ export function AddJobView() {
     look.reset();
   }
 
-  // Something came along: from our own search, the bookmark button or another app.
+  // Something came along: from another page of ours, the bookmark button or another app.
   const receive = useEffectEvent(async () => {
-    const arrival = params.has("shared") ? await takeShared() : arrivedWith(params, window.location.hash);
+    const arrival =
+      takeCarried() ?? (params.has("shared") ? await takeShared() : arrivedWith(params, window.location.hash));
     if (!arrival) return;
     window.history.replaceState(null, "", addJobHref({ toBoard }));
     startAgain();
@@ -202,7 +203,7 @@ export function AddJobView() {
           heading={heading}
         />
       ) : (
-        <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+        <div className="grid grid-cols-1 gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
           <div className="space-y-6">
             {why && said && !(why === "list" && list.length) ? (
               <Notice>

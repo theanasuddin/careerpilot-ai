@@ -4,6 +4,7 @@ The first part is the same for everyone and never changes within a run, so a pro
 remembers how a question begins doesn't count it again.
 """
 
+from landswell.agent import links
 from landswell.agent.desk import Desk
 from landswell.agent.stages import stages_in_words
 from landswell.llm.plain import tidy_line
@@ -64,7 +65,10 @@ MAX_SKILLS = 40
 
 
 def instructions(desk: Desk) -> str:
-    return f"{HOW_TO_WORK}\n\nThe person\n{about(desk)}\nToday is {desk.today:%A %-d %B %Y}."
+    parts = [HOW_TO_WORK, f"The person\n{about(desk)}\nToday is {desk.today:%A %-d %B %Y}."]
+    if desk.links:
+        parts.append(links.in_words(desk.links))
+    return "\n\n".join(parts)
 
 
 def about(desk: Desk) -> str:

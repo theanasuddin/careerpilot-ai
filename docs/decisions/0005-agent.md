@@ -1,6 +1,7 @@
-# 5. One agent with ten tools, which asks before it changes anything
+# 5. One agent with eleven tools, which asks before it changes anything
 
-Date: 2026-12-22. Status: accepted. The four tools for applications came later the same day.
+Date: 2026-12-22. Status: accepted. The four tools for applications came later the same day, and the
+one for links on 2026-12-25.
 
 ## Context
 
@@ -13,7 +14,7 @@ to 6,000 to 18,000.
 
 ## Decision
 
-One agent, built with the OpenAI Agents SDK, has ten tools and can do nothing else:
+One agent, built with the OpenAI Agents SDK, has eleven tools and can do nothing else:
 
 | Tool | What it does |
 | --- | --- |
@@ -24,14 +25,21 @@ One agent, built with the OpenAI Agents SDK, has ten tools and can do nothing el
 | `list_applications` | returns the board: how each application stands, and what's next |
 | `draft_cover_letter` | has a letter written for one job |
 | `suggest_cv_changes` | has the CV compared with the ad of one job |
+| `add_job` | opens a link that the person wrote, and adds the job behind it |
 | `save_jobs` | puts jobs on the person's list, with a note on each |
 | `update_application` | writes down that they applied, have an interview or heard no, and what they do next |
 | `change_preferences` | changes places, job titles, ways of working and hidden employers |
 
-The last three wait for a yes. The run stops there and stores what it needs to go on, so the
+The last four wait for a yes. The run stops there and stores what it needs to go on, so the
 answer can come days later and from another device. The person sees exactly what would change
 and can tick only some of the jobs. No tool takes SQL or a web address, and none of them sends
 anything to anyone.
+
+A link is opened by its number: `add_job` says which of the links in the person's own words it means.
+So an ad can't send the agent to another page, and nothing about the person can leave with an
+address. The page is opened the way it is when they add a job by hand (decision 10), and they see
+the title, the employer and the rest before they say yes. A job that's here already takes no yes.
+Without a link in the goal the agent doesn't have this tool at all, so it costs nothing then.
 
 A letter needs no yes before it's written, because it stays a draft until the person approves it
 on the application's page. Every suggestion for the CV waits for its own yes there too. The agent
@@ -57,10 +65,11 @@ a job that the answer only names in passing, because without a card there'd be n
 
 A small model reads the goal while the agent begins. It decides whether the goal has anything to do
 with work, so a request for a recipe costs one short question and gets one sentence back. It also
-names what the person asked for: jobs on their list, a letter, changes to the CV, an update.
+names what the person asked for: a job from their link, jobs on their list, a letter, changes to the
+CV, an update.
 
 Models take shortcuts. If an answer recommends an ad that the agent hasn't read, or if the person
-asked for one of those four things and the agent hasn't tried, it's sent back once. The same goes for
+asked for one of those things and the agent hasn't tried, it's sent back once. The same goes for
 the first try at saving a job that's a weak match, because "shortlist five" doesn't mean any five.
 Now and then there's no room left to send it back, or it forgets the list again. Then the app asks
 whether to save the jobs that the answer names. A yes or no to that costs no further question to a
@@ -75,7 +84,7 @@ ones". Each person has ten runs a day, and one at a time.
 ## Options we turned down
 
 - Several agents that hand work to each other: every hand-over is another question, with all
-  of the context again. One agent with ten tools gets by without.
+  of the context again. One agent with eleven tools gets by without.
 - The claim check and the style check as tools, which was our first plan: a model could skip them.
   The code that writes a letter always runs both.
 - A loop of our own instead of the SDK: asking a model again is easy, but stopping for a yes and
@@ -91,8 +100,9 @@ ones". Each person has ten runs a day, and one at a time.
 
 The first tries took 4 to 23 seconds on Groq's best model, 37 on Qwen and 100 on Cloudflare.
 
-The instructions and the ten tools take about 2,700 tokens of every question. With six tools it was
-1,700. That's the price of each new tool, so the next one has to be worth it.
+The instructions and ten tools take about 2,700 tokens of every question. With six tools it was
+1,700. That's the price of each new tool, so the next one has to be worth it. The eleventh takes 200
+and only comes along with a link.
 
 A run works inside the request that started it, because a serverless function stops with its
 last request. Closing the page doesn't stop the run: the function works on until it's over,

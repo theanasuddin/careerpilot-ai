@@ -54,6 +54,7 @@ function step(kind: Run["steps"][number]["kind"], status: Run["steps"][number]["
     jobs: [],
     proposal: null,
     comment: null,
+    link: null,
     model: null,
     tokens: 0,
     milliseconds: 0,

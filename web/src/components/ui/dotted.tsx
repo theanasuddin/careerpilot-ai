@@ -10,7 +10,7 @@ export function Dotted({ className, children }: { className?: string; children: 
   const facts = Children.toArray(children).filter((fact) => fact !== "");
   return (
     // A little wider than what's in it, or the edge would cut off the outline of a link.
-    <p className={cn("-mx-1 overflow-x-clip px-1", className)}>
+    <p className={cn("-mx-1 overflow-x-clip px-1 [overflow-wrap:anywhere]", className)}>
       <span className="-ml-3 flex flex-wrap">
         {facts.map((fact, index) => (
           <span key={index} className="relative min-w-0 pl-3">

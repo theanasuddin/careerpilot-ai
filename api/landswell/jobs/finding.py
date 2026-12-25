@@ -74,9 +74,15 @@ def link_in(text: str) -> str | None:
     text = text.strip()
     if re.fullmatch(r"[\w-]++(?:\.[\w-]++)++(?:[/?#]\S*+)?", text):
         return text
-    links = {link.rstrip(".,;:!?)]") for link in _LINK.findall(text[:5_000])}
+    links = links_in(text)
     around = len(text) - sum(map(len, links))
-    return links.pop() if len(links) == 1 and around <= _MOST_AROUND_A_LINK else None
+    return links[0] if len(links) == 1 and around <= _MOST_AROUND_A_LINK else None
+
+
+def links_in(text: str) -> list[str]:
+    """Every web address in a text, once each and in its order."""
+    found = (link.rstrip(".,;:!?)]") for link in _LINK.findall(text[:5_000]))
+    return list(dict.fromkeys(found))
 
 
 async def look_at_link(

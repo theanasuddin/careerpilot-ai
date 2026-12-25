@@ -462,4 +462,4 @@ def test_the_tools_say_little_to_the_model() -> None:
         assert "anyOf" not in text and "'title':" not in text and "'default'" not in text
         assert tool.params_json_schema["required"][0] == "why"
     gated = {tool.name for tool in TOOLS if tool.needs_approval}
-    assert gated == {"save_jobs", "update_application", "change_preferences"}
+    assert gated == {"add_job", "save_jobs", "update_application", "change_preferences"}

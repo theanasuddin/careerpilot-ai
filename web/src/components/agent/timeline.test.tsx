@@ -21,6 +21,7 @@ function show(kind: RunStep["kind"], changes: Partial<RunStep> = {}) {
     jobs: [JOB],
     proposal: null,
     comment: null,
+    link: null,
     model: null,
     tokens: 0,
     milliseconds: 0,
@@ -58,5 +59,16 @@ describe("Timeline", () => {
     show("draft_cover_letter", { status: "failed", found: "Every model is busy." });
     expect(screen.getByText("This didn't work.")).toBeTruthy();
     expect(addresses()).toEqual([["Data Engineer", "/applications/a7"]]);
+  });
+
+  it("has a way to do by hand what it couldn't do with a link", () => {
+    const link = "https://refuses.example/ad/1?a=b";
+    show("open_link", { status: "failed", jobs: [], found: "refuses.example doesn't let Landswell read this page.", link });
+    expect(addresses()).toEqual([["Add it yourself", `/jobs/add?url=${encodeURIComponent(link)}`]]);
+  });
+
+  it("leads to a job that has come in", () => {
+    show("add_job");
+    expect(addresses()).toEqual([["Data Engineer", "/jobs/7"]]);
   });
 });

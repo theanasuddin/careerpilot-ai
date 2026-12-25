@@ -89,7 +89,7 @@ export function AgentView() {
           >
             <GoalBox
               label="What should the agent do?"
-              placeholder="Find data jobs in Helsinki that don't need Finnish, and shortlist the three that fit me best"
+              placeholder="Find data jobs in Helsinki that don't need Finnish, or paste a link to an ad and ask if it fits you"
               button={starting ? "Starting" : "Start"}
               pending={starting}
               error={ask.error}

@@ -179,6 +179,7 @@ _NOBODY_DID = {
     "called",
 }
 _DEEDS = {
+    "add_job": {"added", "saved"},
     "save_jobs": {"saved", "shortlisted", "bookmarked"},
     "draft_cover_letter": {"drafted", "wrote", "written"},
     "suggest_cv_changes": {"suggested", "tailored"},
@@ -254,9 +255,11 @@ def _and_then(text: str, *more: str | None) -> str:
 
 def _named_in_passing(desk: Desk, lines: Sequence[str]) -> list[int]:
     """The jobs that an answer names in its text, when none has a line of its own. Without a card
-    there'd be no way to them. What the agent did something for has a link already."""
+    there'd be no way to them. What the agent did something for has a link already, but one that
+    has just come in is what the answer is about."""
     text = " ".join(lines)
-    linked = {job_id for step in desk.steps.all if step.kind in _DEEDS for job_id in step.jobs}
+    did = _DEEDS.keys() - {"add_job"}
+    linked = {job_id for step in desk.steps.all if step.kind in did for job_id in step.jobs}
     named = desk.named_in(_with_titles(text, desk) or text)
     return [job_id for job_id in named if job_id not in linked][:MAX_JOBS]
 
@@ -291,12 +294,14 @@ NOTHING_LEFT = "I couldn't find an answer that I can back up. Try asking in anot
 # What they can ask for, by the tool that does it: what to tell the agent while it isn't done,
 # and what to tell them when it never was.
 STILL_TO_DO = {
+    "add_job": "call add_job with the number of their link",
     "save_jobs": "call save_jobs with the jobs you chose",
     "draft_cover_letter": "call draft_cover_letter, and don't write a letter yourself",
     "suggest_cv_changes": "call suggest_cv_changes",
     "update_application": "call update_application",
 }
 _NOT_DONE = {
+    "add_job": "I haven't opened your link.",
     "save_jobs": "I haven't saved anything.",
     "draft_cover_letter": "I haven't written a letter.",
     "suggest_cv_changes": "I haven't gone through your CV.",

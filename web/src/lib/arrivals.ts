@@ -12,6 +12,20 @@ export type Arrival = {
   lost?: boolean;
 };
 
+let carried: Given | null = null;
+
+/** Take something along to that page from another one in the app. */
+export function carry(given: Given) {
+  carried = given;
+}
+
+/** Only handed out once. */
+export function takeCarried(): Arrival | null {
+  const given = carried;
+  carried = null;
+  return given && { given, draft: given.kind === "text" ? given.text : undefined };
+}
+
 const NAMES = ["title", "text", "url"] as const;
 
 /** What's in the address: from the bookmark button behind the "#" (lib/bookmark.ts), and in front of

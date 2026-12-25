@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Ref } from "react";
 
 import { TimelineItem, type DotKind } from "@/components/ui/timeline-item";
+import { addJobHref } from "@/lib/adding";
 import { countOf, durationLabel, isThinking, writtenBy } from "@/lib/agent";
 import type { Run, RunStep } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -112,6 +113,13 @@ function Step({ run, step, last }: { run: Run; step: RunStep; last: boolean }) {
         {step.why ? <p>{step.why}</p> : null}
         {step.found ? <Found text={step.found} /> : null}
         <StepJobs step={step} />
+        {step.link ? (
+          <p>
+            <Link href={addJobHref({ link: step.link })} className={linkClasses}>
+              Add it yourself
+            </Link>
+          </p>
+        ) : null}
         {said ? <p className={cn(step.status === "waiting" && "sr-only")}>{said}.</p> : null}
         {step.comment ? <p>You added: &ldquo;{step.comment}&rdquo;</p> : null}
       </div>

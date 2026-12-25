@@ -1741,7 +1741,8 @@ class EmailsHealthOut(BaseModel):
 
 
 class GoalIn(BaseModel):
-    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    # Some links are long.
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1_000)]
     # The chat to go on with. Without one, the goal starts a new chat.
     chat_id: uuid.UUID | None = None
 
@@ -1770,6 +1771,22 @@ class NotedJobOut(BaseModel):
     note: str
 
 
+class NewJobOut(BaseModel):
+    """A job from a link that the person gave the agent, before it's added."""
+
+    title: str
+    company: str
+    location: str | None
+    work_mode: WorkMode | None
+    employment_type: EmploymentType | None
+    closes_on: date | None
+    salary: str | None
+    # Where its ad is. Null when the address is too long to keep.
+    url: str | None
+    # Whether it goes on their board as well.
+    save: bool
+
+
 class ProposalOut(BaseModel):
     """What the agent would change if the person says yes."""
 
@@ -1777,6 +1794,8 @@ class ProposalOut(BaseModel):
     jobs: list[NotedJobOut]
     # "Hide jobs at Canonical", for a change to the preferences.
     changes: list[str]
+    # The job to add.
+    new_job: NewJobOut | None
 
 
 class StepOut(BaseModel):
@@ -1791,6 +1810,8 @@ class StepOut(BaseModel):
         "list_applications",
         "draft_cover_letter",
         "suggest_cv_changes",
+        "open_link",
+        "add_job",
         "save_jobs",
         "update_application",
         "change_preferences",
@@ -1805,6 +1826,8 @@ class StepOut(BaseModel):
     jobs: list[JobRefOut]
     # Only while the step waits for a yes or no.
     proposal: ProposalOut | None
+    # The person's own link, when the agent opened it and couldn't make a job of it.
+    link: str | None
     # What the person said along with it.
     comment: str | None
     # The model that decided on this step, and the tokens that took. Null for a wait.

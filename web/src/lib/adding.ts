@@ -13,6 +13,16 @@ export type Given =
   | { kind: "files"; files: File[] }
   | { kind: "page"; url: string; html: string };
 
+// The API takes no more. Formatting is a help and nothing it can't do without.
+const LONGEST_HTML = 1_500_000;
+
+/** What was copied, with the formatting that browsers copy along. It says which lines are headings
+ * and which are bullets. */
+export function copiedIn(data: DataTransfer): { text: string; html: string } {
+  const html = data.getData("text/html");
+  return { text: data.getData("text/plain"), html: html.length <= LONGEST_HTML ? html : "" };
+}
+
 const LINKS = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
 const BARE_ADDRESS = /^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+(?:[/?#]\S*)?$/u;
 /** What a phone shares has a title before the link, or a sentence. */
@@ -41,6 +51,14 @@ export function siteOf(link: string): string {
   } catch {
     return link;
   }
+}
+
+/** Words with only the name of the site in place of each link, for a heading. */
+export function withShortLinks(words: string): string {
+  return words.replace(LINKS, (link) => {
+    const end = /[.,;:!?)\]]*$/.exec(link)![0];
+    return siteOf(link.slice(0, link.length - end.length)) + end;
+  });
 }
 
 /** The page for adding a job, with something to look at right away. */
