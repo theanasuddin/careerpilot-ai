@@ -229,4 +229,11 @@ Found something wrong, or miss an employer or a job board?
 place in [Discussions](https://github.com/theanasuddin/landswell/discussions). If it's about security,
 please [write in private](SECURITY.md) first.
 
+## Licence
+
+The code is under the [MIT licence](LICENSE). The TeX programs, the typefaces and the word lists that come
+with it keep their own, which stand beside them, in
+[`api/landswell/typeset`](api/landswell/typeset/README.md) and
+[`api/landswell/reading/words`](api/landswell/reading/words/README.md).
+
 Built by [Anas Uddin](https://anas-uddin.vercel.app) in Finland.

@@ -5,7 +5,7 @@ It's a personal project, and help is welcome. For a small fix, open a pull reque
 something that wouldn't fit. The [milestones](https://github.com/theanasuddin/landswell/milestones) say
 what comes next, and issues marked
 [good first issue](https://github.com/theanasuddin/landswell/labels/good%20first%20issue) are a place to
-begin.
+begin. The code is under the [MIT licence](LICENSE), and so is what you add to it.
 
 ## Set it up
 

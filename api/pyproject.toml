@@ -3,6 +3,7 @@ name = "landswell"
 version = "1.1.0"
 description = "Landswell API: job discovery, matching and the career agent"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20,<2",

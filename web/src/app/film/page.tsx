@@ -24,8 +24,8 @@ const THE_FILM = {
   description: ABOUT_IT,
   thumbnailUrl: `${SITE}/film/opengraph-image.jpg`,
   contentUrl: `${SITE}/film/landswell.mp4`,
-  uploadDate: "2026-12-24T18:00:00+02:00",
-  duration: "PT1M45S",
+  uploadDate: "2026-12-25T21:00:00+02:00",
+  duration: "PT1M41S",
 };
 
 export default function FilmPage() {
