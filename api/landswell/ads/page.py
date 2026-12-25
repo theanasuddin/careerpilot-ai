@@ -9,6 +9,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
+from itertools import islice
 from urllib.parse import urljoin, urlsplit
 
 from lxml.etree import _Element
@@ -16,7 +17,7 @@ from lxml.etree import _Element
 from landswell.ads.facts import could_be_title
 from landswell.ads.found import OtherJob
 from landswell.ads.labels import is_button
-from landswell.ads.tidy import SKIPPED, Piece, pieces_of, pieces_to_html, text_of
+from landswell.ads.tidy import SKIPPED, Piece, pieces_of, text_of
 from landswell.reading.roles import roles_in
 from landswell.sources.text import fold
 
@@ -45,6 +46,9 @@ _NAMES = re.compile(
     r"job alerts?)\b",
     re.IGNORECASE,
 )
+# Where a page has links to jobs that aren't on its list.
+_OTHER_PLACES = re.compile(r"\b(?:related|similar|recommend\w*|breadcrumbs?)\b", re.IGNORECASE)
+_MENUS = {"nav", "footer"}
 _NOTICE = re.compile(rf"\b(?:{_ALWAYS})\b", re.IGNORECASE)
 # From here on it's about other jobs.
 _OTHERS = re.compile(
@@ -66,7 +70,7 @@ _SEPARATORS = re.compile(r"\s+[|\u00b7\u2022\u00bb\u203a]\s+|\s+[-\u2013\u2014]\
 class PageAd:
     title: str | None = None
     # The ad by itself.
-    html: str = ""
+    pieces: list[Piece] = field(default_factory=list)
     # The ad with the lines above and beside it.
     text: str = ""
     # Names that the employer may have.
@@ -97,7 +101,7 @@ def read_page(page: _Element, url: str, heading: str | None) -> PageAd:
     lines = [piece.text for piece in [*above, *main, *below] if not is_button(piece.text)]
     return PageAd(
         title=heading,
-        html=pieces_to_html(without_surroundings(main, heading)),
+        pieces=main,
         text="\n".join([heading, *lines] if heading else lines),
         hints=_hints(names, heading, url),
     )
@@ -113,6 +117,8 @@ def jobs_on(page: _Element, url: str) -> list[OtherJob]:
         parts = urlsplit(address)
         if not place or parts.scheme not in ("http", "https") or address == url.split("#")[0]:
             continue
+        if any(_OTHER_PLACES.search(_name(box)) or box.tag in _MENUS for box in _boxes(link)):
+            continue
         *folders, name = parts.path.strip("/").split("/")
         is_a_job = re.search(r"\d{4}|[^-_]+(?:[-_][^-_]+){2}", f"{name}?{parts.query}")
         title = _title_of(link)
@@ -123,17 +129,21 @@ def jobs_on(page: _Element, url: str) -> list[OtherJob]:
     return jobs[:MOST_JOBS] if len(jobs) >= _A_LIST else []
 
 
+def _boxes(element: _Element) -> Iterator[_Element]:
+    """Those around it, up to the page itself."""
+    while (element := element.getparent()) is not None and element.tag != "body":
+        yield element
+
+
 def _title_of(link: _Element) -> str | None:
     """The title of a job on its card, which can be one large link or have one that only says
     "Read more"."""
     lines = [line for piece in pieces_of(link) for line in piece.text.split("\n")]
     lines += [link.get("aria-label") or "", link.get("title") or ""]
-    card = link
-    for _ in range(3):
-        if (above := card.getparent()) is None or len(text_of(above)) > 400:
+    for card in islice(_boxes(link), 3):
+        if headings := [text_of(heading) for heading in card.iter("h2", "h3", "h4", "h5")]:
+            lines += headings[:1]
             break
-        card = above
-    lines += [text_of(heading) for heading in card.iter("h2", "h3", "h4", "h5")]
     lines = [" ".join(line.split()) for line in lines]
     return next((line for line in lines if could_be_title(line)), None)
 
@@ -288,10 +298,23 @@ def _without_others(pieces: list[Piece]) -> Iterator[Piece]:
         yield piece
 
 
-def without_surroundings(pieces: list[Piece], heading: str | None) -> list[Piece]:
-    """The ad without its title, which stands above it in the app, without buttons, and without
-    the other jobs below it."""
-    title = fold(heading or "")
-    top = [fold(piece.text) for piece in pieces[:8]]
-    begins = top.index(title) + 1 if title and title in top else 0
+def ad_alone(pieces: list[Piece], known: Collection[str | None]) -> list[Piece]:
+    """The ad without what the app shows above it, such as the title and the place, without
+    buttons, and without the other jobs below it. `known` is what we've found out."""
+    facts = {fold(fact) for fact in known if fact}
+    begins = 0
+    for index, piece in enumerate(pieces[:_ABOVE]):
+        parts = [part for part in re.split(r"\s*(?:\u00b7|\||\n)\s*", piece.text) if part]
+        if all(is_button(part) or _says_only(part, facts) for part in parts):
+            begins = index + 1
+        elif len(piece.text) > 90 or piece.tag != "p":
+            break
     return [piece for piece in _without_others(pieces[begins:]) if not is_button(piece.text)]
+
+
+def _says_only(line: str, facts: Collection[str]) -> bool:
+    """ "Backend Developer at Kaarnavene Labs, Tampere", when we know all three."""
+    rest = f" {fold(line)} "
+    for fact in sorted(facts, key=len, reverse=True):
+        rest = rest.replace(f" {fact} ", " ")
+    return all(word in ("at", "in", "hos", "i", "bei", "oy", "ab") for word in rest.split())

@@ -210,10 +210,21 @@ def clean_name(said: str) -> str | None:
     found = place([name])
     if (found.countries or found.regions) and not found.unread:
         return None
-    return None if len(words) > 1 and roles_in(name) and not _LEGAL.search(name) else name
+    return None if _SOMEONE.search(name) and roles_in(name) else name
 
 
 _LEGAL = re.compile(rf"\s{LEGAL_FORM}$")
+# "Senior Backend Developer" is nobody's name. "Pikkulokki Logistics" can be one.
+_SOMEONE = re.compile(
+    r"(?:developer|engineer|manager|designer|architect|specialist|consultant|analyst|scientist|"
+    r"lead(?:er)?|director|officer|coordinator|assistant|associate|researcher|administrator|"
+    r"tester|intern|trainee|student|writer|recruiter|executive|representative|advisor|partner|"
+    r"accountant|counsel|artist|programmer|technician|owner|master|expert|"
+    r"kehittäjä|insinööri|asiantuntija|päällikkö|johtaja|suunnittelija|harjoittelija|"
+    r"konsultti|arkkitehti|utvecklare|ingenjör|konsult|arkitekt|chef|ledare|udvikler|utvikler|"
+    r"ingeniør|entwickler(?:in)?|ingenieur(?:in)?|berater(?:in)?|leiter(?:in)?)s?$",
+    re.IGNORECASE,
+)
 
 
 def without_legal_form(name: str) -> str:

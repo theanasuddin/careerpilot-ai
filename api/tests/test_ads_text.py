@@ -1,0 +1,273 @@
+"""Ads that people paste: the bare text, and with what a site has above and below it."""
+
+import pytest
+
+from landswell.ads.employer import employer_in, owner_of
+from landswell.ads.facts import clean_title, facts_in
+from landswell.ads.kind import lists_jobs
+from landswell.ads.look import NoAd, ad_in_text
+from landswell.ads.tidy import tidy_html
+from landswell.sources.text import html_to_text
+from tests.ads_helpers import AD, COMPANY, TITLE, TODAY
+
+TEXT = html_to_text(tidy_html(AD))
+
+LINKEDIN = f"""
+{COMPANY} logo
+{COMPANY}
+Share
+Show more options
+{TITLE}
+Tampere, Pirkanmaa, Finland · 2 weeks ago · Over 100 people clicked apply
+Promoted by hirer · Actively reviewing applicants
+
+Matches your job preferences, workplace type is Hybrid.
+Hybrid
+Full-time
+
+Easy Apply
+
+Save
+
+About the job
+{TEXT}
+Set alert for similar jobs
+Junior Developer, Tampere, Finland
+Set alert
+"""
+DUUNITORI = f"""
+{TITLE}
+{COMPANY}
+Tampere
+Julkaistu 3 päivää sitten
+Hae työpaikkaa
+Tallenna
+{TEXT}
+"""
+LABELS = f"""
+Tehtävänimike: {TITLE}
+Työnantaja: {COMPANY}
+Sijainti: Tampere
+Työsuhteen tyyppi
+Vakituinen
+Hakuaika päättyy: 17.1.2027 klo 16.00
+
+{TEXT}
+"""
+ONE_LINE = f"{TITLE} at {COMPANY}, Tampere\n\n{TEXT}"
+
+
+@pytest.mark.parametrize("text", [LINKEDIN, DUUNITORI, LABELS, ONE_LINE, TEXT])
+def test_facts_from_what_people_copy(text: str) -> None:
+    look = ad_in_text(text, TODAY)
+    ad = look.ad
+    assert (ad.title, ad.company) == (TITLE, COMPANY) or text == TEXT
+    assert ad.company == COMPANY
+    assert ad.title is not None and ad.title.lower() == TITLE.lower()
+    assert ad.location is not None and ad.location.startswith("Tampere")
+    assert (ad.work_mode, str(ad.closes_on)) == ("hybrid", "2027-01-17")
+    assert str(ad.salary) == "€4,500 to €5,800 a month"
+    assert ad.language == "en"
+    assert not look.closed
+
+
+@pytest.mark.parametrize("text", [LINKEDIN, DUUNITORI, ONE_LINE])
+def test_only_the_ad_is_kept(text: str) -> None:
+    """The title and the place stand above it in the app."""
+    said = html_to_text(ad_in_text(text, TODAY).ad.html)
+    assert said.startswith("Kaarnavene Labs builds software")
+    assert said.endswith("+358 40 123 4567.")
+
+
+def test_headings_and_lists_in_a_plain_text() -> None:
+    ad = ad_in_text(TEXT, TODAY).ad
+    assert "<h3>What we're looking for</h3><ul><li>At least three years" in ad.html
+
+
+def test_the_formatted_copy_of_a_browser() -> None:
+    html = f"<meta charset='utf-8'><div>{AD}</div>"
+    assert "<li>Good written English</li>" in ad_in_text(TEXT, TODAY, html=html).ad.html
+    # One that says something else isn't used.
+    ad = ad_in_text(TEXT, TODAY, html="<p>Something else that was in the clipboard</p>").ad
+    assert "clipboard" not in ad.html and "Good written English" in ad.html
+
+
+@pytest.mark.parametrize(("text", "why"), [("Too short", "too_short"), ("x " * 30_000, "too_long")])
+def test_texts_that_cannot_be_an_ad(text: str, why: str) -> None:
+    with pytest.raises(NoAd) as caught:
+        ad_in_text(text, TODAY)
+    assert caught.value.why == why
+
+
+# The employer
+
+
+@pytest.mark.parametrize(
+    ("text", "employer"),
+    [
+        (
+            "About Tuulikello Energy\nTuulikello Energy builds wind farms. We value curiosity.",
+            "Tuulikello Energy",
+        ),
+        (
+            "Pikkulokki Logistics is looking for a data engineer. At Pikkulokki Logistics, you "
+            "work with parcels. Join Pikkulokki Logistics today.",
+            "Pikkulokki Logistics",
+        ),
+        (
+            "Haemme Suopursu Systems Oy:lle kehittäjää. Suopursu Systems Oy on kasvava talo. "
+            "Kysy lisää: rekry@suopursu.fi",
+            "Suopursu Systems",
+        ),
+        (
+            "Vi söker en utvecklare. Hiillos Data söker dig som gillar data. På Hiillos Data "
+            "jobbar vi nära kunden.",
+            "Hiillos Data",
+        ),
+        # Tools and customers are named often too.
+        (
+            "We use Kubernetes. Kubernetes is a plus. Kubernetes runs all we have. Experience "
+            "with Kubernetes and Python.",
+            None,
+        ),
+        ("We're a small team in Oulu and we need a developer who knows React.", None),
+    ],
+)
+def test_the_employer_from_the_words_of_the_ad(text: str, employer: str | None) -> None:
+    assert employer_in(text) == employer
+
+
+def test_the_page_can_say_who_it_is() -> None:
+    text = "Kelopuu cares for patients. Work with Kelopuu doctors and nurses."
+    assert employer_in(text, hints=["Kelopuu Health"]) is None
+    assert employer_in(text, hints=["Kelopuu", "jobs"]) == "Kelopuu"
+
+
+@pytest.mark.parametrize(
+    ("site", "names", "owner"),
+    [
+        ("careers.kelopuu.fi", ["Tampere", "Kelopuu"], "Kelopuu"),
+        ("kelopuuhealth.teamtailor.com", ["Kelopuu Health"], "Kelopuu Health"),
+        ("duunitori.fi", ["Duunitori"], None),
+        ("jobs.example.fi", ["Kelopuu Health"], None),
+    ],
+)
+def test_whose_site_it_is(site: str, names: list[str], owner: str | None) -> None:
+    assert owner_of(site, names) == owner
+
+
+# The title and the place
+
+
+@pytest.mark.parametrize(
+    ("said", "title"),
+    [
+        ("Backend Developer (m/w/d)", "Backend Developer"),
+        ("Backend Developer - Kaarnavene Labs", "Backend Developer"),
+        ("Kaarnavene Labs: Backend Developer", "Backend Developer"),
+        ("Backend Developer at Kaarnavene Labs Oy", "Backend Developer"),
+        ("  Senior   Data Engineer,", "Senior Data Engineer"),
+        ("Head of Kaarnavene Labs", "Head of Kaarnavene Labs"),
+    ],
+)
+def test_titles_without_what_a_site_adds(said: str, title: str) -> None:
+    assert clean_title(said, COMPANY) == title
+
+
+@pytest.mark.parametrize(
+    ("text", "title"),
+    [
+        ("We're looking for an experienced data engineer to join us.", "Data engineer"),
+        ("As a Senior Backend Developer, you build our services.", "Senior Backend Developer"),
+        ("We are hiring two frontend developers for our team in Oulu.", "Frontend developers"),
+        ("Vi söker en Systemutvecklare till vårt team i Vasa.", "Systemutvecklare"),
+        ("Hello and welcome to our small company in the woods.", None),
+    ],
+)
+def test_the_title_in_a_sentence(text: str, title: str | None) -> None:
+    assert facts_in(text).title == title
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        ("Location: Helsinki or Turku", "Helsinki or Turku"),
+        ("Location\nKöln, Germany", "Köln, Germany"),
+        ("Data Engineer | Oulu", "Oulu"),
+        ("Data Engineer, Stockholm", "Stockholm"),
+        ("Työskentelet toimistollamme Tampereella.", "Tampere, Finland"),
+        ("The role is based in Espoo.", "Espoo, Finland"),
+        ("Location: you can work from anywhere in the world", "Worldwide"),
+        ("Location: Globally remote role", "Worldwide"),
+        ("Location: this is a remote role in every time zone", None),
+        ("Location: the role can be based anywhere in Europe", "Europe"),
+        ("Our customers are in London and Paris.", None),
+    ],
+)
+def test_places(text: str, place: str | None) -> None:
+    assert facts_in(text).location == place
+
+
+@pytest.mark.parametrize(
+    ("heading", "is_a_list"),
+    [
+        ("Software Engineer Jobs in Helsinki", True),
+        ("100+ työpaikkaa", True),
+        ("Current openings at Kelopuu Health", True),
+        ("Offene Stellen", True),
+        ("Our open positions", True),
+        ("Backend Developer", False),
+        ("Job Coach", False),
+        ("Head of Careers Services", False),
+        ("Developer, Jobs Platform", False),
+    ],
+)
+def test_headings_of_lists(heading: str, is_a_list: bool) -> None:
+    assert lists_jobs(heading) is is_a_list
+
+
+# HTML
+
+
+@pytest.mark.parametrize(
+    ("html", "tidy"),
+    [
+        ("<div><div>Location</div><div>Oulu</div></div>", "<p>Location</p><p>Oulu</p>"),
+        (
+            "<table><tr><th>Location:</th><td>Oulu</td></tr></table>",
+            "<p>Location: Oulu</p>",
+        ),
+        ("<dl><dt>Location</dt><dd>Oulu</dd></dl>", "<p>Location: Oulu</p>"),
+        ("<div><span>Location</span><span>Oulu</span></div>", "<p>Location: Oulu</p>"),
+        ("<div><span>Oulu</span><span>Full-time</span></div>", "<p>Oulu · Full-time</p>"),
+        # Word cuts words in two.
+        ("<p><span>back</span><span>end</span></p>", "<p>backend</p>"),
+        ("<div>Skills:<br>- Go<br>- SQL</div>", "<h3>Skills:</h3><ul><li>Go</li><li>SQL</li></ul>"),
+        ("<div>One<br><br>Two<br>and more</div>", "<p>One</p><p>Two<br>and more</p>"),
+        (
+            "<ul><li>One<ul><li>Inside</li></ul></li><li><p>Two</p><p>more</p></li></ul>",
+            "<ul><li>One<ul><li>Inside</li></ul></li><li>Two<br>more</li></ul>",
+        ),
+        ("<h3><button>What you bring</button></h3><p>Go</p>", "<h3>What you bring</h3><p>Go</p>"),
+        ("<p>Fast <b>and </b>good</p><p>&nbsp;</p>", "<p>Fast <strong>and</strong> good</p>"),
+        ("", ""),
+        ("<!-- nothing -->", ""),
+    ],
+)
+def test_the_structure_of_html(html: str, tidy: str) -> None:
+    assert tidy_html(html) == tidy
+
+
+def test_hidden_parts() -> None:
+    """What opens with a click is long, and what's hidden for good isn't."""
+    part = "<p>You bring years of experience and a good sense of what matters. </p>" * 12
+    assert "years of experience" in tidy_html(
+        f'<p>Hello</p><div style="display: none">{part}</div>'
+    )
+    assert "Seen" not in tidy_html("<p>Hello</p><p hidden>Seen by nobody</p>")
+
+
+def test_a_text_that_was_typed_line_by_line() -> None:
+    typed = "\n\n".join(TEXT.split("\n\n"))
+    html = tidy_html(f"<div style='white-space: pre-line'>{typed}</div>")
+    assert "<h3>What we're looking for</h3><ul>" in html

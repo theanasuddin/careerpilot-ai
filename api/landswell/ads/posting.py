@@ -17,6 +17,7 @@ from lxml.html import tostring
 
 from landswell.ads.found import FoundAd, OtherJob
 from landswell.ads.plain import text_to_html
+from landswell.ads.tidy import tidy_html
 from landswell.reading.people import Contact
 from landswell.reading.salary import Salary, salary_from
 from landswell.sources.base import join_place, parse_time
@@ -48,6 +49,7 @@ class SeveralJobs(Exception):
 def posting_on(page: _Element, url: str, title: str | None) -> FoundAd | None:
     """The job that the page is about. `title` is the largest heading on it."""
     jobs = [*_from_json(page), *_from_attributes(page)]
+    jobs = [job for job in jobs if _text(job.get("title")) or job.get("description")]
     distinct = {(fold(_text(job.get("title")) or ""), _address(job)): job for job in jobs}
     if not distinct:
         return None
@@ -61,8 +63,8 @@ def _the_one(jobs: list[Data], url: str, title: str | None) -> Data:
     for job in jobs:
         if (address := _address(job)) and canonical_url(address) == here:
             return job
-    wanted = fold(title or "-")
-    same = [job for job in jobs if fold(_text(job.get("title")) or "") == wanted]
+    wanted = fold(title or "")
+    same = [job for job in jobs if wanted and fold(_text(job.get("title")) or "") == wanted]
     if same:
         # The one with the most to read, when a page has its job twice.
         return max(same, key=lambda job: len(str(job.get("description") or "")))
@@ -94,7 +96,7 @@ def _from_json(page: _Element) -> Iterator[Data]:
             continue
         data = _read_json(script.text or "")
         nodes = list(_objects(data))
-        by_id = {node["@id"]: node for node in nodes if isinstance(node.get("@id"), str)}
+        by_id = {str(node["@id"]): node for node in nodes if "@id" in node and not _points(node)}
         for node in nodes:
             if _is_a(node, "JobPosting"):
                 yield {key: _resolved(value, by_id) for key, value in node.items()}
@@ -129,9 +131,13 @@ def _is_a(node: Data, kind: str) -> bool:
     return any(isinstance(each, str) and re.split(r"[/#:]", each)[-1] == kind for each in kinds)
 
 
+def _points(node: Data) -> bool:
+    """Whether it only says where the real one is: {"@id": "#employer"}."""
+    return "@id" in node and set(node) <= {"@id", "@type"}
+
+
 def _resolved(value: object, by_id: Mapping[str, Data]) -> object:
-    """An object that only says where the real one is: {"@id": "#employer"}."""
-    if isinstance(value, dict) and set(value) <= {"@id", "@type"} and "@id" in value:
+    if isinstance(value, dict) and _points(value):
         return by_id.get(str(value["@id"]), value)
     return value
 
@@ -203,7 +209,7 @@ def _as_an_ad(job: Data) -> FoundAd:
     kinds = kinds if isinstance(kinds, list) else [kinds]
     said = " ".join(str(kind).replace("_", " ") for kind in kinds if kind)
     return FoundAd(
-        html=_description(job),
+        html=tidy_html(_description(job)),
         title=title,
         company=_company(job.get("hiringOrganization")),
         location=location,

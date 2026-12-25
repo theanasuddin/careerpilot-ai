@@ -70,6 +70,11 @@ _CURRENCIES: dict[str, tuple[str, float]] = {
     # Three countries write their crowns like this. The rest of the ad says which.
     "KR": (r"\bkr\b\.?", 11),
 }
+# Whose money isn't the euro.
+_MONEY = {
+    **{"GB": "GBP", "US": "USD", "SE": "SEK", "NO": "NOK", "DK": "DKK", "CH": "CHF"},
+    **{"PL": "PLN", "CZ": "CZK", "HU": "HUF", "RO": "RON", "RS": "RSD"},
+}
 _CURRENCY = "(?:" + "|".join(written for written, _ in _CURRENCIES.values()) + ")"
 # "6 200", "6,200", "6.200", "3,146.27", "912,50", "60k"
 _SPACE = "[ \u00a0\u202f\u2009]"
@@ -120,7 +125,7 @@ _ABOUT_PAY = re.compile(
 )
 # Money that isn't pay.
 _OTHER_MONEY = re.compile(
-    r"\bbudget\w*|\bbenefits?\b|\ballowance|\bvoucher|\binsurance|\blunch\w*|\bmeal|\breferr\w+|"
+    r"\bbudget\w*|\bbenefits?\b|\ballowance|\bvoucher|\binsurance|\blunch\w*|\bmeal|\brefer\w*|"
     r"\brais(?:ed|ing)\b|\bfunding\b|\brevenue\b|\bturnover\b|\bARR\b|\bvaluation\b|\bACV\b|"
     r"\bfriskvård\w*|\bwellness\b|\bwellbeing\b|\bpension\w*|\bstipend for\b|\bper diem\b|"
     r"\blearning\b|\btraining\b|\bequipment\b|\bsign(?:ing|-on)\b|\bbonus (?:of|up)|"
@@ -167,8 +172,10 @@ def read_salary(blocks: Sequence[Block], countries: Collection[str] = ()) -> Sal
 
 
 def salary_from(said: str, countries: Collection[str] = ()) -> Salary | None:
-    """What someone typed into a field for the salary, or a page has in one."""
-    return next(salaries_in(said, countries, about_pay=True), None)
+    """What someone typed into a field for the salary, or a page has in one. "4500-5200" is in
+    the money of the country."""
+    usual = next((_MONEY[country] for country in countries if country in _MONEY), "EUR")
+    return next(salaries_in(said, countries, about_pay=True, usual=usual), None)
 
 
 def _pieces(blocks: Sequence[Block]) -> Iterator[tuple[str, bool]]:
@@ -185,8 +192,13 @@ def _pieces(blocks: Sequence[Block]) -> Iterator[tuple[str, bool]]:
 
 
 def salaries_in(
-    text: str, countries: Collection[str] = (), *, about_pay: bool = False
+    text: str,
+    countries: Collection[str] = (),
+    *,
+    about_pay: bool = False,
+    usual: str | None = None,
 ) -> Iterator[Salary]:
+    """`usual` is the currency when an amount comes without one."""
     if _OTHER_MONEY.search(text) and not _SURELY_PAY.search(text):
         return
     if not about_pay and not _ABOUT_PAY.search(text):
@@ -195,14 +207,12 @@ def salaries_in(
         if not about_pay:
             return
     for found in _PAY.finditer(text):
-        if salary := _salary(found, text, countries):
+        currency = _currency_in(found[0], countries) or usual
+        if currency and (salary := _salary(found, text, currency)):
             yield salary
 
 
-def _salary(found: re.Match[str], text: str, countries: Collection[str]) -> Salary | None:
-    currency = _currency_in(found[0], countries)
-    if currency is None:
-        return None
+def _salary(found: re.Match[str], text: str, currency: str) -> Salary | None:
     worth = _CURRENCIES[currency if currency in _CURRENCIES else "KR"][1]
     low = _value(found["low"])
     high = _value(found["high"]) if found["high"] else None
@@ -229,8 +239,8 @@ def _currency_in(amount: str, countries: Collection[str]) -> str | None:
         if re.search(written, amount, re.IGNORECASE):
             if code != "KR":
                 return code
-            crowns = {"SE": "SEK", "NO": "NOK", "DK": "DKK"}
-            return next((crowns[country] for country in countries if country in crowns), "SEK")
+            crowns = [_MONEY[country] for country in countries if country in ("SE", "NO", "DK")]
+            return crowns[0] if crowns else "SEK"
     return None
 
 

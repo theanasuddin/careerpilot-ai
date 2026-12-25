@@ -129,7 +129,7 @@ def _title(said: dict[str, str], top: Sequence[str], company: str | None, text: 
     if (stated := said.get("title")) and len(stated) <= LONGEST_TITLE:
         return clean_title(stated, company)
     others = [line for line in top if not (company and _same(line, company))]
-    others = [line for line in others if not _place_in_line(line)]
+    others = [line for line in others if roles_in(line) or not _place_in_line(line)]
     # With the employer or the place on a line of their own, one of the others is the title,
     # even if it's a kind of work that we don't know.
     has_header = len(others) < len(top)
@@ -170,12 +170,19 @@ def _reads_like_a_title(line: str) -> bool:
 
 def clean_title(said: str, company: str | None = None) -> str | None:
     """Without "(m/w/d)" and what a site adds to a title: "Developer - Kaarnavene",
-    "Developer at Kaarnavene"."""
+    "Developer at Kaarnavene, Tampere"."""
     title = _ENDS.sub("", " ".join(said.split())).strip(" -\u2013\u2014|,:")
     if company:
         name = re.escape(company)
-        after = rf"\s*(?:[-\u2013\u2014|,@:]|\b(?:at|hos|bei|for)\b)\s*{name}(?:\s{LEGAL_FORM})?$"
-        shorter = re.sub(after, "", title, flags=re.IGNORECASE)
+        after = re.compile(
+            rf"\s*(?:[-\u2013\u2014|,@:]|\b(?:at|hos|bei|for)\b)\s*{name}(?:,? {LEGAL_FORM}\b)?"
+            r"(?:\s*[-\u2013\u2014|,(]\s*(?P<rest>[^|]+?)\)?)?$",
+            re.IGNORECASE,
+        )
+        found = after.search(title)
+        if found and (not found["rest"] or _place_in_line(found["rest"])):
+            title = title[: found.start()] if found.start() >= 4 else title
+        shorter = title
         shorter = re.sub(rf"^{name}\s*[-\u2013\u2014|:]\s*", "", shorter, flags=re.IGNORECASE)
         title = shorter if len(shorter) >= 4 else title
     return title[:200] or None
@@ -209,8 +216,8 @@ def _names_in_line(line: str) -> Iterator[str]:
     "Backend Developer at Kaarnavene"."""
     if len(line) > 120:
         return
-    if match := re.search(r"\s(?:at|@|hos|bei)\s(.+)$", line):
-        yield from filter(None, [clean_name(match[1])])
+    if match := re.search(rf"\s(?:at|@|hos|bei)\s([^,|(]+(?:,? {LEGAL_FORM}\b)?)", line):
+        yield from filter(None, [clean_name(_BREAKS.split(match[1])[0])])
     parts = _BREAKS.split(line)
     for part in parts:
         part = part.strip(" ,")
@@ -241,7 +248,9 @@ _BASED_IN = re.compile(
 
 def _location(said: dict[str, str], top: Sequence[str], title: str | None, text: str) -> str | None:
     if stated := said.get("location"):
-        found = place([stated])
+        found = place([re.sub(r"\bglobally\b", "global", stated, flags=re.IGNORECASE)])
+        if found.regions == {"global"} and not found.countries:
+            return "Worldwide"
         words = [word for word in re.findall(r"[^\W\d_]+", stated) if word not in _SMALL]
         if len(stated) <= 60 and sum(word.islower() for word in words) <= 1:
             return stated.strip(" .,")
@@ -249,11 +258,16 @@ def _location(said: dict[str, str], top: Sequence[str], title: str | None, text:
         if found.cities:
             return ", ".join([*found.cities[:3], *_only_country(found.countries)])
         if found.regions:
-            return "Europe" if "europe" in found.regions else "Worldwide"
+            return "Europe"
     for line in top:
-        for part in re.split(r"\s+\|\s+", line):
-            if part != title and not roles_in(part) and (named := _place_in_line(part)):
+        # "Tampere, Finland | Hybrid", "Developer - Tampere", "Developer at Kaarnavene, Tampere"
+        around = title and line.startswith(title) and line != title
+        for part in re.split(r"\s+\|\s+", line.removeprefix(title or "")):
+            part = re.split(r"\s[-\u2013\u2014]\s", part)[-1] if around else part
+            if part and not roles_in(part) and (named := _place_in_line(part)):
                 return named
+        if around and (named := _place_in_line(line.rpartition(",")[2])):
+            return named
     if (
         title
         and (hint := re.search(r"(?:[(,|]|\s[-\u2013\u2014]|\bin)\s*([^(),|]+)\)?$", title))

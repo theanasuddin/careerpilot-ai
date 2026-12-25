@@ -8,6 +8,7 @@ import re
 
 from landswell.reading.blocks import parse_blocks, split_sections
 from landswell.reading.roles import roles_in
+from landswell.sources.text import html_to_text
 
 # An ad has at least this many signs of being one.
 _ENOUGH = 3
@@ -63,7 +64,8 @@ def is_a_wall(heading: str | None, text: str) -> bool:
     return len(text) < 3_000 and _A_WALL.search(f"{heading or ''}\n{text}") is not None
 
 
-def reads_like_an_ad(title: str | None, html: str, text: str) -> bool:
+def reads_like_an_ad(title: str | None, html: str) -> bool:
+    text = html_to_text(html)
     signs = sum(sign.search(text) is not None for sign in _SIGNS)
     signs += title is not None and bool(roles_in(title))
     kinds = {section.kind for section in split_sections(parse_blocks(html))}
