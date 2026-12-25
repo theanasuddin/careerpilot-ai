@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterator
 from functools import lru_cache
 
 from careerpilot.letters.everyday import SMALL
+from careerpilot.letters.sides import Part, part_at
 from careerpilot.letters.text import names_of
 from careerpilot.llm.grounding import Line, stems_of
 from careerpilot.reading.skills import skill_named
@@ -25,9 +26,14 @@ def promises_in(text: str, own: Collection[Line], mine: Collection[Line]) -> Ite
 
 
 def life_in(
-    sentence: str, company: str, own: Collection[Line], mine: Collection[Line]
+    sentence: str,
+    parts: Collection[Part],
+    company: str,
+    own: Collection[Line],
+    mine: Collection[Line],
 ) -> Iterator[str]:
-    """What it says about their family, and about them and the employer so far."""
+    """What it says about their family, about them and the employer so far, and what they
+    remember of a night at work."""
     plain = sentence.replace("\u2019", "'")
     ties, life = _ties_with(company).search(plain), _LIFE.search(plain)
     # "My friends use it" holds when a project on the profile says so. "I've used your app" does
@@ -35,7 +41,36 @@ def life_in(
     for match, lines in ((ties, own), (life, mine)):
         words = stems_of(match[0]).keys() - SMALL if match else set[str]()
         if match and not any(words & stems_of(line.text).keys() for line in lines):
-            yield f"Only you can know this (\u201c{match[0]}\u201d)."
+            yield _only_you(match)
+    for scene in _scenes_in(plain, parts, own, mine):
+        if not ties or not ties.start() <= scene.start() < ties.end():
+            yield _only_you(scene)
+
+
+def _only_you(match: re.Match[str]) -> str:
+    return f"Only you can know this (\u201c{match[0]}\u201d)."
+
+
+def _scenes_in(
+    sentence: str, parts: Collection[Part], own: Collection[Line], mine: Collection[Line]
+) -> Iterator[re.Match[str]]:
+    """What a colleague once told them, and the like. What they'd ask on their first day is none
+    of that."""
+    said = stems_of(sentence).keys() - SMALL
+    if any(len(said & stems_of(line.text).keys()) >= 2 for line in own):
+        return
+    lines = [line.text for line in mine]
+    for scene in _SCENE.finditer(sentence):
+        around = [part for at in scene.span() if (part := part_at(at, sentence, parts))]
+        if any(part.wish for part in around) or (around and around[0].side == "employer"):
+            continue
+        # "I once taught SQL to people in finance" is on the profile, but for the "once".
+        if scene[0].lower() == "i once":
+            told = any(len(said & stems_of(line).keys()) >= min(3, len(said)) for line in lines)
+        else:
+            told = any(_SCENE.search(line) for line in lines)
+        if not told:
+            yield scene
 
 
 _PROMISE = re.compile(
@@ -71,7 +106,7 @@ _YOURS = (
 )
 _NEAR_THEM = (
     r"\b(?:live|walk|cycle|bike|drive|pass)\b[^,;.]*? your (?:office|building|shop|store)s?\b|"
-    r"\btold (?:me|us) (?:about|that) (?:you\b|your [\w-]+)"
+    r"(?<!\bad )(?<!\bpage )(?<!\bsite )\btold (?:me|us) (?:about|that) (?:you\b|your [\w-]+)"
 )
 
 
@@ -99,5 +134,16 @@ _LIFE = re.compile(
     r"\b(?:growing|grew) up\b|\bmy childhood\b|"
     r"\bi(?:'m| am| was) (?:married|divorced|pregnant|dyslexic|disabled|autistic|deaf|blind|"
     r"a (?:single )?(?:parent|mother|father))\b",
+    re.IGNORECASE,
+)
+# "I still remember the first outage." Whoever tells it like this has been there.
+_SCENE = re.compile(
+    r"\bi(?:'ll| will| can)? (?:\w+ )?(?:remember|recall|never forg[eo]t)\b|\bi once\b|"
+    r"\bone (?:night|evening|morning|day|weekend|winter|summer),? "
+    r"(?:i|we|it|an?|the|my|our|some\w+|every\w+|no\w+)\b|"
+    r"\b(?:on|in|since|from) my (?:very )?first (?:day|week)\b|"
+    r"\b(?:told|asked|thanked|warned|called|woke) me\b|(?<!\bi )\bsaid\b|"
+    r"\b(?:got|had) the idea\b|\bthe idea (?:came|started|began)\b|"
+    r"\b(?:started|began) when i\b|\bstayed (?:up|late)\b|\bi still use\b",
     re.IGNORECASE,
 )

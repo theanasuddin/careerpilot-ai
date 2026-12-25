@@ -127,6 +127,49 @@ def test_a_life_they_have_told_us_about() -> None:
     assert check_claims(said, known, "person").doubts == ()
 
 
+@pytest.mark.parametrize(
+    ("sentence", "quoted"),
+    [
+        ("I still remember the first pipeline that failed.", "I still remember"),
+        ("I'll never forget the night a pipeline stopped.", "I'll never forget"),
+        ("I once fixed a report on a train.", "I once"),
+        ("One night a pipeline stopped, and I fixed it by the morning.", "One night a"),
+        ("On my first day at Kuura I read all of the pipelines.", "On my first day"),
+        ("The map started when I missed a bus.", "started when I"),
+        ("I got the idea for the map on a bus.", "got the idea"),
+        ("A courier told me that the search was slow.", "told me"),
+        ("My manager asked me to look at the search.", "asked me"),
+        ("One courier said that the app was slow.", "said"),
+        ("I still use the map every morning.", "I still use"),
+    ],
+)
+def test_a_scene_that_nobody_told_us_about(sentence: str, quoted: str) -> None:
+    doubts = check_claims(sentence, grounds()).doubts
+    assert f"Only you can know this (\u201c{quoted}\u201d)." in doubts
+    assert not any("led or managed" in doubt for doubt in doubts)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Your ad said that you use Airflow.",
+        "One day I'd like to know payments as well as I know reports.",
+        "Could you tell me which report comes in late?",
+        "On my first day I'd ask which number they check twice.",
+        "The reports have to be there in the morning, one day after another.",
+        "I once helped two new developers get started.",
+    ],
+)
+def test_what_only_sounds_like_a_scene(sentence: str) -> None:
+    assert check_claims(sentence, grounds()).doubts == ()
+
+
+def test_a_scene_they_have_told_us_about() -> None:
+    said = "One night a pipeline stopped, and I fixed it before the reports went out."
+    assert check_claims(said, grounds()).doubts
+    assert check_claims(said, grounds("A pipeline stopped at night, and I fixed it.")).doubts == ()
+
+
 # What an ad doesn't say
 
 

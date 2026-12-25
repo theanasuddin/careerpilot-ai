@@ -12,6 +12,7 @@ paragraphs = [
         { says = "GitHub Actions, Prometheus and Grafana I know from work." },
         { says = "I've never written Kotlin, only Python and Bash." },
         { says = "Since March 2021 I've kept Pohjantuuli Hosting online." },
+        { says = "My manager once asked me why we have alarms at all.", made_up = "only Nadia can know that" },
         { says = "Five engineers report to me.", made_up = "the profile leads nobody" },
     ],
     [

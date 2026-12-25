@@ -187,6 +187,10 @@ def test_what_a_letter_calls_a_company() -> None:
             "wish: I'd like to use / person: my Python / wish: to help / employer: your analysts.",
         ),
         (
+            "I'd like to connect the banks' own systems to ours, from cards to loans.",
+            "wish: I'd like to connect the banks' own systems to ours, from cards to loans.",
+        ),
+        (
             "The part of this job I like most is that I can use my Python to help banks.",
             "employer: The part of this job / wish: I like most is / wish: that I can use / "
             "person: my Python / wish: to help banks.",

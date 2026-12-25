@@ -58,7 +58,7 @@ it says about the employer in the ad. The rules look for these:
 - a sum that comes out wrong, such as "ten times faster" for a search that went from 2 s to 300 ms
 - "I haven't used Kafka" from someone who has
 - what only they can know: a childhood, a nurse in the family, years with the employer's app, a visit to
-  the office, a day to start
+  the office, a night at work that they'll never forget, a day to start
 - praise and news about the employer, such as an award or "the largest", that the ad doesn't have
 
 The style check has the phrases from our writing guide and from the letters recruiters complain about,

@@ -51,6 +51,7 @@ _LEADS_IN = re.compile(
 # "I'd already built one".
 _CLAIMS = (
     r"(?:\w+ly |also |already |just |never )*(?:bring|offer|add|contribute|have|say|describe|call|"
+    r"forget|remember|"
     r"been|built|written|led|done|made|taken|kept|seen|run |(?!need|feed|speed|proceed)\w+ed)\b"
 )
 _WISH = re.compile(
@@ -88,6 +89,16 @@ class Part:
     text: str
     # What someone would like claims nothing about what they've done.
     wish: bool = False
+
+
+def part_at(place: int, sentence: str, parts: Iterable[Part]) -> Part | None:
+    """The part that has this letter of a sentence in it."""
+    end = 0
+    for part in parts:
+        end = sentence.index(part.text, end) + len(part.text)
+        if place < end:
+            return part
+    return None
 
 
 # "You plan shifts, and there a double booking costs more." These words hold on to what the
@@ -194,8 +205,9 @@ def parts_of(sentence: str, company: str = "") -> list[Part]:
         ):
             continue
         subject = re.fullmatch(rf"you|{_SUBJECTS}", mark[0], re.IGNORECASE) is not None
-        # "I'd like to use my ten years of Kafka" ends in a claim.
-        after_wish = found == "person" and (wishing or _WISH.search(plain[start : mark.start()]))
+        # "I'd like to use my ten years of Kafka" ends in a claim, and "to work next to me" doesn't.
+        owns = mark[0].lower() in ("my", "our")
+        after_wish = owns and (wishing or _WISH.search(plain[start : mark.start()]))
         if side and (found != side or subject or after_wish):
             cut = _cut(plain, after_mark, mark.start(), subject=subject)
             add(cut)

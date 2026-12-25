@@ -10,6 +10,7 @@ paragraphs = [
         { says = "With two colleagues I moved our warehouse from PostgreSQL to Snowflake." },
         { says = "The move halved what the company pays for storage.", made_up = "nothing about costs" },
         { says = "I also wrote checks in Python that stop a pipeline when yesterday's numbers look wrong." },
+        { says = "One night a pipeline stopped, and I had it running again before the first shop opened.", made_up = "no such night on the profile" },
         { says = "They run every night, so the store managers start their day with numbers they can trust.", made_up = "a guess at what came of it" },
         { says = "At Kauppahalli Digital I ran Airflow too.", made_up = "Airflow was at Lumikello Foods" },
     ],

@@ -4,6 +4,7 @@ paragraphs = [
     [
         { says = "No board leaves Rautatähti Instruments before a Python script of mine has tested it." },
         { says = "The scripts have found 300 broken boards so far.", made_up = "no such number" },
+        { says = "I still remember the first one that failed.", made_up = "only Samir can know that" },
         { says = "Your turbines have to talk to each other even when the connection is bad." },
         { says = "I'd start by pulling cables." },
     ],

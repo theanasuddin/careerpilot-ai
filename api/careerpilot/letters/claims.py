@@ -173,7 +173,7 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     parts = parts_of(sentence, "" if here else grounds.company)
     # "At Loimu an index made it faster" is about their work too, whatever came before it.
     side = "person" if any(not _is_the_same(entry, grounds.company) for entry in here) else before
-    found.doubts += life_in(sentence, grounds.company, grounds.own, grounds.mine)
+    found.doubts += life_in(sentence, parts, grounds.company, grounds.own, grounds.mine)
     for part in parts:
         side = part.side or side
         if side and not part.side and _is_about_both(part.text, side, grounds):
@@ -772,7 +772,9 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(rf"\b(?:{words})\b", re.IGNORECASE), say)
     for words, say in (
         (
-            r"led|lead|leads|leading|headed|heading|manag(?:e|es|ed|ing|er)|supervis\w+|"
+            r"led|leads|leading|headed|heading|manag(?:e|es|ed|ing)|supervis\w+|"
+            # "My manager asked me" is about somebody else.
+            r"(?<!\bmy )(?<!\byour )(?<!\bour )(?:lead|manager)|"
             # Package management is no one's boss.
             r"(?:team|people|project|product|line|program(?:me)?|senior) management|"
             r"directed|chief|captain\w*|in charge|(?:report\w*|answer\w*) to me|under me",
@@ -786,6 +788,7 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         ),
         (
             r"own(?:ed|ership|ing)|(?:i|who) own|(?:the|sole|product|process|service) owner|"
+            r"i was the (?:one|only (?:one|person)) (?:who|to)|"
             r"owner of|responsib\w+|co-?found\w+|found(?:ed|er|ing)|"
             r"sole(?:ly)?|single-?handed(?:ly)?|from scratch|by myself|alone|"
             r"on my own(?! (?:\w+ )?(?:machine|computer|laptop|time|site)\b)",

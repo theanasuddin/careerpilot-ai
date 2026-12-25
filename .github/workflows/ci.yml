@@ -45,7 +45,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pyright
-      - run: uv run pytest
+      - run: ./test-in-parts.sh
       - name: Check how the rules do on the evals
         run: uv run python -m evals --check >> "$GITHUB_STEP_SUMMARY"
       - name: Check web/openapi.json matches the API

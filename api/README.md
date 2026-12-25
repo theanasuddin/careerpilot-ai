@@ -27,6 +27,8 @@ uv run pytest
 
 Database tests skip unless `TEST_DATABASE_URL` points at an empty Postgres database that the tests may wipe. Never point it at a Supabase project.
 
+`./test-in-parts.sh` runs the suite in four parts at once, which takes a third of the time. It needs bash and `psql`, and makes four databases next to that one.
+
 ## Layout
 
 | Path | What lives there |

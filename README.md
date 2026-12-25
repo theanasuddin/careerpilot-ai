@@ -141,7 +141,7 @@ whose answers are written by hand:
 | --- | --- | --- |
 | Answers about ads that are right | 347 of 348 (99%) | 229 of 288 (79%) |
 | Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
-| Made-up sentences in letters that get a mark | 48 of 48 (100%) | 34 of 40 (85%) |
+| Made-up sentences in letters that get a mark | 51 of 51 (100%) | 34 of 40 (85%) |
 | Fine sentences that are left alone | 157 of 159 (98%) | 61 of 70 (87%) |
 | Worn-out sentences that get a mark | 9 of 9 (100%) | 6 of 6 (100%) |
 
