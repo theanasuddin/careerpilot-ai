@@ -18,10 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Rewrite, Step, Steps, TellSteps
 from careerpilot.letters.claims import Grounds
-from careerpilot.letters.plan import PLAN_SYSTEM, Plan, read_plan
+from careerpilot.letters.plan import Plan, plan_for
 from careerpilot.letters.questions import to_tell_first
 from careerpilot.letters.review import RestsOn, Review, Sentence, review
-from careerpilot.letters.style import ANOTHER_GAP, LONG, SAID_TWICE
+from careerpilot.letters.style import ANOTHER_GAP, LEADS_NOWHERE, LONG, SAID_TWICE
 from careerpilot.letters.text import contracted, halved, names_of, sentences_of, words_in
 from careerpilot.llm.grounding import Line
 from careerpilot.llm.plain import has_link, tidy_sentence
@@ -31,14 +31,12 @@ from careerpilot.llm.router import (
     SOONEST_ANSWER,
     NoModelAvailable,
     ask,
-    ask_and_read,
     ask_for_text,
     first_free,
 )
 
 # At most, and at least. A model that thinks first needs most of it for that.
 MAX_OUTPUT, MIN_OUTPUT = 4_500, 600
-MAX_PLAN_OUTPUT, MIN_PLAN_OUTPUT = 3_000, 500
 MAX_ANSWER_OUTPUT, MIN_ANSWER_OUTPUT = 4_000, 500
 MAX_FIX_OUTPUT, MIN_FIX_OUTPUT = 1_600, 700
 # How often the sentences with a problem go back.
@@ -72,63 +70,80 @@ class Fixes(BaseModel):
     sentences: list[Fix]
 
 
-_CLOSEST = """\
-1. The piece of their work that's closest to this job: what it was for, and how they did it. \
-Then, in one plain sentence, what the reader's team builds or runs, said to them as "you"."""
-_WHY = """\
-If the profile has lines marked "Said about this job", use what they say. Otherwise take one \
-thing from the work itself, and tell which of their own work makes them want to do it."""
+_FIRST = """\
+1. One short sentence about what the reader's team builds or has to get right, said to them as \
+"you". The next one leads over to the person's own work, with something from IN BOTH or something \
+that has to go right on both sides. Then comes CLOSEST: what that work was for, how they did it \
+and what came of it."""
+# A question shows interest and can't claim anything. Asked for a reason instead, models came up
+# with "because I made a page faster".
+_START = """\
+Then the part of "The work" that they'd like to start with, and the first question they'd ask \
+about it."""
 _SHAPE = f"""\
-The letter has 130 to 200 words in four paragraphs:
-{_CLOSEST}
-2. One or two other pieces of work that answer what the ad asks for, and when that was: before \
-this one, at the same time, in their free time.
-3. Why this job. {_WHY} When a line under NOT DONE YET matters for this job, begin with a plain \
-sentence that says so, such as "I haven't used Kafka yet." One or two names at most, however \
-many there are, and only once.
+The letter has 140 to 210 words in four paragraphs:
+{_FIRST}
+2. MORE, and when that was: before this one, at the same time, in their free time.
+3. GAP, in a plain sentence such as "I haven't used Kafka yet, only RabbitMQ." {_START}
 4. One sentence with something concrete they could show, such as a test, a design or a choice \
 they made."""
 _SHORT_SHAPE = f"""\
 The letter has 70 to 110 words. Two short paragraphs is what they asked for:
-{_CLOSEST}
-2. One other piece of work that answers what the ad asks for, and a sentence on why this job. \
-{_WHY}"""
+{_FIRST}
+2. One thing of MORE. {_START}"""
 # Two, because a model with one example writes that one again.
 _EXAMPLES = """\
 Here are two for other people and other jobs. Write like this, and take over none of their facts.
 
+PLAN 1
+CLOSEST: Run forty pipelines a night in Airflow, which fill the reports that sales reads in the \
+morning. Built checks that stop a run when a number looks wrong. (Data Engineer, Havu, since 2023)
+IN BOTH: Airflow
+MORE: Moved the oldest jobs from cron to dbt, one table at a time, from five hours to two. (Data \
+Engineer, Havu, since 2023) Cleaned sensor data in Python. (Trainee, Weather station, 2022)
+GAP: I haven't worked with Snowflake yet, only with BigQuery.
+
 LETTER 1
-At Havu I run forty pipelines a night in Airflow. They fill the reports that sales reads in the \
-morning, so when a number looks wrong, the run stops and I hear of it before anyone opens a \
-report. Your shops get their stock numbers the same way, before the doors open.
+Airflow brings your shops their stock numbers before the doors open. At Havu it fills the reports \
+that sales reads in the morning, in forty pipelines a night that I run. When a number looks \
+wrong, the run stops, so I hear of it before anyone opens a report.
 
-I also moved our oldest jobs from cron to dbt, one table at a time, while the reports kept \
-running. Before Havu I cleaned sensor data for a weather station in Python, and wrote the web \
-page that its staff still look at.
+I also moved our oldest jobs from cron to dbt, one table at a time, and the night's work went from \
+five hours to two. Before Havu I cleaned sensor data for a weather station in Python.
 
-I haven't used Snowflake yet, only BigQuery. What I like about this job is that the numbers go to \
-people in shops, who can walk over to the shelf and see whether they're right.
+I haven't used Snowflake yet, only BigQuery. I'd like to start with the pages your shop staff look \
+at, and the first thing I'd ask them is which number they check twice.
 
 If it helps, I could show you how I test a pipeline before it goes live.
 
+PLAN 2
+CLOSEST: Built a page in Java and React where 900 students book rooms in the library. Made sure \
+that two people can't get the same room. (Thesis, 2024)
+IN BOTH: Java
+MORE: Fix bugs in an invoicing service and write a test for each. Moved its nightly export from a \
+shared folder to S3. (Trainee, Kide, since June 2024)
+GAP: I haven't worked with Kubernetes yet, only with Docker.
+
 LETTER 2
-For my thesis I built a page where students book rooms in our library, in Java and React. People \
-kept booking the same room twice, so most of the work went into what happens when two of them \
-click at once. You plan shifts for nurses, and there a double booking costs more than a study room.
+You plan shifts for nurses, and nobody can be in two places at once. A room can't be booked twice \
+either. For my thesis I built a page in Java and React where 900 students book rooms in our \
+library. Most of the work went into what happens when two people click at the same moment.
 
 Since June I've been a trainee at Kide, where I fix bugs in an invoicing service and write a test \
 for each of them. I also moved its nightly export from a shared folder to S3.
 
-I haven't worked with Kubernetes. The part of this job I'd like to start with is the link to the \
-hospitals' own calendars, because the library had two of those and they never agreed.
+I haven't worked with Kubernetes, only with Docker. The part I'd like to start with is the link to \
+the hospitals' own calendars. I'd ask first which of the two is right when they disagree.
 
 I'd be glad to walk you through the booking code and the bug that took me a week."""
 _SOUND = """\
 How it sounds:
 - Each sentence grows out of the one before it. What something was for comes with what it was, and \
 facts that belong together share a sentence. A row of short sentences that begin with "I" is a CV.
-- What the reader's team does stands there as a plain fact about them, and the text goes on. \
-Nobody says that anything matches, fits, aligns, is relevant or is the same kind of work. The \
+- Their numbers stay in. A reader remembers "from five hours to two" and forgets "much faster".
+- What they did once says more than how they work in general, so leave out "I like clean code".
+- What comes after a "because" explains what came before it. If it doesn't, leave it out.
+- Nobody says that anything matches, fits, aligns, is relevant or is the same kind of work. The \
 reader sees it.
 - Everyday words and contractions: I've, I haven't, you're. None of these: excited, passionate, \
 thrilled, proven, extensive, strong, leverage, robust, seamless, ensure, impact, role, profile.
@@ -146,10 +161,14 @@ something was, take the date from the profile, and never write "last year".
 doesn't say it, you can't either."""
 SYSTEM = f"""\
 You write cover letters for people who'd rather be judged by their work. You get a job ad and \
-the person's profile, both as numbered lines. Write the letter they'd write themselves on a good \
-day, as if they told a colleague about their work.
+the person's profile, both as numbered lines, and a plan for the letter. Write the letter they'd \
+write themselves on a good day, as if they told a colleague about their work.
 
 {{shape}}
+
+Leave out what the plan leaves out. Without a plan, choose the same things yourself. If the \
+profile has lines marked "Said about this job", they say why this job, and they come in the place \
+of the question.
 
 {_EXAMPLES}
 
@@ -252,17 +271,15 @@ class Writer:
         user_id: uuid.UUID | None = None,
         tell: TellSteps | None = None,
         models: tuple[Model, ...] = ROUTES["write_text"],
-        planners: tuple[Model, ...] = (),
         seconds: float = MAX_SECONDS,
         system: str = SYSTEM,
-        plan_system: str = PLAN_SYSTEM,
     ) -> None:
         self.grounds = grounds
         self.named: dict[str, RestsOn] = {}
         self._steps = Steps(tell)
         self._session, self._settings, self._user_id = session, settings, user_id
-        self._models, self._planners = models, planners
-        self._system, self._plan_system = system, plan_system
+        self._models = models
+        self._system = system
         self._question: str | None = None
         self._ends = time.monotonic() + seconds
 
@@ -274,7 +291,10 @@ class Writer:
         """Raises NoModelAvailable when there's no draft. After that, there's always a letter."""
         await self._steps.begin("read", "Reading the ad and your profile")
         await self._steps.done("Read the ad and your profile", self._what_there_is())
-        plan = await self._planned() if self._planners else None
+        plan = plan_for(self.grounds)
+        if plan:
+            await self._steps.begin("plan", "Choosing what goes in")
+            await self._steps.done("Chose what goes in", plan.in_words)
         await self._steps.begin("draft", "Writing a first draft")
         try:
             paragraphs, made_by = await self._draft(plan, short=short)
@@ -378,42 +398,12 @@ class Writer:
 
     # The draft
 
-    async def _planned(self) -> Plan | None:
-        """What the letter should say. When no model has time for that, the writer decides."""
-        await self._steps.begin("plan", "Planning the letter")
-        try:
-            answer = await ask_and_read(
-                self._session,
-                self._settings,
-                "plan_text",
-                read_plan,
-                system=self._plan_system,
-                user=self._sources(),
-                max_output=MAX_PLAN_OUTPUT,
-                min_output=MIN_PLAN_OUTPUT,
-                user_id=self._user_id,
-                models=self._planners,
-                temperature=0.4,
-                seconds=self._left,
-                patience=PATIENCE,
-            )
-        except NoModelAvailable:
-            await self._steps.failed(
-                "No plan this time",
-                "Every model that could make one is busy, so the writer decides what to say.",
-            )
-            return None
-        plan = answer.value
-        shared = plan.in_common and f"What you have in common: \u201c{plan.in_common}\u201d"
-        await self._steps.done("Planned the letter", shared, made_by=answer.model.label)
-        return plan
-
     def _instructions(self, *, short: bool) -> str:
         return self._system.replace("{shape}", _SHORT_SHAPE if short else _SHAPE)
 
     async def who_would_write(self, *, short: bool) -> Model | None:
         """The model that a letter would come from right now."""
-        prompt = self._instructions(short=short) + self._sources()
+        prompt = self._instructions(short=short) + self._sources(plan_for(self.grounds))
         return await first_free(
             self._session,
             self._settings,
@@ -434,7 +424,7 @@ class Writer:
                     self._settings,
                     "write_text",
                     system=self._instructions(short=short),
-                    user=f"{self._sources()}\n\nTHE PLAN\n{plan}" if plan else self._sources(),
+                    user=self._sources(plan),
                     max_output=MAX_OUTPUT,
                     min_output=MIN_OUTPUT,
                     user_id=self._user_id,
@@ -510,7 +500,8 @@ class Writer:
             )
         return kept
 
-    def _sources(self) -> str:
+    def _sources(self, plan: Plan | None = None) -> str:
+        """The lines to write from. A letter has a plan too, which names the gap to talk about."""
         grounds = self.grounds
         parts = [f"QUESTION\n{self._question}"] if self._question else []
         parts += [
@@ -518,7 +509,9 @@ class Writer:
             f"PROFILE\n{_numbered([*grounds.profile, *grounds.own])}",
         ]
         numbers = [str(grounds.ad.index(line) + 1) for line in grounds.missing]
-        if numbers:
+        if plan:
+            parts.append(f"THE PLAN\n{plan}")
+        elif numbers:
             parts.append(f"NOT DONE YET\nLines {', '.join(numbers)} of the ad")
         return "\n\n".join(parts)
 
@@ -655,7 +648,8 @@ class Writer:
 
 
 def _too_much(sentence: Sentence) -> bool:
-    return SAID_TWICE in sentence.habits or ANOTHER_GAP in sentence.habits
+    """Whether a text is better off without it."""
+    return any(habit in sentence.habits for habit in (SAID_TWICE, ANOTHER_GAP, LEADS_NOWHERE))
 
 
 def _another_first(models: tuple[Model, ...], asked: str) -> tuple[Model, ...]:

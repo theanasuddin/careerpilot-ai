@@ -16,7 +16,7 @@ from typing import Self
 
 from careerpilot.documents.redact import redact
 from careerpilot.letters.sides import Part, Side, parts_of
-from careerpilot.letters.text import sentences_of
+from careerpilot.letters.text import names_of, sentences_of
 from careerpilot.llm.grounding import (
     PLAIN,
     Line,
@@ -30,7 +30,14 @@ from careerpilot.llm.plain import has_link
 from careerpilot.matching.evidence import level_name, years_label
 from careerpilot.reading.degrees import Degree, degrees_in
 from careerpilot.reading.language_names import LANGUAGE_NAMES
-from careerpilot.reading.numbers import IN_WORDS, digits_of, numbers_in, written_in_digits
+from careerpilot.reading.numbers import (
+    IN_DIGITS,
+    IN_WORDS,
+    changes_in,
+    digits_of,
+    numbers_in,
+    written_in_digits,
+)
 from careerpilot.reading.skills import find_skills, is_a_kind_of_work
 from careerpilot.sources.text import fold
 
@@ -49,6 +56,23 @@ class Entry:
     lines: tuple[Line, ...]
     years: float = 0.0
     title: str = ""
+    # The employer or the school.
+    place: str = ""
+    kind: str = "experience"
+    # "since August 2024", and how many years ago it ended.
+    when: str = ""
+    ended: float = 0.0
+    on_cv: bool = True
+
+
+@dataclass(frozen=True)
+class Gap:
+    """What an ad insists on and a profile doesn't show."""
+
+    # "Snowflake", or two of them.
+    names: tuple[str, ...]
+    # What a letter can say: "I haven't worked with Snowflake yet, only with BigQuery."
+    said: str
 
 
 @dataclass(frozen=True)
@@ -62,8 +86,10 @@ class Grounds:
     whole_profile: tuple[Line, ...]
     # What the person said about this job in their own words.
     own: tuple[Line, ...] = ()
-    # Lines of the ad that ask for something the profile doesn't show.
+    # Lines of the ad that ask for something the profile doesn't show, and the one thing that
+    # a letter should be open about.
     missing: tuple[Line, ...] = ()
+    gap: Gap | None = None
     skills: frozenset[str] = frozenset()
     # The languages they speak, by code, with the level of each.
     languages: Mapping[str, str] = field(default_factory=dict)
@@ -114,7 +140,8 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     here = _entries_named(sentence, grounds.entries)
     # "At Wolt I ..." is about the person when they've worked there, also in a letter to Wolt.
     parts = parts_of(sentence, "" if here else grounds.company)
-    side = before
+    # "At Loimu an index made it faster" is about their work too, whatever came before it.
+    side = "person" if any(not _is_the_same(entry, grounds.company) for entry in here) else before
     for part in parts:
         side = part.side or side
         if side != "employer":
@@ -154,6 +181,7 @@ def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
     here = [Line(entry.name), *entry.lines]
     found = _Found()
     _check_strength(text, grounds, [entry], found)
+    text = _check_factors(text, here, found)
     # A data engineer who built pipelines built data pipelines, with the two words in two lines.
     whole = Line(". ".join(line.text for line in here))
     basis = basis_of(text, [], [*here, whole], grounds.theirs, also_plain=_PLAIN_IN_LETTERS)
@@ -176,11 +204,8 @@ def check_line(text: str, entry: Entry, grounds: Grounds) -> CheckedLine:
             wrong.append(f"This part of your profile doesn't mention {what}.")
         elif f"\u201c{what}\u201d" not in quoted:
             unsure.append(f"\u201c{what}\u201d is the ad's word. Does it fit what you did here?")
-    known = {number for line in here for number in _numbers_in(str(line))}
     wrong += [
-        f"This part of your profile doesn't mention {match[0]}."
-        for match in _COUNTED.finditer(text)
-        if digits_of(match[1]) not in known
+        f"This part of your profile doesn't mention {what}." for what in _miscounted(text, here)
     ]
     if names := unknown_names(text, here):
         wrong.append(f"This part of your profile doesn't mention {_list(names)}.")
@@ -226,6 +251,7 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     text = _check_years(text, grounds, found)
     # "From 2 s to 300 ms" is faster, so that word needs no line of its own.
     shown = _check_strength(text, grounds, here, found) | _check_languages(text, grounds, found)
+    text = _check_factors(text, own, found)
     _check_degree(text, grounds, found)
     for match in _WHEN.finditer(text):
         if not any(match[0].lower() in str(line).lower() for line in own):
@@ -236,13 +262,7 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     said = " ".join(found.doubts)
     if missing := [word for word in basis.unfounded if f"\u201c{word}\u201d" not in said]:
         found.doubts.append(f"Your profile doesn't mention {_list(missing)}.")
-    counted = {match[0]: digits_of(match[1]) for match in _COUNTED.finditer(text)}
-    if counted and (known := {number for line in own for number in _numbers_in(str(line))}):
-        found.doubts += [
-            f"Your profile doesn't mention {what}."
-            for what, number in counted.items()
-            if number not in known
-        ]
+    found.doubts += [f"Your profile doesn't mention {what}." for what in _miscounted(text, own)]
     found.profile += basis.lines
     _check_place(text, grounds, here, found)
 
@@ -392,6 +412,44 @@ def _check_strength(
     return frozenset(shown)
 
 
+def _check_factors(text: str, lines: Sequence[Line], found: _Found) -> str:
+    """ "Ten times faster" has to come to what the lines say, and from 2 s to 300 ms is about
+    seven times. Returns the text without it."""
+    for match in _FACTOR.finditer(text):
+        factor = _factor_of(match)
+        if not any(_comes_to(factor, line.text) for line in lines):
+            found.doubts.append(f"Your profile doesn't show this result (\u201c{match[0]}\u201d).")
+    return _FACTOR.sub(" ", text)
+
+
+def _factor_of(match: re.Match[str]) -> float:
+    if match["times"]:
+        return float(digits_of(match["times"]))
+    return 3 if match["three"] else 2
+
+
+def _comes_to(factor: float, line: str) -> bool:
+    if any(_factor_of(match) == factor for match in _FACTOR.finditer(line)):
+        return True
+    if factor == 2 and _BY_HALF.search(line):
+        return True
+    # "Six times" and "seven times" both do for 6.7, and "a hundred times" for 96.
+    room = max(min(1, factor / 4), factor / 10)
+    return any(abs(change - factor) <= room for change in changes_in(line))
+
+
+def _miscounted(text: str, lines: Iterable[Line], above: int = 0) -> list[str]:
+    """What a text counts in words and the lines don't: "forty reports". Numbers in digits are
+    looked up with the other words."""
+    counted = {match[0]: digits_of(match[1]) for match in _COUNTED.finditer(text)}
+    if not counted:
+        return []
+    known = {number for line in lines for number in _numbers_in(str(line))}
+    return [
+        what for what, number in counted.items() if number not in known and float(number) > above
+    ]
+
+
 def _check_promises(text: str, grounds: Grounds, found: _Found) -> None:
     """ "I'm ready to relocate" isn't for a model to say, unless the person has."""
     promised = _PROMISE.search(text)
@@ -409,15 +467,23 @@ def _of_employer(text: str, grounds: Grounds, found: _Found) -> None:
     basis = basis_of(text, [], grounds.theirs, grounds.profile, also_plain=_PLAIN_IN_LETTERS)
     if basis.unfounded:
         found.doubts.append(f"The ad doesn't mention {_list(basis.unfounded)}.")
+    found.doubts += [
+        f"The ad doesn't mention {what}." for what in _miscounted(text, grounds.theirs, A_FEW)
+    ]
     found.ad += basis.lines
 
 
 def _of_either(text: str, grounds: Grounds, found: _Found) -> None:
     """What someone would like, or a sentence that doesn't say whose it is."""
     lines = [*grounds.theirs, *grounds.mine]
+    text = _FACTOR.sub(" ", text)
     basis = basis_of(text, [], lines, (), known_skills=grounds.skills)
     if basis.unfounded:
         found.doubts.append(f"Neither the ad nor your profile mentions {_list(basis.unfounded)}.")
+    found.doubts += [
+        f"Neither the ad nor your profile mentions {what}."
+        for what in _miscounted(text, lines, A_FEW)
+    ]
     mine = set(grounds.mine)
     found.profile += [line for line in basis.lines if line in mine]
     found.ad += [line for line in basis.lines if line not in mine]
@@ -486,6 +552,17 @@ _COUNTED = re.compile(
     r"step|word|line|kind|sort|idea|question|other|place|minute)s)\w{3,}s)\b",
     re.IGNORECASE,
 )
+
+# "Two people can't get the same seat" counts nobody, so an employer has more than these.
+A_FEW = 3
+# A sum that anyone can do: "seven times faster", "10x", "doubled", "cut in half".
+_FACTOR = re.compile(
+    rf"\b(?:(?P<times>{IN_DIGITS}|{IN_WORDS})(?:(?: times|x) (?:as|the|faster|quicker|more|less|"
+    r"fewer|cheaper|smaller|shorter|larger|bigger|better|higher|lower)|x)|"
+    r"(?P<three>tripl(?:ed|ing))|twice (?:as|the)|doubl(?:ed|ing)|halv(?:ed|ing)|(?:in|by) half)\b",
+    re.IGNORECASE,
+)
+_BY_HALF = re.compile(r"\b(?:50|100) ?(?:%|per ?cent\b)", re.IGNORECASE)
 
 # Claims that weigh more than others. Each needs a line on the profile that says the same kind
 # of thing about the same work.
@@ -566,45 +643,45 @@ _PLAIN_IN_LETTERS = stems_of(
     checked checks choice choose city class clean clear clearly close closed closely closer
     colleague colleagues comfortable common complete computer connect consider constraint contact
     context continue contribute control conversation core correct couple course curious current
-    currently daily date december decide deep depend depending describe desk detail details did
-    didn didnt difference different difficult direct direction directly discuss discussion
-    discussions doc docs document documented documents does doesn doing don done down during each
-    earlier early easier easily easy edge effort eight either else email empty end ended ends enjoy
-    enjoyed enough entire error errors especially etc evening eventually everyday everyone
-    everything exact exactly excited excites exciting exist existing expectation explain explained
-    eye face fail failed fails fair familiar far favourite february feedback feel few file files
-    final finally find fine finish finished five fix fixed flow focus follow followed form forward
-    found four free friday friend friends front full further future gap gaps general getting give
-    glad goal goals goes going good got great ground group guess had half hand handful hands happen
-    happened hard having head hear heard heart here him his home honest hour hours house human idea
-    ideas important individual input inside interested interesting issue issues january job july
-    june keep kept key kind large larger later law lead left less let life limited line list listen
-    listened lists little live lived lives local logic long longer lost lot lots love low lunch
-    machine made main major making march matter matters maybe mean meaning measure measured meet
-    meeting meetings memory mention mentioned message met middle mind minute minutes miss missing
-    mistake mistakes moment monday money month monthly more morning mostly move moved moving name
-    names near nearby nearly necessary need never nice nightly nine nobody non note notes nothing
-    notice november number numbers object objective october office often old older ones ongoing
-    online open opened option options order ordinary original our ours outside overall page paper
-    part particular particularly parts passion passionate past path patient people perhaps period
-    personal phone pick picked piece pieces place places plain plan planned plans play please
-    plenty plus point points position positive possible practical prefer prepare prepared present
-    previous problem problems progress promise properly proud prove proved proven pull purpose push
-    question questions quick quicker quickly quiet quite raise range rate rather reach read reader
-    readers reading ready real really reason reasonable reasons recent recently record records
-    regular regularly remain remaining remember remove repeat repeated reply request requests rest
-    right room root round routine rule said same saturday save second seconds see seem seen self
-    send sending sense sent september server servers seven share shared ship shipped short show
-    side sides sign silent simple simpler since single sit site six size slow slowly small smaller
-    smooth sometimes somewhere soon sort sound sounds source space speak specific spend spent spoke
-    spoken spot spring stage stand start started starts state stay stayed step steps stick still
-    stop stopped stops straight style subject successful such suddenly suit sunday sure surprise
-    surprised table talk talked talking target team teams tell term text thank think thinking third
-    thought three thrilled throughout thursday tidy today told tomorrow too took top topic topics
-    touch touched track travel treat trouble true try trying tuesday turn twice two typical under
-    unless until update updates usage useful usual usually various version versions very via view
-    visit voice wait waiting walk wednesday week weekly went whether whole wide winter without woke
-    wonder word words world worry worse worth wrong yesterday yet yourself
+    currently daily date december decide deep define defined definition depend depending describe
+    desk detail details did didn didnt difference different difficult direct direction directly
+    discuss discussion discussions doc docs document documented documents does doesn doing don done
+    down during each earlier early easier easily easy edge effort eight either else email empty end
+    ended ends enjoy enjoyed enough entire error errors especially etc evening eventually everyday
+    everyone everything exact exactly excited excites exciting exist existing expectation explain
+    explained eye face fail failed fails fair familiar far favourite february feedback feel few
+    file files final finally find fine finish finished five fix fixed flow focus follow followed
+    form forward found four free friday friend friends front full further future gap gaps general
+    getting give glad goal goals goes going good got great ground group guess had half hand handful
+    hands happen happened hard having head hear heard heart here him his home honest hour hours
+    house human idea ideas important individual input inside interested interesting issue issues
+    january job july june keep kept key kind large larger later law lead left less let life limited
+    line list listen listened lists little live lived lives local logic long longer lost lot lots
+    love low lunch machine made main major making march matter matters maybe mean meaning measure
+    measured meet meeting meetings memory mention mentioned message met middle mind minute minutes
+    miss missing mistake mistakes moment monday money month monthly more morning mostly move moved
+    moving name names near nearby nearly necessary need never nice nightly nine nobody non note
+    notes nothing notice november number numbers object objective october office often old older
+    ones ongoing online open opened option options order ordinary original our ours outside overall
+    page paper part particular particularly parts passion passionate past path patient people
+    perhaps period personal phone pick picked piece pieces place places plain plan planned plans
+    play please plenty plus point points position positive possible practical prefer prepare
+    prepared present previous problem problems progress promise properly proud prove proved proven
+    pull purpose push question questions quick quicker quickly quiet quite raise range rate rather
+    reach read reader readers reading ready real really reason reasonable reasons recent recently
+    record records regular regularly remain remaining remember remove repeat repeated reply request
+    requests rest right room root round routine rule said same saturday save second seconds see
+    seem seen self send sending sense sent september server servers seven share shared ship shipped
+    short show side sides sign silent simple simpler since single sit site six size slow slowly
+    small smaller smooth sometimes somewhere soon sort sound sounds source space speak specific
+    spend spent spoke spoken spot spring stage stand start started starts state stay stayed step
+    steps stick still stop stopped stops straight style subject successful such suddenly suit
+    sunday sure surprise surprised table talk talked talking target team teams tell term text thank
+    think thinking third thought three thrilled throughout thursday tidy today told tomorrow too
+    took top topic topics touch touched track travel treat trouble true try trying tuesday turn
+    twice two typical under unless until update updates usage useful usual usually various version
+    versions very via view visit voice wait waiting walk wednesday week weekly went whether whole
+    wide winter without woke wonder word words world worry worse worth wrong yesterday yet yourself
     """
 ).keys()
 
@@ -629,6 +706,11 @@ def says_again(sentence: str, earlier: Iterable[str]) -> bool:
 def _entries_named(sentence: str, entries: Iterable[Entry]) -> list[Entry]:
     said = f" {fold(sentence)} "
     return [entry for entry in entries if any(f" {fold(name)} " in said for name in entry.known_as)]
+
+
+def _is_the_same(entry: Entry, company: str) -> bool:
+    """Whether they've worked for the company they're writing to."""
+    return not {*map(fold, entry.known_as)}.isdisjoint(map(fold, names_of(company)))
 
 
 def _skills(text: str) -> list[tuple[str, str]]:

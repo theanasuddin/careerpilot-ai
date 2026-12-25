@@ -75,6 +75,23 @@ class Part:
     wish: bool = False
 
 
+# "You plan shifts, and there a double booking costs more." These words hold on to what the
+# person said about themselves.
+_HOLDS_ON = re.compile(
+    r"\b(?:same|too|also|there|both|either|neither|such|so|as well|like|similar(?:ly)?|"
+    r"that's|that is|(?:for|on|at|with) (?:that|this|these|those)|more|less|than)\b",
+    re.IGNORECASE,
+)
+
+
+def only_about_them(sentence: str, company: str = "") -> bool:
+    """Whether it tells the reader what they do, and nothing else: "You build tools for
+    developers." """
+    if sentence.rstrip(" \"'\u201d").endswith("?") or _HOLDS_ON.search(sentence):
+        return False
+    return all(part.side == "employer" for part in parts_of(sentence, company))
+
+
 def parts_of(sentence: str, company: str = "") -> list[Part]:
     plain = sentence.replace("\u2019", "'")
     names = [re.escape(name) for name in names_of(company)]

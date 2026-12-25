@@ -325,9 +325,13 @@ def same_starts(sentences: Sequence[str]) -> set[int]:
     return found
 
 
-SAME_START_HABIT = Habit(None, "Three sentences in a row begin with \u201cI\u201d. Turn one round.")
+SAME_START_HABIT = Habit(
+    None,
+    "Three sentences in a row begin with \u201cI\u201d. Begin one with when or where it was.",
+)
 SAID_TWICE = Habit(None, "The letter says this already. Cut it, or tell something new.")
 ANOTHER_GAP = Habit(None, "Once is enough for what you haven't done. Cut this one.")
+LEADS_NOWHERE = Habit(None, "They know what they do. Say what it has to do with you, or cut it.")
 MANY_GAPS = Habit(None, "That's a long list of what you haven't done. Name what matters most.")
 
 

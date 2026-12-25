@@ -1,6 +1,6 @@
 # 6. Models write letters, rules check them, and the person decides
 
-Date: 2026-12-22, last changed 2026-12-23. Status: accepted.
+Date: 2026-12-22, last changed 2026-12-25. Status: accepted.
 
 ## Context
 
@@ -14,8 +14,22 @@ falls for the same things.
 
 ## Decision
 
-The model gets the ad and the profile as numbered lines and two letters by other people as examples,
-and writes plain text. Then rules look up every sentence and find the lines it rests on.
+Rules choose what goes into a letter, and a model finds the words. The plan has four things:
+
+- the work it opens with, and the two lines that say most about it
+- up to two skills that these lines and the ad have in common
+- two more things they've done
+- the one gap to be open about, when the ad insists on something that the profile doesn't show
+
+What someone does now opens the letter. Older work, a project or a thesis only comes first when it
+shows a lot more of what the ad asks for, and one skill isn't a lot. A job that they keep off their CV
+never opens it. A gap is a tool, or a kind of work that someone has done or hasn't, such as machine
+learning. Git and SQL are never one, because many people know them and leave them out. The person can
+read the plan in a sentence or two under "How it was written".
+
+The model gets this plan with the ad and the profile as numbered lines. It also gets two plans of other
+people with the letters that came of them, and writes plain text. Then rules look up every sentence and
+find the lines it rests on.
 
 The claim check first works out whose thought each part of a sentence is. "Because you work with
 banks, I'd expect the checks I wrote to matter" has a part about the employer, a wish and a part about
@@ -27,6 +41,7 @@ it says about the employer in the ad. The rules look for these:
 - a skill put under the wrong job
 - more years than the dates add up to
 - "led", "taught", "on my own", "halved" and prizes, unless a line about the same work says so
+- a sum that comes out wrong, such as "ten times faster" for a search that went from 2 s to 300 ms
 - "I haven't used Kafka" from someone who has
 
 The style check has the phrases from our writing guide and from the letters recruiters complain about,
@@ -55,6 +70,12 @@ report more than once", on a profile that doesn't say so.
 
 ## Options we turned down
 
+- Letting the model choose what to write about. For an ad full of PostgreSQL it opened with a hobby
+  project, though the profile had a booking service on PostgreSQL at work. It also tied the two sides
+  together with whatever came to mind: "My bus map has that same pressure."
+- A second model that makes the plan. I tried it with gpt-oss-120b for the plan and Qwen for the letter.
+  It chose the right work, and its plans were so stiff that the letters sounded like them. It also
+  invented a reason to want the job. The plan by rules took half the tokens, and the letter was better.
 - A second model as the judge: see above.
 - A model that names its lines before each sentence, or that fills in fields. That was the first version.
   It wrote sentences that were all true, and no letter.
@@ -69,6 +90,7 @@ report more than once", on a profile that doesn't say so.
 - True sentences get a mark when the profile says it in other words, or not at all. It takes a click,
   and it shows people what their profile is missing.
 - Rules don't tell whether a letter is any good. I read seven letters and three answers by the real
-  models before anyone else used this, and most of the changes above came from that.
+  models before anyone else used this, and most of the checks above came from that. Seven more letters
+  led to the plan. I also read the plans for 700 real ads and four made-up people.
 - `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
   every change to the prompts or the models (section 10 of `docs/deploy.md`).

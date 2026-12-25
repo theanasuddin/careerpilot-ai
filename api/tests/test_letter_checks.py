@@ -7,7 +7,7 @@ import pytest
 
 from careerpilot.letters.claims import check_claims
 from careerpilot.letters.review import RestsOn, advice_on, review
-from careerpilot.letters.sides import parts_of
+from careerpilot.letters.sides import only_about_them, parts_of
 from careerpilot.letters.style import habits_in, same_starts
 from careerpilot.letters.text import (
     contracted,
@@ -226,6 +226,10 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "The part of this job I want is the streaming of payment events with Kafka.",
         "At Loimu I made the order search faster with an index.",
         "At Loimu an index took the order search from nine hundred milliseconds to two hundred.",
+        "At Loimu an index made the order search four times faster.",
+        "The order search at Loimu is nearly 5x faster since I put an index in.",
+        "Tulva runs card payments in sixteen countries.",
+        "The definition of each number is something I'd like to agree on with finance.",
     ],
 )
 def test_true_sentences_pass(sentence: str) -> None:
@@ -292,6 +296,10 @@ def test_words_that_say_nothing_are_no_claim() -> None:
         ("I haven't used Airflow yet.", "Your profile says you know Apache Airflow."),
         ("You use Kubernetes for all of it.", "The ad doesn't mention Kubernetes."),
         ("Tulva serves 200 banks.", "The ad doesn't mention 200."),
+        ("Tulva serves fifty banks.", "The ad doesn't mention fifty banks."),
+        ("I'd like to see how sixty teams use it.", "nor your profile mentions sixty teams."),
+        ("My index made the search ten times faster.", "result (\u201cten times faster\u201d)."),
+        ("I cut the order search in half with an index.", "this result (\u201cin half\u201d)."),
         ("My work is at https://example.com/mira.", "It has a link or an address in it."),
         ("Rust would be a good start.", "Neither the ad nor your profile mentions Rust."),
         ("I'm ready to move to Espoo.", "Only you can promise this (\u201cready to move\u201d)."),
@@ -330,6 +338,39 @@ def test_what_the_person_promises_is_theirs_to_promise() -> None:
 def test_a_result_has_to_be_about_the_same_work() -> None:
     assert not check_claims("I cut the order search to 200 ms.", grounds()).doubts
     assert check_claims("I cut the time our reports take.", grounds()).doubts
+
+
+@pytest.mark.parametrize(
+    ("line", "says", "holds"),
+    [
+        ("Cut the build from 40 minutes to 20.", "halved", True),
+        ("Cut the build by 50%.", "halved", True),
+        ("Made the build three times faster.", "tripled the speed of", True),
+        ("Made the build three times faster.", "doubled the speed of", False),
+        ("Cut the build from an hour to 10 minutes.", "halved", False),
+    ],
+)
+def test_sums_come_out_right(line: str, says: str, holds: bool) -> None:
+    known = replace(grounds(), whole_profile=(*PROFILE, Line(line, KUURA)))
+    assert bool(check_claims(f"I {says} the build.", known).doubts) is not holds
+
+
+def test_a_sentence_about_their_old_job_is_about_them() -> None:
+    """Also without an "I", and after a sentence about the employer."""
+    sentence = "At Loimu an index made the order search four times faster."
+    assert check_claims(sentence, grounds(), "employer").doubts == ()
+    [doubt] = check_claims("At Loimu it runs on Kafka.", grounds(), "employer").doubts
+    assert doubt == "Your profile doesn't mention Apache Kafka."
+    # When they've worked where they're applying, the ad may know it too.
+    back = grounds(company="Loimu")
+    assert check_claims("At Loimu it runs on Kafka.", back).doubts == ()
+
+
+def test_two_people_dont_have_to_be_in_the_ad() -> None:
+    """Nobody has counted them. Four countries are something else."""
+    sentence = "You make sure that two people never get the same payment."
+    assert "two people" not in " ".join(check_claims(sentence, grounds()).doubts)
+    assert "four countries" in " ".join(check_claims("You're in four countries.", grounds()).doubts)
 
 
 def test_teaching_nurses_is_teaching_people() -> None:
@@ -409,7 +450,7 @@ def test_plain_sentences_are_left_alone() -> None:
 
 
 def test_the_letters_a_model_learns_from_have_no_habits() -> None:
-    letters = re.findall(r"^LETTER \d\n(.+?)(?=\n\nLETTER|\n\nHow it sounds)", SYSTEM, re.M | re.S)
+    letters = re.findall(r"^LETTER \d\n(.+?)(?=\n\nPLAN|\n\nHow it sounds)", SYSTEM, re.M | re.S)
     assert [100 < words_in(letter) < 200 for letter in letters] == [True, True]
     for letter in letters:
         for line in lines_of(letter):
@@ -483,6 +524,44 @@ def test_a_letter_says_a_thing_once() -> None:
         "The letter says this already. Cut it, or tell something new."
     ]
     assert not (first.habits or second.habits or fourth.habits)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "flat"),
+    [
+        ("You build tools that let agents work with a database.", True),
+        ("Your team runs the platform that couriers use to find their next address.", True),
+        ("Tulva runs card payments in 16 countries.", True),
+        ("At Tulva you work in small teams.", True),
+        # These go on from what the person said.
+        ("You plan shifts for nurses, and there a double booking costs more than a room.", False),
+        ("Your shops get their numbers the same way, before the doors open.", False),
+        ("Your engineers write their own tests, too.", False),
+        ("You run payments, and I'd like to start with the late ones.", False),
+        ("What do you do when two nurses want the same shift?", False),
+    ],
+)
+def test_what_only_tells_them_about_themselves(sentence: str, flat: bool) -> None:
+    assert only_about_them(sentence, "Tulva Payments Oy") is flat
+
+
+def test_a_paragraph_has_to_lead_somewhere() -> None:
+    flat = "You run card payments for banks."
+    mine = "At Kuura I run forty Airflow pipelines a night."
+    said = "They know what they do. Say what it has to do with you, or cut it."
+
+    def marked(text: str, question: str | None = None) -> list[str]:
+        return [
+            each.text
+            for each in review(text, grounds().with_question(question)).sentences
+            if said in [habit.say for habit in each.habits]
+        ]
+
+    assert marked(f"{mine} {flat}") == marked(f"{mine}\n\n{flat}") == [flat]
+    # It may open a letter, and it may come before something of the person's own.
+    assert marked(f"{flat} {mine}") == marked(f"{flat}\n\n{mine}") == []
+    # "What do you know about us?" has it for an answer.
+    assert marked(f"{mine} {flat}", "What do you know about us?") == []
 
 
 def test_the_person_has_the_last_word() -> None:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from careerpilot.reading.numbers import digits_of, numbers_in, written_in_digits
+from careerpilot.reading.numbers import changes_in, digits_of, numbers_in, written_in_digits
 
 
 @pytest.mark.parametrize(
@@ -37,3 +37,20 @@ def test_digits_stay_the_way_they_stand() -> None:
     text = "Cut 12,000 rows to 3 million bytes in 0.5 s, for two teams."
     assert written_in_digits(text) == ["12,000", "3 million", "0.5"]
     assert [digits_of(number) for number in written_in_digits(text)] == ["12000", "3000000", "0.5"]
+
+
+@pytest.mark.parametrize(
+    ("text", "times"),
+    [
+        ("Cut the search from 2 s to 300 ms with a better index", [6.7]),
+        ("It went from five hours to two.", [2.5]),
+        ("from two weeks to one hour", [336]),
+        ("from about 90 minutes to under 5", [18]),
+        ("from an hour to 10 minutes, and from 12 servers to 3", [6, 4]),
+        ("Raised it from 40% to 90%", [2.2]),
+        ("from 200ms to 20ms", [10]),
+        ("from Monday to Friday, and from 0 to 100", []),
+    ],
+)
+def test_how_much_something_changed(text: str, times: list[float]) -> None:
+    assert changes_in(text) == pytest.approx(times, abs=0.06)

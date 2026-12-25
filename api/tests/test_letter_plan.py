@@ -1,140 +1,232 @@
-"""What a letter is going to say: reading a plan, and writing from it."""
+"""What goes into a letter: which work it opens with, what both sides share, and the gap."""
 
-import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Sequence
+from dataclasses import replace
+from typing import Any
 
 import pytest
-import respx
-from fastapi import FastAPI
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerpilot.core.config import Settings
-from careerpilot.db.models import ModelCall
-from careerpilot.letters.plan import EXAMPLES, PARTS, read_plan
-from careerpilot.letters.write import Writer
-from careerpilot.llm.router import ROUTES
-from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, draft, grounds
-
-FIRST = (
-    "At Kuura I run forty Airflow pipelines every night, and they fill the reports that the sales "
-    "team reads in the morning. When a number looks wrong, a check I wrote in Python stops the "
-    "pipeline."
-)
-SECOND = (
-    "Before that I built REST APIs in Kotlin at Loimu, and an index made one search quicker. I "
-    "haven't used Kafka at work, but I'd like to learn it on your payment events."
-)
-LAST = (
-    "I could show you the check and its tests, and talk through how the reports moved from Excel "
-    "to Power BI without anyone missing a morning."
-)
-PLAN = """\
-OPEN: You run card payments that have to add up.
-CLOSEST: The forty Airflow pipelines at Kuura.
-SHARED: My numbers have to add up before the morning, too.
-MORE: REST APIs in Kotlin at Loimu.
-START: The late payments, because my checks at Kuura look for the same thing.
-SHOW: The check and its tests."""
+from careerpilot.letters.claims import Entry, Gap, Grounds
+from careerpilot.letters.plan import gap_in, plan_for
+from careerpilot.llm.grounding import Line, skills_in
+from careerpilot.reading.skills import find_skills
+from tests.letter_helpers import grounds
 
 
-@pytest.mark.parametrize("example", EXAMPLES)
-def test_the_examples_are_plans(example: str) -> None:
-    plan = read_plan(example)
-    assert tuple(plan.parts) == PARTS
-    assert str(plan) == example
+def entry(title: str, *lines: str, place: str = "Havu", **more: Any) -> Entry:
+    name = ", ".join(filter(None, [title, place]))
+    told = tuple(map(Line, [title, *lines]))
+    return Entry(name, (place,), told, title=title, place=place, **more)
 
 
-def test_models_dress_up_a_plan() -> None:
-    plan = read_plan(
-        "Here is the plan:\n\n**OPEN:** You run card payments\u2014fast.\n\n- **CLOSEST**: The "
-        "pipelines.\nThey run at night.\n3. SHARED - Numbers have to add up.\nSHOW:\nMORE: APIs."
+def asking(
+    *entries: Entry, must: Sequence[str] = (), plus: Sequence[str] = (), gap: Gap | None = None
+) -> Grounds:
+    """An ad for a developer that asks for this, and someone who has done that."""
+    asks = [Line(text, "Must have") for text in must] + [Line(text, "A plus") for text in plus]
+    ad = (Line("Developer at Tulva"), *asks)
+    return Grounds(ad, ad, (), (), entries=entries, gap=gap)
+
+
+def opens(*entries: Entry, must: Sequence[str] = ()) -> str:
+    plan = plan_for(asking(*entries, must=must))
+    assert plan
+    return plan.opens.title
+
+
+REPORTS = entry("Analyst", "Write the reports in Power BI.", when="since 2023")
+SHOP = entry(
+    "A shop", "Built a shop in React and TypeScript.", "Its search is in PostgreSQL.",
+    place="", kind="project", when="2024", ended=1.5,
+)  # fmt: skip
+
+
+def test_the_plan_that_a_model_gets() -> None:
+    plan = plan_for(
+        replace(grounds(), gap=Gap(("Snowflake",), "I haven't worked with Snowflake yet."))
     )
-    assert plan.parts == {
-        "OPEN": "You run card payments, fast.",
-        "CLOSEST": "The pipelines. They run at night.",
-        "SHARED": "Numbers have to add up.",
-        "MORE": "APIs.",
-    }
-    assert plan.in_common == "Numbers have to add up."
+    assert str(plan) == (
+        "CLOSEST: Run 40 nightly Airflow pipelines that fill the sales reports. "
+        "Built a check in Python that stops a pipeline when the numbers look wrong. "
+        "(Data engineer, Kuura Retail, since March 2024)\n"
+        "IN BOTH: Python, Apache Airflow\n"
+        "MORE: Cut the order search from 900 ms to 200 ms with a PostgreSQL index. "
+        "(Backend developer, Loimu, June 2021 to February 2024) "
+        "Moved the reports from Excel to Power BI. "
+        "(Data engineer, Kuura Retail, since March 2024)\n"
+        "GAP: I haven't worked with Snowflake yet."
+    )
+    assert plan and plan.in_words == (
+        "It opens with your work at Kuura Retail, which shows the Python and Apache Airflow that "
+        "the ad names. It's open about Snowflake, which your profile doesn't show."
+    )
+
+
+def test_what_they_do_now_comes_first() -> None:
+    assert opens(REPORTS, SHOP, must=["Good with people"]) == "Analyst"
+    # One skill isn't enough to pass it over, however often the ad names it.
+    assert opens(REPORTS, SHOP, must=["React", "React again", "More React"]) == "Analyst"
+    assert opens(REPORTS, SHOP, must=["React", "TypeScript", "PostgreSQL"]) == "A shop"
+
+
+def test_work_that_says_little_doesnt_open() -> None:
+    courier = entry("Courier", "Deliver 25 orders a shift.", when="since 2024")
+    assert opens(courier, SHOP, must=["Good with people"]) == "A shop"
+    # A title alone gives a letter nothing to tell.
+    title = entry("Web developer", when="since 2024")
+    assert opens(title, SHOP, must=["Web development with React"]) == "A shop"
+    assert opens(title) == "Web developer"
+
+
+def test_the_older_of_two_counts_less() -> None:
+    first = entry("Trainee", "Wrote tests in Python.", ended=7.0)
+    second = entry("Developer", "Wrote services in Python.", ended=2.0)
+    assert opens(first, second, must=["Python"]) == "Developer"
+    assert opens(first, second, must=["Python and test automation"]) == "Developer"
+
+
+def test_what_they_keep_off_their_cv_doesnt_open() -> None:
+    hidden = replace(REPORTS, on_cv=False)
+    assert opens(hidden, SHOP) == "A shop"
+    assert opens(hidden) == "Analyst"
+    # When only this shows what the ad asks for, the letter can still tell of it.
+    plan = plan_for(asking(hidden, SHOP, must=["Power BI"]))
+    assert plan and (plan.opens, plan.more[0].entry) == (SHOP, hidden)
+
+
+def test_the_line_on_top_says_what_the_work_is() -> None:
+    work = entry(
+        "Developer", "Look after the booking service.", "Cut a search from 2 s to 300 ms.",
+        "Wrote pages in React.", "Moved a service to Docker.",
+    )  # fmt: skip
+
+    def closest(must: Sequence[str] = (), plus: Sequence[str] = ()) -> list[str]:
+        plan = plan_for(asking(work, must=must, plus=plus))
+        return [line.text for line in plan.closest] if plan else []
+
+    top, result, pages, docker = (line.text for line in work.lines[1:])
+    assert closest() == [top, result]
+    # The best result comes along when it names none of the skills.
+    assert closest(must=["React", "Docker"]) == [pages, result]
+    assert closest(plus=["Docker"], must=["React"]) == [pages, result]
+    assert docker not in closest(must=["React", "Docker"])
+
+
+def test_what_else_they_have_done() -> None:
+    plan = plan_for(asking(REPORTS, SHOP, must=["TypeScript"], plus=["PostgreSQL"]))
+    assert plan and [told.line.text for told in plan.more] == [line.text for line in SHOP.lines[1:]]
+    licence = entry("Certified Kubernetes Administrator", place="CNCF", kind="certificate")
+    plan = plan_for(asking(REPORTS, licence, must=["Kubernetes"]))
+    assert "MORE: Certified Kubernetes Administrator (CNCF)" in str(plan)
+
+
+def test_what_every_office_has_is_nothing_to_share() -> None:
+    reports = entry("Analyst", "Write reports in Excel and Tableau.")
+    plan = plan_for(asking(reports, must=["Excel", "Excel and Tableau"]))
+    assert plan and plan.in_both == ("Tableau",)
+    plan = plan_for(asking(reports, must=["Excel"]))
+    assert plan and plan.in_both == ()
+    assert plan.in_words == "It opens with your work at Havu."
 
 
 @pytest.mark.parametrize(
-    "text",
-    ["", "Dear Tulva team, I run forty pipelines.", "OPEN: You run payments.\nSHOW: The check."],
+    ("work", "said"),
+    [
+        (entry("Developer", "Python", place=""), "work as Developer"),
+        (entry("BSc Physics", "Python", place="LUT", kind="education"), "studies at LUT"),
+        (entry("BSc Physics", "Python", place="", kind="education"), "BSc Physics"),
+        (entry("Bus map", "Python", place="", kind="project"), "project Bus map"),
+        (entry("Coach", "Python", place="Coding club", kind="volunteering"), "work at Coding club"),
+    ],
 )
-def test_what_isnt_a_plan(text: str) -> None:
-    with pytest.raises(ValueError, match="no plan"):
-        read_plan(text)
+def test_the_person_hears_what_it_opens_with(work: Entry, said: str) -> None:
+    plan = plan_for(asking(work))
+    assert plan and plan.in_words == f"It opens with your {said}."
 
 
-# Writing from one
-
-
-@pytest.fixture
-def providers() -> Iterator[None]:
-    with respx.mock:
-        yield
-
-
-@pytest.fixture
-async def session(db: None, app: FastAPI, providers: None) -> AsyncIterator[AsyncSession]:
-    async with app.state.sessionmaker() as session:
-        yield session
-
-
-@pytest.mark.db
-async def test_one_model_plans_and_another_writes(
-    session: AsyncSession, settings: Settings
-) -> None:
-    groq = respx.post(GROQ).mock(side_effect=[model_reply(PLAN), draft([FIRST], [SECOND], [LAST])])
-
-    writer = Writer(session, settings, grounds(), planners=ROUTES["plan_text"])
-    written = await writer.letter("Mira Lind")
-
-    assert FIRST in written.body
-    assert [step.kind for step in written.steps] == ["read", "plan", "draft", "check"]
-    plan = written.steps[1]
-    assert (plan.title, plan.status) == ("Planned the letter", "done")
-    assert plan.found == (
-        "What you have in common: \u201cMy numbers have to add up before the morning, too.\u201d"
+def test_long_names_stay_readable() -> None:
+    work = entry("Student", "Courses in machine learning, algorithms and data structures.")
+    plan = plan_for(
+        asking(work, must=["Algorithms and data structures", "Machine learning", "Algorithms"])
     )
-    planner, asked = (json.loads(call.request.content) for call in groq.calls)
-    assert (planner["model"], asked["model"]) == ("openai/gpt-oss-120b", "qwen/qwen3.8-27b")
-    assert planner["reasoning_effort"] == "medium"
-    # Both get the same lines, and the writer gets the plan after them.
-    lines = planner["messages"][-1]["content"]
-    assert asked["messages"][-1]["content"] == f"{lines}\n\nTHE PLAN\n{PLAN}"
-    calls = await session.scalars(select(ModelCall.purpose).order_by(ModelCall.id))
-    assert list(calls) == ["plan_text", "write_text"]
+    assert plan and len(plan.in_both) == 2
+    assert plan.in_words.count(" and ") == 1
 
 
-@pytest.mark.db
-async def test_who_gives_no_plan_makes_way_for_the_next(
-    session: AsyncSession, settings: Settings
-) -> None:
-    respx.post(GROQ).mock(
-        side_effect=[model_reply("Dear Tulva team,"), draft([FIRST], [SECOND], [LAST])]
+def test_two_gaps_in_a_sentence() -> None:
+    plan = plan_for(asking(REPORTS, gap=Gap(("Go", "Rust"), "I haven't worked with either.")))
+    assert plan and plan.in_words == (
+        "It opens with your work at Havu. "
+        "It's open about Go and Rust, which your profile doesn't show."
     )
-    respx.post(CLOUDFLARE).mock(return_value=model_reply(PLAN))
-
-    writer = Writer(session, settings, grounds(), planners=ROUTES["plan_text"])
-    written = await writer.letter("Mira Lind")
-
-    assert written.steps[1].made_by == "gpt-oss-120b on Cloudflare"
-    assert written.made_by == "qwen3.8-27b on Groq"
 
 
-@pytest.mark.db
-async def test_a_letter_gets_written_without_a_plan_too(
-    session: AsyncSession, settings: Settings
-) -> None:
-    groq = respx.post(GROQ).mock(side_effect=[BUSY, draft([FIRST], [SECOND], [LAST])])
+def test_a_gap_they_have_told_about_isnt_told_twice() -> None:
+    there = asking(REPORTS, gap=Gap(("Kubernetes",), "I haven't worked with Kubernetes yet."))
+    plan = plan_for(there.with_own_words("I like the product."))
+    assert plan and plan.gap
+    plan = plan_for(there.with_own_words("I run Kubernetes at home."))
+    assert plan and plan.gap is None
 
-    writer = Writer(session, settings, grounds(), planners=ROUTES["plan_text"][:1])
-    written = await writer.letter("Mira Lind")
 
-    assert FIRST in written.body
-    assert (written.steps[1].kind, written.steps[1].status) == ("plan", "failed")
-    assert "THE PLAN" not in json.loads(groq.calls[-1].request.content)["messages"][-1]["content"]
+def test_there_is_no_plan_without_work() -> None:
+    assert plan_for(asking()) is None
+
+
+# The gap
+
+
+def gap(*must: str, knows: str = "", any_of: bool = False, ad: tuple[str, ...] = ()) -> str | None:
+    lines = [
+        {"skills": [match.skill.slug for match in find_skills(text)], "any_of": any_of}
+        for text in must
+    ]
+    found = gap_in(lines, skills_in(knows), [Line(text) for text in (*must, *ad)])
+    return found and found.said
+
+
+def test_a_gap_is_what_the_ad_insists_on() -> None:
+    assert gap("Kubernetes") == "I haven't worked with Kubernetes yet."
+    assert gap("Kubernetes", knows="Docker") == (
+        "I haven't worked with Kubernetes yet, only with Docker."
+    )
+    assert gap("Kubernetes", knows="Kubernetes") is None
+    # The ad comes back to Terraform.
+    assert gap("Kubernetes", "Terraform", ad=("Our Terraform modules",)) == (
+        "I haven't worked with Terraform yet."
+    )
+
+
+def test_one_of_several_is_enough() -> None:
+    assert gap("Java or Go", knows="Java", any_of=True) is None
+    assert gap("Azure or Google Cloud", any_of=True) == (
+        "I haven't worked with Azure or Google Cloud yet."
+    )
+    # One of three in a list is a small gap, unless the ad comes back to it.
+    tools = "Python, Docker and Terraform"
+    assert gap(tools, knows="Python and Docker") is None
+    assert gap(tools, knows="Python and Docker", ad=("Our Terraform modules",)) == (
+        "I haven't worked with Terraform yet."
+    )
+
+
+@pytest.mark.parametrize("known", ["Git", "SQL", "Linux and Bash", "Excel", "Jira"])
+def test_nobody_says_they_havent_used_what_many_leave_out(known: str) -> None:
+    assert gap(known) is None
+
+
+@pytest.mark.parametrize(
+    ("asked", "said"),
+    [
+        ("Machine learning", "I haven't done any machine learning yet."),
+        ("A/B testing", "I haven't done any A/B testing yet."),
+        ("RAG", "I haven't worked with RAG yet."),
+        ("AI agents", "I haven't worked with AI agents yet."),
+        ("The Linux kernel", "I haven't worked with the Linux kernel yet."),
+        # Everyone has done a little of these, or can't say it in a word.
+        ("Distributed systems", None),
+        ("Code reviews", None),
+    ],
+)
+def test_kinds_of_work_sound_right(asked: str, said: str | None) -> None:
+    assert gap(asked) == said

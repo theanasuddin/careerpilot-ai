@@ -3,6 +3,7 @@
 import json
 from collections.abc import AsyncIterator, Iterator, Sequence
 from copy import deepcopy
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -15,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerpilot.core.config import Settings
 from careerpilot.core.steps import Step
 from careerpilot.db.models import ModelCall
+from careerpilot.letters.claims import Gap
+from careerpilot.letters.plan import plan_for
 from careerpilot.letters.write import Writer
 from careerpilot.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
@@ -86,14 +89,42 @@ async def test_a_draft_without_problems_is_the_letter(
     )
     assert written.made_by == "qwen3.8-27b on Groq"
     read = "Read the ad and your profile"
-    assert told[-1] == [read, "Wrote a first draft", "Checked 5 sentences"]
-    assert [read, "Writing a first draft"] in told
-    assert [step.found for step in written.steps][1:] == ["95 words", "All of them hold up."]
+    chose = "Chose what goes in"
+    assert told[-1] == [read, chose, "Wrote a first draft", "Checked 5 sentences"]
+    assert [read, chose, "Writing a first draft"] in told
+    assert [step.found for step in written.steps][2:] == ["95 words", "All of them hold up."]
     [question] = asked(groq)
     said = question["messages"][1]["content"]
     assert said.startswith("AD\n1. Senior Data Engineer at Tulva Payments Oy in Espoo, Finland\n")
     assert "\n\nPROFILE\n1. Lives in: Tampere, Finland\n" in said
     assert question["temperature"] == 0.6
+
+
+async def test_a_letter_is_written_from_a_plan(session: AsyncSession, settings: Settings) -> None:
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]))
+    there = replace(grounds(), gap=Gap(("Snowflake",), "I haven't worked with Snowflake yet."))
+    written = await Writer(session, settings, there).letter("Mira Lind")
+
+    said = asked(groq)[0]["messages"][1]["content"]
+    assert said.endswith(f"\n\nTHE PLAN\n{plan_for(there)}")
+    assert said.endswith("\nGAP: I haven't worked with Snowflake yet.")
+    assert "NOT DONE YET" not in said
+    plan = written.steps[1]
+    assert (plan.kind, plan.title, plan.status) == ("plan", "Chose what goes in", "done")
+    assert plan.found and plan.found.startswith("It opens with your work at Kuura Retail")
+
+
+async def test_without_any_work_the_model_chooses(
+    session: AsyncSession, settings: Settings
+) -> None:
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]))
+    there = replace(grounds(), entries=(), missing=grounds().ad[4:5])
+    written = await Writer(session, settings, there).letter("Mira Lind")
+
+    said = asked(groq)[0]["messages"][1]["content"]
+    assert "THE PLAN" not in said
+    assert said.endswith("\n\nNOT DONE YET\nLines 5 of the ad")
+    assert "plan" not in [step.kind for step in written.steps]
 
 
 async def test_only_the_sentences_with_a_problem_are_written_again(
@@ -116,7 +147,7 @@ async def test_only_the_sentences_with_a_problem_are_written_again(
     assert WORN_OUT not in body and MADE_UP not in body
     # Nobody asked for a new second sentence.
     assert FIRST in body
-    assert [(step.title, step.found) for step in steps[2:]] == [
+    assert [(step.title, step.found) for step in steps[3:]] == [
         (
             "Checked 6 sentences",
             "1 says more than your profile or the ad, and 1 sounds like a machine.",
@@ -124,7 +155,7 @@ async def test_only_the_sentences_with_a_problem_are_written_again(
         ("Wrote 2 sentences again", None),
         ("Checked again", "All of them hold up."),
     ]
-    [worn_out, made_up] = steps[3].changes
+    [worn_out, made_up] = steps[4].changes
     assert worn_out["was"] == WORN_OUT
     assert worn_out["why"][0].startswith("\u201cI'm very excited\u201d: Say what interests you")
     assert "Your profile doesn't mention Kubernetes" in " ".join(made_up["why"])
@@ -170,7 +201,7 @@ async def test_a_new_sentence_says_something_new(session: AsyncSession, settings
 
     # What nothing backs up goes, and the half that's new stays.
     assert f"{SECOND}\n\n{THIRD} Your payment events are what I'd like to work on. {OFFER}" in body
-    assert [change["now"] for change in steps[3].changes] == [
+    assert [change["now"] for change in steps[4].changes] == [
         "", "Your payment events are what I'd like to work on.",
     ]  # fmt: skip
 
@@ -184,8 +215,21 @@ async def test_what_the_letter_says_twice_goes(session: AsyncSession, settings: 
     body, steps = await write(session, settings)
 
     assert again not in body and body.count("forty") == 1
-    [gone] = steps[3].changes
+    [gone] = steps[4].changes
     assert gone["why"] == ["The letter says this already. Cut it, or tell something new."]
+
+
+async def test_what_leads_nowhere_goes(session: AsyncSession, settings: Settings) -> None:
+    flat = "You run card payments for banks and fintechs."
+    respx.post(GROQ).mock(
+        side_effect=[draft([FIRST, flat], [SECOND, THIRD], [KAFKA, OFFER]), fixes(s2="")]
+    )
+
+    body, steps = await write(session, settings)
+
+    assert f"{FIRST}\n\n{SECOND}" in body
+    [gone] = steps[4].changes
+    assert gone["why"] == ["They know what they do. Say what it has to do with you, or cut it."]
 
 
 async def test_a_sentence_goes_when_nothing_true_is_left(
@@ -204,11 +248,11 @@ async def test_a_sentence_goes_when_nothing_true_is_left(
     # Its paragraph goes with it. A worn-out phrase isn't a reason to leave something out.
     assert f"{SECOND}\n\n{THIRD}" in body
     assert "Your payment events are what I'd like to work on." in body
-    assert [step.title for step in steps[2:]] == [
+    assert [step.title for step in steps[3:]] == [
         "Checked 6 sentences", "Wrote 1 sentence again", "Checked again",
         "Wrote 1 sentence again", "Checked again",
     ]  # fmt: skip
-    assert steps[3].changes[0]["now"] == ""
+    assert steps[4].changes[0]["now"] == ""
 
 
 async def test_what_cannot_be_fixed_is_left_for_the_person(
@@ -235,6 +279,7 @@ async def test_without_a_model_there_is_no_letter(
 
     assert [(step.title, step.status) for step in writer.steps] == [
         ("Read the ad and your profile", "done"),
+        ("Chose what goes in", "done"),
         ("No first draft", "failed"),
     ]
 
@@ -247,7 +292,7 @@ async def test_half_a_letter_is_not_enough(session: AsyncSession, settings: Sett
     body, steps = await write(session, settings)
 
     assert FIRST in body
-    assert steps[1].made_by == "gpt-oss-120b on Groq"
+    assert steps[2].made_by == "gpt-oss-120b on Groq"
 
 
 async def test_a_short_letter_is_when_it_is_asked_for(
@@ -293,7 +338,7 @@ async def test_a_model_may_greet_and_mark_its_lines(
 
     assert body.startswith(f"Dear Tulva team,\n\n{FIRST[:-1]}, before nine. {SECOND}\n\n")
     assert body.count("regards") == 1
-    assert steps[2].title == "Checked 5 sentences"
+    assert steps[3].title == "Checked 5 sentences"
 
 
 async def test_calls_are_logged_for_the_person(session: AsyncSession, settings: Settings) -> None:

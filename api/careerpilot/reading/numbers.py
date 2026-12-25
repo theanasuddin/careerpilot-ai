@@ -48,6 +48,21 @@ _GROUPED = r"\d{1,3}(?:[, \u00a0\u202f]\d{3})+(?!\d)"
 IN_DIGITS = rf"(?:{_GROUPED}|\d+(?:[.,]\d+)*)(?: ?{_A_SCALE}|(?:k|bn|(?-i:M))\b)?"
 _WITH_DIGITS = re.compile(IN_DIGITS, re.IGNORECASE)
 _NUMBER = re.compile(rf"{IN_DIGITS}|\b{IN_WORDS}", re.IGNORECASE)
+# How many seconds each of them has, by the first letters: "ms", "sec", "hours".
+_SECONDS = {
+    "ms": 0.001, "millisecond": 0.001, "s": 1, "sec": 1, "min": 60, "h": 3_600, "day": 86_400,
+    "week": 604_800, "month": 2_629_800, "year": 31_557_600,
+}  # fmt: skip
+_A_TIME = (
+    r"(?:ms|milliseconds?|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|"
+    r"years?)\b"
+)
+_AN_AMOUNT = rf"(?:{IN_DIGITS}|\b(?:{IN_WORDS}|(?:one|an?)(?= {_A_TIME})))"
+_CHANGE = re.compile(
+    rf"\bfrom (?:\w+ )?(?P<before>{_AN_AMOUNT}) ?(?P<unit_before>{_A_TIME})?[^.;]{{0,40}}?"
+    rf"\bto (?:\w+ )?(?P<after>{_AN_AMOUNT}) ?(?P<unit_after>{_A_TIME})?",
+    re.IGNORECASE,
+)
 
 
 def written_in_digits(text: str) -> list[str]:
@@ -70,6 +85,28 @@ def digits_of(number: str) -> str:
     digits = re.sub(r"\D", "", digits) if re.fullmatch(_GROUPED, digits) else digits
     digits = digits.replace(",", ".")
     return _as_digits(Decimal(digits) * (_SCALES | _SHORT_SCALES)[scale]) if scale else digits
+
+
+def changes_in(text: str) -> list[float]:
+    """How many times as much, or as little: 4 for "from 12 servers to 3", and nearly 7 for
+    "from 2 s to 300 ms"."""
+    changes = list[float]()
+    for match in _CHANGE.finditer(text):
+        units = match["unit_before"] or match["unit_after"], match["unit_after"]
+        before = _amount(match["before"], units[0])
+        after = _amount(match["after"], units[1] or units[0])
+        if before and after:
+            changes.append(max(before, after) / min(before, after))
+    return changes
+
+
+def _amount(number: str, unit: str | None) -> float:
+    count = 1 if number.lower() in ("a", "an") else float(digits_of(number))
+    if unit is None:
+        return count
+    # The longest name first, because "milliseconds" and "months" begin with an m too.
+    names = sorted(_SECONDS, key=len, reverse=True)
+    return count * _SECONDS[next(name for name in names if unit.lower().startswith(name))]
 
 
 def _counted(number: str) -> Decimal:

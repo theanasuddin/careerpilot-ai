@@ -197,6 +197,8 @@ describe("something they keep off their CV", () => {
     fireEvent.click(jobs().getByRole("button", { name: "Save" }));
     expect(await jobs().findByText("Junior engineer")).toBeTruthy();
     expect(saved()).toEqual([["Junior engineer", false], ["Data engineer", true]]);
+    // The focus goes back to where the form was opened. If that comes late, it closes the menu.
+    await waitFor(() => expect(document.activeElement).toBe(jobs().getByRole("button", { name: "Edit Junior engineer" })));
     await choose("Junior engineer", "Move down");
     await waitFor(() => expect(saved()).toEqual([["Data engineer", true], ["Junior engineer", false]]));
     expect(jobs().getByText("Not on your CV")).toBeTruthy();

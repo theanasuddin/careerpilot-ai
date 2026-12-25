@@ -14,11 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from careerpilot.core.config import Settings
 from careerpilot.db.models import Application, Job, JobRequirements
 from careerpilot.demo import DEMO_PERSON
-from careerpilot.letters.plan import PLAN_SYSTEM
 from careerpilot.letters.review import review
 from careerpilot.letters.store import read_grounds
 from careerpilot.letters.write import SYSTEM, Writer, problems_of
-from careerpilot.llm.router import ROUTES, NoModelAvailable, only
+from careerpilot.llm.router import NoModelAvailable, only
 from careerpilot.profile.sample import SAMPLE_NAME, calls_of, made_up_person, unanswered
 
 
@@ -68,13 +67,10 @@ async def check_letter(
     model: str | None = None,
     effort: str | None = None,
     system: str | None = None,
-    plan: bool = False,
-    plan_system: str | None = None,
 ) -> LetterCheck | None:
     """A letter, or an answer when there's a `question`. `model` is part of the name of the
-    only model to write the draft, `effort` how long it thinks, and `system` and `plan_system`
-    are other instructions for a letter and for its plan. None for the usual ones, and for the
-    newest ad that asks for Python."""
+    only model to write the draft, `effort` how long it thinks, and `system` other instructions
+    for a letter. None for the usual ones, and for the newest ad that asks for Python."""
     if (job := await an_ad(sessions, job_id)) is None:
         return None
     check = LetterCheck(f"{job.title}, {job.company_name}")
@@ -83,14 +79,7 @@ async def check_letter(
         grounds = (await read_grounds(session, application)).with_own_words(own_words)
         models = only("write_text", model, effort)
         writer = Writer(
-            session,
-            settings,
-            grounds,
-            user_id=user_id,
-            models=models,
-            planners=ROUTES["plan_text"] if plan else (),
-            system=system or SYSTEM,
-            plan_system=plan_system or PLAN_SYSTEM,
+            session, settings, grounds, user_id=user_id, models=models, system=system or SYSTEM
         )
         started = time.monotonic()
         try:

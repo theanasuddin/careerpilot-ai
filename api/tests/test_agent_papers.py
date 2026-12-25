@@ -108,10 +108,11 @@ async def test_a_letter_in_a_run(
     assert (name, status) == ("Drafted a letter for Data Engineer at Acme", "done")
     parts = (found or "").splitlines()
     assert parts[0].startswith("Read the ad and your profile: 7 lines of the ad and ")
-    assert parts[1:] == [
+    assert parts[1].startswith("Chose what goes in: it opens with your work at ")
+    assert parts[2:] == [
         "Wrote a first draft: 60 words", "Checked 4 sentences: all of them hold up.",
     ]  # fmt: skip
-    assert (title, f"{parts[0]}\nWriting a first draft", "working") in seen
+    assert (title, f"{parts[0]}\n{parts[1]}\nWriting a first draft", "working") in seen
     assert desk.steps.all[-1].jobs == [ids[PIPELINES]]
 
 

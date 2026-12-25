@@ -321,15 +321,18 @@ Writing goes like this (`letters/write.py`):
    and marks the must-haves that the profile doesn't show. Name, email, phone number and links stay
    out, also from what the person wrote about the job. So do interests, references and all other
    sections with a heading of their own, which only our checks go by (decision 14).
-2. A model writes four paragraphs of plain text. The instructions show it two letters by other people.
-3. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
+2. `plan.py` settles what goes in: the work it opens with, what that work and the ad have in common,
+   what else they've done, and the one gap to be open about. Only rules, no model.
+3. A model writes four paragraphs of plain text from this plan. The instructions show it two plans of
+   other people, and the letters that came of them.
+4. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
    `claims.py` holds what it says about the person to the profile, and what it says about the employer
    to the ad. `style.py` looks for the phrases that make a letter sound like a machine or like nobody
    in particular.
-4. Only the sentences with a problem go to a model again, with the reason. The second time it's another
+5. Only the sentences with a problem go to a model again, with the reason. The second time it's another
    model, and there's no third. A new sentence is kept when it has fewer problems than the old one. One
    that nothing backs up can also go.
-5. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
+6. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
    the way they want it. Typos in what they wrote themselves are marked too (`reading/spelling.py`,
    decision 12), with a button for the right word.
 

@@ -224,10 +224,10 @@ def with_implied(slugs: set[str]) -> set[str]:
 
 # Short names for kinds of work. The longer ones show by their small letters: "Data pipelines".
 _KINDS_OF_WORK = {
-    "Agile", "CI/CD", "Containers", "Cybersecurity", "DevOps", "DevSecOps", "Embeddings", "ETL",
-    "Fine-tuning", "Generative AI", "GitOps", "Kanban", "Microservices", "MLOps", "Networking",
-    "NoSQL", "Observability", "Prototyping", "RAG", "REST APIs", "Robotics", "Scrum",
-    "Serverless", "Statistics",
+    "Agile", "CI/CD", "Containers", "Cryptography", "Cybersecurity", "DevOps", "DevSecOps",
+    "Embeddings", "ETL", "Fine-tuning", "Firmware", "Generative AI", "GitOps", "Kanban",
+    "Microservices", "MLOps", "Networking", "NoSQL", "Observability", "Prototyping", "RAG",
+    "REST APIs", "Robotics", "Scrum", "Serverless", "Statistics",
 }  # fmt: skip
 _KEEP_THEIR_CAPITAL = {"Agile", "Android development", "Kanban", "Linux kernel", "Scrum"}
 # They end in an s and there's still only one of them: "statistics is", "DevOps is".

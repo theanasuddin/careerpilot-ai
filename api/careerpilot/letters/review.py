@@ -16,9 +16,10 @@ from careerpilot.letters.claims import (
     in_common,
     says_again,
 )
-from careerpilot.letters.sides import Side
+from careerpilot.letters.sides import Side, only_about_them
 from careerpilot.letters.style import (
     ANOTHER_GAP,
+    LEADS_NOWHERE,
     MANY_GAPS,
     SAID_TWICE,
     SAME_START_HABIT,
@@ -114,10 +115,12 @@ def review(
     """`named` has the lines that a model said it wrote a sentence from."""
     lines: list[ReviewedLine] = []
     earlier: list[str] = []
-    # A form may ask which tools someone hasn't used. A letter tells one gap, if any.
+    # A form may ask which tools someone hasn't used, or what they know about the employer. A
+    # letter tells one gap, if any.
     told_a_gap = False
     in_a_form = any(line.where == ASKED for line in grounds.whole_ad)
     typos = _Typos(text, grounds)
+    begins = True
     for line in lines_of(text):
         if line.kind != "text":
             plain = tuple(Sentence(text) for text in line.sentences)
@@ -138,6 +141,10 @@ def review(
                 habits.append(SAME_START_HABIT)
             if says_again(sentence, earlier):
                 habits.append(SAID_TWICE)
+            # A letter may begin with the reader, and has to go on from there anywhere else.
+            ends = index == len(line.sentences) - 1 and (index or not begins)
+            if ends and not in_a_form and only_about_them(sentence, grounds.company):
+                habits.append(LEADS_NOWHERE)
             if NOT_YET.search(sentence) and not in_a_form and (names := find_skills(sentence)):
                 if told_a_gap:
                     habits.append(ANOTHER_GAP)
@@ -161,6 +168,7 @@ def review(
                 )
             )
         lines.append(ReviewedLine("text", line.gap, tuple(found)))
+        begins = False
     return Review(tuple(lines), words_in(text))
 
 

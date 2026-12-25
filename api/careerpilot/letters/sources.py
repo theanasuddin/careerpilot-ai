@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from careerpilot.cv.document import is_on_cv
 from careerpilot.cv.wording import Called, PaperLanguage
 from careerpilot.db.models import (
     Application,
@@ -24,10 +25,11 @@ from careerpilot.db.models import (
 )
 from careerpilot.documents.redact import redact
 from careerpilot.letters.claims import Entry, Grounds
+from careerpilot.letters.plan import gap_in
 from careerpilot.letters.text import names_of
 from careerpilot.llm.grounding import Line
 from careerpilot.matching.evidence import Evidence
-from careerpilot.matching.explain import duties_of, in_english, profile_lines, that_fit
+from careerpilot.matching.explain import duties_of, in_english, profile_lines, that_fit, time_of
 from careerpilot.matching.person import Person, describe_person, months_of
 from careerpilot.profile.store import ProfileParts, read_parts
 from careerpilot.reading.blocks import Section, parse_blocks, split_sections
@@ -41,6 +43,8 @@ _ABOUT = re.compile(
     r"^about (?!you\b|your\b)|who (?:we are|are we)|what we do|^the (?:team|company)\b|"
     r"\bour (?:mission|story|product|team)\b|why this role|why we"
 )
+# How many years ago something ended that has no date.
+UNDATED = 2.0
 # A project's title is a name for it when it's short.
 MAX_NAME_WORDS = 5
 _SITES = {
@@ -106,6 +110,7 @@ def grounds_of(
         profile=that_fit(known, MAX_PROFILE),
         whole_profile=(*known, *_own_sections(profile)),
         missing=tuple(line for line in ad if line.where == MUST and line.text in missing),
+        gap=gap_in(found.must, person.skills, ad),
         skills=person.skills,
         languages=person.languages,
         entries=tuple(_entry(item, today or date.today()) for item in parts.items),
@@ -188,11 +193,17 @@ def _entry(item: ProfileItem, today: date) -> Entry:
     if item.kind in ("project", "publication") and len(item.title.split()) <= MAX_NAME_WORDS:
         names.append(item.title)
     lines = [item.title, *redact(list(item.highlights))]
-    start, end = months_of(item, today) if item.kind == "experience" else (0, 0)
+    start, end = months_of(item, today)
+    ago = (today.year * 12 + today.month - end) / 12 if end else UNDATED
     return Entry(
         name=", ".join(filter(None, [item.title, place])),
         known_as=tuple(names),
         lines=tuple(Line(text) for text in lines),
-        years=(end - start) / 12,
+        years=(end - start) / 12 if item.kind == "experience" else 0.0,
         title=item.title,
+        place=place,
+        kind=item.kind,
+        when=time_of(item),
+        ended=ago,
+        on_cv=is_on_cv(item),
     )
