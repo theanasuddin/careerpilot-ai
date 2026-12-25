@@ -97,10 +97,10 @@ _NAME = re.compile(
 _AND = r"and|&|\+|sekä|että|ja|och|og|samt|und|sowie|en|et|y|e"
 _OR = r"or|/|tai|eller|oder|of|ou|o"
 _LINK = re.compile(
-    rf"\s*(?:language\s*)?(?:\((?:[^()]{{0,20}})\)\s*)?(?:"
-    rf"(?P<or>,?\s*(?:and\s?/\s?or|{_OR})\s)|(?P<slash>\s*/\s*)|"
-    rf"(?P<and>,?\s*(?:as well as|{_AND})\s)|(?P<comma>,\s*)|(?P<hyphen>-\s?(?:und|och|og)\s)"
-    rf")\s*(?:in |on |either |the |på |i |in der )?$"
+    rf"\s*+(?:language\s*+)?(?:\((?:[^()]{{0,20}})\)\s*+)?(?:"
+    rf"(?P<or>(?:,\s*+)?(?:and\s?/\s?or|{_OR})\s)|(?P<slash>/)|"
+    rf"(?P<and>(?:,\s*+)?(?:as well as|{_AND})\s)|(?P<comma>,)|(?P<hyphen>-\s?(?:und|och|og)\s)"
+    rf")\s*+(?:in |on |either |the |på |i |in der )?$"
 )
 
 # Right after a name, these words mean it isn't the language that's asked for.

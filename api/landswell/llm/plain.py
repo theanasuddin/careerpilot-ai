@@ -6,9 +6,13 @@ import re
 _MARKS = re.compile(r"\*\*|__|`|\u3010[^\u3011]*\u3011")
 # Hyphens that don't break, spaces that don't either, and curly apostrophes.
 _PLAIN = str.maketrans({"\u2011": "-", "\u00a0": " ", "\u202f": " ", "\u2019": "'", "\u2018": "'"})
-_LINK = re.compile(r"https?://\S*|www\.\S+|[\w.+-]+@[\w-]+\.\w[\w.]*|\]\([^)]*\)", re.IGNORECASE)
+_LINK = re.compile(
+    r"https?://\S*|www\.\S+|(?<![\w.+-])[\w.+-]++@[\w-]++\.\w[\w.]*|\]\([^)]*\)", re.IGNORECASE
+)
 # "(ad 3)" or "[lines 3, 4]", which some models add to a sentence.
-_CITED = re.compile(r"\s*[(\[](?:(?:ad|profile|lines?|and|[,;&]|\d{1,2})\s*)+[)\]]", re.IGNORECASE)
+_CITED = re.compile(
+    r"(?<!\s)\s*+[(\[](?:(?:ad|profile|lines?|and|[,;&]|\d{1,2})\s*)+[)\]]", re.IGNORECASE
+)
 
 _MONTH = (
     "(January|February|March|April|May|June|July|August|September|October|November|December"

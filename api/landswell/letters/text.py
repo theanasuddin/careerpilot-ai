@@ -34,19 +34,22 @@ _ABBREVIATED = re.compile(
     re.I,
 )
 _QUOTE = r"\"'\u201c\u201d\u2018\u2019"
-_SENTENCE_END = re.compile(rf"[.!?]+[){_QUOTE}]*\s+(?=[({_QUOTE}]?[A-Z\u00c0-\u00de\d])")
+_SENTENCE_END = re.compile(
+    rf"(?<![.!?])[.!?]++[){_QUOTE}]*+\s++(?=[({_QUOTE}]?[A-Z\u00c0-\u00de\d])"
+)
 _WORD = re.compile(r"\w+(?:[-'\u2019./+#&]+\w+)*[+#]*")
 
 # "Oy Kuura Ab" has one at each end, and "Kuura Oy Ab" two in a row.
 _LEGAL_FORM = re.compile(
-    r"(?:[,.]?\s+(?:oyj?|abp?|as|a/s|asa|aps|o\u00fc|gmbh(?: & co\.? kg)?|ag|se|ltd|limited|inc|"
-    r"llc|plc|corp|[bn]\.?v|s\.?a|s\.?p\.?a|s\.?r\.?l|pty|group)\.?)+$|^oy\s+(?=\S)",
+    r"(?:[,.]?(?<!\s)\s++(?:oyj?|abp?|as|a/s|asa|aps|o\u00fc|gmbh(?: & co\.? kg)?|ag|se|ltd|"
+    r"limited|inc|llc|plc|corp|[bn]\.?v|s\.?a|s\.?p\.?a|s\.?r\.?l|pty|group)\b\.?+){1,4}+$|"
+    r"^oy\s++(?=\S)",
     re.I,
 )
 _LINE_OF_WORK = re.compile(
-    r"(?:\s+(?:ai|analytics|bank|consulting|digital|energy|entertainment|finland|games|global|"
-    r"health|interactive|international|labs?|networks?|payments|retail|robotics|security|services|"
-    r"software|solutions|space|studios?|systems|tech|technology|technologies|&|and))+$",
+    r"(?:(?<!\s)\s++(?:ai|analytics|bank|consulting|digital|energy|entertainment|finland|games|"
+    r"global|health|interactive|international|labs?|networks?|payments|retail|robotics|security|services|"
+    r"software|solutions|space|studios?|systems|tech|technology|technologies|&|and)){1,8}$",
     re.I,
 )
 # Too common to be a company's name on their own: "Nordic Solutions" isn't Nordic.

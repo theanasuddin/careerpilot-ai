@@ -117,8 +117,8 @@ _ABOUT_PAY = re.compile(
     r"\bcompensation\b|"
     r"\bwages?\b|\bremuneration\b|\bearn(?:ings?)?\b|\bOTE\b|\bgross\b|\bbrutto\w*|\bstipend\b|"
     r"\bgrant\b|\bhourly rate\b|\bwe offer you\b|"
-    r"\w*palk\w+|\bpalkka\w*|\bansait\w+|\blön\w*|\bmånadslön\w*|\bløn\w*|\blønn\w*|\bgehalt\w*|"
-    r"\w*vergütung\w*|\bverdien\w+|\bentgelt\w*|\bsalaire\w*|\brémunération\w*|\bsalaris\b|"
+    r"\b\w*palk\w+|\bansait\w+|\blön\w*|\bmånadslön\w*|\bløn\w*|\blønn\w*|\bgehalt\w*|"
+    r"\b\w*vergütung\w*|\bverdien\w+|\bentgelt\w*|\bsalaire\w*|\brémunération\w*|\bsalaris\b|"
     r"\bbruto\b|\bwynagrodzen\w+|\bpensja\b|\bsueldo\b|\bsalario\b|\bstipendio\b|\bretribu\w+|"
     r"\bplaća\w*|\bplat\b|\bmzda\b|\bfizetés\w*",
     re.IGNORECASE,
@@ -147,7 +147,12 @@ _UP_TO = re.compile(
 )
 _ALKAEN = re.compile(r"^\s*(?:alkaen|\+|upwards|and up)(?!\w)", re.IGNORECASE)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÄÖÅ€£$])|(?<=[A-Z]{3})(?=The\b)")
-_WORTH_A_LOOK = re.compile(rf"\d.*{_CURRENCY}|{_CURRENCY}.*\d", re.IGNORECASE)
+_MONEY_SIGN = re.compile(_CURRENCY, re.IGNORECASE)
+
+
+def _has_money(text: str) -> bool:
+    return any(map(str.isdigit, text)) and _MONEY_SIGN.search(text) is not None
+
 
 # What somebody may earn, in euros.
 _PLAUSIBLE: dict[Per, tuple[float, float]] = {
@@ -184,10 +189,10 @@ def _pieces(blocks: Sequence[Block]) -> Iterator[tuple[str, bool]]:
     for block in blocks:
         if block.kind == "heading":
             heading = block.text
-        if not _WORTH_A_LOOK.search(block.text):
+        if not _has_money(block.text):
             continue
         for sentence in _SENTENCE.split(block.text):
-            if _WORTH_A_LOOK.search(sentence):
+            if _has_money(sentence):
                 yield sentence.strip(), bool(_ABOUT_PAY.search(heading))
 
 

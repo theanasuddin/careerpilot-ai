@@ -27,7 +27,7 @@ LEGAL_FORM = (
     r"N\.?V\.?|S\.?A\.?|SE|SAS|S\.?r\.?l\.?|SpA|OÜ|UAB|SIA|Sp\. z o\.o\.|ry|rf|Corp\.?)"
 )
 _GAP = "[ \u00a0]"
-_WORD = r"(?:[A-ZÄÖÅÜÉØÆŌŠŽ0-9][\w&+'\u2019-]*(?:\.(?:io|ai|com|fi|dev))?|[a-z]+[A-Z0-9][\w]*)"
+_WORD = r"(?:[A-ZÄÖÅÜÉØÆŌŠŽ0-9][\w&+'\u2019-]{0,60}(?:\.(?:io|ai|com|fi|dev))?|[a-z]+[A-Z0-9][\w]*)"
 _JOINED = rf"(?:{_GAP}(?:&|of|and|for|the|de|och|ja)(?={_GAP}[A-ZÄÖÅ]))?"
 _NAME = rf"(?P<name>{_WORD}(?:{_JOINED}{_GAP}{_WORD}){{0,4}}?)"
 _LONG_NAME = rf"(?P<name>{_WORD}(?:{_JOINED}{_GAP}{_WORD}){{0,4}})"
@@ -37,7 +37,7 @@ _PLACES: tuple[tuple[float, re.Pattern[str]], ...] = tuple(
     (worth, re.compile(pattern, flags))
     for worth, pattern, flags in (
         # A line of its own
-        (4, rf"^\W*(?:About|Om|Über|Why(?: join| work (?:at|for|with))?|Life at|Working at|"
+        (4, rf"^[^\w\n]*+(?:About|Om|Über|Why(?: join| work (?:at|for|with))?|Life at|Working at|"
             rf"Welcome to|Join|Get to know|Meet|Who is|What is|Miksi) {_LONG_NAME}[?!.:]?\W*$",
          re.MULTILINE),
         (4, rf"\b{_NAME} (?:is|are) (?:now |currently |looking to )?(?:looking|hiring|seeking|"

@@ -29,7 +29,7 @@ LIKELY_KINDS = 3
 # Of the words in a text, so many are English if it is.
 MOST = 0.5
 
-_NOT_WORDS = re.compile(r"\S*(?:://|www\.|@|\\)\S*|\S*\w\.\w\S*|`[^`]*`")
+_NOT_WORDS = re.compile(r"(?<!\S)\S*(?:://|www\.|@|\\|\w\.\w)\S*|`[^`]*`")
 _WORD = re.compile(r"(?<![\w'\u2019&#+/])[A-Za-z]+(?![\w&#+/]|['\u2019](?!s\b))")
 _BEGINS = re.compile(r"(?:^|[.!?\n])[\s\"'(\u201c\u2018\u2022*-]*$")
 # Not "is" and "it": "What it is is up to them."

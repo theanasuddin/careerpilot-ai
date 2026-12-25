@@ -17,7 +17,7 @@ from lxml.html import tostring
 
 from landswell.ads.found import FoundAd, OtherJob
 from landswell.ads.plain import text_to_html
-from landswell.ads.tidy import tidy_html
+from landswell.ads.tidy import parse_html, tidy_html
 from landswell.reading.people import Contact
 from landswell.reading.salary import Salary, salary_from
 from landswell.sources.base import join_place, parse_time
@@ -34,6 +34,7 @@ _MORE_TEXT = {
     "educationRequirements": "Education",
     "jobBenefits": "Benefits",
 }
+_LONGEST_FACT = 2_000
 type Data = Mapping[str, Any]
 
 
@@ -156,9 +157,9 @@ def _from_attributes(page: _Element) -> Iterator[Data]:
 
 def _properties(element: _Element, scope: str, kind: str, name: str) -> dict[str, Any]:
     found: dict[str, Any] = {"@type": re.split(r"[/#:]", element.get(kind) or "")[-1]}
-    waiting = list(element)
+    waiting = list(reversed(element))
     while waiting:
-        child = waiting.pop(0)
+        child = waiting.pop()
         if not isinstance(child.tag, str):
             continue
         inside = child.get(scope) is not None
@@ -171,7 +172,7 @@ def _properties(element: _Element, scope: str, kind: str, name: str) -> dict[str
                 before = found[key]
                 found[key] = [*(before if isinstance(before, list) else [before]), value]
         if not inside:
-            waiting = [*child, *waiting]
+            waiting += reversed(child)
     return found
 
 
@@ -230,20 +231,25 @@ def _text(value: object) -> str | None:
     if not isinstance(value, str):
         return None
     # Some sites escape a title twice: "R&amp;amp;D".
-    said = html.unescape(html.unescape(value))
+    said = html.unescape(html.unescape(value[:_LONGEST_FACT]))
     return " ".join(html_to_text(said).split()) or None
 
 
 def _description(job: Data) -> str:
     parts = [_formatted(job.get("description"))]
-    whole = fold(html_to_text(parts[0]))
+    whole = _words(parts[0])
     for key, heading in _MORE_TEXT.items():
         more = _formatted(job.get(key))
-        words = fold(html_to_text(more))
+        words = _words(more)
         # Often it's the same text once more.
         if len(words) > 40 and words[:200] not in whole:
             parts.append(f"<h3>{heading}</h3>{more}")
     return "".join(parts)
+
+
+def _words(source: str) -> str:
+    page = parse_html(source)
+    return "" if page is None else fold(" ".join(_strings(page)))
 
 
 _TAG = re.compile(r"<(?:p|br|ul|ol|li|div|h[1-6]|strong|b|span|em)\b", re.IGNORECASE)

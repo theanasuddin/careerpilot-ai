@@ -56,7 +56,7 @@ _SIGNS = tuple(
 
 def lists_jobs(heading: str) -> bool:
     """ "23 open positions", "Software Engineer Jobs in Helsinki", "Avoimet työpaikat" """
-    return _A_LIST.search(" ".join(heading.split())) is not None
+    return _A_LIST.search(" ".join(heading.split())[:200]) is not None
 
 
 def is_a_wall(heading: str | None, text: str) -> bool:

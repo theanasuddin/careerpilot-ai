@@ -238,7 +238,7 @@ def _address_in(what: str) -> str | None:
     """The web address someone typed, with or without https:// in front."""
     if "://" in what:
         return what
-    return f"https://{what}" if re.fullmatch(r"[\w-]+(\.[\w-]+)+([/?#]\S*)?", what) else None
+    return f"https://{what}" if re.fullmatch(r"[\w-]++(?:\.[\w-]++)++(?:[/?#]\S*)?", what) else None
 
 
 # What stands between the employer's own name and the country in some addresses.

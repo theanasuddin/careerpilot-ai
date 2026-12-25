@@ -17,7 +17,7 @@ from lxml.etree import _Element
 from landswell.ads.facts import could_be_title
 from landswell.ads.found import OtherJob
 from landswell.ads.labels import is_button
-from landswell.ads.tidy import SKIPPED, Piece, pieces_of, text_of
+from landswell.ads.tidy import SKIPPED, Piece, pieces_of, says_more_than, text_of
 from landswell.reading.roles import roles_in
 from landswell.sources.text import fold
 
@@ -32,6 +32,12 @@ _BELOW = 60
 # With this many links to jobs that look alike, a page has a list of them.
 _A_LIST = 3
 MOST_JOBS = 40
+_MOST_LINKS = 3_000
+_LARGEST_CARD = 80
+_ON_A_CARD = {"h2", "h3", "h4", "h5"}
+_MOST_HEADINGS = 60
+_MOST_NAMES = 12
+_LONGEST_NAME = 300
 
 _NOT_THE_AD = {"nav", "dialog", "menu", "footer", "form"}
 _ROLES = {"navigation", "dialog", "alertdialog", "search", "menu", "menubar", "contentinfo"}
@@ -63,7 +69,10 @@ _OTHERS = re.compile(
     r"lignende (?:jobs?|stillinger).*|flere (?:jobs?|stillinger).*)$",
     re.IGNORECASE,
 )
-_SEPARATORS = re.compile(r"\s+[|\u00b7\u2022\u00bb\u203a]\s+|\s+[-\u2013\u2014]\s+|\s*::\s*")
+_SEPARATORS = re.compile(r"(?<!\s)\s++(?:[|\u00b7\u2022\u00bb\u203a\u2013\u2014-]|::)\s++|::")
+_AROUND_NAMES = re.compile(
+    rf"{_SEPARATORS.pattern}|,|(?<!\s)\s++(?:at|hos|bei|hiring)\s++", re.IGNORECASE
+)
 
 
 @dataclass
@@ -80,7 +89,7 @@ class PageAd:
 def heading_of(page: _Element) -> str | None:
     """The title of the job that the page is about."""
     body = page.find("body")
-    return None if body is None else _heading(body, list(_names_of(page)))
+    return None if body is None else _heading(body, list(islice(_names_of(page), _MOST_NAMES)))
 
 
 def read_page(page: _Element, url: str, heading: str | None) -> PageAd:
@@ -88,7 +97,7 @@ def read_page(page: _Element, url: str, heading: str | None) -> PageAd:
     body = page.find("body")
     if body is None:
         return PageAd(title=heading)
-    names = [*_names_of(page), *_site_names(page)]
+    names = [*islice(_names_of(page), _MOST_NAMES), *islice(_site_names(page), _MOST_NAMES)]
     _drop_noise(body)
     pieces = pieces_of(body)
     inside = set(_main_part(body).iter())
@@ -111,22 +120,36 @@ def jobs_on(page: _Element, url: str) -> list[OtherJob]:
     """The jobs that a page links to, when it's a list of them. The addresses of jobs look alike
     and have a number or a title in them, which tells them from a menu with kinds of work."""
     alike: dict[tuple[str, int, str], dict[str, OtherJob]] = defaultdict(dict)
-    for link in page.iter("a"):
+    elsewhere: dict[_Element, bool] = {}
+    for link in islice(page.iter("a"), _MOST_LINKS):
         place = (link.get("href") or "").strip()
         address = urljoin(url, place).split("#")[0]
         parts = urlsplit(address)
         if not place or parts.scheme not in ("http", "https") or address == url.split("#")[0]:
             continue
-        if any(_OTHER_PLACES.search(_name(box)) or box.tag in _MENUS for box in _boxes(link)):
+        if _is_elsewhere(link.getparent(), elsewhere):
             continue
         *folders, name = parts.path.strip("/").split("/")
-        is_a_job = re.search(r"\d{4}|[^-_]+(?:[-_][^-_]+){2}", f"{name}?{parts.query}")
+        is_a_job = re.search(r"\d{4}|[^_-][_-]+[^_-]+[_-]+[^_-]", f"{name}?{parts.query}"[:300])
         title = _title_of(link)
         if is_a_job and title and roles_in(title):
             kind = (parts.netloc, len(folders), folders[0] if folders else "")
             alike[kind].setdefault(address, OtherJob(title, address))
     jobs = list(max(alike.values(), key=len, default={}).values())
     return jobs[:MOST_JOBS] if len(jobs) >= _A_LIST else []
+
+
+def _is_elsewhere(box: _Element | None, known: dict[_Element, bool]) -> bool:
+    """In a menu, or among jobs like this one. `known` is what we've found out about boxes."""
+    around: list[_Element] = []
+    while box is not None and box not in known:
+        around.append(box)
+        box = box.getparent()
+    said = box is not None and known[box]
+    for each in reversed(around):
+        said = said or each.tag in _MENUS or _OTHER_PLACES.search(_name(each)) is not None
+        known[each] = said
+    return said
 
 
 def _boxes(element: _Element) -> Iterator[_Element]:
@@ -141,8 +164,10 @@ def _title_of(link: _Element) -> str | None:
     lines = [line for piece in pieces_of(link) for line in piece.text.split("\n")]
     lines += [link.get("aria-label") or "", link.get("title") or ""]
     for card in islice(_boxes(link), 3):
-        if headings := [text_of(heading) for heading in card.iter("h2", "h3", "h4", "h5")]:
-            lines += headings[:1]
+        inside = islice(card.iter(), _LARGEST_CARD)
+        heading = next((each for each in inside if each.tag in _ON_A_CARD), None)
+        if heading is not None:
+            lines.append(text_of(heading))
             break
     lines = [" ".join(line.split()) for line in lines]
     return next((line for line in lines if could_be_title(line)), None)
@@ -156,24 +181,24 @@ def _names_of(page: _Element) -> Iterator[str]:
     for meta in page.iter("meta"):
         name = (meta.get("property") or meta.get("name") or "").lower()
         if name in ("og:title", "twitter:title") and (said := meta.get("content")):
-            yield " ".join(said.split())
+            yield " ".join(said.split())[:_LONGEST_NAME]
     for title in page.iter("title"):
         if said := text_of(title):
-            yield said
+            yield said[:_LONGEST_NAME]
 
 
 def _site_names(page: _Element) -> Iterator[str]:
     for meta in page.iter("meta"):
         name = (meta.get("property") or meta.get("name") or "").lower()
         if name in ("og:site_name", "application-name") and (said := meta.get("content")):
-            yield " ".join(said.split())
+            yield " ".join(said.split())[:_LONGEST_NAME]
 
 
 def _heading(body: _Element, names: Collection[str]) -> str | None:
     """The heading that the page and its tab have in common, or else the first that reads like
     the title of a job."""
-    said = [text_of(heading) for heading in body.iter("h1")]
-    said += [text_of(heading) for heading in body.iter("h2")]
+    said = [text_of(heading) for heading in islice(body.iter("h1"), _MOST_HEADINGS)]
+    said += [text_of(heading) for heading in islice(body.iter("h2"), _MOST_HEADINGS)]
     said = [heading for heading in said if 3 <= len(heading) <= 200 and not is_button(heading)]
     known = [f" {fold(name)} " for name in names]
     for heading in said:
@@ -187,7 +212,8 @@ def _heading(body: _Element, names: Collection[str]) -> str | None:
             if could_be_title(part):
                 return part.strip()
     # A kind of work that we don't know, on a page that has it as its only large heading.
-    first = [heading for heading in map(text_of, body.iter("h1")) if 3 <= len(heading) <= 120]
+    first = [text_of(heading) for heading in islice(body.iter("h1"), _MOST_HEADINGS)]
+    first = [heading for heading in first if 3 <= len(heading) <= 120]
     return first[0] if len(first) == 1 else None
 
 
@@ -196,7 +222,7 @@ def _hints(names: Collection[str], heading: str | None, url: str) -> list[str]:
     parts = Counter[str]()
     for name in names:
         rest = name.replace(heading, " | ") if heading else name
-        for part in re.split(rf"{_SEPARATORS.pattern}|\s*,\s*|\s+(?:at|hos|bei|hiring)\s+", rest):
+        for part in _AROUND_NAMES.split(rest):
             part = part.strip(" -\u2013\u2014|,:@")
             if 2 <= len(part) <= 60 and not roles_in(part) and not is_button(part):
                 parts[part] += 1
@@ -212,8 +238,8 @@ def _drop_noise(body: _Element) -> None:
     for element in list(body.iter()):
         if element is body or not isinstance(element.tag, str) or element.getparent() is None:
             continue
-        if (_is_noise(element) and len(text_of(element)) < whole * _TOO_MUCH) or _is_a_notice(
-            element
+        if _is_a_notice(element) or (
+            _is_noise(element) and not says_more_than(element, round(whole * _TOO_MUCH))
         ):
             _drop(element)
 
@@ -290,12 +316,13 @@ def _above(pieces: list[Piece], heading: str | None) -> list[Piece]:
 
 def _without_others(pieces: list[Piece]) -> Iterator[Piece]:
     """Up to where the page goes on to other jobs."""
-    for index, piece in enumerate(pieces):
-        if len(piece.text) <= 80 and _OTHERS.match(piece.text.strip(" :")):
-            read = sum(len(each.text) for each in pieces[:index])
-            if read > sum(len(each.text) for each in pieces[index:]) / 2:
-                return
+    whole, read = sum(len(piece.text) for piece in pieces), 0
+    for piece in pieces:
+        about_others = len(piece.text) <= 80 and _OTHERS.match(piece.text.strip(" :"))
+        if about_others and read > (whole - read) / 2:
+            return
         yield piece
+        read += len(piece.text)
 
 
 def ad_alone(pieces: list[Piece], known: Collection[str | None]) -> list[Piece]:
@@ -304,7 +331,7 @@ def ad_alone(pieces: list[Piece], known: Collection[str | None]) -> list[Piece]:
     facts = {fold(fact) for fact in known if fact}
     begins = 0
     for index, piece in enumerate(pieces[:_ABOVE]):
-        parts = [part for part in re.split(r"\s*(?:\u00b7|\||\n)\s*", piece.text) if part]
+        parts = [part.strip() for part in re.split(r"[\u00b7|\n]", piece.text) if part.strip()]
         if all(is_button(part) or _says_only(part, facts) for part in parts):
             begins = index + 1
         elif len(piece.text) > 90 or piece.tag != "p":

@@ -5,7 +5,7 @@ The number of lines never changes, because a model's answer refers to lines by n
 
 import re
 
-_EMAIL = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
+_EMAIL = re.compile(r"(?<![\w.+'-])[\w.+'-]++@[\w-]++(?:\.[\w-]++)++")
 _PHONE = re.compile(
     r"(?<![\w.,/])(?:"
     r"(?:\+|00)\d{1,3}[ ().-]{0,3}(?:\d[ ().-]{0,2}){6,12}\d|"  # +358 44 123 4567
@@ -40,7 +40,7 @@ _PROFILE_HOSTS = (
 )
 _END = r"[^\s|,;()<>\[\]\"]"
 LINK = re.compile(
-    rf"(?:https?://|www\.){_END}+|(?<![\w@.])(?:[\w-]+\.)?(?:{_PROFILE_HOSTS})/{_END}+",
+    rf"(?:https?://|www\.){_END}+|(?<![\w@.])(?:[\w-]{{1,60}}\.)?(?:{_PROFILE_HOSTS})/{_END}+",
     re.IGNORECASE,
 )
 _BARE_DOMAIN = re.compile(

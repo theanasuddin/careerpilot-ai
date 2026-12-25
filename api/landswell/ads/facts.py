@@ -37,18 +37,17 @@ class Facts:
 
 _LABELLED = re.compile(r"^\W*([^\W\d][\w /-]{2,34}?)\s*(?::|\u2013|\s-\s|\|)\s*(\S.*)$")
 _ENDS = re.compile(
-    r"\s*[-\u2013\u2014|(,]*\s*(?:\(?(?:f/m/[dx]|m/f/[dx]|m/w/d|w/m/d|all genders?|h/f|f/h|m/v|"
-    r"d/f/m|"
-    r"x/f/m)\)?)\s*$",
+    r"(?<![\s\u2013\u2014|(,-])[\s\u2013\u2014|(,-]*+(?:f/m/[dx]|m/f/[dx]|m/w/d|w/m/d|all genders?|"
+    r"h/f|f/h|m/v|d/f/m|x/f/m)\)?\s*+$",
     re.IGNORECASE,
 )
 _LIKE_A_HEADING = re.compile(
-    r"\W*(?:what|who|how|why|where|about|your|our|you|we|the|must|nice|requirements?|"
+    r"\W*+(?:what|who|how|why|where|about|your|our|you|we|the|must|nice|requirements?|"
     r"responsibilit\w+|qualifications?|skills|experience|as|role|key|main|mitä|mikä|miksi|kuka|"
     r"sinä|me|tehtäv\w+|vad|varför|vi|om|was|warum|wir|dein|über)\b",
     re.IGNORECASE,
 )
-_BREAKS = re.compile(r"\s+[|\u00b7\u2022]\s+|\s+[-\u2013\u2014]\s+")
+_BREAKS = re.compile(r"(?<!\s)\s++[|\u00b7\u2022\u2013\u2014-]\s++")
 _A = r"(?:an?|our (?:new|next|first)|the next|one|two|three|several|multiple|new|additional)"
 _ADJECTIVES = (
     r"(?:(?:highly |very |truly )?(?:experienced|talented|passionate|motivated|skilled|driven|"
@@ -117,7 +116,7 @@ def _top(lines: Sequence[str]) -> Iterator[str]:
             return
         if _LABELLED.match(line) and len(line.split(":")[0].split()) <= 3 and ":" in line:
             continue  # "Department: Engineering"
-        for part in re.split(r"\s+[\u00b7\u2022]\s+", line):
+        for part in re.split(r"(?<!\s)\s++[\u00b7\u2022]\s++", line):
             if not is_button(part):
                 yield part
 
@@ -262,7 +261,7 @@ def _location(said: dict[str, str], top: Sequence[str], title: str | None, text:
     for line in top:
         # "Tampere, Finland | Hybrid", "Developer - Tampere", "Developer at Kaarnavene, Tampere"
         around = title and line.startswith(title) and line != title
-        for part in re.split(r"\s+\|\s+", line.removeprefix(title or "")):
+        for part in re.split(r"(?<!\s)\s++\|\s++", line.removeprefix(title or "")):
             part = re.split(r"\s[-\u2013\u2014]\s", part)[-1] if around else part
             if part and not roles_in(part) and (named := _place_in_line(part)):
                 return named

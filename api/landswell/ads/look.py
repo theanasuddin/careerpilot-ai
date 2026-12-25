@@ -18,7 +18,7 @@ from landswell.ads.kind import is_a_wall, lists_jobs, reads_like_an_ad
 from landswell.ads.page import ad_alone, heading_of, jobs_on, read_page
 from landswell.ads.plain import text_to_html
 from landswell.ads.posting import SeveralJobs, posting_on
-from landswell.ads.tidy import Piece, parse_html, pieces_of, pieces_to_html
+from landswell.ads.tidy import Piece, is_endless, parse_html, pieces_of, pieces_to_html
 from landswell.reading.blocks import parse_blocks
 from landswell.reading.closing import closing_day, read_closing
 from landswell.reading.people import read_people
@@ -26,6 +26,7 @@ from landswell.reading.salary import read_salary, salary_from
 from landswell.sources.locations import place
 from landswell.sources.text import (
     employment_type_from,
+    even_out,
     fold,
     guess_language,
     html_to_text,
@@ -87,6 +88,8 @@ def ad_on_page(content: bytes, url: str, today: date, *, charset: str | None = N
     site = urlsplit(url).netloc.removeprefix("www.")
     if page is None:
         raise NoAd("empty", f"{site} sent an empty page.")
+    if is_endless(page):
+        raise NoAd("too_long", f"The page of {site} is too long for one job ad.")
     heading = heading_of(page)
     try:
         posting = posting_on(page, url, heading)
@@ -127,7 +130,7 @@ def _a_list(jobs: Sequence[OtherJob]) -> NoAd:
 
 def ad_in_text(text: str, today: date, *, html: str | None = None) -> Look:
     """`html` is what the browser has for the same text, with its headings and lists."""
-    text = "\n".join(" ".join(line.split()) for line in text.splitlines()).strip()
+    text = even_out(text)
     if len(text) < MIN_TEXT:
         said = "That's too short for a job ad. Paste the whole ad, or its web address."
         raise NoAd("too_short", said)
@@ -156,7 +159,7 @@ def decoded(content: bytes, charset: str | None = None) -> str:
 def _pieces(html: str | None, text: str) -> list[Piece] | None:
     """The formatted copy, when it says the same as the text that the person saw."""
     page = parse_html(html) if html else None
-    if page is None:
+    if page is None or is_endless(page):
         return None
     pieces = pieces_of(page)
     length = len(fold(text))

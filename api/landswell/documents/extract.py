@@ -336,10 +336,12 @@ _PAGE = r"(?:page|sivu|sida|side|seite)\s+\d+"
 _OF = r"\s*(?:/|of|av|af|von)\s*\d+"
 _PAGE_NUMBER = re.compile(rf"{_PAGE}(?:{_OF})?|[1-9]\s*/\s*[1-9]", re.IGNORECASE)
 # "Mira Lind, page 2 of 2", as our own PDFs have it
-_FOOT = re.compile(rf"\n*^[^\d,|\n]{{2,60}}[,|]\s*{_PAGE}{_OF}$\n*", re.IGNORECASE | re.MULTILINE)
+_FOOT = re.compile(
+    rf"(?<!\n)\n*+^[^\d,|\n]{{2,60}}[,|]\s*{_PAGE}{_OF}$\n*+", re.IGNORECASE | re.MULTILINE
+)
 _SPACED_LETTERS = re.compile(r"^(?:\w ){3,}\w$")
 # How PDFium marks a hyphen at the end of a line, after joining the two halves.
-_LINE_END_HYPHEN = re.compile("(\\w+)[\ufffe\x02](\\w+)")
+_LINE_END_HYPHEN = re.compile("(?<!\\w)(\\w++)[\ufffe\x02](\\w+)")
 # The first half of words that keep their hyphen when TeX breaks the line there.
 _KEEPS_HYPHEN = re.compile(
     r"^(?:\d+|(?-i:[A-Z]+)|all|back|best|clean|closed|cloud|co|cost|cross|custom|data|decision|deep|"

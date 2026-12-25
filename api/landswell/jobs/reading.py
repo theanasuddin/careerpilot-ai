@@ -203,7 +203,7 @@ async def write_english(session: AsyncSession, settings: Settings, job_id: int) 
     english = answer.value
     value = {
         "title": english.title.strip()[:300] or job.title,
-        "summary": re.sub(r"\s+[\u2013\u2014]\s+", ", ", english.summary.strip())[:1500],
+        "summary": re.sub(r"(?<!\s)\s++[\u2013\u2014]\s++", ", ", english.summary.strip())[:1500],
         "lines": _by_original(lines, english.lines),
     }
     await session.execute(

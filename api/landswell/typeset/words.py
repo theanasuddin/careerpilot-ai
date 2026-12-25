@@ -58,7 +58,7 @@ _LONG_WORD = re.compile(r"\S{30,}")
 _WITH_THE_NEXT = re.compile(r"(?<![^\s(])([IAa]|\d[\d.,]*) ([^\W\d_]\S{0,20})(?!\S)")
 _LAST = re.compile(r" (\S{1,8})$")
 # "+358 40 123 4567" and "1 200 000" stay in one piece.
-_IN_GROUPS = re.compile(r"(?<!\S)(?:\(?\+?\d+\)?[ -]){2,}\d{2,}(?!\w)")
+_IN_GROUPS = re.compile(r"(?<!\S)(?:\(?\+?\d+\)?[ -]){2,12}\d{2,}(?!\w)")
 
 
 def latex(text: str) -> str:

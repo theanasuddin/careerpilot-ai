@@ -300,7 +300,7 @@ def _item(kind: ItemKind, entry: Entry, text: str) -> DraftItem | None:
     return item
 
 
-_NAME_AND_TEXT = re.compile(r"(.{2,80}?)(?::\s+|\s+[\u2013\u2014-]\s+)(\S+(?:\s+\S+){4,})")
+_NAME_AND_TEXT = re.compile(r"(.{2,80}?)(?::|\s[\u2013\u2014-])\s++(\S++(?:\s++\S++){4,})")
 _GENERIC_NAME = re.compile(r"(?i)\b(?:thesis|project|assignment|capstone|dissertation)$")
 
 
@@ -312,7 +312,7 @@ def _split_name(title: str) -> tuple[str, str | None]:
     match = _NAME_AND_TEXT.fullmatch(title)
     if match is None or _GENERIC_NAME.search(match[1]):
         return title, None
-    return match[1], match[2]
+    return match[1].rstrip(), match[2]
 
 
 def _date(value: str | None, text: str) -> str | None:

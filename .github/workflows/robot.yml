@@ -67,9 +67,8 @@ jobs:
       run:
         working-directory: web
     steps:
+      # The newest commit on main, which the job before this one has made sure is online.
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.SHA }}
       - uses: pnpm/action-setup@v6
         with:
           version: 10.28.0

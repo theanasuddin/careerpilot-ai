@@ -43,7 +43,8 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u00c4\u00d6\u00c5#\"'(])")
 _THEIRS = r"they|their|the\s+(?:ad|role|job|work|employer|company|position|team)"
 _JOINED = r"(?:and|but|so|while|which|whereas|though|although|yet)\s+"
 _NEXT_CLAUSE = re.compile(
-    rf"[,;]\s+(?=(?:{_JOINED})?(?:you|your|{_THEIRS})\b)|\s+(?={_JOINED}(?:you|your|{_THEIRS})\b)|"
+    rf"[,;]\s+(?=(?:{_JOINED})?(?:you|your|{_THEIRS})\b)|"
+    rf"(?<!\s)\s++(?={_JOINED}(?:you|your|{_THEIRS})\b)|"
     rf"[,;]\s+(?=(?:{_JOINED})?(?:missing|lacking|no|not|without)\b)",
     re.IGNORECASE,
 )
@@ -136,7 +137,7 @@ _GRADE = {
     "poor": {"weak"},
 }
 _ALL_GRADED = re.compile(
-    rf"\b(?:all|both|each|every one|these|they(?:'re)?)\b[^.;:]*?"
+    rf"\b(?:all|both|each|every one|these|they(?:'re)?)\b[^.;:]{{0,160}}?"
     rf"\b(?P<grades>(?:{'|'.join(_GRADE)})(?:,? (?:(?:or|and) )?(?:{'|'.join(_GRADE)}))*)\s+"
     r"(?:\w+\s+)?(?:match(?:es)?|fits?)\b[^.;:,]*",
     re.IGNORECASE,
@@ -572,7 +573,7 @@ def _as_lines(stands: str) -> list[Line]:
     """How an application stands, to look things up in. "19 days ago" is 3 weeks ago too."""
     if not stands:
         return []
-    days = [int(number) for number in re.findall(r"(\d+) days ago", stands)]
+    days = [int(number) for number in re.findall(r"\b(\d{1,5}) days ago", stands)]
     weeks = {str(number) for many in days for number in (many // 7, round(many / 7))}
     return [Line(" ".join([stands, *weeks]))]
 

@@ -266,7 +266,7 @@ def collect_skills(named: list[str], lines: list[str], language: str | None) -> 
 
 def _split_group(name: str) -> list[str]:
     """ "AWS (Lambda, DynamoDB)" names three skills, "Python (advanced)" one."""
-    match = re.fullmatch(r"([^()]+?)\s*\(([^()]+)\)", name.strip())
+    match = re.fullmatch(r"([^()]*[^()\s])\s*+\(([^()]+)\)", name.strip())
     if match is None:
         return [name]
     inside = [part.strip() for part in re.split(r"[,;]|\sand\s", match[2])]

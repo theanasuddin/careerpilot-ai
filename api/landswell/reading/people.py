@@ -84,9 +84,10 @@ _ROLE_BEFORE = re.compile(
 )
 # After it: "(Head of Professional Services)", ", Director, Talent Acquisition - tlf."
 _ROLE_AFTER = re.compile(
-    r"\s*(?:\((?P<inside>[^()@\d]{3,60})\)|(?:,|\n)\s*(?P<next>[^()@\d\n\u2013\u2014|]{2,70}?)"
-    r"(?=\s*(?:[-\u2013\u2014|(:\n]|[\s,]+(?:p(?:uh)?\.|(?:tel|tlf|at|via|by|on|email)\b|"
-    r"sähköposti|\S+@)|[,.]?\s*$)))",
+    r"(?:\s*+\((?P<inside>[^()@\d]{3,60})\)|"
+    r"[^\S\n]*+[,\n]\s*+(?P<next>[^()@\d\n\u2013\u2014|]{2,70}?)"
+    r"(?=\s*(?:[-\u2013\u2014|(:\n]|[\s,]++(?:p(?:uh)?\.|(?:tel|tlf|at|via|by|on|email)\b|"
+    r"sähköposti|[^\s,@]++@)|[,.]?\s*$)))",
     re.IGNORECASE,
 )
 # Not for questions about the job.
@@ -111,6 +112,9 @@ _SENTENCE = re.compile(
 _SHORT = 80
 # So far from the name an address can be.
 _NEAR = 90
+_LONGEST_SENTENCE = 3_000
+# How far around a name we look for what the person does.
+_AROUND = 160
 
 
 def read_people(blocks: Sequence[Block]) -> list[Contact]:
@@ -181,7 +185,7 @@ def _is_other(word: str) -> bool:
 
 
 def contacts_in(text: str) -> Iterator[Contact]:
-    if _FOR_OTHERS.search(text):
+    if len(text) > _LONGEST_SENTENCE or _FOR_OTHERS.search(text):
         return
     names = list(_names_in(text))
     for match in _EMAIL.finditer(text):
@@ -275,12 +279,12 @@ def _contact(
 
 def _role(text: str, name: _Name) -> str | None:
     """What they do, from right before the name or right after it."""
-    if after := _ROLE_AFTER.match(text, name.end):
+    if after := _ROLE_AFTER.match(text[name.end : name.end + _AROUND]):
         said = " ".join((after["inside"] or after["next"]).split()).strip(" ,.")
         first = said.split()[0]
         if _ROLE.search(said) and (first[0].isupper() or _ROLE.fullmatch(first)):
             return said
-    before = _ROLE_BEFORE.search(text[: name.start])
+    before = _ROLE_BEFORE.search(text[max(0, name.start - _AROUND) : name.start])
     if before is None or not _ROLE.search(before[0]):
         return None
     words = before[0].strip(" ,\n").split()

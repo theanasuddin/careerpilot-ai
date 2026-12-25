@@ -615,7 +615,7 @@ def _is_about_both(text: str, side: Side, grounds: Grounds) -> bool:
     """ "A sauna has the same problem" goes on from a sentence about harbours, and saunas are what
     the person knows. The other way round it has to compare the two, because "the payment
     terminals came next" would be a claim about their work."""
-    if side == "person" and not _COMPARES.search(text):
+    if side == "person" and not _compares(text):
         return False
     here, there = grounds.theirs, grounds.mine
     if side == "person":
@@ -649,12 +649,22 @@ def _of_either(text: str, grounds: Grounds, found: _Found) -> None:
 
 
 # "A harbour has the same rush", "children are a harder audience".
-_COMPARES = re.compile(
-    r"\b(?:is|are|has|have|needs?|takes?)\b.*\b(?:same|similar|alike|different|like|more|less|"
-    r"fewer|as \w+ as|better|worse|harder|easier|bigger|smaller|faster|slower|longer|shorter|"
-    r"stricter)\b",
-    re.IGNORECASE,
+_COMPARES = (
+    re.compile(r"\b(?:is|are|has|have|needs?|takes?)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:same|similar|alike|different|like|more|less|fewer|as \w+ as|better|worse|harder|"
+        r"easier|bigger|smaller|faster|slower|longer|shorter|stricter)\b",
+        re.IGNORECASE,
+    ),
 )
+
+
+def _compares(text: str) -> bool:
+    verb, comparison = _COMPARES
+    first = verb.search(text)
+    return first is not None and comparison.search(text, first.end()) is not None
+
+
 # "You're the leading payment company in the Nordics", and not "I'd fix the largest pile first".
 _AT_THE_TOP = re.compile(
     r"\b(?:(?:the|a|one of the|\w+['\u2019]s) (?:\w+ )?(?:largest|biggest|leading|oldest|top|"

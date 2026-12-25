@@ -45,7 +45,7 @@ IN_WORDS = (
 )
 _GROUPED = r"\d{1,3}(?:[, \u00a0\u202f]\d{3})+(?!\d)"
 # "2.5", and "3.12.1" for a version.
-IN_DIGITS = rf"(?:{_GROUPED}|\d+(?:[.,]\d+)*)(?: ?{_A_SCALE}|(?:k|bn|(?-i:M))\b)?"
+IN_DIGITS = rf"(?:{_GROUPED}|\d++(?:[.,]\d++){{0,6}})(?: ?{_A_SCALE}|(?:k|bn|(?-i:M))\b)?"
 _WITH_DIGITS = re.compile(IN_DIGITS, re.IGNORECASE)
 _NUMBER = re.compile(rf"{IN_DIGITS}|\b{IN_WORDS}", re.IGNORECASE)
 # How many seconds each of them has, by the first letters: "ms", "sec", "hours".

@@ -10,7 +10,7 @@ import html
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from itertools import groupby, pairwise
+from itertools import groupby, islice, pairwise
 
 from lxml.etree import LxmlError, _Element
 from lxml.html import HTMLParser, document_fromstring
@@ -36,6 +36,10 @@ _LONGEST_CELL = 120
 _LONGEST_ROW = 160
 # What's hidden and longer than this is a part of the ad that opens with a click.
 _LONGEST_HIDDEN = 600
+# More than any page with one job on it. A page that someone made to keep us busy is longer.
+MOST_ELEMENTS = 50_000
+_MOST_TO_READ = 80_000
+_LONGEST_WORD = 300
 _NAMED_A_HEADING = re.compile(
     r"(?:^|[-_ ])(?:heading|headline|subtitle|title|header)(?:$|[-_ ])", re.IGNORECASE
 )
@@ -90,10 +94,14 @@ def parse_html(source: str | bytes) -> _Element | None:
         return None
 
 
+def is_endless(page: _Element) -> bool:
+    return next(islice(page.iter(), MOST_ELEMENTS, None), None) is not None
+
+
 def tidy_html(source: str) -> str:
     """The same ad with nothing but its structure."""
     page = parse_html(source)
-    return "" if page is None else pieces_to_html(pieces_of(page))
+    return "" if page is None or is_endless(page) else pieces_to_html(pieces_of(page))
 
 
 def pieces_of(element: _Element) -> list[Piece]:
@@ -122,11 +130,21 @@ def text_of(element: _Element) -> str:
     return " ".join("".join(str(text) for text in element.itertext()).split())
 
 
+def says_more_than(element: _Element, length: int) -> bool:
+    """Without reading all of it."""
+    for text in element.itertext():
+        length -= len(str(text).strip())
+        if length < 0:
+            return True
+    return False
+
+
 class _Reader:
     """Goes through a page from top to bottom and writes down its lines."""
 
     def __init__(self) -> None:
         self.pieces: list[Piece] = []
+        self._left = _MOST_TO_READ
         self._line: list[_Run] = []
         self._source: _Element | None = None
         # What the next line will be.
@@ -139,10 +157,15 @@ class _Reader:
     def read(self, element: _Element, style: _Style) -> None:
         self._say(element.text, style, element)
         before: _Element | None = None
+        # Whether it's one short line of facts. We look once, and only when it matters.
+        is_a_row: bool | None = None
         for child in element:
             if isinstance(child.tag, str):
                 if before is not None and not before.tail and self._line:
-                    self._line.append((style, _between(before, child)))
+                    if is_a_row is None:
+                        is_a_row = element.tag != "p" and not says_more_than(element, _LONGEST_ROW)
+                    if is_a_row:
+                        self._line.append((style, _between(before, child)))
                 self._read_child(child, style)
             self._say(child.tail, style, element)
             before = child
@@ -197,15 +220,16 @@ class _Reader:
         self._item = before
 
     def _say(self, words: str | None, style: _Style, source: _Element) -> None:
-        if not words:
+        if not words or self._left <= 0:
             return
+        self._left -= len(words.strip())
         if words.count("\n\n") >= 2 and len(words) > 400:
             # Typed line by line, for a page that shows line breaks as they are.
             self.end_line()
             if (typed := parse_html(text_to_html(words))) is not None:
                 self.pieces += [replace(piece, source=source) for piece in pieces_of(typed)]
             return
-        self._line.append((style, re.sub(r"[ \t\r\n\f\u00a0]+", " ", words)))
+        self._line.append((style, _one_line(words)))
         if words.strip():
             self._source = source
 
@@ -227,16 +251,23 @@ class _Reader:
             self.pieces.append(piece)
 
 
+def _one_line(words: str) -> str:
+    """With one space where there was any, and without words that go on for ever."""
+    said = re.sub(r"[ \t\r\n\f\u00a0]+", " ", words)
+    if len(said) <= _LONGEST_WORD:
+        return said
+    return " ".join(word[:_LONGEST_WORD] for word in said.split(" "))
+
+
 def _between(one: _Element, other: _Element) -> str:
     """What goes between boxes in a row that only look apart on the screen. Word and Google Docs
     cut words in two like that as well, so both have to look like something of their own."""
-    parent = one.getparent()
-    if one.tag not in _INLINE or other.tag not in _INLINE or parent is None or parent.tag == "p":
+    if one.tag not in _INLINE or other.tag not in _INLINE:
         return ""
     before, after = text_of(one), text_of(other)
     if not (before and after and (before[-1].isalnum() or before[-1] in ".,)")):
         return ""
-    if after[0].islower() or not after[0].isalnum() or len(text_of(parent)) > _LONGEST_ROW:
+    if after[0].islower() or not after[0].isalnum():
         return ""
     if label_kind(before):
         return ": "
@@ -305,7 +336,7 @@ def _styled(element: _Element, style: _Style) -> _Style:
 def _is_hidden(element: _Element) -> bool:
     look = (element.get("style") or "").replace(" ", "").lower()
     hidden = element.get("hidden") is not None or "display:none" in look
-    return hidden and len(text_of(element)) <= _LONGEST_HIDDEN
+    return hidden and not says_more_than(element, _LONGEST_HIDDEN)
 
 
 # Facts in tables

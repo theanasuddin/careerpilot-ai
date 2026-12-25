@@ -436,17 +436,17 @@ _DEVELOPERS = frozenset({"backend", "frontend", "fullstack", "mobile", "embedded
 
 # "Recruiter, Engineering" is about recruiting: the first part that names a kind decides.
 _SELLS = re.compile(r"\bsales\b", re.IGNORECASE)
-_BREAK = re.compile(
-    r"\s+[-\u2013\u2014|@:]\s+|\s*[,(\[|]\s*|:\s+|\s+(?:at|in|for|to|till|i)\s+", re.IGNORECASE
-)
+_BREAK = re.compile(r" (?:[|@:\u2013\u2014-]|at|in|for|to|till|i) |[,(\[|]|: ", re.IGNORECASE)
+# Longer than any title, and a guard against texts that are made to keep us busy.
+_LONGEST = 300
 
 
 @lru_cache(maxsize=4096)
 def roles_in(title: str) -> tuple[str, ...]:
     """The kinds of work a title names, or nothing when the rules don't know it."""
     # Finnish joins a name of two words with a hyphen after the space: "Power BI -kehittäjä".
-    title = re.sub(r"\s-(?=\w)", " ", title)
-    parts = [part for part in _BREAK.split(title) if part and part.strip()]
+    title = re.sub(r"\s-(?=\w)", " ", " ".join(title[:_LONGEST].split()))
+    parts = [part.strip() for part in _BREAK.split(title) if part.strip()]
     for index, part in enumerate([*parts, title]):
         found = _match(part, _ALONE)[:1] or _specific(_match(part, _TOGETHER))
         if found == ("solutions",) and not _SELLS.search(title):

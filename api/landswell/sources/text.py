@@ -40,7 +40,14 @@ ALLOWED_TAGS = {
     "ul",
 }
 # Headings inside an ad sit below the job title, so h1 becomes h2.
-_H1 = re.compile(r"<(/?)h1(\s[^>]*)?>", re.IGNORECASE)
+_H1 = re.compile(r"<(/?)h1(\s[^<>]*+)?>", re.IGNORECASE)
+# More HTML than any ad needs. Some have their pictures written into it.
+_LONGEST_AD = 200_000
+_PICTURE_DATA = re.compile(r"\bdata:image/[^\"'\s<>]*+", re.IGNORECASE)
+# So many spaces and breaks say nothing, and would keep the patterns below busy.
+_LONG_GAP = re.compile(r"(?:\s|&nbsp;|<br\s*/?>){30,}+", re.IGNORECASE)
+# An empty box in an empty box, and so on. Nobody writes more of them than this.
+_MOST_ROUNDS = 12
 _EMPTY_BLOCK = re.compile(r"<(p|li|h[2-6]|strong|b|em)>(\s|&nbsp;|<br\s*/?>)*</\1>", re.IGNORECASE)
 _BLANK_RUN = re.compile(r"(<br\s*/?>\s*){3,}", re.IGNORECASE)
 # Line breaks at the very start or end of a paragraph or list item only add a blank line.
@@ -52,6 +59,8 @@ def sanitize_html(raw: str) -> str:
     """Keep the structure of an ad (paragraphs, lists, headings, links) and nothing else."""
     if not raw:
         return ""
+    if len(raw) > _LONGEST_AD:
+        raw = _PICTURE_DATA.sub("", raw)[:_LONGEST_AD]
     cleaned = nh3.clean(
         _H1.sub(r"<\1h2>", raw),
         tags=ALLOWED_TAGS,
@@ -60,16 +69,17 @@ def sanitize_html(raw: str) -> str:
         link_rel="noopener noreferrer nofollow",
         strip_comments=True,
     )
+    cleaned = _LONG_GAP.sub(lambda gap: "<br><br>" if "<" in gap[0] else " ", cleaned)
     cleaned = _TRAILING_BREAK.sub(r"\1", _LEADING_BREAK.sub(r"\1", cleaned))
     cleaned = _without_metadata_block(_without_empty_blocks(cleaned))
     return _BLANK_RUN.sub("<br><br>", _without_empty_blocks(cleaned)).strip()
 
 
 def _without_empty_blocks(cleaned: str) -> str:
-    previous = None
-    while previous != cleaned:
-        previous = cleaned
-        cleaned = _EMPTY_BLOCK.sub("", cleaned)
+    for _ in range(_MOST_ROUNDS):
+        cleaned, how_many = _EMPTY_BLOCK.subn("", cleaned)
+        if not how_many:
+            break
     return cleaned
 
 
@@ -77,7 +87,7 @@ def _without_empty_blocks(cleaned: str) -> str:
 # <p>{"lang": "fi", "role": [...], "intro": "..."}</p>. People shouldn't see it. The
 # paragraph can carry a lang attribute, and editors sometimes wrap the object in <strong>.
 _FIRST_PARAGRAPH = re.compile(r"\A\s*<p(?:\s[^>]*)?>(.*?)</p>", re.DOTALL | re.IGNORECASE)
-_TAG = re.compile(r"<[^>]*>")
+_TAG = re.compile(r"<[^<>]*+>")
 
 
 def _without_metadata_block(cleaned: str) -> str:
@@ -150,6 +160,20 @@ def html_to_text(raw: str) -> str:
         if line or (out and out[-1]):
             out.append(line)
     return "\n".join(out).strip()
+
+
+# Longer than any word or address. Rules that look for names and numbers get slow on endless ones.
+_LONGEST_WORD = 300
+
+
+def even_out(text: str) -> str:
+    """One space between words, one empty line between paragraphs, and no endless words."""
+    lines: list[str] = []
+    for line in text.splitlines():
+        words = [word[:_LONGEST_WORD] for word in line.split()]
+        if words or (lines and lines[-1]):
+            lines.append(" ".join(words))
+    return "\n".join(lines).strip()
 
 
 def unescape_html(raw: str | None) -> str:
