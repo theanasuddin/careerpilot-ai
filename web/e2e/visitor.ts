@@ -27,14 +27,17 @@ export async function openDemo(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name: "Hi, Mira" })).toBeVisible();
 }
 
-/** Watches a letter being written, to the end. False while no model has written one to show. */
+/** Watches a letter being written, to the end. False while no model has written one to show.
+ * Checks that are new find something in the letter from before now and then. It stays until a
+ * model has written the next one, half an hour later or so. */
 export async function watchLetter(letter: Locator): Promise<boolean> {
   await expect(letter.getByRole("button", { name: "Edit" })).toBeVisible();
   const watch = letter.getByRole("button", { name: "Watch it being written" });
   if (!(await watch.isVisible())) return false;
   await watch.click();
   await expect(letter.getByRole("list", { name: "Steps" })).toContainText("Chose what goes in");
-  await expect(letter.getByText(/^Every sentence rests on/)).toBeVisible({ timeout: 60_000 });
+  const checked = letter.getByText(/^(?:Every sentence rests on|\d+ sentences? )/).first();
+  await expect(checked).toBeVisible({ timeout: 60_000 });
   return true;
 }
 

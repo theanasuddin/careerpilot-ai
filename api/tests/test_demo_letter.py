@@ -134,8 +134,8 @@ async def test_when_a_new_one_is_due(app: FastAPI, monkeypatch: pytest.MonkeyPat
     ("replies", "why"),
     [
         # Nobody finds a better way to say it, so the person would have to settle it.
-        ([MADE_UP, BUSY, BUSY, BUSY, BUSY], "The letter has 1 marks."),
-        ([DRAFT.split("\n\nI'd like to start")[0] + " " + "It runs. " * 8], "The letter has"),
+        ([MADE_UP, BUSY, BUSY, BUSY, BUSY], "^\u201cI led the team.+ doesn't say you led"),
+        ([DRAFT.split("\n\nI'd like to start")[0] + " It runs." * 8], "^The letter has \\d+ words"),
         ([BUSY, DRAFT], "The letter is by gpt-oss-120b on Groq."),
     ],
 )

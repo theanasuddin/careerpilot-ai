@@ -27,7 +27,7 @@ from careerpilot.demo.stage import LETTER_VERSION
 from careerpilot.demo.story import HARBOURS
 from careerpilot.demo.visitors import own_copy
 from careerpilot.letters.claims import Grounds
-from careerpilot.letters.review import RestsOn, review
+from careerpilot.letters.review import RestsOn, Sentence, review
 from careerpilot.letters.store import as_json, from_json, read_grounds
 from careerpilot.letters.write import Writer, Written
 from careerpilot.llm.router import ROUTES
@@ -123,8 +123,8 @@ async def record_letter(sessions: async_sessionmaker[AsyncSession], settings: Se
 def _not_for_show(written: Written, grounds: Grounds) -> str | None:
     """It's one of our best, and there's nothing left in it to settle."""
     found = review(written.body, grounds, named=written.named)
-    if left := found.in_doubt + found.could_be_plainer + found.misspelt:
-        return f"The letter has {left} marks."
+    if marked := [marks for sentence in found.sentences if (marks := _marks_on(sentence))]:
+        return " ".join(marked)
     if found.words not in WORDS:
         return f"The letter has {found.words} words."
     if written.made_by != ROUTES["write_text"][0].label:
@@ -133,6 +133,13 @@ def _not_for_show(written: Written, grounds: Grounds) -> str | None:
         if step.status != "done" or step.milliseconds > WAITED:
             return f"\u201c{step.title}\u201d took {step.milliseconds} ms and is {step.status}."
     return None
+
+
+def _marks_on(sentence: Sentence) -> str | None:
+    """For whoever wonders why there's no new letter."""
+    habits, typos = map(str, sentence.habits), (typo.what for typo in sentence.typos)
+    marks = [*sentence.doubts, *habits, *typos]
+    return f"\u201c{sentence.text}\u201d {' '.join(marks)}" if marks else None
 
 
 def _written(kept: DemoRun) -> Written:
