@@ -98,8 +98,8 @@ async def test_a_link_becomes_a_job_after_a_yes(desk: Desk) -> None:
     )  # fmt: skip
     assert waiting.proposal is not None
     # It goes to the database and comes back days later.
-    waiting.proposal = json.loads(json.dumps(waiting.proposal))
-    assert waiting.proposal["job"] == {
+    waiting.proposal = proposal = json.loads(json.dumps(waiting.proposal))
+    assert proposal["job"] == {
         "title": TITLE,
         "company": COMPANY,
         "location": "Tampere, Finland",
@@ -137,6 +137,9 @@ async def test_the_answer_shows_the_job(desk: Desk) -> None:
     # There's a card for it, though the model has no line about it.
     assert [note.job_id for note in answer.jobs] == [job.id]
     assert answer.text.startswith(f"I added {TITLE} at {COMPANY}")
+    # It's here, and not on their list.
+    answer = await check_answer(desk, f"I added {TITLE}. I also saved it for you.", GOAL)
+    assert "added" in answer.text and "saved" not in answer.text
 
 
 async def test_added_and_saved_with_one_yes(desk: Desk) -> None:
@@ -151,6 +154,8 @@ async def test_added_and_saved_with_one_yes(desk: Desk) -> None:
         kept = (await session.scalars(select(Application))).one()
     assert (kept.job_id, kept.stage) == (step.jobs[0], "saved")
     assert desk.stands == {step.jobs[0]: "saved today, applications close on 17 January 2027"}
+    answer = await check_answer(desk, f"I saved {TITLE} at {COMPANY} for you.", GOAL)
+    assert answer.text == f"I saved {TITLE} at {COMPANY} for you."
 
 
 async def test_a_no_adds_nothing(desk: Desk) -> None:

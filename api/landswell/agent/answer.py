@@ -179,7 +179,7 @@ _NOBODY_DID = {
     "called",
 }
 _DEEDS = {
-    "add_job": {"added", "saved"},
+    "add_job": {"added"},
     "save_jobs": {"saved", "shortlisted", "bookmarked"},
     "draft_cover_letter": {"drafted", "wrote", "written"},
     "suggest_cv_changes": {"suggested", "tailored"},
@@ -602,13 +602,19 @@ def _is_so(sentence: str, desk: Desk, stands: str | None) -> bool:
     if did := _I_DID.search(sentence):
         verb = did[1].lower()
         tools = {tool for tool, verbs in _DEEDS.items() if verb in verbs}
-        done = {step.kind for step in desk.steps.all if step.status == "done"}
-        if verb in _NOBODY_DID or (tools and not tools & done):
+        if verb in _NOBODY_DID or (tools and not tools & _did(desk)):
             return False
     if stands is None:
         return True
     words = stands.lower()
     return all(word in words for says, word in _ON_THE_BOARD if says.search(sentence))
+
+
+def _did(desk: Desk) -> set[str]:
+    """The tools that did what they're for. One yes can add a job and save it too."""
+    steps = [step for step in desk.steps.all if step.status == "done"]
+    saved = any(step.kind == "add_job" and desk.stands.keys() & {*step.jobs} for step in steps)
+    return {step.kind for step in steps} | ({"save_jobs"} if saved else set())
 
 
 def _holds(
