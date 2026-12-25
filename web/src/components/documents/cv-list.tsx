@@ -46,7 +46,7 @@ export function CvList() {
             <FileUser className="mt-0.5 size-5 shrink-0 text-fg-muted" aria-hidden="true" />
             <div className="min-w-0 space-y-1">
               <h3 className="font-semibold leading-snug text-fg">For any job</h3>
-              <p className="text-sm text-fg-muted">Everything on your profile, in the order it has there</p>
+              <p className="text-sm text-fg-muted">Straight from your profile, with nothing changed for an ad</p>
             </div>
           </div>
           <FileButtons download={download}>

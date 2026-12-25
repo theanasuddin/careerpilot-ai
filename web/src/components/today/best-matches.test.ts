@@ -13,6 +13,8 @@ describe("the line above the best matches", () => {
     expect(countLabel({ ...some, long_open: 1 })).toBe(
       "5 strong matches so far. The one that has been open for over a year comes last.",
     );
+    // The others are among today's picks.
+    expect(countLabel({ ...some, long_open: 1 }, false)).toBe("5 strong matches so far.");
   });
 
   it("says when the strong ones have run out", () => {

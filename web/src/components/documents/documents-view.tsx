@@ -14,9 +14,10 @@ import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
 import type { DocumentSummary } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
-import { useDeleteDocument, useDocuments, useDownloadDocument } from "@/lib/api/queries";
+import { useDeleteDocument, useDocuments, useDownloadDocument, useProfile } from "@/lib/api/queries";
 import { cn } from "@/lib/cn";
 import { fileSize, standing } from "@/lib/documents";
 import { postedPhrase } from "@/lib/jobs";
@@ -96,9 +97,66 @@ function DocumentRow({ document }: { document: DocumentSummary }) {
   );
 }
 
-export function DocumentsView() {
-  const { data, isPending, error, refetch } = useDocuments();
+/** The files people gave us, and a place for another one. */
+function Uploads({ documents, hasProfile }: { documents: DocumentSummary[]; hasProfile: boolean }) {
+  const box = (
+    <DemoOr
+      demo={
+        <p className="rounded-xl border border-dashed border-field bg-surface/50 px-5 py-8 text-center text-sm leading-relaxed text-fg-muted">
+          With an account, this is where you upload your CV as PDF or Word. CareerPilot reads your
+          jobs, studies and skills from it, and you check the result before it becomes your profile.
+          The demo takes no files.
+        </p>
+      }
+    >
+      <UploadBox again={hasProfile} />
+    </DemoOr>
+  );
+  if (!documents.length) return box;
+  return (
+    <>
+      {hasProfile ? null : box}
+      <section aria-labelledby="cvs-title" className="space-y-3">
+        <h2 id="cvs-title" className="text-lg font-semibold text-fg">
+          CVs you uploaded
+        </h2>
+        <ul className="space-y-3">
+          {documents.map((document) => (
+            <DocumentRow key={document.id} document={document} />
+          ))}
+        </ul>
+        {hasProfile ? box : null}
+      </section>
+    </>
+  );
+}
 
+/** What someone gets out of CareerPilot comes first, once there's a profile to make it from. */
+function Documents() {
+  const uploads = useDocuments();
+  const profile = useProfile();
+  useScrollToHash(Boolean(uploads.data && profile.data));
+
+  const error = uploads.error ?? profile.error;
+  if (error) {
+    const again = () => void Promise.all([uploads.refetch(), profile.refetch()]);
+    return <LoadError error={error} onRetry={again} />;
+  }
+  if (!uploads.data || !profile.data) return <Skeleton className="h-64 rounded-xl" />;
+
+  const hasProfile = profile.data.items.length > 0 || profile.data.skills.length > 0;
+  const files = <Uploads documents={uploads.data.items} hasProfile={hasProfile} />;
+  return (
+    <>
+      {hasProfile ? null : files}
+      <CvList />
+      <LetterList />
+      {hasProfile ? files : null}
+    </>
+  );
+}
+
+export function DocumentsView() {
   return (
     <>
       <PageHeader
@@ -111,36 +169,8 @@ export function DocumentsView() {
           </ButtonLink>
         }
       />
-      <div className="space-y-6">
-        <DemoOr
-          demo={
-            <p className="rounded-xl border border-dashed border-field bg-surface/50 px-5 py-8 text-center text-sm leading-relaxed text-fg-muted">
-              With an account, this is where you upload your CV as PDF or Word. CareerPilot reads your
-              jobs, studies and skills from it, and you check the result before it becomes your profile.
-              The demo takes no files.
-            </p>
-          }
-        >
-          <UploadBox />
-        </DemoOr>
-        {isPending ? (
-          <Skeleton className="h-20 rounded-xl" />
-        ) : error ? (
-          <LoadError error={error} onRetry={() => void refetch()} />
-        ) : data.items.length ? (
-          <section aria-labelledby="cvs-title" className="space-y-3">
-            <h2 id="cvs-title" className="text-lg font-semibold text-fg">
-              CVs you uploaded
-            </h2>
-            <ul className="space-y-3">
-              {data.items.map((document) => (
-                <DocumentRow key={document.id} document={document} />
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        <CvList />
-        <LetterList />
+      <div className="space-y-8">
+        <Documents />
         <PrivacyNote />
       </div>
     </>

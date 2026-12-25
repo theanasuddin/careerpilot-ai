@@ -8,12 +8,14 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BestMatches as Best } from "@/lib/api/client";
 import { useBestMatches, usePicks } from "@/lib/api/queries";
+import { openSince } from "@/lib/jobs";
 
 import { Section } from "./section";
 
 type Counts = Pick<Best, "strong" | "strong_left" | "possible" | "new_strong" | "new_days" | "long_open">;
 
-export function countLabel(counts: Counts): string {
+/** `othersFirst`: whether there's a strong one in the list that comes before those open for years. */
+export function countLabel(counts: Counts, othersFirst = true): string {
   const { strong, possible, new_strong: fresh, new_days: days, long_open: old } = counts;
   if (!strong) return possible === 1 ? "One possible match so far." : `${possible} possible matches so far.`;
   if (!counts.strong_left) {
@@ -25,9 +27,14 @@ export function countLabel(counts: Counts): string {
     : fresh === strong
       ? `${matches}, found in the last ${days} days.`
       : `${matches}, ${fresh} of them found in the last ${days} days.`;
-  if (!old || old === strong) return which;
+  if (!old || !othersFirst) return which;
   const last = old === 1 ? "The one that has been open for over a year comes" : `The ${old} that have been open for over a year come`;
   return `${which} ${last} last.`;
+}
+
+/** Today's picks have a list of their own, and they may have taken all but those open for years. */
+function beginsWithAnother([first]: Best["items"]): boolean {
+  return first?.match?.strength === "strong" && !openSince(first.listed_at);
 }
 
 /** The best jobs that someone hasn't looked at yet, apart from today's picks. Saying good or bad
@@ -61,7 +68,7 @@ export function BestMatches() {
     <Section
       id="best-matches"
       title="Best matches"
-      description={countLabel(best)}
+      description={countLabel(best, beginsWithAnother(best.items))}
       link={{ href: best.strong ? "/jobs?fit=strong" : "/jobs?fit=possible", label: "See them all" }}
     >
       <ul className="space-y-3">

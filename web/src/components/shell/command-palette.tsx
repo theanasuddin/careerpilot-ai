@@ -220,7 +220,7 @@ function Palette({ close }: { close: () => void }) {
           <Item
             value="Upload a CV"
             keywords={["resume", "pdf", "word", "file"]}
-            onSelect={() => run(() => router.push("/documents"))}
+            onSelect={() => run(() => router.push("/documents#upload"))}
           >
             <FileUp aria-hidden="true" />
             Upload a CV
