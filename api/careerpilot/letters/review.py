@@ -17,7 +17,12 @@ from careerpilot.letters.claims import (
     says_again,
 )
 from careerpilot.letters.plan import Plan
-from careerpilot.letters.sides import Side, only_about_them, speaks_past_them
+from careerpilot.letters.sides import (
+    Side,
+    only_about_them,
+    speaks_as_them,
+    speaks_past_them,
+)
 from careerpilot.letters.style import (
     ANOTHER_GAP,
     GUESSES,
@@ -29,6 +34,7 @@ from careerpilot.letters.style import (
     Habit,
     habits_in,
     same_starts,
+    says_ours,
     says_the_name,
 )
 from careerpilot.letters.text import LineKind, lines_of, words_in
@@ -125,6 +131,8 @@ def review(
     # letter tells one gap, if any.
     told_a_gap = False
     in_a_form = any(line.where == ASKED for line in grounds.whole_ad)
+    their_words = [line.text for line in grounds.whole_ad]
+    my_words = [line.text for line in [*grounds.whole_profile, *grounds.own]]
     typos = _Typos(text, grounds)
     begins = True
     for line in lines_of(text):
@@ -139,11 +147,9 @@ def review(
             misspelt = typos.of(sentence)
             claims = check_claims(_as_meant(sentence, misspelt), grounds, side)
             side = claims.side
-            habits = habits_in(
-                sentence,
-                ad=[line.text for line in grounds.whole_ad],
-                own=[line.text for line in grounds.whole_profile],
-            )
+            habits = habits_in(sentence, ad=their_words, own=my_words)
+            if ours := speaks_as_them(sentence, their_words, my_words):
+                habits.append(says_ours(*ours))
             if index in in_a_row:
                 habits.append(SAME_START_HABIT)
             if claims.guesses:

@@ -6,10 +6,12 @@ ad. "I'd like to do the same for you" claims nothing at all.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
 from careerpilot.letters.text import names_of
+from careerpilot.llm.grounding import PLAIN, in_stems, stems_of
 from careerpilot.reading.skills import skill_named
 
 Side = Literal["person", "employer"]
@@ -57,8 +59,14 @@ _WISH = re.compile(
     r"draw(?:s|n)|drew|appeal(?:s|ed)?|curious|glad|happy|ready to|available|"
     r"able to (?:start|move|travel)|(?:can|could) (?:start|join|talk|meet|sit|send|move|travel|"
     r"come|call)|next step|caught my|my eye|chose|picked|stood out|"
+    # "My first question would be which of the pages is slow."
+    r"my (?:\w+ )?questions?|"
     # "It's the kind of puzzle I like"
     r"(?:kind|sort) of [\w-]+ (?:that )?(?:i|we) (?:like|love|enjoy|want)|"
+    # "I like that a permit depends on it", "which is how I like to learn", "that sounds right"
+    r"(?:i|we) (?:like|love|enjoy) (?:that|how|the (?:way|idea))|"
+    r"(?:how|what|where|why) (?:i|we) (?:like|love|enjoy|prefer|want)|"
+    r"sounds? (?:right|good|like)|"
     # "The part of this job I like most is ..."
     r"(?:i|we) (?:want|like|love|enjoy|prefer)(?: most| best)? (?:is|are))\b",
     re.IGNORECASE,
@@ -70,7 +78,7 @@ _WHAT_FOR = re.compile(r"\s(?=to (?!(?:the|a|an|my|our|each|every|all|both|\d+)\
 # "Finnish is my first language, which should help": what it might do for them claims nothing.
 _MIGHT = re.compile(r",?\s(?=(?:which|and that) (?:should|would|could|might|may)\b)", re.IGNORECASE)
 # What someone can show already exists, so it counts as a claim.
-_SHOWS = re.compile(r"\b(?:show|walk|take|tell) you\b", re.IGNORECASE)
+SHOWS = re.compile(r"\b(?:show|walk|take|tell) you\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -111,6 +119,38 @@ def speaks_past_them(sentence: str, company: str) -> str | None:
         return None
     about_them = all(part.side == "employer" for part in parts_of(plain, company))
     return match[0] if about_them and not _YOU.search(plain) else None
+
+
+_OURS = {"we": "you", "us": "you", "our": "your", "ours": "yours"}
+_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+# As many words in a row, that one included, as an ad and a letter don't share by accident: in
+# what someone would like to do, and in what they say of their own work. Few ads have "ours".
+IN_A_WISH, IN_A_CLAIM, WITH_OURS = 4, 6, 3
+
+
+def speaks_as_them(
+    sentence: str, ad: Iterable[str], own: Iterable[str] = ()
+) -> tuple[str, str] | None:
+    """The ad's "ours" in a letter, and what it has to be there: "I'd connect the harbours'
+    systems to ours" is right only for someone who works there."""
+    plain = sentence.replace("\u2019", "'")
+    words = _WORD.findall(plain)
+    if _OURS.keys().isdisjoint(map(str.lower, words)):
+        return None
+    stems = [in_stems(word) for word in words]
+    theirs, mine = ([f" {in_stems(line)} " for line in lines] for lines in (ad, own))
+    would = _WISH.search(plain) is not None
+    for at, word in enumerate(words):
+        if word.lower() not in _OURS:
+            continue
+        least = IN_A_CLAIM if not would else WITH_OURS if word.lower() == "ours" else IN_A_WISH
+        for start in range(max(0, at - least + 1), min(at, len(words) - least) + 1):
+            run = f" {' '.join(stems[start : start + least])} "
+            if not stems_of(run).keys() - PLAIN or any(run in line for line in mine):
+                continue
+            if any(run in line for line in theirs):
+                return word, _OURS[word.lower()]
+    return None
 
 
 def parts_of(sentence: str, company: str = "") -> list[Part]:
@@ -181,4 +221,4 @@ def _cut(sentence: str, after: int, mark: int, *, subject: bool) -> int:
 def _part(side: Side | None, text: str, goes_on: bool) -> Part:
     text = text.strip(" ,;:")
     wish = goes_on or _WISH.search(text) is not None
-    return Part(side, text, side == "person" and wish and not _SHOWS.search(text))
+    return Part(side, text, side != "employer" and wish and not SHOWS.search(text))

@@ -13,6 +13,7 @@ from functools import cached_property
 from typing import Any
 
 from careerpilot.letters.claims import CONFESSES, Entry, Gap, Grounds
+from careerpilot.letters.text import as_people_say
 from careerpilot.llm.grounding import Line, all_skills, skills_in, stems_of
 from careerpilot.matching.explain import shortened
 from careerpilot.matching.related import nearest
@@ -280,9 +281,9 @@ def _with_label(entry: Entry, *lines: Line) -> str:
     """What someone did, and where and when it was."""
     told = " ".join(shortened(line.text) for line in lines)
     # A certificate has nothing but its name.
-    name = entry.place if told == entry.title else entry.name
+    title = "" if told == entry.title else entry.title
     kind = "a project of their own" if entry.kind == "project" else ""
-    label = ", ".join(filter(None, [name, kind, entry.when]))
+    label = ", ".join(filter(None, [title, as_people_say(entry.place), kind, entry.when]))
     return f"{told} ({label})" if label else told
 
 
@@ -290,9 +291,10 @@ def _in_short(entry: Entry) -> str:
     """ "work at Havu", "project Bus times on a map"."""
     if entry.kind in ("project", "certificate", "publication"):
         return f"{entry.kind} {entry.title}"
+    place = as_people_say(entry.place)
     if entry.kind == "education":
-        return f"studies at {entry.place}" if entry.place else entry.title
-    return f"work at {entry.place}" if entry.place else f"work as {entry.title}"
+        return f"studies at {place}" if place else entry.title
+    return f"work at {place}" if place else f"work as {entry.title}"
 
 
 # The gap

@@ -1,0 +1,20 @@
+person = "samir"
+ad = "embedded-turbines"
+paragraphs = [
+    [
+        { says = "A turbine at minus thirty and in salt spray can't wait for someone to come and press a button." },
+        { says = "The scales I write firmware for stand in harbours, which have salt in the air as well." },
+        { says = "At Rautatähti Instruments I write it in C and C++, for scales that weigh trucks at 40 harbours." },
+        { says = "I brought the power use of one sensor board down from 40 mA to 6 mA." },
+    ],
+    [
+        { says = "I also helped move two products from FreeRTOS to Zephyr, and I wrote Python scripts that test each board before it leaves the factory." },
+    ],
+    [
+        { says = "CAN bus would be new to me." },
+        { says = "I'd like to start with a turbine that stops when it shouldn't, and my first question would be what the controller remembers after it has stopped." },
+    ],
+    [
+        { says = "I could bring the measurements from before and after the change to that sensor board." },
+    ],
+]

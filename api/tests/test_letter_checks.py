@@ -7,7 +7,13 @@ import pytest
 
 from careerpilot.letters.claims import Entry, Grounds, check_claims
 from careerpilot.letters.review import RestsOn, advice_on, review
-from careerpilot.letters.sides import only_about_them, parts_of, speaks_past_them
+from careerpilot.letters.sides import (
+    Side,
+    only_about_them,
+    parts_of,
+    speaks_as_them,
+    speaks_past_them,
+)
 from careerpilot.letters.style import habits_in, same_starts
 from careerpilot.letters.text import (
     contracted,
@@ -135,6 +141,8 @@ def test_counting_words() -> None:
 def test_what_a_letter_calls_a_company() -> None:
     assert names_of("Tulva Payments Oy") == ["Tulva Payments Oy", "Tulva Payments", "Tulva"]
     assert names_of("Acme, Inc.") == ["Acme, Inc.", "Acme"]
+    assert names_of("Oy Kuura Ab") == ["Oy Kuura Ab", "Kuura"]
+    assert names_of("Kuura Retail Oy Ab") == ["Kuura Retail Oy Ab", "Kuura Retail", "Kuura"]
     # Nobody would think of the company.
     assert names_of("Nordic Solutions Oy") == ["Nordic Solutions Oy", "Nordic Solutions"]
     assert names_of(" ") == []
@@ -240,10 +248,44 @@ def test_a_sentence_comes_apart_into_sides(sentence: str, parts: str) -> None:
         "I know what a double booking costs a courier.",
         "Since March 2024 I've run the pipelines at Kuura Retail.",
         "I built REST APIs at Loimu from June 2021 to February 2024.",
+        # What they'd ask, and what they like, claims nothing.
+        "My first question would be which of the payment events comes in late.",
+        "Owning the data platform sounds right to me.",
+        "I like that each number has to mean the same to a bank and to you.",
+        # An index does it alone, and the largest number isn't the largest company.
+        "At Loimu an index alone took the order search from 900 ms to 200 ms.",
+        "You want the largest number to mean the same to everyone.",
+        "My Finnish is good enough for a workshop with your customers.",
+        "I learned to build pages in React for my map of the buses.",
+        "Snowflake would be new to my pipelines.",
     ],
 )
 def test_true_sentences_pass(sentence: str) -> None:
     assert check_claims(sentence, grounds()).doubts == ()
+
+
+@pytest.mark.parametrize(
+    ("before", "sentence", "doubted"),
+    [
+        ("employer", "A courier has the same problem.", False),
+        ("employer", "The buses of Tampere have it too.", False),
+        ("person", "Banks are a harder audience than couriers.", False),
+        # That's one more thing they've done, or one more thing you do.
+        ("person", "The payment events came next.", True),
+        ("employer", "Its sauna has the same problem.", True),
+    ],
+)
+def test_a_sentence_that_leads_over_is_about_both(
+    before: Side, sentence: str, doubted: bool
+) -> None:
+    assert bool(check_claims(sentence, grounds(), before).doubts) is doubted
+
+
+def test_what_nobody_mentions_is_named_the_way_its_written() -> None:
+    [doubt] = check_claims("Your office in Tampere has a sauna.", grounds()).doubts
+    assert doubt == "The ad doesn't mention Tampere or sauna."
+    [doubt] = check_claims("At Kuura I run twelve clusters.", grounds()).doubts
+    assert doubt == "Your profile doesn't mention twelve clusters."
 
 
 def test_tests_on_every_pull_request_are_automated_tests() -> None:
@@ -281,6 +323,21 @@ def test_the_years_of_something_else() -> None:
     said = "At Loimu I also cleaned 10 years of sensor data."
     assert check_claims(said, known).doubts == ()
     [doubt] = check_claims("I've worked with data for ten years.", known).doubts
+    assert doubt == "Your profile has about 5 years of related work."
+
+
+def test_the_years_before_they_wrote_any_code() -> None:
+    told = Line("Worked nights on the emergency ward of the hospital.")
+    nurse = Entry("Nurse, Kemi", ("Kemi",), (told,), title="Nurse", place="Kemi", years=7.0)
+    known = grounds()
+    known = replace(
+        known, entries=(*known.entries, nurse), whole_profile=(*PROFILE, told), years=5.0
+    )
+    said = "For seven years I worked nights on a ward in that hospital."
+    assert check_claims(said, known).doubts == ()
+    [doubt] = check_claims(said.replace("seven", "nine"), known).doubts
+    assert doubt == "Your profile has about 7 years at Kemi."
+    [doubt] = check_claims("I've written code for seven years.", known).doubts
     assert doubt == "Your profile has about 5 years of related work."
 
 
@@ -617,6 +674,10 @@ def test_a_letter_says_a_thing_once() -> None:
         "The letter says this already. Cut it, or tell something new."
     ]
     assert not (first.habits or second.habits or fourth.habits)
+    # What they'd show is what it has told about.
+    for more, marked in (("I could show you", False), ("At Kuura I wrote", True)):
+        last = review(f"{text} {more} the check in Python.", grounds()).sentences[-1]
+        assert bool(last.habits) is marked
 
 
 @pytest.mark.parametrize(
@@ -659,6 +720,43 @@ def test_a_letter_says_you_to_its_reader(sentence: str, name: str | None) -> Non
     # Somebody else may read a form.
     in_a_form = review(sentence, grounds().with_question("Why Tulva?")).sentences
     assert not any("writing to them" in str(habit) for each in in_a_form for habit in each.habits)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "ours"),
+    [
+        ("I'd like to start with connecting the harbours' own systems to ours.", "ours"),
+        ("I'd be glad to meet the rest of our data team.", "our"),
+        ("Our booking system runs in 140 harbours around the Baltic.", "Our"),
+        # That's right for the reader, or it's about where they work now.
+        ("I'd like to start with connecting the harbours' own systems to yours.", None),
+        ("I'd like to know whether your Fridays are like ours.", None),
+        ("I'd be glad to show you how we test our booking system.", None),
+        ("We have our own booking system, and I look after it.", None),
+        # Their own profile says it like this.
+        ("I'd like to work on the first version of our app again.", None),
+    ],
+)
+def test_ours_in_an_ad_is_yours_in_a_letter(sentence: str, ours: str | None) -> None:
+    ad = [
+        "Connect the harbours\u2019 own systems to ours, from payment terminals to boat lifts",
+        "Our booking system runs in 140 harbours around the Baltic.",
+        "You'll work with the rest of our data team on the first version of our app.",
+    ]
+    found = speaks_as_them(sentence, ad, ["Wrote the first version of our app."])
+    assert (found and found[0]) == ours
+
+
+def test_a_letter_that_says_ours_gets_a_mark() -> None:
+    known = grounds()
+    ad = (*AD, Line("Connect the banks' own systems to ours", "The work"))
+    said = "I'd like to start with connecting the banks' own systems to ours."
+    [found] = review(said, replace(known, ad=ad, whole_ad=ad)).sentences
+    assert found.doubts == ()
+    assert [str(habit) for habit in found.habits] == [
+        "\u201cours\u201d: That's how the ad says it. You're writing to them, so it's "
+        "\u201cyours\u201d."
+    ]
 
 
 def test_a_paragraph_has_to_lead_somewhere() -> None:

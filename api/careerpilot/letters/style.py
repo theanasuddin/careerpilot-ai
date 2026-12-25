@@ -339,6 +339,11 @@ def says_the_name(company: str) -> Habit:
     return Habit(_quoted(company), "You're writing to them, so say \u201cyou\u201d.")
 
 
+def says_ours(word: str, instead: str) -> Habit:
+    say = f"That's how the ad says it. You're writing to them, so it's \u201c{instead}\u201d."
+    return Habit(_quoted(word), say)
+
+
 def copied_from(sentence: str, ad: Iterable[str], own: Iterable[str] = ()) -> str | None:
     """The longest run of words that's also in the ad, when it's too long to be chance. "Finding
     out why it's slow" is the ad's "find out why it's slow". The names of tools don't count:

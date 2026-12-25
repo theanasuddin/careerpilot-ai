@@ -28,20 +28,20 @@ EVERYDAY = stems_of(
     she himself herself myself mine ourselves themselves something somebody anybody anywhere
     everybody everywhere nowhere whatever whenever wherever therefore otherwise neither thus hence
     besides despite except indeed anyway meanwhile afterwards upon toward till according almost
-    likely probably mainly partly slightly hardly barely truly totally completely entirely
-    typically basically obviously apparently fairly extremely highly normally generally certainly
-    definitely immediately shortly somewhat tries tried became brought gave given held hang hung
-    hide hit throw threw thrown drop draw drew drawn lie lay stuck sat sitting stood watch wake
-    split spread setting settle fill feed hurt survive fight shake shook suppose imagine realise
-    realize assume recognise recognize appear belong forget forgot scare afraid fact amount total
-    effect shape corner pair stuff row bottom beginning season summer noon afternoon noise eyes
-    feet foot luck weird strange funny happy tired alive dead dry wet hot cold warm dark light
-    bright heavy soft sharp tight loose thin thick narrow flat tall fast calm rough tiny huge
-    special certain available impossible obvious unusual unknown equal extra spare separate latest
-    opposite fifth sixth seventh eighth ninth tenth eleven twelve thirteen fourteen fifteen sixteen
-    seventeen eighteen nineteen twenty thirty forty fifty sixty seventy ninety hundred hundreds
-    thousand million dozen cost double speed receive received send sends sent leave leaves saw seen
-    deal deals break breaks press respond react return returned taken known gone alone perfect risk
+    likely probably mainly partly slightly hardly barely truly totally completely entirely typically
+    basically obviously apparently fairly extremely highly normally generally certainly definitely
+    immediately shortly somewhat tries tried became brought gave given held hang hung hide hit throw
+    threw thrown drop draw drew drawn lie lay stuck sat sitting stood watch wake split spread
+    setting settle fill feed hurt survive fight shake shook suppose imagine realise realize assume
+    recognise recognize appear belong forget forgot scare afraid fact amount total effect shape
+    corner pair stuff row bottom beginning season summer noon afternoon noise eyes feet foot luck
+    weird strange funny happy tired alive dead dry wet hot cold warm dark light bright heavy soft
+    sharp tight loose thin thick narrow flat tall fast calm rough tiny huge knew special certain
+    available impossible obvious unusual unknown equal extra spare separate latest opposite fifth
+    sixth seventh eighth ninth tenth eleven twelve thirteen fourteen fifteen sixteen seventeen
+    eighteen nineteen twenty thirty forty fifty sixty seventy ninety hundred hundreds thousand
+    million dozen cost double speed receive received send sends sent leave leaves saw seen deal
+    deals break breaks press respond react return returned taken known gone alone perfect risk
     """
 ).keys()
 

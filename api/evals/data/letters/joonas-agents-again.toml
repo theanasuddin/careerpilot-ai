@@ -1,0 +1,22 @@
+person = "joonas"
+ad = "ai-engineer-agents"
+paragraphs = [
+    [
+        { says = "Your model answers the heating companies' emails on Tuesdays, and you'd like the other days too." },
+        { says = "What a model gets wrong is where I spend most of my time." },
+        { says = "At Havukka Vision I train models in PyTorch that find cracks in photos of bridges, and I go through the errors of each new one with two bridge inspectors." },
+        { says = "I serve them with FastAPI and Docker on AWS." },
+    ],
+    [
+        { says = "Labelling a photo used to take 4 minutes." },
+        { says = "A model that suggests the outline cut that to 50 seconds." },
+        { says = "At home I've built a small tool that answers questions from 900 pages of my notes, with LangChain and pgvector." },
+    ],
+    [
+        { says = "I haven't used LangGraph yet." },
+        { says = "I'd like to start by reading a week of your model's answers, and I'd ask who decides today whether one of them is right." },
+    ],
+    [
+        { says = "I could show you how my notes tool finds its pages, and where it gets them wrong." },
+    ],
+]

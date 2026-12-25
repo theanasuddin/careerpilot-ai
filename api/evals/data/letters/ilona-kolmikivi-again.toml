@@ -1,0 +1,21 @@
+person = "ilona"
+ad = "consultant-lead-databricks"
+paragraphs = [
+    [
+        { says = "A factory or a hospital often has its answers already, in tables that nobody has put side by side." },
+        { says = "That's what your consultants do, and it's the part of my work I like best." },
+        { says = "At Lumikello Foods I look after 30 pipelines in Airflow and dbt, which feed the sales and stock reports." },
+        { says = "I also wrote the checks in Python that stop one when its numbers look wrong." },
+    ],
+    [
+        { says = "Three of us moved the warehouse from PostgreSQL to Snowflake." },
+        { says = "Before that I built 25 Power BI reports for store managers at Kauppahalli Digital, so I've sat with people who wanted a number and not a pipeline." },
+    ],
+    [
+        { says = "I haven't worked with Databricks yet." },
+        { says = "I'd start by learning how you model data in Data Vault, and I'd ask which customer it has helped the most." },
+    ],
+    [
+        { says = "I speak Finnish as my first language, and I'd be glad to talk in either one." },
+    ],
+]

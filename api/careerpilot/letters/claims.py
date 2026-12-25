@@ -24,7 +24,7 @@ from careerpilot.letters.everyday import (
     SMALL,
 )
 from careerpilot.letters.private import life_in, promises_in
-from careerpilot.letters.sides import Part, Side, parts_of
+from careerpilot.letters.sides import SHOWS, Part, Side, parts_of
 from careerpilot.letters.text import names_of, sentences_of
 from careerpilot.llm.grounding import (
     PLAIN,
@@ -176,6 +176,8 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     found.doubts += life_in(sentence, grounds.company, grounds.own, grounds.mine)
     for part in parts:
         side = part.side or side
+        if side and not part.side and _is_about_both(part.text, side, grounds):
+            side = None
         if side != "employer":
             found.doubts += promises_in(part.text, grounds.own, grounds.mine)
         if side == "employer":
@@ -302,7 +304,7 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     found.doubts += [
         f"Your profile doesn't say this came of it (\u201c{guess}\u201d)." for guess in guesses
     ]
-    plain = PLAIN_IN_LETTERS | _told_by(grounds.skills) | shown
+    plain = PLAIN_IN_LETTERS | EVERYDAY | _told_by(grounds.skills) | shown
     basis = basis_of(
         text, [], own, grounds.ad,
         known_skills=_amounting_to(grounds), also_plain=plain, about=grounds.about,
@@ -310,7 +312,7 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     said = fold(" ".join(re.findall(r"\u201c(.+?)\u201d", " ".join(found.doubts)))).split()
     unfounded = [*basis.unfounded, *_from_nowhere(text, found, own, grounds, plain)]
     missing = [word for word in unfounded if fold(word) not in said]
-    if missing := _with_counts(missing, _miscounted(text, own)):
+    if missing := _as_written(missing, _miscounted(text, own), text):
         found.doubts.append(f"Your profile doesn't mention {_list(missing)}.")
     found.profile += basis.lines
     _check_place(text, grounds, here, found)
@@ -359,7 +361,7 @@ def _from_nowhere(
         for stem in stems_of(text[match.start : match.end]):
             words.pop(stem, None)
     known = all_words([*grounds.mine, *grounds.theirs, *map(Line, found.names)])
-    known |= PLAIN | plain | SMALL | EVERYDAY
+    known |= PLAIN | plain | SMALL
     new = [word for stem, word in words.items() if not has_stem(known, stem)]
     said = stems_of(found.sentence).keys() - SMALL
     if new and any(len(said & stems_of(str(line)).keys()) >= 2 for line in own):
@@ -457,6 +459,13 @@ def _years_behind(clause: str, grounds: Grounds) -> tuple[float, str]:
             years = sum(each.years for each in titled if title in f" {fold(each.title)} ")
             name = " ".join(word if word.isupper() else word.lower() for word in title.split())
             return years, f"as {'an' if name[0] in 'aeio' else 'a'} {name}"
+    # "I worked nights in that hospital for six years", before they wrote any code.
+    about = stems_of(clause).keys() - SMALL
+    for entry in titled:
+        if entry.years > grounds.years and any(
+            len(about & stems_of(str(line)).keys()) >= 2 for line in entry.lines
+        ):
+            return entry.years, f"at {entry.known_as[0]}"
     return grounds.years, "of related work"
 
 
@@ -485,6 +494,8 @@ def _check_languages(text: str, grounds: Grounds, found: _Found) -> frozenset[st
         if too_much and not _NOT_QUITE.search(text, max(0, claim.start() - 25), claim.start()):
             found.doubts.append(f"Your profile has {_list(too_much)}.")
         shown.update(stems_of(claim[0]))
+    if groups and (enough := _GOOD_ENOUGH.search(text)):
+        shown.update(stems_of(enough[0]))
     return frozenset(shown)
 
 
@@ -531,7 +542,7 @@ def _check_strength(
         families.append((_OFTEN, "Your profile doesn't say how often you do this"))
     for family, say in families:
         match = family.search(text)
-        if match is None:
+        if match is None or (match[0].lower() == "alone" and not _I.search(text)):
             continue
         words = stems_of(text).keys() - SMALL - stems_of(match[0]).keys()
         if any(
@@ -587,7 +598,7 @@ def _miscounted(text: str, lines: Iterable[Line], above: int = 0) -> list[str]:
 
 
 def _of_employer(text: str, grounds: Grounds, found: _Found) -> None:
-    theirs, plain = grounds.theirs, PLAIN_IN_LETTERS
+    theirs, plain = grounds.theirs, PLAIN_IN_LETTERS | EVERYDAY
     basis = basis_of(text, [], theirs, grounds.profile, also_plain=plain, about=grounds.about)
     new = _from_nowhere(text, found, theirs, grounds, plain | ANY_EMPLOYER)
     unfounded = [*basis.unfounded, *new]
@@ -595,9 +606,27 @@ def _of_employer(text: str, grounds: Grounds, found: _Found) -> None:
         _AT_THE_TOP.search(line.text) for line in theirs
     ):
         found.doubts.append(f"The ad doesn't say this (\u201c{best[0]}\u201d).")
-    elif missing := _with_counts(unfounded, _miscounted(text, theirs, A_FEW)):
+    elif missing := _as_written(unfounded, _miscounted(text, theirs, A_FEW), text):
         found.doubts.append(f"The ad doesn't mention {_list(missing)}.")
     found.ad += basis.lines
+
+
+def _is_about_both(text: str, side: Side, grounds: Grounds) -> bool:
+    """ "A sauna has the same problem" goes on from a sentence about harbours, and saunas are what
+    the person knows. The other way round it has to compare the two, because "the payment
+    terminals came next" would be a claim about their work."""
+    if side == "person" and not _COMPARES.search(text):
+        return False
+    here, there = grounds.theirs, grounds.mine
+    if side == "person":
+        here, there = there, here
+    words = stems_of(text).copy()
+    for match in find_skills(text, about=grounds.about):
+        for stem in stems_of(text[match.start : match.end]):
+            words.pop(stem, None)
+    known = all_words(here) | PLAIN | PLAIN_IN_LETTERS | SMALL | EVERYDAY
+    others = all_words(there)
+    return any(has_stem(others, stem) and not has_stem(known, stem) for stem in words)
 
 
 def _of_either(text: str, grounds: Grounds, found: _Found) -> None:
@@ -619,10 +648,19 @@ def _of_either(text: str, grounds: Grounds, found: _Found) -> None:
 # Words
 
 
-# "You're the leading payment company in the Nordics."
+# "A harbour has the same rush", "children are a harder audience".
+_COMPARES = re.compile(
+    r"\b(?:is|are|has|have|needs?|takes?)\b.*\b(?:same|similar|alike|different|like|more|less|"
+    r"fewer|as \w+ as|better|worse|harder|easier|bigger|smaller|faster|slower|longer|shorter|"
+    r"stricter)\b",
+    re.IGNORECASE,
+)
+# "You're the leading payment company in the Nordics", and not "I'd fix the largest pile first".
 _AT_THE_TOP = re.compile(
     r"\b(?:(?:the|a|one of the|\w+['\u2019]s) (?:\w+ )?(?:largest|biggest|leading|oldest|top|"
-    r"fastest[- ]growing|number one|best[- ]known)|market leader|award\w*|prizes?|world[- ]class|"
+    r"fastest[- ]growing|number one|best[- ]known)(?= (?:[\w-]+ ){0,3}(?:company|companies|"
+    r"consultancy|employers?|bank|firm|maker|name|player|provider|team|in|of|for|on|among)\b)|"
+    r"market leader|award\w*|prizes?|world[- ]class|"
     r"famous|well[- ]known|known for|funding round|raised (?:money|funding|[$\u20ac\d]\S*))\b",
     re.IGNORECASE,
 )
@@ -636,6 +674,8 @@ _LEVEL = re.compile(
     r"fluen(?:t|tly|cy)|proficien(?:t|tly|cy)|perfect(?:ly)?|excellent)\b",
     re.IGNORECASE,
 )
+# "My Finnish is good enough for a classroom."
+_GOOD_ENOUGH = re.compile(r"\benough (?:to|for)\b[^,;.]*", re.IGNORECASE)
 _NOT_QUITE = re.compile(
     r"\b(?:not|\w+n['\u2019]t|never|far from|almost|nearly|becoming|yet|until)\b", re.IGNORECASE
 )
@@ -651,7 +691,8 @@ _DONE = (
 )
 # "New to", "still learning" and "haven't used".
 NOT_YET = re.compile(
-    rf"\b(?:{_NOT}\s+(?:\w+\s+){{0,2}}?(?:{_DONE}|had|have)|new to me|yet to|still learning|"
+    rf"\b(?:{_NOT}\s+(?:\w+\s+){{0,2}}?(?:{_DONE}|had|have)|new to (?:me|my \w+)|yet to|"
+    r"still learning|"
     r"am learning|'m learning)\b",
     re.IGNORECASE,
 )
@@ -726,6 +767,7 @@ _BY_HALF = re.compile(r"\b(?:50|100) ?(?:%|per ?cent\b)", re.IGNORECASE)
 
 # Claims that weigh more than others. Each needs a line on the profile that says the same kind
 # of thing about the same work.
+_I = re.compile(r"\b(?:i|we|me)\b", re.IGNORECASE)
 _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(rf"\b(?:{words})\b", re.IGNORECASE), say)
     for words, say in (
@@ -743,7 +785,8 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             "Your profile doesn't say you taught or mentored anyone like this",
         ),
         (
-            r"own(?:ed|er|ership|ing)|(?:i|who) own|responsib\w+|co-?found\w+|found(?:ed|er|ing)|"
+            r"own(?:ed|ership|ing)|(?:i|who) own|(?:the|sole|product|process|service) owner|"
+            r"owner of|responsib\w+|co-?found\w+|found(?:ed|er|ing)|"
             r"sole(?:ly)?|single-?handed(?:ly)?|from scratch|by myself|alone|"
             r"on my own(?! (?:\w+ )?(?:machine|computer|laptop|time|site)\b)",
             "Your profile doesn't say this was yours alone",
@@ -766,7 +809,9 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             "Your profile doesn't mention this",
         ),
         (
-            r"taught me|showed me|gave me|learn(?:ed|t) (?:to|how|that|what|why)",
+            # "I learned to build web pages" is a craft, which has to be on the profile itself.
+            r"taught me|showed me|gave me|learn(?:ed|t) (?:how to|to)(?! (?:build|write|code|"
+            r"program|use|make|read|speak)\b)|learn(?:ed|t) (?:how(?! to)|that|what|why)",
             "Your profile doesn't say what you got out of this",
         ),
         (
@@ -796,10 +841,13 @@ def in_common(sentence: str, line: Line) -> float:
 
 
 def says_again(sentence: str, earlier: Iterable[str]) -> bool:
-    """Whether one of the sentences before this one has said nearly all of it."""
+    """Whether one of the sentences before this one has said nearly all of it. An offer to show
+    something is new, and most of all when the letter has told about it."""
     words = stems_of(sentence).keys() - SMALL
-    return len(words) >= 3 and any(
-        len(words & stems_of(each).keys()) >= 0.75 * len(words) for each in earlier
+    return (
+        len(words) >= 3
+        and not SHOWS.search(sentence)
+        and any(len(words & stems_of(each).keys()) >= 0.75 * len(words) for each in earlier)
     )
 
 
@@ -818,10 +866,16 @@ def _skills(text: str, about: Set[str] = frozenset()) -> list[tuple[str, str]]:
     return list({match.skill.slug: match.skill.name for match in found}.items())
 
 
-def _with_counts(words: Iterable[str], counted: Sequence[str]) -> list[str]:
-    """ "Twelve clusters" says "clusters" already."""
+def _as_written(words: Iterable[str], counted: Sequence[str], text: str) -> list[str]:
+    """What nobody mentions, for the person to read: "Fridays" with its capital, and "twelve
+    clusters" without "clusters" next to it."""
     said = fold(" ".join(counted)).split()
-    return [*(word for word in words if fold(word) not in said), *counted]
+    shown: list[str] = []
+    for word in words:
+        if fold(word) not in said:
+            inside = re.search(rf"(?<=\w ){re.escape(word)}\b", text, re.IGNORECASE)
+            shown.append(inside[0] if inside else word)
+    return [*shown, *counted]
 
 
 def _years_of(match: re.Match[str]) -> float:

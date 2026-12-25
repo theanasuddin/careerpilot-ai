@@ -1,0 +1,22 @@
+person = "nadia"
+ad = "platform-senior"
+paragraphs = [
+    [
+        { says = "When your software is down, a sauna in Kouvola has to wait for its permit." },
+        { says = "When ours is, a hosting customer's shop is closed." },
+        { says = "At Pohjantuuli Hosting I run 12 Kubernetes clusters on Google Cloud, and all of them are set up with Terraform." },
+        { says = "Your team wants fewer alarms." },
+        { says = "I took ours from 60 a week to 9 by deleting the ones that nobody acted on." },
+    ],
+    [
+        { says = "I'm on call one week in four, so one in five sounds fine to me." },
+        { says = "Before this I was a network technician at Tornihaukka Broadband, where I automated the setup of new routers with Python." },
+    ],
+    [
+        { says = "I haven't used Argo CD yet, only GitHub Actions." },
+        { says = "I'd like to start with whatever makes your deployments slow, and I'd ask the other three which alarm they're most tired of." },
+    ],
+    [
+        { says = "I'd be happy to tell you about the time a cluster went wrong." },
+    ],
+]

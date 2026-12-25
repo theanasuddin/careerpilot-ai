@@ -1,0 +1,20 @@
+person = "joonas"
+ad = "ml-medical-imaging"
+paragraphs = [
+    [
+        { says = "Nine hospitals send you their images, and no two scanners make the same picture." },
+        { says = "Photos of bridges aren't alike either: some are wet, some are in the shade." },
+        { says = "At Havukka Vision I train models in PyTorch that find cracks in them, and with two bridge inspectors I review the errors of each new one." },
+    ],
+    [
+        { says = "Before that I compared four ways to segment cells in microscope images at the University of Helsinki, and I'm the second author of the paper about it." },
+        { says = "A model that suggests the outline has also cut the time to label a photo from 4 minutes to 50 seconds." },
+    ],
+    [
+        { says = "I haven't worked with medical images from patients yet, only with cells." },
+        { says = "I'd like to start with the images your model finds hardest, and the first thing I'd ask is how your quality team wants the results written down." },
+    ],
+    [
+        { says = "I could walk you through an error review with the inspectors." },
+    ],
+]

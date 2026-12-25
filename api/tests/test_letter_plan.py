@@ -120,6 +120,13 @@ def test_what_else_they_have_done() -> None:
     assert "MORE: Certified Kubernetes Administrator (CNCF)" in str(plan)
 
 
+def test_nobody_says_that_they_work_at_havu_oy() -> None:
+    reports = entry("Analyst", "Write the reports in Power BI.", place="Havu Oy", when="since 2023")
+    plan = plan_for(asking(reports))
+    assert str(plan) == "CLOSEST: Write the reports in Power BI. (Analyst, Havu, since 2023)"
+    assert plan and plan.in_words == "It opens with your work at Havu."
+
+
 def test_what_every_office_has_is_nothing_to_share() -> None:
     reports = entry("Analyst", "Write reports in Excel and Tableau.")
     plan = plan_for(asking(reports, must=["Excel", "Excel and Tableau"]))

@@ -63,8 +63,8 @@ it says about the employer in the ad. The rules look for these:
 
 The style check has the phrases from our writing guide and from the letters recruiters complain about,
 in groups with one piece of advice each. It also finds sentences over 32 words, three in a row that
-begin the same way, eight words in a row from the ad, and the employer's name where a letter could say
-"you".
+begin the same way, eight words in a row from the ad, the employer's name where a letter could say
+"you", and the ad's "ours" where it has to be "yours".
 
 Qwen writes first. Its letters sound most like a person, and it takes two seconds. gpt-oss-120b on Groq
 corrects first, because it's better at doing what it's told.
@@ -87,6 +87,11 @@ to 120 real ads each, and none of the 3,286 pairs got a mark. True sentences in 
 then: 5 of 45. The other way round, I had the same people say "I've used it at work" and "I know it well"
 about each skill that 150 real ads ask for and that isn't on their list. That makes 7,220 pairs, and only
 the 138 about something that a line of the profile does mention went without a mark.
+
+Whole letters show more than single sentences do. I wrote 16 letters and 51 answers the way a careful
+person would, and the checks doubted a dozen things in them for no reason: "alone" about a circuit
+board, "the largest pile", a harbour that has the same problem as a sauna. Ten of these letters are part
+of the evals now.
 
 ## Options we turned down
 
@@ -112,7 +117,7 @@ the 138 about something that a line of the profile does mention went without a m
 - Rules don't tell whether a letter is any good. I read seven letters and three answers by the real
   models before anyone else used this, and most of the checks above came from that. Seven more letters
   led to the plan, and the three after that to the rules about gaps that aren't in it and about saying
-  "you". The first letter recorded for the demo led to those about guesses, months and made-up lives. I
-  also read the plans for 700 real ads and four made-up people.
+  "you". The first letter recorded for the demo led to those about guesses, months and made-up lives, and
+  the second to the one about "ours". I also read the plans for 700 real ads and four made-up people.
 - `POST /internal/check-letter` has the real models write a letter for a made-up person. Run it after
   every change to the prompts or the models (section 10 of `docs/deploy.md`).

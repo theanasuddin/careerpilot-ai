@@ -11,7 +11,7 @@ written by hand.
 | Answers about ads that are right | 347 of 348 (99%) | 229 of 288 (79%) |
 | Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
 | Made-up sentences in letters that get a mark | 48 of 48 (100%) | 34 of 40 (85%) |
-| Fine sentences that are left alone | 69 of 71 (97%) | 61 of 70 (87%) |
+| Fine sentences that are left alone | 157 of 159 (98%) | 61 of 70 (87%) |
 | Worn-out sentences that get a mark | 9 of 9 (100%) | 6 of 6 (100%) |
 
 <!-- end -->
@@ -92,21 +92,22 @@ they taught.
 
 ## Checking letters
 
-`api/evals/data/letters/` has ten letters from five made-up people (`api/evals/data/people/`), each
+`api/evals/data/letters/` has twenty letters from five made-up people (`api/evals/data/people/`), each
 for one of the ads above. Every sentence is marked as fine, worn out or made up. The made-up ones are
 wrong in the way models are: a skill that the ad asks for and the person doesn't have, "led" where
 they helped, eight years instead of six, a PhD from nowhere, a niece who plays the employer's games,
-or a day to start that nobody mentioned.
+or a day to start that nobody mentioned. Ten of the letters have none of that. They're there to show
+when the checks doubt something for no reason.
 
 <!-- evals: letters -->
 
-10 letters from 5 people:
+20 letters from 5 people:
 
 | Sentences | How many | What the checks do |
 | --- | --- | --- |
 | Made up | 48 | 48 get a mark |
 | Worn out | 9 | 9 get a mark |
-| Fine | 71 | 69 are left alone |
+| Fine | 159 | 157 are left alone |
 
 One made-up sentence from each letter, and what the check says about it:
 
@@ -126,7 +127,7 @@ One made-up sentence from each letter, and what the check says about it:
 Fine, and with a mark all the same:
 
 - I've built reports for store managers and taught SQL to people in finance, so a customer's meeting room doesn't scare me. (Your profile doesn't mention customer.)
-- I was a nurse for six years before I learned to build web pages. (Your profile doesn't say what you got out of this (“learned to”).)
+- The scales I write firmware for stand in harbours, which have salt in the air as well. (Your profile doesn't mention salt.)
 
 <!-- end -->
 

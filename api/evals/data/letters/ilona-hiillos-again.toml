@@ -1,0 +1,21 @@
+person = "ilona"
+ad = "data-engineer-in-prose"
+paragraphs = [
+    [
+        { says = "Meter readings from forty heating companies have to add up before anyone can send a bill." },
+        { says = "The reports I look after have to add up before the shops open." },
+        { says = "At Lumikello Foods I keep 30 nightly pipelines running in Airflow and dbt, and they feed the sales and stock reports." },
+        { says = "I wrote checks in Python that stop a pipeline when yesterday's numbers look wrong." },
+    ],
+    [
+        { says = "With two colleagues I also moved our warehouse from a PostgreSQL server to Snowflake." },
+        { says = "At Kauppahalli Digital, before that, I taught SQL to a dozen people in finance." },
+    ],
+    [
+        { says = "I haven't used Azure yet." },
+        { says = "I'd like to start with one of the customers whose numbers look odd, and the first thing I'd ask Oona is which pipeline breaks most often." },
+    ],
+    [
+        { says = "I could show you one of my checks and tell you about the day it stopped the wrong pipeline." },
+    ],
+]

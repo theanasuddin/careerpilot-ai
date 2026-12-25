@@ -37,8 +37,11 @@ _QUOTE = r"\"'\u201c\u201d\u2018\u2019"
 _SENTENCE_END = re.compile(rf"[.!?]+[){_QUOTE}]*\s+(?=[({_QUOTE}]?[A-Z\u00c0-\u00de\d])")
 _WORD = re.compile(r"\w+(?:[-'\u2019./+#&]+\w+)*[+#]*")
 
+# "Oy Kuura Ab" has one at each end, and "Kuura Oy Ab" two in a row.
 _LEGAL_FORM = re.compile(
-    r"[,.]?\s+(?:oyj?|ab|abp|as|a/s|asa|gmbh|ag|ltd|limited|inc|llc|plc|b\.?v|group)\.?$", re.I
+    r"(?:[,.]?\s+(?:oyj?|abp?|as|a/s|asa|aps|o\u00fc|gmbh(?: & co\.? kg)?|ag|se|ltd|limited|inc|"
+    r"llc|plc|corp|[bn]\.?v|s\.?a|s\.?p\.?a|s\.?r\.?l|pty|group)\.?)+$|^oy\s+(?=\S)",
+    re.I,
 )
 _LINE_OF_WORK = re.compile(
     r"(?:\s+(?:ai|analytics|bank|consulting|digital|energy|entertainment|finland|games|global|"
@@ -173,11 +176,15 @@ def words_in(text: str) -> int:
     return len(_WORD.findall(text))
 
 
+def as_people_say(company: str) -> str:
+    """Nobody tells a colleague about their work at Havu Oy."""
+    return _LEGAL_FORM.sub("", company.strip())
+
+
 def names_of(company: str) -> list[str]:
     """What a letter calls a company, the longest first: "Tulva Payments Oy" is also Tulva
     Payments, and Tulva."""
-    full = company.strip()
-    short = _LEGAL_FORM.sub("", full)
+    full, short = company.strip(), as_people_say(company)
     first = _LINE_OF_WORK.sub("", short)
     names = [full, short, first if fold(first) not in _SAY_LITTLE else short]
     return list(dict.fromkeys(name for name in names if len(name) > 1))

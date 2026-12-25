@@ -1,0 +1,20 @@
+person = "tove"
+ad = "frontend-junior"
+paragraphs = [
+    [
+        { says = "A third of Finnish primary schools use your games, so a page has to work for a child who is just learning to read." },
+        { says = "I've made one work for people who can't see it." },
+        { says = "At Saariston Verkkopaja I build pages for shops and museums in React and TypeScript, and a museum's ticket page now works with a keyboard and a screen reader." },
+    ],
+    [
+        { says = "I've also built an app where 45 nurses trade shifts, and I test it with Playwright on every commit." },
+        { says = "Before all this I was a nurse in Turku for six years." },
+    ],
+    [
+        { says = "Figma is new to me." },
+        { says = "I'd like to start with something small that pupils see every day, and I'd ask a teacher which button they press by mistake." },
+    ],
+    [
+        { says = "I speak Finnish well enough for a classroom, and I'd be glad to come and see one." },
+    ],
+]

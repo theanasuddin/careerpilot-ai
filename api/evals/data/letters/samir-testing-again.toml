@@ -1,0 +1,21 @@
+person = "samir"
+ad = "testing-distributed-systems"
+paragraphs = [
+    [
+        { says = "Your turbines have to talk over bad lines, and you want to know what they do when one goes quiet." },
+        { says = "My firmware weighs trucks at 40 harbours, where a board also has to cope alone." },
+        { says = "I write it in C and C++ at Rautatähti Instruments." },
+        { says = "I also wrote the Python scripts that test each board before it leaves the factory." },
+    ],
+    [
+        { says = "I helped move two of our products from FreeRTOS to Zephyr." },
+        { says = "At home a Raspberry Pi waters 40 tomato plants when the soil gets dry, with a program I wrote in Rust." },
+    ],
+    [
+        { says = "I haven't used Kubernetes yet." },
+        { says = "I'd like to start with one bad connection and a list of everything that can happen on it, and I'd ask which of those has surprised you before." },
+    ],
+    [
+        { says = "I could show you the scripts and a board that failed them." },
+    ],
+]

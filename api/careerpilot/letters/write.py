@@ -170,7 +170,7 @@ results, reasons, habits, lessons, team sizes or users that aren't there. What c
 work is a fact too: say it when a line does, and don't guess it. If you say when something was, \
 take the date from the profile with its year, "since June 2024", and never write "last year".
 - What it says about the employer has to be in the ad, but in your own words. "Building tools" \
-for "build tools" is still theirs.
+for "build tools" is still theirs, and where the ad says "our", they'd write "your".
 - The ad's words never describe the person. If the ad wants "production systems" and the profile \
 doesn't say it, you can't either."""
 SYSTEM = f"""\

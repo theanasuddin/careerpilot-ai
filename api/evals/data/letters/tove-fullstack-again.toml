@@ -1,0 +1,21 @@
+person = "tove"
+ad = "fullstack-with-emoji"
+paragraphs = [
+    [
+        { says = "A first grader won't tell you that a button is in the wrong place." },
+        { says = "They just stop playing." },
+        { says = "The people I build for don't say it either." },
+        { says = "At Saariston Verkkopaja I build pages for small shops and museums in React and TypeScript, and I made a museum's ticket page work with a keyboard and a screen reader." },
+    ],
+    [
+        { says = "In 2024 I built an app where 45 nurses of my old ward trade shifts, with Next.js and Supabase, and Playwright tests it on every commit." },
+        { says = "I was a nurse for six years before I became a developer, and I trained six new ones." },
+    ],
+    [
+        { says = "I haven't used GraphQL yet." },
+        { says = "I'd like to start with a day in the classroom, and I'd ask the teacher where the children get stuck." },
+    ],
+    [
+        { says = "I could show you the shift app, and the page I'd build differently today." },
+    ],
+]

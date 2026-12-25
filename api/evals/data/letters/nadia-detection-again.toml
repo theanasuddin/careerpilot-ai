@@ -1,0 +1,20 @@
+person = "nadia"
+ad = "security-detection"
+paragraphs = [
+    [
+        { says = "If you do your job, nobody hears about you." },
+        { says = "I like my own work best on the nights when nothing rings." },
+        { says = "At Pohjantuuli Hosting I run 12 Kubernetes clusters on Google Cloud, and I got the alarms down from 60 a week to 9 by deleting the ones nobody acted on." },
+    ],
+    [
+        { says = "When we had a break-in in 2024, I took part in the response and wrote the report for our customers." },
+        { says = "At Tornihaukka Broadband I watched the network with Splunk and fixed what broke, on site when needed." },
+    ],
+    [
+        { says = "I haven't worked in a SOC." },
+        { says = "I'd like to start with the alerts that your team sees most, and I'd first ask how many of them turn out to be something." },
+    ],
+    [
+        { says = "I could show you which alarms I deleted and how I knew that nobody would miss them." },
+    ],
+]
