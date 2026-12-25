@@ -54,4 +54,4 @@ export async function leaveDemo(page: Page): Promise<void> {
   await expect(page).toHaveURL("/");
 }
 
-export { expect };
+export { expect, type Page };

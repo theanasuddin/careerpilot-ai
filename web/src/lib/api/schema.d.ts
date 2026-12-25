@@ -3694,6 +3694,8 @@ export interface components {
             text: string;
             /** Html */
             html?: string | null;
+            /** Listed On */
+            listed_on?: string | null;
         };
         /**
          * LookOut

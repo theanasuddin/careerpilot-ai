@@ -22,7 +22,11 @@ export function useLook() {
 async function look(given: Given): Promise<Look> {
   switch (given.kind) {
     case "text":
-      return call(getApi().POST("/jobs/look", { body: { text: given.text, html: given.html || null } }));
+      return call(
+        getApi().POST("/jobs/look", {
+          body: { text: given.text, html: given.html || null, listed_on: given.listedOn },
+        }),
+      );
     case "page":
       return call(getApi().POST("/jobs/look/page", { body: { url: given.url, html: given.html } }));
     case "files": {

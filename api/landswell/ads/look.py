@@ -17,7 +17,7 @@ from landswell.ads.found import FoundAd, OtherJob
 from landswell.ads.kind import is_a_front_page, is_a_wall, lists_jobs, reads_like_an_ad
 from landswell.ads.page import ad_alone, heading_of, jobs_on, read_page
 from landswell.ads.plain import text_to_html
-from landswell.ads.posting import SeveralJobs, posting_on
+from landswell.ads.posting import SeveralJobs, posting_for, posting_on
 from landswell.ads.tidy import Piece, is_endless, parse_html, pieces_of, pieces_to_html
 from landswell.reading.blocks import parse_blocks
 from landswell.reading.closing import closing_day, read_closing
@@ -124,6 +124,17 @@ def ad_on_page(content: bytes, url: str, today: date, *, charset: str | None = N
         ad.html = pieces_to_html(ad_alone(around.pieces, known))
     _complete(ad, facts, today)
     return Look(ad, closed=_says_closed(around.text) or _is_over(ad, today))
+
+
+def ad_in_list(content: bytes, url: str, today: date, *, charset: str | None = None) -> Look | None:
+    """The whole ad with this address, when a page with a list of jobs has it in its data."""
+    page = parse_html(decoded(content, charset))
+    ad = None if page is None or is_endless(page) else posting_for(page, url)
+    if ad is None or len(words := html_to_text(ad.html)) < MIN_TEXT:
+        return None
+    # What else is on that page can be about any of its jobs, so only the ad's own words count.
+    _complete(ad, facts_in(words), today)
+    return Look(ad, closed=_is_over(ad, today))
 
 
 def _a_list(jobs: Sequence[OtherJob]) -> NoAd:

@@ -864,6 +864,8 @@ class LookIn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200_000)]
     # The same text with its formatting, when the browser had it.
     html: Annotated[str | None, Field(max_length=1_500_000)] = None
+    # The page with the list that a link was picked from. Some have the whole ads in their data.
+    listed_on: Annotated[str | None, Field(max_length=4000)] = None
 
 
 class PageIn(BaseModel):

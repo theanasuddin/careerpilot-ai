@@ -22,7 +22,7 @@ from landswell.jobs import employers
 from landswell.jobs.finding import link_in
 from landswell.jobs.reading import read_ads
 from landswell.sources.text import html_to_text
-from tests.ads_helpers import AD, COMPANY, TITLE, URL, page
+from tests.ads_helpers import AD, COMPANY, TITLE, URL, data, page
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.files_helpers import JPEG, PNG, printed, scan_of, web_archive
@@ -237,6 +237,31 @@ async def test_a_list_of_jobs(mira: Person, web: Sites) -> None:
     assert looked["jobs"][0] == {
         "title": "Developer 1000", "url": "https://jobs.example.fi/ad/1000-developer"
     }  # fmt: skip
+
+
+async def test_a_list_that_has_the_whole_ads(mira: Person, web: Sites) -> None:
+    """On some sites a job's own page only fills itself in a browser."""
+    listed, other = "https://jobs.example.fi/jobs", "https://jobs.example.fi/ad/2"
+    cards = "<p>Tester, Oulu, part-time, 2,000 euros a month. Apply by 2 January 2027.</p>"
+    web.pages[listed] = Site(
+        page(f"<h1>Open jobs</h1>{cards}", head=data(url=URL) + data(url=other, title="Designer"))
+    )
+    web.pages[URL] = web.pages[other] = Site(page('<div id="root"></div>', around=False))
+    looked = await mira.look(listed)
+    assert [job["url"] for job in looked["jobs"]] == [URL, other]
+    # Without the list there's nothing to be had.
+    assert (await mira.look(URL))["why"] == "empty"
+    looked = await mira.look(URL, listed_on=listed)
+    assert (looked["why"], looked["url"]) == (None, URL)
+    ad = looked["ad"]
+    assert (ad["title"], ad["company"], ad["location"]) == (TITLE, COMPANY, "Tampere, Finland")
+    # The other cards on the page say nothing about this job.
+    assert (ad["employment_type"], ad["closes_on"]) == ("full_time", "2027-01-17")
+    assert ad["salary"].startswith("€4,500")
+    # A list that's gone, or that never had this job, changes nothing.
+    for elsewhere in ("https://jobs.example.fi/nothing", URL):
+        looked = await mira.look(URL, listed_on=elsewhere)
+        assert (looked["ad"], looked["why"]) == (None, "empty")
 
 
 async def test_sites_that_do_not_want_programs(mira: Person, web: Sites) -> None:

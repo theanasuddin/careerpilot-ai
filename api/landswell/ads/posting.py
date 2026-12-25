@@ -9,7 +9,7 @@ code, a name or an object. Nothing in here is trusted more than what a person se
 import html
 import json
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from lxml.etree import _Element
@@ -57,13 +57,17 @@ def posting_on(page: _Element, url: str, title: str | None) -> FoundAd | None:
     return _as_an_ad(_the_one(list(distinct.values()), url, title))
 
 
+def posting_for(page: _Element, url: str) -> FoundAd | None:
+    """The job with this address, on a page that lists it among others."""
+    job = _with_address([*_from_json(page), *_from_attributes(page)], url)
+    return _as_an_ad(job) if job else None
+
+
 def _the_one(jobs: list[Data], url: str, title: str | None) -> Data:
     if len(jobs) == 1:
         return jobs[0]
-    here = canonical_url(url)
-    for job in jobs:
-        if (address := _address(job)) and canonical_url(address) == here:
-            return job
+    if job := _with_address(jobs, url):
+        return job
     wanted = fold(title or "")
     same = [job for job in jobs if wanted and fold(_text(job.get("title")) or "") == wanted]
     if same:
@@ -75,6 +79,13 @@ def _the_one(jobs: list[Data], url: str, title: str | None) -> Data:
             for job in jobs
             if (name := _text(job.get("title"))) and (address := _address(job))
         ]
+    )
+
+
+def _with_address(jobs: Iterable[Data], url: str) -> Data | None:
+    here = canonical_url(url)
+    return next(
+        (job for job in jobs if (said := _address(job)) and canonical_url(said) == here), None
     )
 
 

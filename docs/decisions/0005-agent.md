@@ -37,7 +37,7 @@ anything to anyone.
 
 A link is opened by its number: `add_job` says which of the links in the person's own words it means.
 So an ad can't send the agent to another page, and nothing about the person can leave with an
-address. The page is opened the way it is when they add a job by hand (decision 10), and they see
+address. The page is opened the way it is when they add a job by hand (decision 16), and they see
 the title, the employer and the rest before they say yes. A job that's here already takes no yes.
 Without a link in the goal the agent doesn't have this tool at all, so it costs nothing then.
 

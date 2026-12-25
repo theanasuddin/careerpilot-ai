@@ -154,7 +154,12 @@ describe("adding a job", () => {
     await found();
     press("Back to the list");
     expect(await screen.findByRole("button", { name: "Backend" })).toBeTruthy();
-    expect(asked().map(([, { text }]) => text)).toEqual([LINK, `${LINK}/Backend`, `${LINK}/Frontend`]);
+    // The list goes along, because some sites have the whole ads only there.
+    expect(asked().map(([, { text, listed_on }]) => [text, listed_on ?? null])).toEqual([
+      [LINK, null],
+      [`${LINK}/Backend`, LINK],
+      [`${LINK}/Frontend`, LINK],
+    ]);
   });
 
   it("gives the text back to change it, with what's on the form above it", async () => {

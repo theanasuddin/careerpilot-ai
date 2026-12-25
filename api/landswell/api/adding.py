@@ -100,7 +100,9 @@ async def look(
         )
     await session.commit()
     async with make_client() as client:
-        found = await look_at_link(session, client, outside, user.id, link)
+        found = await look_at_link(
+            session, client, outside, user.id, link, listed_on=body.listed_on
+        )
     await session.commit()
     return await _look_out(session, user, found)
 

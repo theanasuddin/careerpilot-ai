@@ -71,10 +71,13 @@ def _patterns(module: ModuleType) -> Iterator[tuple[str, re.Pattern[str]]]:
 
 def test_no_pattern_takes_long() -> None:
     known = {
-        (pattern.pattern, pattern.flags): (f"{module.__name__}, {name}", LENGTHS.get(name, 1_000))
+        # Those for the bytes of a file work the same way.
+        (_in_words(pattern), pattern.flags): (
+            f"{module.__name__}, {name}",
+            LENGTHS.get(name, 1_000),
+        )
         for module in _modules()
         for name, pattern in _patterns(module)
-        if isinstance(pattern.pattern, str)
     }
     assert len(known) > 500
     slow = []
@@ -89,6 +92,11 @@ def test_no_pattern_takes_long() -> None:
                 slow.append(f"{where}: {took:.2f} s for {length} times {unit!r}")
                 break
     assert not slow
+
+
+def _in_words(pattern: re.Pattern[str] | re.Pattern[bytes]) -> str:
+    said = pattern.pattern
+    return said if isinstance(said, str) else said.decode("latin-1")
 
 
 def _time(pattern: re.Pattern[str], unit: str, length: int) -> tuple[float, str]:

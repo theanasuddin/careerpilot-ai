@@ -3,6 +3,24 @@
 What's new for the people who use the app. Every push to `main` goes live, and now and then a few of them
 get a number together.
 
+## Next
+
+New:
+
+- Add a job from any ad. Give Landswell a link to nearly any site, the text, a PDF, a Word file, a
+  screenshot or a photo. It finds the title, the employer, the place, the pay and the last day, and you
+  correct what's wrong before the job is in.
+- A button for your bookmarks bar adds the ad you have open, also on sites that turn programs away. On
+  Android phones Landswell is in the Share menu once it's on your home screen.
+- The agent takes links too: "Is this one a good fit for me?" It shows you the job and asks before it
+  adds it.
+- Jobs say what they pay and whom to ask, when the ad does.
+- You can correct a job that you added, or delete it.
+
+Better:
+
+- "Your week" counts only applications that are still sent, not those you moved back to Saved.
+
 ## 1.1.0, 25 December 2026
 
 CareerPilot is now called Landswell, and lives at https://landswell.vercel.app. The old address leads there.

@@ -23,7 +23,7 @@ from landswell import SITE
 from landswell.ads.employer import key_of
 from landswell.ads.files import Drawn, SavedPage, Written, open_files
 from landswell.ads.found import FoundAd, OtherJob
-from landswell.ads.look import MIN_TEXT, NoAd, WhyNot, ad_in_text, ad_on_page
+from landswell.ads.look import MIN_TEXT, Look, NoAd, WhyNot, ad_in_list, ad_in_text, ad_on_page
 from landswell.ads.pictures import copy_out
 from landswell.core import outside
 from landswell.core.config import Settings
@@ -91,9 +91,12 @@ async def look_at_link(
     outside: Outside,
     user_id: uuid.UUID,
     link: str,
+    *,
+    listed_on: str | None = None,
 ) -> Found:
     """Everything that a link can lead to. Commits before it opens a page, so that nothing in
-    the database waits for a web site. The caller commits the rest."""
+    the database waits for a web site. The caller commits the rest. `listed_on` is the page where
+    the person picked this job from a list."""
     try:
         url = str(web_address(link))
     except CannotOpen as exc:
@@ -120,7 +123,22 @@ async def look_at_link(
         return Found(url=url, why=exc.why, said=str(exc))
     if page.kind not in _WEB_PAGES:
         return await _look_at_document(session, user_id, page)
-    return await look_at_page(session, client, user_id, page.url, page.content, page.charset)
+    found = await look_at_page(session, client, user_id, page.url, page.content, page.charset)
+    if found.why == "empty" and listed_on and (look := await _in_its_list(outside, listed_on, url)):
+        return await _found(session, user_id, look, url)
+    return found
+
+
+async def _in_its_list(outside: Outside, listed_on: str, url: str) -> Look | None:
+    """Some sites only write an ad once it's in a browser, and have all of its text in the data of
+    their list."""
+    try:
+        page = await outside.open(listed_on)
+    except CannotOpen:
+        return None
+    if page.kind not in _WEB_PAGES:
+        return None
+    return ad_in_list(page.content, url, _today(), charset=page.charset)
 
 
 async def _look_at_document(session: AsyncSession, user_id: uuid.UUID, page: Page) -> Found:
@@ -157,6 +175,10 @@ async def look_at_page(
         look = ad_on_page(content, url, _today(), charset=charset)
     except NoAd as exc:
         return Found(url=url, why=exc.why, said=str(exc), jobs=exc.jobs)
+    return await _found(session, user_id, look, url)
+
+
+async def _found(session: AsyncSession, user_id: uuid.UUID, look: Look, url: str) -> Found:
     return Found(
         ad=look.ad,
         closed=look.closed,

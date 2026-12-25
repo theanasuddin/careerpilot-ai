@@ -74,6 +74,7 @@ export function AddJobView() {
   const [lost, setLost] = useState(false);
   // The jobs on a page that has several. They stay while someone tries one after the other.
   const [list, setList] = useState<Look["jobs"]>([]);
+  const [listedOn, setListedOn] = useState<string | null>(null);
   // A job that's in opens by itself.
   const [opening, setOpening] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -113,7 +114,10 @@ export function AddJobView() {
     look.mutate(next, {
       onSuccess: (found) => {
         if (found.job && !found.ad) return open(found.job.id);
-        if (found.jobs.length) setList(found.jobs);
+        if (found.jobs.length) {
+          setList(found.jobs);
+          setListedOn(found.url);
+        }
         if (found.ad || !found.url || !TEXT_HELPS.has(found.why)) return;
         setLink(found.url);
         setDraft("");
@@ -258,7 +262,7 @@ export function AddJobView() {
             </div>
             <Problem error={look.error} />
             {list.length && !working ? (
-              <PickOne jobs={list} onPick={(picked) => give({ kind: "text", text: picked })} />
+              <PickOne jobs={list} onPick={(picked) => give({ kind: "text", text: picked, listedOn })} />
             ) : null}
           </div>
           <Ways inDemo={inDemo} />

@@ -9,7 +9,8 @@ import { phoneNumber, text, webAddress } from "@/lib/profile";
 
 /** Whatever was typed, pasted, dropped, shared or sent from another tab. */
 export type Given =
-  | { kind: "text"; text: string; html?: string | null }
+  // `listedOn` is the page with the list that a link was picked from.
+  | { kind: "text"; text: string; html?: string | null; listedOn?: string | null }
   | { kind: "files"; files: File[] }
   | { kind: "page"; url: string; html: string };
 

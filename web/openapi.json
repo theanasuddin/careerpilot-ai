@@ -15338,6 +15338,18 @@
               }
             ],
             "title": "Html"
+          },
+          "listed_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed On"
           }
         },
         "type": "object",

@@ -45,14 +45,19 @@ has a score, made by rules you can look into: what the ad asks for, line by line
 profile answers it. You decide how much each part counts. No model sets a score, but one can put the
 match in words. If an employer you like is missing, add it by its name.
 
+You found an ad somewhere else? Give Landswell the link, the text, a PDF or a screenshot. It finds the
+title, the employer, the pay and the last day, and you correct what's wrong before the job is in. A
+button for your bookmarks bar does the same with the page you have open.
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/job-light.png">
   <img src="docs/images/job-dark.png" alt="A job in Landswell: Backend Developer (Python) at the made-up Kaarnavene Labs scores 91, a strong match. Beside the ad, bars show what the score is made of, and a card says why the job fits, with the lines it's based on.">
 </picture>
 
 You can also give an agent a goal, such as "find new backend jobs in Tampere that don't need Finnish
-and shortlist five". It searches, reads the ads, and shows every step as it happens. It asks before it
-saves a job, updates an application or changes your preferences.
+and shortlist five", or a link to an ad and ask whether it fits you. It searches, reads the ads, and
+shows every step as it happens. It asks before it adds or saves a job, updates an application or changes
+your preferences.
 
 ### Drafts the application, and checks every sentence
 
@@ -142,6 +147,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 13. [A CV in Finnish has Finnish headings](docs/decisions/0013-cvs-in-other-languages.md)
 14. [People add sections of their own, and no model reads them](docs/decisions/0014-sections-of-ones-own.md)
 15. [A CV is a choice from the profile](docs/decisions/0015-what-stays-off-a-cv.md)
+16. [People bring ads from anywhere, and rules read them](docs/decisions/0016-ads-from-anywhere.md)
 
 </details>
 

@@ -89,11 +89,10 @@ signed in can add others.
 They do that in Settings, with the employer's name or the address of its careers page, or by
 adding a job from its link (`jobs/employers.py`). From a name we guess what its board may be
 called, in five ways at most, and ask all five systems for it. From an address we take the name
-in it: the API never opens a page outside those systems, whatever someone types. The answer says
-how many jobs are open to people in Europe and names three, so that they can tell whether it's
-the right employer. Once added, its board is read like the others and everyone sees its jobs.
-The free database has room for some 5,000 open jobs, so that's the limit for all employers, and
-one alone can bring 300.
+in it, and don't open the page. The answer says how many jobs are open to people in Europe and
+names three, so that they can tell whether it's the right employer. Once added, its board is read
+like the others and everyone sees its jobs. The free database has room for some 5,000 open jobs, so
+that's the limit for all employers, and one alone can bring 300.
 
 ```mermaid
 flowchart LR
@@ -136,15 +135,58 @@ saved search says how many jobs the boards have brought since the person last op
 ones in it. That number and the list behind it come from the same conditions, in
 `jobs/listing.py`.
 
-People can also paste in the text of an ad from any other site. A pasted ad belongs to the
-person who added it and nobody else sees it.
+### Ads that people add
+
+An ad from any other site belongs to the person who adds it, and nobody else sees it. Decision 16 has
+the reasons.
+
+```mermaid
+flowchart LR
+  link[A link] --> board{On a board we read?}
+  board -->|yes| import[Read the board, the job is in]
+  board -->|no| outside[Open the page]
+  outside --> page[The ad on the page]
+  browser[The page they have open] --> page
+  file[PDF, Word, saved page, email] --> text[The ad in the text]
+  copied[Copied text] --> text
+  picture[Picture or scan] -->|a model copies the words| text
+  page --> check[They check what we found]
+  text --> check
+  check --> job[(jobs)]
+```
+
+| File | What's in it |
+| --- | --- |
+| `core/outside.py`, `core/robots.py` | opens a page on any site, safely and only where programs are allowed |
+| `jobs/finding.py` | what a link, a page, a text or a file leads to |
+| `ads/look.py`, `ads/kind.py` | is there one ad, a list of jobs, a page that wants to see a person, or something else? |
+| `ads/posting.py` | what the page tells search engines about its job |
+| `ads/page.py`, `ads/tidy.py` | the ad on the page, without menus and other jobs |
+| `ads/facts.py`, `ads/labels.py`, `ads/employer.py` | title, place and employer in the words around the ad |
+| `ads/files.py`, `documents/parts.py` | the text of a PDF, a Word file, a saved page or an email, with its headings |
+| `ads/pictures.py`, `documents/scans.py` | pictures, cut into strips that a model can see whole |
+| `jobs/added.py` | stores the job, takes corrections, deletes it |
+
+`POST /jobs/look` takes a link or a text, `/jobs/look/page` a page from someone's browser and
+`/jobs/look/files` files and pictures. They answer with the ad and its facts, or say why there's none
+and what to do instead. `POST /jobs` stores the job. What the person says goes before what the rules
+read: `jobs.stated` holds the difference, so reading the ad again changes nothing they've corrected.
+
+In the web app, `web/src/components/jobs/add/` has the page and `web/src/lib/arrivals.ts` everything
+that comes from elsewhere: the bookmark (`lib/bookmark.ts`), another page of the app, or the Share menu
+of a phone. A small worker (`public/share.js`) holds on to what an Android phone shares until the page
+takes it.
+
+The tests use sites that we made up. To see how a real one comes out, run the workflow Links with its
+address (`links.yml`). It opens the page the way the app does, prints what it found and stores nothing.
 
 ## What each ad asks for
 
 Rules in `api/landswell/reading/` read every ad after it's stored. They split it into
 sections by its headings, sort the lines into must-haves and nice-to-haves, find skills
 from a catalog of about 470, and work out which languages, years of experience and permits the
-employer wants. Each finding keeps the line it came from. The result lives in
+employer wants. Each finding keeps the line it came from. What a job pays and whom to ask
+about it comes from the same rules (`salary.py`, `people.py`). The result lives in
 `job_requirements`, and `READER_VERSION` marks which rules read an ad: raising it makes the
 scheduler read them all again. `NORMALIZER_VERSION` in `jobs/ingest.py` does the same for how
 titles, places and ad texts are cleaned, the next time each board is read.
@@ -634,8 +676,9 @@ and GitHub tells the owner when one of them says no.
 
 A second workflow (`robot.yml`) opens the demo in a real browser after each deployment and once a day.
 It searches, sends the agent off, settles a sentence in a letter, watches one being written, moves a
-card and downloads the file with everything in it, and then looks at each page the size of a phone.
-Anything the browser complains about counts as a failure too. The script is in `web/e2e`.
+card and downloads the file with everything in it. It adds a job from an ad and from a page of a made-up
+site, and then looks at each page the size of a phone. Anything the browser complains about counts as a
+failure too. The script is in `web/e2e`.
 
 The video of the demo is made by a script as well (`web/film`). It walks through the live demo in a
 browser and takes one picture after the other. In between it stops the page's clock, so the film runs
@@ -653,8 +696,8 @@ text. When a provider says how long to wait, the router leaves that model alone 
 Settings shows what each model did for everyone in the last 24 hours, how much of its free plan
 that is, and until when a full one rests (`llm/use.py`).
 
-Decision 3 explains the choice of models, decision 4 what they do for the scores, and decision 6
-who writes letters and who corrects them.
+Decision 3 explains the choice of models, decision 4 what they do for the scores, decision 6 who writes
+letters and who corrects them, and decision 16 what happens with pictures.
 
 ## Limits
 

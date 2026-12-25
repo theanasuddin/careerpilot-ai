@@ -20,7 +20,8 @@ const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hove
 const KEPT = [
   "Your email address, and when you last had the app open, to the hour.",
   "Your CV files, the text in them, the profile you made from it, and which advice on it you turned down. People you name as references are part of that.",
-  "The jobs you want, the searches you keep, the jobs you saved, rated or added, and how well each opening fits you.",
+  "The jobs you want, the searches you keep, the jobs you saved or rated, and how well each opening fits you.",
+  "The ads you added, with the people they name for questions. Nobody else sees them.",
   "Your applications, with their letters, answers, notes and dates.",
   "What your documents look like, and your signature if you add one. When you take it from a photo, we keep only the ink.",
   "What you asked the agent, what it did and what it answered.",
@@ -148,7 +149,19 @@ export default function PrivacyPage() {
             yourself. The agent also sees how your applications stand. Your name, your contact details
             and the sections of your CV with a heading of your own stay with us.
           </p>
+          <p>
+            When you add an ad as a picture, a model copies the words out of it. A picture can show
+            more than the ad, so look at it before you add it.
+          </p>
           <p>The score of a job comes from fixed rules. No model has a say in it.</p>
+        </Part>
+
+        <Part title="When you add an ad">
+          <p>
+            Landswell opens a link for you, so the site sees our server and not you. The button for your
+            bookmarks bar and Share on your phone bring over what you have open there, and only when
+            you press them. From a file or a picture we take the text and keep nothing else.
+          </p>
         </Part>
 
         <Part title="How long we keep it">
