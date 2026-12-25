@@ -30,7 +30,7 @@ html = """
 """
 
 [expected]
-must_skills = ["Python", "Back-end development", "Docker"]
+must_skills = ["Python", "Back-end development", "Database design", "Docker"]
 nice_skills = ["PostgreSQL", "Stream processing", "Terraform"]
 languages = ["en required", "fi not_required"]
 finnish = "not_required"

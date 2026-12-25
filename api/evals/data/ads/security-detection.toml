@@ -22,8 +22,10 @@ html = """
 
 [expected]
 must_skills = [
-    "Cybersecurity", "Incident response", "SIEM", "Splunk", "Networking", "Python", "PowerShell",
+    "Cybersecurity", "Security operations", "Incident response", "SIEM", "Splunk", "Networking",
+    "Python", "PowerShell",
 ]
+nice_skills = ["OSCP", "Industrial automation"]
 languages = ["fi required", "en required"]
 finnish = "required"
 conditions = ["citizenship", "clearance"]

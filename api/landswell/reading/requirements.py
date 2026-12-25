@@ -29,7 +29,7 @@ from landswell.reading.roles import roles_in
 from landswell.reading.skills import find_skills, slugify
 
 # Raise this when the rules change, so every ad is read again.
-READER_VERSION = 8
+READER_VERSION = 9
 
 MAX_MUST = 16
 MAX_NICE = 10
@@ -179,7 +179,11 @@ _DEGREE = re.compile(
 _FIELDS_OF_STUDY = {
     "statistics", "machine-learning", "data-science", "robotics", "cybersecurity",
     "quantum-computing", "data-analysis", "signal-processing", "business-intelligence",
-    "data-engineering", "computer-graphics",
+    "data-engineering", "computer-graphics", "bioinformatics", "computational-biology",
+    "control-engineering", "econometrics", "embedded-systems", "graphic-design",
+    "industrial-automation", "interaction-design", "mathematical-optimisation", "mechatronics",
+    "platform-engineering", "remote-sensing", "rf-engineering", "scientific-computing",
+    "service-design", "ux-design", "visual-design",
 }  # fmt: skip
 
 _ENGLISH_NUMBERS = {
@@ -256,6 +260,19 @@ _TITLE_SKILLS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\bfront[- ]?end\b", "front-end-development"),
         (r"\bback[- ]?end\b", "back-end-development"),
         (r"\bfull[- ]?stack\b", "full-stack-development"),
+        (
+            r"\bmobile(?: apps?| applications?)?(?: software)? (?:developer|engineer|programmer)|"
+            r"\bmobiili(?:sovellus)?kehittäjä|\bmobile?(?:app)?-?"
+            r"(?:utvecklare|udvikler|utvikler|entwickler)",
+            "mobile-development",
+        ),
+        (
+            r"\bgame(?:s|play)?(?: software)? (?:developer|engineer|programmer)|"
+            r"\bpeli(?:kehittäjä|ohjelmoija)|\bspel(?:utvecklare|programmerare)|"
+            r"\bspil(?:udvikler|programmør)|\bspill(?:utvikler|programmerer)|"
+            r"\bspiele-?(?:entwickler|programmierer)",
+            "game-development",
+        ),
         (
             r"\bplatform engineer|"
             r"\bengineer(?: \([^)]*\))?(?:,| [-\u2013]) platform(?=$| \(| teams?\b| org\w*\b)",

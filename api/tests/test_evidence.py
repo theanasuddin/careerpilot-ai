@@ -63,6 +63,27 @@ def test_half_of_a_line_and_a_related_skill() -> None:
     assert found.facts[1].text == "not on your profile, but you know Docker"
 
 
+def test_a_skill_in_detail() -> None:
+    found = answer("AWS (EC2, S3, RDS)")
+
+    assert found.met == "partly"
+    assert found.facts == (
+        Fact("AWS", "yes", "in your skills"),
+        Fact("Amazon EC2 and Amazon S3", "yes", "you know AWS"),
+        Fact("Amazon RDS", "partly", "not on your profile, but you know AWS"),
+    )
+    # They wrote two of them down themselves.
+    [listed, _] = answer("AWS (EC2, S3, RDS)", skills=["AWS (S3, EC2)"]).facts
+    assert listed == Fact("AWS, Amazon EC2 and Amazon S3", "yes", "in your skills")
+
+
+def test_examples_of_what_someone_may_know() -> None:
+    line = "CI/CD tools such as Jenkins or CircleCI"
+    assert answer(line, skills=["GitHub Actions"]).facts == (
+        Fact("CI/CD", "yes", "you know GitHub Actions"),
+    )
+
+
 def test_what_is_missing_is_named_in_one_place() -> None:
     found = answer("Kotlin, Swift, Unreal Engine, COBOL and Salesforce")
 

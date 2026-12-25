@@ -15,7 +15,7 @@ from landswell.db.models import Profile, ProfileItem
 from landswell.jobs.watchlist import WATCHLIST
 from landswell.profile.shapes import ItemKind
 from landswell.profile.store import ProfileParts, replace_skills, touch
-from landswell.reading.skills import skill_named
+from landswell.reading.skills import skill_named, well_written
 from landswell.reading.spelling import Kind, Typo, is_english, name_meant, typos_in
 
 # So many characters on each side of a typo show where it is.
@@ -168,7 +168,7 @@ def _typos_of(text: _Text, known: Collection[str]) -> list[Typo]:
         if skill_named(text.text):
             return []
         if meant := name_meant(text.text.lower()):
-            return [Typo(text.text, meant, 0)]
+            return [Typo(text.text, tuple(map(well_written, meant)), 0)]
     # The name of a school is no reason to believe what stands in it.
     return typos_in(text.text, () if text.kind == "name" else known, text.kind)
 

@@ -11,7 +11,7 @@ from landswell.profile.store import ProfileParts
 from landswell.reading.degrees import DEGREES, Degree, degrees_in
 from landswell.reading.requirements import title_skills
 from landswell.reading.roles import closeness, roles_in
-from landswell.reading.skills import find_skills, with_implied
+from landswell.reading.skills import find_skills, meant_by, with_implied
 from landswell.sources.locations import place
 
 DEFAULT_WEIGHTS: dict[str, int] = {
@@ -110,7 +110,7 @@ FRONT_END = {"react", "vue", "angular", "svelte", "nextjs", "nuxt", "remix"}
 def skills_of(parts: ProfileParts) -> frozenset[str]:
     """The skills someone listed, those their work and studies mention, and what those bring
     along."""
-    found = {skill.slug for skill in parts.skills}
+    found = {slug for skill in parts.skills for slug in meant_by(skill.name)}
     for item in parts.items:
         found.update(title_skills(item.title))
         for text in [item.title, *item.highlights]:

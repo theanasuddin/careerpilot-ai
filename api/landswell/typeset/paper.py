@@ -11,7 +11,7 @@ from landswell.cv.wording import WORDINGS, PaperLanguage, Wording
 from landswell.db.models import Profile
 from landswell.documents.naming import FileNames, name_of_file
 from landswell.letters.text import as_people_say
-from landswell.reading.skills import skill_named
+from landswell.reading.skills import group_of
 from landswell.typeset.design import Design, Part
 from landswell.typeset.ink import Ink
 from landswell.typeset.points import ending_alike
@@ -211,7 +211,7 @@ def _spoken(cv: Cv) -> Languages:
 def _by_kind(skills: Sequence[str], cv: Cv) -> tuple[Line, ...]:
     kinds: dict[str, list[str]] = {}
     for skill in skills:
-        kinds.setdefault(_kind_of(skill), []).append(skill)
+        kinds.setdefault(group_of(skill) or _OTHER, []).append(skill)
     lonely = [kind for kind, names in kinds.items() if len(names) == 1]
     if len(lonely) >= _LONELY:
         others = [skill for kind in lonely if kind != _OTHER for skill in kinds.pop(kind)]
@@ -220,11 +220,6 @@ def _by_kind(skills: Sequence[str], cv: Cv) -> tuple[Line, ...]:
     kinds[_OTHER] = kinds.pop(_OTHER, [])
     kinds[_SPOKEN] = list(cv.languages)
     return tuple(Line(cv.words.kind(kind), tuple(names)) for kind, names in kinds.items() if names)
-
-
-def _kind_of(skill: str) -> str:
-    known = skill_named(skill)
-    return known.group if known else _OTHER
 
 
 def takes_a_line_each(section: CvSection) -> bool:

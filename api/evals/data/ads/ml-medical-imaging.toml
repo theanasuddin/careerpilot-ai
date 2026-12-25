@@ -26,7 +26,7 @@ html = """
 
 [expected]
 must_skills = ["Machine learning", "Python", "PyTorch", "Docker", "Git", "Linux"]
-nice_skills = ["Computer vision", "MLflow"]
+nice_skills = ["Computer vision", "ISO 13485", "IEC 62304", "MLflow"]
 languages = ["en required"]
 finnish = "not_mentioned"
 years = 3

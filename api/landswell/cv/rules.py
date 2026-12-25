@@ -16,14 +16,15 @@ from landswell.db.models import JobRequirements, Profile
 from landswell.llm.grounding import Line, skills_in
 from landswell.matching.explain import in_english
 from landswell.matching.person import Person
+from landswell.matching.related import is_nearly_known, once_each, with_wholes, without_examples
 from landswell.profile.store import ProfileParts
 from landswell.reading.skills import (
     LINES_OF_WORK,
     catalog,
     find_skills,
     in_a_sentence,
+    meant_by,
     needs_translating,
-    skill_named,
     with_implied,
 )
 from landswell.reading.spelling import is_english
@@ -50,10 +51,11 @@ class Asked:
     @cached_property
     def weights(self) -> Mapping[str, int]:
         found = self.found
+        # "AWS" on a CV answers an ad that only names EC2 and S3.
         weights = (
-            dict.fromkeys(found.mentioned_skills or [], MENTIONED)
-            | dict.fromkeys(found.nice_skills or [], NICE)
-            | dict.fromkeys(found.must_skills or [], MUST)
+            dict.fromkeys(with_wholes(found.mentioned_skills or []), MENTIONED)
+            | dict.fromkeys(with_wholes(found.nice_skills or []), NICE)
+            | dict.fromkeys(with_wholes(found.must_skills or []), MUST)
         )
         return {slug: weight for slug, weight in weights.items() if slug not in LINES_OF_WORK}
 
@@ -124,21 +126,21 @@ def suggest(
 
 def those_asked_for(found: JobRequirements, names: Iterable[str]) -> tuple[str, ...]:
     """The skills on a CV that answer the ad, with what matters most first."""
-    known = {name: skill_named(name) for name in names}
-    weights = _weights(Asked(found), {name: skill.slug for name, skill in known.items() if skill})
+    weights = _weights(Asked(found), names)
     named = [name for name, weight in weights.items() if weight > 0]
     return tuple(sorted(named, key=lambda name: -weights[name]))
 
 
-def _weights(asked: Asked, slugs: Mapping[str, str]) -> dict[str, float]:
+def _weights(asked: Asked, names: Iterable[str]) -> dict[str, float]:
     """What the skills on a list count for a job, by the name they have there."""
-    listed = set(slugs.values())
+    listed = {name: meant_by(name) for name in names}
+    on_it = frozenset().union(*listed.values())
     weights: dict[str, float] = {}
-    for name, slug in slugs.items():
+    for name, meant in listed.items():
         # Docker counts too when the ad asks for containers, but after what it names.
-        along = with_implied({slug}) - listed
+        along = with_implied(meant) - on_it
         implied = max((asked.weights.get(each, 0) for each in along), default=0) - 0.5
-        weights[name] = max(asked.weights.get(slug, 0), implied)
+        weights[name] = max([*(asked.weights.get(slug, 0) for slug in meant), implied])
     return weights
 
 
@@ -148,15 +150,15 @@ def _skills_first(
     now = [skill.name for skill in parts.skills]
     if not now:
         return
-    weights = _weights(asked, {skill.name: skill.slug for skill in parts.skills})
+    weights = _weights(asked, now)
     weights |= {name: weight for name, (weight, _) in new.items()}
     answering = [name for name in [*now, *new] if weights[name] > 0]
     answering.sort(key=lambda name: -weights[name])
     if not new and set(now[: len(answering)]) == set(answering):
         return
-    named = [skill for skill in parts.skills if skill.slug in asked.weights]
-    named.sort(key=lambda skill: -asked.weights[skill.slug])
-    why = f"The ad names {listing([skill.name for skill in named][:MAX_NAMED])}." if named else ""
+    named = [name for name in now if not meant_by(name).isdisjoint(asked.weights)]
+    named.sort(key=lambda name: -weights[name])
+    why = f"The ad names {listing(named[:MAX_NAMED])}." if named else ""
     if new:
         added = listing([f"{name} ({how})" for name, (_, how) in new.items()])
         why = f"{why} New on the list: {added}.".strip()
@@ -166,7 +168,7 @@ def _skills_first(
         before=tuple(now),
         after=tuple([*answering, *(name for name in now if name not in answering)]),
         why=why or "These come closest to what the ad asks for.",
-        ad=asked.lines(skill.slug for skill in named),
+        ad=asked.lines(slug for name in named for slug in meant_by(name)),
     )
 
 
@@ -176,14 +178,14 @@ def _not_listed(
     """Skills that the ad names, that someone has, and that aren't on their list: what each
     weighs, and how we know. Our names for them are English, so a CV in another language only
     gets those that are the same there."""
-    listed = {skill.slug for skill in parts.skills}
+    listed = {slug for skill in parts.skills for slug in meant_by(skill.name)}
     known = catalog().skills
     if not is_english(written_on(profile, parts)):
         known = {slug: skill for slug, skill in known.items() if not needs_translating(skill.name)}
     shown: dict[str, str] = {}
     behind: dict[str, str] = {}
     for skill in parts.skills:
-        for slug in with_implied({skill.slug}):
+        for slug in with_implied(meant_by(skill.name)):
             behind.setdefault(slug, f"comes with {skill.name}")
     for item in parts.items:
         where = (item.organization or "").split(",")[0].strip() or item.title
@@ -320,12 +322,15 @@ def missing_skills(found: JobRequirements, person: Person) -> list[tuple[str, ..
     for line in found.must or []:
         slugs = [slug for slug in line["skills"] if slug in known and slug not in LINES_OF_WORK]
         for choice in [slugs] if line["any_of"] else _choices(line["text"], slugs):
-            if choice and not person.skills & set(choice):
-                missing.append(tuple(choice))
+            if choice and not any(is_nearly_known(slug, person.skills) for slug in choice):
+                missing.append(without_examples(choice))
+    alone = {*once_each(choice[0] for choice in missing if len(choice) == 1)}
     # Someone who learns Databricks has "Databricks or Snowflake" too.
-    alone = {choice[0] for choice in missing if len(choice) == 1}
     return [
-        choice for choice in dict.fromkeys(missing) if len(choice) == 1 or not alone & set(choice)
+        choice
+        for choice in dict.fromkeys(missing)
+        if (len(choice) == 1 and choice[0] in alone)
+        or (len(choice) > 1 and not any(is_nearly_known(slug, alone) for slug in choice))
     ]
 
 

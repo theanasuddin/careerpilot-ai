@@ -20,7 +20,7 @@ from landswell.core.db import SessionDep
 from landswell.db import repositories
 from landswell.profile import store
 from landswell.profile.shapes import ItemKind
-from landswell.reading.skills import catalog
+from landswell.reading.skills import group_of
 
 router = APIRouter(prefix="/profile", tags=["profile"], responses=ERROR_RESPONSES)
 
@@ -29,16 +29,11 @@ async def full_profile(session: SessionDep, user: CurrentUser) -> FullProfileOut
     profile = await repositories.get_or_create_profile(session, user.id, user.email)
     await session.refresh(profile)
     parts = await store.read_parts(session, user.id)
-    known = catalog().skills
     return FullProfileOut(
         **ProfileOut.model_validate(profile).model_dump(),
         items=[ProfileItemOut.model_validate(item) for item in parts.items],
         skills=[
-            SkillOut(
-                slug=skill.slug,
-                name=skill.name,
-                group=known[skill.slug].group if skill.slug in known else None,
-            )
+            SkillOut(slug=skill.slug, name=skill.name, group=group_of(skill.name))
             for skill in parts.skills
         ],
         languages=[LanguageOut.model_validate(language) for language in parts.languages],

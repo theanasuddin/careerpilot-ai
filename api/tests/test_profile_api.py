@@ -113,13 +113,17 @@ class TestProfile:
         skills = (
             await client.put(
                 "/profile/skills",
-                json={"skills": ["postgres", "K8s", "PostgreSQL", "Beekeeping"]},
+                json={
+                    "skills": ["postgres", "K8s", "PostgreSQL", "Java 17", "vitest", "Beekeeping"]
+                },
                 headers=headers,
             )
         ).json()["skills"]
         assert [(skill["name"], skill["group"]) for skill in skills] == [
             ("PostgreSQL", "Databases"),
             ("Kubernetes", "Cloud and DevOps"),
+            ("Java 17", "Programming languages"),
+            ("Vitest", "Testing"),
             ("Beekeeping", None),
         ]
 
@@ -128,7 +132,7 @@ class TestProfile:
             await client.put("/profile/languages", json={"languages": spoken}, headers=headers)
         ).json()
         assert body["languages"] == spoken
-        assert len(body["skills"]) == 3
+        assert len(body["skills"]) == 5
 
         wrong = [{"code": "klingon", "level": "c1"}]
         response = await client.put(

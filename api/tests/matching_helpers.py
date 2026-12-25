@@ -25,7 +25,7 @@ from landswell.matching.person import Person, describe_person
 from landswell.matching.score import Ad
 from landswell.profile.store import ProfileParts
 from landswell.reading.requirements import read_requirements
-from landswell.reading.skills import skill_named
+from landswell.reading.skills import meant_by, skill_named, slugify
 from landswell.sources.locations import place
 from tests.jobs_helpers import add_company, posting
 
@@ -70,9 +70,10 @@ def parts(
 
 
 def _slug(name: str) -> str:
+    """The one it's stored under. "Java 17" stands for Java and has a slug of its own."""
+    assert meant_by(name), name
     found = skill_named(name)
-    assert found is not None, name
-    return found.slug
+    return found.slug if found else slugify(name)
 
 
 def preferences(**fields: Any) -> Preferences:

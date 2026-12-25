@@ -25,6 +25,7 @@ from landswell.jobs.search import (
     with_details,
 )
 from landswell.jobs.visible import listed_for
+from landswell.matching.related import is_known, unmet, with_wholes
 from landswell.matching.score import POSSIBLE, SPEAKS_IT, STRONG, Ad, Fit
 from landswell.matching.service import AD_COLUMNS, Matcher, ad_from
 from landswell.reading.language_names import LANGUAGE_NAMES
@@ -101,7 +102,8 @@ async def read_openings(
         if not in_place(row):
             continue
         ad = ad_from(row)
-        skills = frozenset(slug for slug in row.must_skills if slug in known) - LINES_OF_WORK
+        named = with_wholes(slug for slug in row.must_skills if slug in known)
+        skills = frozenset(named) - LINES_OF_WORK
         fit = matcher.fit(ad, row.similarity)
         found.append(
             Opening(
@@ -129,15 +131,16 @@ def worth_learning(viewer: Viewer, reach: Sequence[Opening], most: int) -> list[
     """The skills they lack that would help most, the best first."""
     matcher = viewer.matcher
     assert matcher is not None
+    asked = dict(_ranked(reach))
     gaps: list[Gap] = []
-    for slug, asked_by in _ranked(reach, without=viewer.skills)[: most * 2]:
+    for slug in unmet(asked, viewer.skills)[: most * 2]:
         learned = _knowing(matcher, skills=viewer.skills | with_implied({slug}))
         opens = sum(
             learned.fit(opening.ad, opening.similarity).total >= STRONG
             for opening in reach
             if slug in opening.skills and opening.fit.total < STRONG
         )
-        gaps.append(Gap(catalog().skills[slug].name, asked_by, opens))
+        gaps.append(Gap(catalog().skills[slug].name, asked[slug], opens))
     gaps.sort(key=lambda gap: (gap.opens, gap.asked_by), reverse=True)
     return gaps[:most]
 
@@ -152,11 +155,9 @@ async def often_asked(session: AsyncSession, viewer: Viewer) -> list[str]:
     return [slug for slug, asked_by in _ranked(reach) if asked_by >= OFTEN * len(reach)]
 
 
-def _ranked(
-    reach: Iterable[Opening], without: frozenset[str] = frozenset()
-) -> list[tuple[str, int]]:
+def _ranked(reach: Iterable[Opening]) -> list[tuple[str, int]]:
     """How many jobs ask for each skill, the most asked for first."""
-    counts = Counter(slug for opening in reach for slug in opening.skills - without)
+    counts = Counter(slug for opening in reach for slug in opening.skills)
     names = catalog().skills
     # The name settles a tie, so that a list looks the same every time.
     return sorted(counts.items(), key=lambda each: (-each[1], names[each[0]].name.lower()))
@@ -178,7 +179,7 @@ class Asked:
 
 def most_asked(viewer: Viewer, reach: Iterable[Opening], most: int) -> list[Asked]:
     return [
-        Asked(catalog().skills[slug].name, asked_by, slug in viewer.skills)
+        Asked(catalog().skills[slug].name, asked_by, is_known(slug, viewer.skills))
         for slug, asked_by in _ranked(reach)[:most]
     ]
 

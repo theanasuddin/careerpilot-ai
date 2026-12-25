@@ -21,7 +21,7 @@ html = """
 
 [expected]
 must_skills = [
-    "Quality assurance", "Python", "Go", "Object-oriented programming", "Git", "CI/CD",
+    "Quality assurance", "Python", "Go", "Object-oriented programming", "Version control", "CI/CD",
     "GitHub Actions", "Jenkins", "Linux", "Networking", "Test automation", "Distributed systems",
 ]
 nice_skills = [

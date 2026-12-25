@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from landswell.db.models import ProfileItem
 from landswell.matching.person import BACK_END, FRONT_END, Person
-from landswell.matching.related import nearest
+from landswell.matching.related import is_known, nearest, without_examples
 from landswell.matching.score import SPEAKS_IT, SPEAKS_IT_WELL, language_value, met_by
 from landswell.profile.store import ProfileParts
 from landswell.reading.blocks import Block, Section
@@ -15,7 +15,7 @@ from landswell.reading.degrees import DEGREES, Degree, degrees_in
 from landswell.reading.language_names import LANGUAGE_NAMES
 from landswell.reading.languages import read_languages
 from landswell.reading.requirements import title_skills, years_in
-from landswell.reading.skills import catalog, find_skills, with_implied
+from landswell.reading.skills import catalog, find_skills, meant_by, with_implied
 
 # "partly" also covers a line that asks for two things when someone has one of them.
 Met = Literal["yes", "partly", "no"]
@@ -67,11 +67,13 @@ class Evidence:
         self.person = person
         self.shown = [shown for item in sorted(parts.items, key=_order) for shown in _lines(item)]
         self.studies = [item for item in parts.items if item.kind == "education"]
-        self.listed = {skill.slug: skill.name for skill in parts.skills}
+        self.listed: set[str] = set()
         # Which skill on the list stands for another: Docker, when an ad asks for containers.
         self.behind: dict[str, str] = {}
         for skill in parts.skills:
-            for slug in with_implied({skill.slug}):
+            meant = meant_by(skill.name)
+            self.listed |= meant
+            for slug in with_implied(meant):
                 self.behind.setdefault(slug, skill.name)
 
     def answer(self, line: Mapping[str, Any]) -> Answer:
@@ -138,8 +140,10 @@ class Evidence:
     def _skills(self, asked: Sequence[str], *, any_of: bool) -> Iterator[tuple[Fact, bool]]:
         names = {slug: skill.name for slug, skill in catalog().skills.items()}
         asked = [slug for slug in asked if slug in names]
-        known = [slug for slug in asked if slug in self.person.skills]
-        missing = [slug for slug in asked if slug not in self.person.skills]
+        if any_of:
+            asked = without_examples(asked)
+        known = [slug for slug in asked if is_known(slug, self.person.skills)]
+        missing = [slug for slug in asked if not is_known(slug, self.person.skills)]
         left = known
         for _ in range(MAX_QUOTES):
             best = max(self.shown, key=lambda line: len(line.spots.keys() & {*left}), default=None)
@@ -175,12 +179,15 @@ class Evidence:
             return "in your skills"
         if slug in self.behind:
             return f"you know {self.behind[slug]}"
+        names = catalog().skills
+        if slug not in self.person.skills and (near := nearest(slug, self.person.skills)):
+            # S3 comes with AWS.
+            return f"you know {names[near[0]].name}"
         frameworks = {
             "back-end-development": BACK_END,
             "front-end-development": FRONT_END,
             "web-development": FRONT_END,
         }.get(slug, BACK_END | FRONT_END)
-        names = catalog().skills
         found = sorted(names[known].name for known in frameworks & self.person.skills)
         return f"you know {found[0]}" if found else "in your skills"
 

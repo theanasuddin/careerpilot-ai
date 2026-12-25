@@ -11,8 +11,10 @@ html = """
 """
 
 [expected]
-must_skills = ["Quality assurance", "Test automation", "Playwright", "Cypress", "TypeScript"]
-nice_skills = ["Load testing", "Appium"]
+must_skills = [
+    "Quality assurance", "Test automation", "Software testing", "Playwright", "Cypress", "TypeScript",
+]
+nice_skills = ["Load testing", "k6", "Appium"]
 languages = ["en required", "fi plus"]
 finnish = "plus"
 years = 2

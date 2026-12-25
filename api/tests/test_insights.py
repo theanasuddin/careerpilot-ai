@@ -261,6 +261,19 @@ async def test_jobs_that_ask_for_a_skill(
     assert everywhere == {ids[PIPELINES], ids[STREAMS], ids[BERLIN]}
 
 
+async def test_a_skill_by_the_names_of_its_parts(
+    app: FastAPI, client: httpx.AsyncClient, user_id: uuid.UUID, me: dict[str, str]
+) -> None:
+    """An ad that says EKS asks for Kubernetes."""
+    clusters = Opening("Data Engineer", ("Python", "EKS"), "Helsinki, Finland", "borealis")
+    ids = await set_up(app, user_id, PIPELINES, clusters)
+
+    answer = await client.get("/jobs", headers=me, params={"skill": "Kubernetes"})
+    assert [job["id"] for job in answer.json()["items"]] == [ids[clusters]]
+    asked = {s["skill"]: s["asked_by"] for s in (await market(client, me))["skills"]}
+    assert asked["Kubernetes"] == 1
+
+
 async def test_what_jobs_often_ask_for(
     app: FastAPI, user_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch
 ) -> None:

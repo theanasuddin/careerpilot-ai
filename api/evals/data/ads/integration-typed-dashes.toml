@@ -16,8 +16,11 @@ html = """
 """
 
 [expected]
-must_skills = ["System integrations", "Azure", "C#", "JavaScript", "REST APIs"]
-nice_skills = ["SAP", "ERP"]
+must_skills = [
+    "System integrations", "Azure", "Azure Logic Apps", "Azure Functions", "Azure Service Bus",
+    "C#", "JavaScript", "REST APIs", "SOAP", "XML",
+]
+nice_skills = ["SAP", "ERP", "BizTalk"]
 languages = ["fi required", "en required"]
 finnish = "required"
 roles = ["software"]

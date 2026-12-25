@@ -79,17 +79,19 @@ def test_every_part_of_an_entry(entry: ProfileItem, where: str, why: str) -> Non
 
 
 def test_the_top_and_the_skills() -> None:
-    of = cv(skills=("Python", "Kuberntes", "Team leadrship", "Linkerd"))
+    of = cv(skills=("Python", "Kuberntes", "Team leadrship", "Choir leadrship", "Linkerd"))
     names = [(typo.word, typo.where, typo.meant) for typo in found(of, headline="Data enginer")]
     assert names == [
         ("enginer", "about-headline", ("engineer",)),
         ("Kuberntes", "skills", ("Kubernetes",)),
+        ("Team leadrship", "skills", ("Team leadership",)),
         ("leadrship", "skills", ("leadership",)),
     ]
-    # Jobs ask for the first one, so there it's more than a blemish.
-    _, known, other = found(of, headline="Data enginer")
+    # Jobs ask for the first two, so there it's more than a blemish.
+    _, known, by_another_name, other = found(of, headline="Data enginer")
     assert known.why == "It's among your skills, so jobs that ask for Kubernetes don't count it."
-    assert other.why == "It's among your skills: \u201cTeam leadrship\u201d"
+    assert "jobs that ask for People management don't" in by_another_name.why
+    assert other.why == "It's among your skills: \u201cChoir leadrship\u201d"
     [part] = found(cv(skills=["Front-end developement"]))
     assert (part.word, part.meant) == ("developement", ("development",))
     assert "jobs that ask for Front-end development don't" in part.why

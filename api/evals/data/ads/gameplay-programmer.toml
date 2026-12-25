@@ -23,8 +23,8 @@ html = """
 """
 
 [expected]
-must_skills = ["C#", "Unity"]
-nice_skills = ["Computer graphics", "Blender"]
+must_skills = ["Game development", "C#", "Unity"]
+nice_skills = ["OpenGL", "Vulkan", "Blender"]
 languages = ["en required"]
 finnish = "not_mentioned"
 conditions = ["support"]

@@ -44,12 +44,6 @@ async def read_parts(session: AsyncSession, user_id: uuid.UUID) -> ProfileParts:
     return ProfileParts(items.all(), skills.all(), languages.all())
 
 
-async def skill_slugs(session: AsyncSession, user_id: uuid.UUID) -> set[str]:
-    return set(
-        await session.scalars(select(ProfileSkill.slug).where(ProfileSkill.user_id == user_id))
-    )
-
-
 async def replace_items(
     session: AsyncSession, user_id: uuid.UUID, kind: ItemKind, items: Iterable[ProfileItemIn]
 ) -> None:

@@ -25,8 +25,8 @@ html = """
 """
 
 [expected]
-must_skills = ["Embedded systems", "C", "C++", "Firmware", "RTOS"]
-nice_skills = ["CAN bus", "Rust", "Python"]
+must_skills = ["Embedded systems", "C", "C++", "Microcontrollers", "RTOS", "FreeRTOS", "Zephyr"]
+nice_skills = ["CAN bus", "Modbus", "Rust", "Python"]
 languages = ["fi|sv required", "en required"]
 finnish = "required"
 years = 4

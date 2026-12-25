@@ -1,9 +1,9 @@
 """Finding known skills in text, whichever way they're written."""
 
 import re
-from collections.abc import Set
+from collections.abc import Iterable, Set
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from typing import Literal
 
 from landswell.reading.skill_catalog import CATALOG
@@ -13,14 +13,25 @@ Care = Literal["any case", "exact", "in company"]
 MAX_WORDS = 5
 # How many words to look either side of "Go" for another skill.
 NEARBY = 4
+# And how many before "in Go" for a word about code.
+IN_REACH = 6
 
 _TOKEN = re.compile(r"[^\W_]+(?:\.[^\W_]+)*[+#]*|[^\w\s]")
 # These confirm that "Go", "C" or "R" just before them is a programming language.
 _CODE_WORDS = {
-    "backend", "code", "codebase", "developer", "developers", "development", "engineer",
-    "engineers", "language", "microservices", "programmer", "programming", "service", "services",
+    "backend", "backends", "code", "codebase", "codebases", "compiler", "developer", "developers",
+    "development", "engineer", "engineers", "language", "libraries", "library", "microservices",
+    "programmer", "programming", "scripts", "service", "services",
     "kehittäjä", "utvecklare", "udvikler", "entwickler",
 }  # fmt: skip
+# And these when they come a little before "in Go": "hands-on coding skills, preferably in Go".
+_IN = {"in", "using"}
+_CODING = _CODE_WORDS | {
+    "apps", "applications", "build", "building", "built", "coding", "develop", "developed",
+    "developing", "engineering", "software", "write", "writing", "written", "wrote",
+}  # fmt: skip
+# "Vue3", "Python3.12", "ISO26262".
+_WITH_A_NUMBER = re.compile(r"([^\W\d_]{3,})(\d+(?:\.\d+)*)\+?")
 _CASE_ENDINGS = (
     "lla", "llä", "lta", "ltä", "lle", "ssa", "ssä", "sta", "stä", "ksi", "en", "n", "t", "a", "ä",
 )  # fmt: skip
@@ -37,7 +48,15 @@ _NOT_SKILLS = re.compile(
     r"\b(?i:go[- ]to[- ]market|too good to go|go[- ]live|go[- ]getter|on the go|series C|"
     r"vitamin C|C[- ](?:level|suite))\b|\bR\s?&\s?D\b|"
     r"\b[Rr]eact (?:to|quickly|fast)\b|\bExcel (?:in|at|as)\b|"
-    r"\bSpark (?:joy|curiosity|interest|conversations)\b|\bprivacy,? data protection\b"
+    r"\bSpark (?:joy|curiosity|interest|conversations)\b|\bprivacy,? data protection\b|"
+    r"\bDORA (?:metrics|KPIs)\b|\bmetrics\b[^.;\n]{0,40}\bDORA\b|"
+    # An audit of its own, and how full a battery is.
+    r"\bSOC ?1\b|\bstate[ -]of[ -]charge \(SOC\)|\bSOC\b(?=[^\w\n]{1,3}SOH\b)|"
+    # The same letters for lists of makers, a Dutch law, and phones that a company looks after.
+    r"\bAML/AVL\b|\bWet DBA\b|(?<=device management \()MDM\b|"
+    r"\bMDM\b(?=[^.\n]{0,25}\b(?:Jamf|Kandji|Intune|devices?)\b)|"
+    # What recruiters write for LinkedIn has their initials in it: "#LI-ML1".
+    r"#LI-\w+"
 )
 
 
@@ -46,6 +65,7 @@ _NOT_SKILLS = re.compile(
 LINES_OF_WORK = frozenset({
     "back-end-development", "front-end-development", "full-stack-development", "web-development",
     "data-engineering", "data-science", "platform-engineering", "site-reliability-engineering",
+    "mobile-development", "game-development",
 })  # fmt: skip
 
 
@@ -165,12 +185,18 @@ def find_skills(
                 if form is None:
                     continue
                 if form.care == "in company":
-                    doubtful.append((index, size, form))
+                    # "USB-C", and the Vega-C, which is a rocket.
+                    before = masked[max(0, start - 2) : start]
+                    if len(written) > 1 or not re.match(r"\w-", before):
+                        doubtful.append((index, size, form))
                 else:
                     found.append(Found(form.skill, start, end))
                     sure.update(range(index, index + size))
                 taken = size
                 break
+        elif form := _with_its_number(words[index], known):
+            found.append(Found(form.skill, tokens[index].start(), tokens[index].end()))
+            sure.add(index)
         index += taken
     about_code = title and any(word.lower() in _CODE_WORDS for word in words)
     for index, size, form in doubtful:
@@ -183,10 +209,17 @@ def find_skills(
         )
         vouched = following in _CODE_WORDS or paired or any(position in sure for position in near)
         came_up = form.skill.slug in about and (index > 0 or following in _SAYS_OF_IT)
-        if about_code or vouched or came_up:
+        if about_code or vouched or came_up or _is_what_they_code_in(words, index):
             start, end = tokens[index].start(), tokens[index + size - 1].end()
             found.append(Found(form.skill, start, end))
     return sorted(found, key=lambda item: item.start)
+
+
+def _is_what_they_code_in(words: list[str], index: int) -> bool:
+    """ "Software in Go", "programming using Swift"."""
+    before = words[max(0, index - 1 - IN_REACH) : max(0, index - 1)]
+    named_so = index > 0 and words[index - 1].lower() in _IN
+    return named_so and any(word.lower() in _CODING for word in before)
 
 
 def _without_ending(word: str, known: _Catalog) -> str:
@@ -200,6 +233,18 @@ def _without_ending(word: str, known: _Catalog) -> str:
     return word
 
 
+def _with_its_number(word: str, known: _Catalog) -> _Form | None:
+    """ "Vue3" is Vue, and "ISO26262" a standard that the list writes with a space."""
+    if not (parts := _WITH_A_NUMBER.fullmatch(word)):
+        return None
+    name, number = parts.groups()
+    for written in (f"{name} {number}", name):
+        form = _pick(known.forms.get(written.lower(), []), written)
+        if form and form.care != "in company":
+            return form
+    return None
+
+
 def _pick(forms: list[_Form], written: str) -> _Form | None:
     for form in forms:
         if form.care == "any case" or form.written == written:
@@ -207,17 +252,60 @@ def _pick(forms: list[_Form], written: str) -> _Form | None:
     return None
 
 
+# What people type
+
+
+def _form_of(name: str) -> _Form | None:
+    known = catalog()
+    forms = known.forms.get(_key([token.group() for token in _tokens(name)]), [])
+    # "LoRa" is a radio network, and "LoRA" a way to train a model.
+    for form in forms:
+        if form.written == name:
+            return form
+    if skill := known.skills.get(slugify(name)):
+        return _Form(skill, "any case", skill.name)
+    return forms[0] if forms else None
+
+
 def skill_named(name: str) -> Skill | None:
     """The catalog's skill for one name, as someone would type it: "react", "K8s", "golang"."""
-    known = catalog()
-    skill = known.skills.get(slugify(name))
-    if skill:
-        return skill
-    forms = known.forms.get(_key([token.group() for token in _tokens(name)]))
-    return forms[0].skill if forms else None
+    form = _form_of(name)
+    return form.skill if form else None
 
 
-def with_implied(slugs: set[str]) -> set[str]:
+def _all_named(name: str) -> list[Skill]:
+    """Python and pandas for "Python (pandas)", and Java for "Java 17"."""
+    if skill := skill_named(name):
+        return [skill]
+    return [found.skill for found in find_skills(name)]
+
+
+@lru_cache(maxsize=4_096)
+def meant_by(name: str) -> frozenset[str]:
+    """What someone's own name for a skill stands for. Nothing when we don't know it."""
+    return frozenset(skill.slug for skill in _all_named(name))
+
+
+def group_of(name: str) -> str | None:
+    """The heading it goes under: "Programming languages" for "Java 17"."""
+    return next((skill.group for skill in _all_named(name)), None)
+
+
+def well_written(name: str) -> str:
+    """The name with the capitals it should have. A product has one right name, PostgreSQL for
+    "postgres". A kind of work has many, so the person's own stays: NLP for "nlp", and "Data
+    modeling" for "data modeling"."""
+    form = _form_of(name)
+    if form is None:
+        return name
+    if not is_a_kind_of_work(form.skill.name):
+        return form.skill.name
+    first = form.written.split()[0]
+    small = first.islower() and not re.search(r"\d", first)
+    return form.written[0].upper() + form.written[1:] if small else form.written
+
+
+def with_implied(slugs: Iterable[str]) -> set[str]:
     """The skills plus everything they bring along: Next.js brings React and JavaScript."""
     known = catalog().skills
     result: set[str] = set()
@@ -235,12 +323,18 @@ def with_implied(slugs: set[str]) -> set[str]:
 
 # Short names for kinds of work. The longer ones show by their small letters: "Data pipelines".
 _KINDS_OF_WORK = {
-    "Agile", "CI/CD", "Containers", "Cryptography", "Cybersecurity", "DevOps", "DevSecOps",
-    "Embeddings", "ETL", "Fine-tuning", "Firmware", "Generative AI", "GitOps", "Kanban",
-    "Microservices", "MLOps", "Networking", "NoSQL", "Observability", "Prototyping", "RAG",
-    "REST APIs", "Robotics", "Scrum", "Serverless", "Statistics",
+    "Agile", "Bioinformatics", "Blockchain", "Bootloaders", "CI/CD", "Containers",
+    "Conversational AI", "Cryptography", "Cybersecurity", "DevOps", "DevSecOps", "Econometrics",
+    "Edge AI", "ELT", "Embedded C", "Embeddings", "ETL", "Explainable AI", "Fine-tuning",
+    "Firewalls", "Firmware", "Generative AI", "GitOps", "Headless CMS", "Kanban", "LLMOps",
+    "Mainframes", "Mechatronics", "Microcontrollers", "Microservices", "MLOps", "Multimodal AI",
+    "Networking", "NoSQL", "Observability", "Prototyping", "RAG", "Responsible AI", "REST APIs",
+    "Reverse ETL", "Robotics", "Scrum", "Serverless", "Statistics", "Virtualisation",
+    "Wireframing",
 }  # fmt: skip
-_KEEP_THEIR_CAPITAL = {"Agile", "Android development", "Kanban", "Linux kernel", "Scrum"}
+_KEEP_THEIR_CAPITAL = {
+    "Agile", "Android development", "Bayesian statistics", "Kanban", "Linux kernel", "Scrum",
+}  # fmt: skip
 # They end in an s and there's still only one of them: "statistics is", "DevOps is".
 _ONE_OF_THEM = ("analysis", "bus", "ics", "less", "Ops", "series")
 

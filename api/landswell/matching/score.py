@@ -14,14 +14,20 @@ from functools import lru_cache
 from typing import Any, Literal
 
 from landswell.matching.person import LEVELS, TOP_LEVEL, Person, Places, level_after
-from landswell.matching.related import nearest
+from landswell.matching.related import (
+    comes_with,
+    is_nearly_known,
+    nearest,
+    once_each,
+    without_examples,
+)
 from landswell.reading.degrees import DEGREES
 from landswell.reading.requirements import title_skills
 from landswell.reading.roles import closeness
 from landswell.reading.skills import catalog, find_skills
 
 # Raise this when the arithmetic or a table it uses changes, so every score is made again.
-SCORER_VERSION = 4
+SCORER_VERSION = 5
 
 Part = Literal["skills", "experience", "role", "languages", "place", "education"]
 PARTS: tuple[Part, ...] = ("skills", "experience", "role", "languages", "place", "education")
@@ -239,17 +245,14 @@ _ENOUGH_ASKS = 3
 
 def _skills(person: Person, ad: Ad) -> SkillsFit:
     known = catalog().skills
-    asks: list[SkillAsk] = []
+    wishes: list[tuple[tuple[str, ...], float]] = []
     seen: set[str] = set()
 
     def add(slugs: Iterable[str], weight: float) -> None:
         new = tuple(slug for slug in slugs if slug not in seen and slug in known)
-        if not new:
-            return
-        seen.update(new)
-        importance = max(_GROUP_WEIGHTS.get(known[slug].group, 1.0) for slug in new)
-        answers, credit = met_by(new, person.skills)
-        asks.append(SkillAsk(new, weight >= MUST, weight * importance, credit, answers))
+        if new:
+            seen.update(new)
+            wishes.append((new, weight))
 
     def add_line(line: Mapping[str, Any], weight: float) -> None:
         if line["any_of"]:
@@ -277,10 +280,34 @@ def _skills(person: Person, ad: Ad) -> SkillsFit:
             add([slug], NICE)
     for slug in ad.mentioned_skills:
         add([slug], MENTIONED)
+    asks: list[SkillAsk] = []
+    for slugs, weight in _once_each(wishes):
+        importance = max(_GROUP_WEIGHTS.get(known[slug].group, 1.0) for slug in slugs)
+        answers, credit = met_by(slugs, person.skills)
+        asks.append(SkillAsk(slugs, weight >= MUST, weight * importance, credit, answers))
     weight = sum(ask.weight for ask in asks)
     met = sum(ask.weight * ask.credit for ask in asks)
     value = (met + _USUAL_WEIGHT * _USUAL_SKILLS) / (weight + _USUAL_WEIGHT)
     return SkillsFit(value, tuple(asks), _missing_skills(asks))
+
+
+def _once_each(
+    wishes: list[tuple[tuple[str, ...], float]],
+) -> Iterable[tuple[tuple[str, ...], float]]:
+    """ "AWS (EC2, S3, RDS)" is one wish with its details, and "Jest and Vitest" are close to
+    one. It's as firm as the firmest of them."""
+    alone = {slugs[0]: weight for slugs, weight in wishes if len(slugs) == 1}
+    firm = dict.fromkeys(once_each(alone), 0.0)
+    for slug, weight in alone.items():
+        near = (one for one in firm if comes_with(slug, {one}) or is_nearly_known(slug, {one}))
+        for one in (slug,) if slug in firm else near:
+            firm[one] = max(firm[one], weight)
+    for slugs, weight in wishes:
+        first, *others = slugs
+        if others:
+            yield without_examples(slugs), weight
+        elif first in firm:
+            yield slugs, firm[first]
 
 
 def _missing_skills(asks: list[SkillAsk]) -> Obstacle:

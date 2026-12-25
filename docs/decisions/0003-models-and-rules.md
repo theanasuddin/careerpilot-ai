@@ -18,9 +18,9 @@ or an interview, so a model shouldn't reword it.
 
 ## Decision
 
-Rules read the job ads. A catalog of 467 skills with their spellings, the headings that ads
-use for requirements, and the ways they ask for languages, years and permits are enough to
-list must-haves and say whether a job needs Finnish. All 1,400 ads take about 12 seconds,
+Rules read the job ads. A catalog of skills with their spellings (decision 17), the headings
+that ads use for requirements, and the ways they ask for languages, years and permits are
+enough to list must-haves and say whether a job needs Finnish. All 1,400 ads take about 12 seconds,
 and every finding quotes the ad's own line. A model only writes an English version of ads
 in other languages, about 55 at the moment.
 

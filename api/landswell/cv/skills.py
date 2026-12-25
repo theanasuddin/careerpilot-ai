@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from landswell.cv.document import Cv
 from landswell.llm.grounding import skills_in
-from landswell.reading.skills import skill_named
+from landswell.reading.skills import meant_by
 
 
 def best_of(cv: Cv, most: int | None) -> tuple[str, ...]:
@@ -30,8 +30,8 @@ def _shown_by_work(cv: Cv) -> Callable[[str], int]:
     shown = Counter(slug for entry in entries for slug in skills_in(entry))
 
     def how_often(name: str) -> int:
-        if skill := skill_named(name):
-            return shown[skill.slug]
+        if meant := meant_by(name):
+            return max(shown[slug] for slug in meant)
         # Not every skill is in the catalog.
         word = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.IGNORECASE)
         return sum(word.search(entry) is not None for entry in entries)

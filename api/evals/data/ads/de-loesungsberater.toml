@@ -23,7 +23,7 @@ html = """
 """
 
 [expected]
-must_skills = ["Software architecture", "DevOps", "Kubernetes"]
+must_skills = ["Solution architecture", "DevOps", "Kubernetes"]
 nice_skills = ["GitHub", "GitLab"]
 languages = ["de required", "en plus"]
 finnish = "not_mentioned"

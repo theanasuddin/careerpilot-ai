@@ -98,13 +98,12 @@ def basis_of(
 
 # Too short for a stem and too wide for a skill, and still a claim.
 _AI = re.compile(r"\b(?:AI|ML)\b")
+# Whatever else is AI brings one of these along.
 _KINDS_OF_AI = frozenset(
     {
-        "ai-agents", "ai-coding-assistants", "azure-machine-learning", "azure-openai",
-        "computer-vision", "crewai", "deep-learning", "generative-ai", "langchain",
-        "large-language-models", "llamaindex", "llm-evaluation", "machine-learning", "mlops",
-        "natural-language-processing", "openai-agents-sdk", "openai-api", "prompt-engineering",
-        "rag", "recommender-systems", "reinforcement-learning", "vertex-ai", "vllm",
+        "ai-coding-assistants", "ai-governance", "ai-safety", "computer-vision",
+        "conversational-ai", "edge-ai", "generative-ai", "llm-evaluation", "machine-learning",
+        "mlops", "model-optimisation", "responsible-ai", "speech-recognition", "speech-synthesis",
     }
 )  # fmt: skip
 

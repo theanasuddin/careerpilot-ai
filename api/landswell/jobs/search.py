@@ -20,9 +20,11 @@ from sqlalchemy import (
     not_,
     or_,
     select,
+    true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.types import Text
 
 from landswell.db.models import (
@@ -35,6 +37,7 @@ from landswell.db.models import (
 )
 from landswell.jobs.visible import visible_to
 from landswell.matching.person import skills_of
+from landswell.matching.related import names_for
 from landswell.matching.score import POSSIBLE, STRONG, Fit
 from landswell.matching.service import Matcher, ad_of, refresh_matches
 from landswell.matching.words import Strength
@@ -215,7 +218,12 @@ def asks_for(names: Iterable[str]) -> ColumnElement[bool]:
     slugs = [skill.slug for skill in known if skill]
     if len(slugs) < len(known):
         return false()
-    return JobRequirements.must_skills.op("@>")(cast(slugs, ARRAY(Text)))
+    return and_(true(), *(names_skill(JobRequirements.must_skills, slug) for slug in slugs))
+
+
+def names_skill(column: InstrumentedAttribute[list[str]], slug: str) -> ColumnElement[bool]:
+    """Ads that name it, or something that only comes with it: "EKS" for Kubernetes."""
+    return column.op("&&")(cast(list(names_for(slug)), ARRAY(Text)))
 
 
 def at_companies(names: Iterable[str]) -> ColumnElement[bool]:

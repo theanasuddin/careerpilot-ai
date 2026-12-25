@@ -258,6 +258,13 @@ async def test_kinds_with_one_skill_share_a_line() -> None:
     assert "Other: Python, PostgreSQL, Docker, Scrum, Origami" in text
 
 
+async def test_skills_in_ones_own_words_have_a_kind() -> None:
+    few = replace(CV.cv, skills=("Java 17", "Python (pandas)", "AutoCAD", "QGIS"))
+    text = await text_of(replace(CV, cv=few))
+    assert "Programming: Java 17, Python (pandas)" in text
+    assert "Engineering: AutoCAD, QGIS" in text
+
+
 async def test_only_so_many_skills() -> None:
     # Nothing on the CV shows the last two of the twelve.
     few = replace(STYLES["classic"], most_skills=10)

@@ -275,6 +275,17 @@ def test_which_skills_stay_when_someone_wants_only_a_few() -> None:
     assert those_asked_for(found, names) == ("Python", "GitHub Actions")
 
 
+def test_skills_in_their_own_words_answer_the_ad() -> None:
+    names = ["Excel", "Java 17", "AWS (S3, EC2)", "Kotlin"]
+    both = sides(must=["Strong in Java", "EC2 and S3"], nice=[], of=mira_parts(skills=names))
+    assert those_asked_for(both.found, names) == ("Java 17", "AWS (S3, EC2)")
+    skills = suggested(both)["skills"]
+    assert skills.after == ("Java 17", "AWS (S3, EC2)", "Excel", "Kotlin")
+    assert skills.why == "The ad names Java 17 and AWS (S3, EC2)."
+    # AWS answers an ad that only has the names of its parts.
+    assert those_asked_for(both.found, ["Kotlin", "AWS"]) == ("AWS",)
+
+
 def test_the_point_that_answers_the_ad_goes_to_the_top() -> None:
     both = sides(must=["CI/CD with GitHub Actions"])
     points = suggested(both)["points"]
@@ -371,6 +382,15 @@ def test_what_the_profile_does_not_show() -> None:
         # The third says nothing that the first doesn't.
         "Machine learning or statistics",
     ]
+
+
+def test_what_is_missing_once_each() -> None:
+    must = ["AWS (EC2, S3, RDS)", "Jest or Vitest", "Message queues such as RabbitMQ or SQS"]
+    both = sides(must=must)
+    assert gaps(both.found, both.person) == ["AWS", "Jest or Vitest", "Message queues"]
+    # Cypress and Playwright differ, and Mocha is as good as Jest.
+    both = sides(must=["Jest", "Cypress"], of=mira_parts(skills=["Mocha", "Playwright"]))
+    assert gaps(both.found, both.person) == ["Cypress"]
 
 
 def test_lists_in_a_sentence() -> None:

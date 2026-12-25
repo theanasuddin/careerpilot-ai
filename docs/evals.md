@@ -8,7 +8,7 @@ written by hand.
 
 | What we measure | Now | On the first try |
 | --- | --- | --- |
-| Answers about ads that are right | 347 of 348 (99%) | 229 of 288 (79%) |
+| Answers about ads that are right | 346 of 348 (99%) | 229 of 288 (79%) |
 | Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
 | Made-up sentences in letters that get a mark | 51 of 51 (100%) | 34 of 40 (85%) |
 | Fine sentences that are left alone | 157 of 159 (98%) | 61 of 70 (87%) |
@@ -46,8 +46,8 @@ requirement are marked in the ad itself, and the other answers stand below it.
 | --- | --- | --- | --- |
 | Lines with a must-have | 29 | 125 of 125 | 0 |
 | Lines with a plus | 29 | 54 of 54 | 0 |
-| Skills they need | 29 | 136 of 136 | 0 |
-| Skills that are a plus | 28 | 56 of 56 | 1 |
+| Skills they need | 28 | 147 of 148 | 0 |
+| Skills that are a plus | 28 | 65 of 65 | 1 |
 | Languages | 29 | 51 of 51 | 0 |
 | Whether they need Finnish | 29 | 29 of 29 | 0 |
 | Years of experience | 29 | 14 of 14 | 0 |
@@ -60,6 +60,7 @@ requirement are marked in the ad itself, and the other answers stand below it.
 Still wrong:
 
 - `android-no-headings`, skills that are a plus: the rules add iOS development.
+- `integration-typed-dashes`, skills they need: the rules leave out Azure Functions.
 
 <!-- end -->
 

@@ -11,10 +11,8 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, cast, false, func, not_, or_, select
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.types import Text
 
 from landswell.agent.stages import closing_label
 from landswell.db.models import Application, Job, JobRequirements, Match, Preferences
@@ -26,6 +24,7 @@ from landswell.jobs.search import (
     JobRow,
     Viewer,
     at_companies,
+    names_skill,
     of_kinds,
     search_query,
     select_jobs,
@@ -34,6 +33,7 @@ from landswell.jobs.search import (
 from landswell.jobs.visible import listed_for
 from landswell.matching.evidence import Answer, Evidence
 from landswell.matching.person import Person, Places, places_of
+from landswell.matching.related import unmet
 from landswell.matching.score import POSSIBLE, STRONG, Fit, place_reason
 from landswell.matching.service import AD_COLUMNS, ad_from
 from landswell.matching.words import Strength, limit_label, points_of, strength
@@ -286,12 +286,12 @@ def _asks_for(skill: str) -> ColumnElement[bool]:
 
 
 def _has_skill(slug: str) -> ColumnElement[bool]:
-    wanted = cast([slug], ARRAY(Text))
-    return or_(
-        JobRequirements.must_skills.op("@>")(wanted),
-        JobRequirements.nice_skills.op("@>")(wanted),
-        JobRequirements.mentioned_skills.op("@>")(wanted),
+    named = (
+        JobRequirements.must_skills,
+        JobRequirements.nice_skills,
+        JobRequirements.mentioned_skills,
     )
+    return or_(*(names_skill(column, slug) for column in named))
 
 
 def _mentions(text: str) -> ColumnElement[bool]:
@@ -352,12 +352,9 @@ def table(found: Found, viewer: Viewer) -> str:
 
 def lacking(row: JobRow, viewer: Viewer, most: int = 3) -> list[str]:
     known = catalog().skills
-    missing = [
-        known[slug].name
-        for slug in (row.found.must_skills if row.found else [])
-        if slug in known and slug not in viewer.skills and slug not in LINES_OF_WORK
-    ]
-    return missing[:most]
+    asked = row.found.must_skills if row.found else []
+    tools = [slug for slug in asked if slug in known and slug not in LINES_OF_WORK]
+    return [known[slug].name for slug in unmet(tools, viewer.skills)[:most]]
 
 
 def note(row: JobRow, fit: Fit | None) -> str:

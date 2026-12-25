@@ -16,7 +16,7 @@ from landswell.letters.claims import CONFESSES, Entry, Gap, Grounds
 from landswell.letters.text import as_people_say
 from landswell.llm.grounding import Line, all_skills, skills_in, stems_of
 from landswell.matching.explain import shortened
-from landswell.matching.related import nearest
+from landswell.matching.related import is_nearly_known, nearest, without_examples
 from landswell.reading.numbers import IN_DIGITS, IN_WORDS, changes_in
 from landswell.reading.skills import (
     catalog,
@@ -309,8 +309,8 @@ def gap_in(
     said = [skills_in(line.text) for line in ad]
     best: tuple[float, Gap] | None = None
     for line in must:
-        asked = [slug for slug in line["skills"] if slug in names]
-        missing = [slug for slug in asked if slug not in known]
+        asked = without_examples(slug for slug in line["skills"] if slug in names)
+        missing = [slug for slug in asked if not is_nearly_known(slug, known)]
         whole = len(missing) == len(asked)
         if line["any_of"] and not whole:
             continue

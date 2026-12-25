@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 from landswell.reading.language_names import LanguageCode
-from landswell.reading.skills import skill_named, slugify
+from landswell.reading.skills import skill_named, slugify, well_written
 
 ItemKind = Literal[
     "experience", "education", "project", "certificate", "publication", "volunteering"
@@ -124,8 +124,8 @@ OwnSections = Annotated[
 
 
 def tidy_skills(names: list[str]) -> list[tuple[str, str]]:
-    """Slug and name for each skill, once, with the catalog's spelling: "postgres" becomes
-    PostgreSQL."""
+    """Slug and name for each skill, once. "postgres" becomes PostgreSQL, and what's called
+    either NLP or natural language processing stays the way the person says it."""
     result: dict[str, str] = {}
     for name in names:
         name = " ".join(name.split())
@@ -134,7 +134,6 @@ def tidy_skills(names: list[str]) -> list[tuple[str, str]]:
             result |= {slug: known for slug, known in tidy_skills(parts) if slug not in result}
             continue
         known = skill_named(name)
-        slug = known.slug if known else slugify(name)
-        if slug:
-            result.setdefault(slug, known.name if known else name)
+        if slug := known.slug if known else slugify(name):
+            result.setdefault(slug, well_written(name))
     return list(result.items())

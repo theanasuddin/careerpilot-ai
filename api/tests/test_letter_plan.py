@@ -248,6 +248,10 @@ def test_a_gap_is_what_the_ad_insists_on() -> None:
         "I haven't worked with Kubernetes yet, only with Docker."
     )
     assert gap("Kubernetes", knows="Kubernetes") is None
+    # One tool in detail, and one that hardly differs from another.
+    assert gap("AWS (EC2, S3, RDS)") == "I haven't worked with AWS yet."
+    assert gap("AWS (EC2, S3, RDS)", knows="AWS") is None
+    assert gap("Vitest", knows="Jest") is None
     # The ad comes back to Terraform.
     assert gap("Kubernetes", "Terraform", ad=("Our Terraform modules",)) == (
         "I haven't worked with Terraform yet."

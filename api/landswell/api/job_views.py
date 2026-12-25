@@ -30,6 +30,7 @@ from landswell.demo import DEMO_PERSON
 from landswell.jobs.search import JobRow, Viewer, read_viewer, select_jobs
 from landswell.matching import explain
 from landswell.matching.evidence import Evidence
+from landswell.matching.related import is_known, once_each
 from landswell.matching.score import Ad, Fit
 from landswell.matching.service import Matcher, ad_of
 from landswell.matching.words import (
@@ -79,7 +80,7 @@ def _summary(row: JobRow, viewer: Viewer, fit: Fit | None) -> dict[str, Any]:
         "finnish": found.finnish if found else None,
         "seniority": found.seniority if found else None,
         "years": found.years if found else None,
-        "skills": _skills(found.must_skills[:CARD_SKILLS], viewer) if found else [],
+        "skills": _skills(once_each(found.must_skills)[:CARD_SKILLS], viewer) if found else [],
         "match": _match(fit) if fit else None,
         "feedback": feedback.verdict if feedback else None,
         "application": ApplicationRefOut.model_validate(application) if application else None,
@@ -100,7 +101,7 @@ def _match(fit: Fit) -> MatchOut:
 def _skills(slugs: Iterable[str], viewer: Viewer) -> list[JobSkillOut]:
     known = catalog().skills
     return [
-        JobSkillOut(slug=slug, name=known[slug].name, have=slug in viewer.skills)
+        JobSkillOut(slug=slug, name=known[slug].name, have=is_known(slug, viewer.skills))
         for slug in slugs
         if slug in known
     ]

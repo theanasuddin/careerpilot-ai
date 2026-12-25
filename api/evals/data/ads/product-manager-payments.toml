@@ -18,7 +18,7 @@ html = """
 """
 
 [expected]
-must_skills = ["Product management", "SQL"]
+must_skills = ["Product management", "SQL", "PSD2"]
 languages = ["en required", "fi|sv plus"]
 finnish = "plus"
 years = 4

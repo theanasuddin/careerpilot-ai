@@ -19,6 +19,10 @@ New:
 
 Better:
 
+- Landswell knows some 1,200 skills by name instead of 468, and each keeps its own. Vitest stays Vitest
+  on your CV and doesn't turn into Jest any more, and "Java 17" counts for jobs that ask for Java.
+- An ad that names a skill in detail, such as "AWS (EC2, S3, RDS)", asks for it once. So do your gaps and
+  the numbers under Insights.
 - "Your week" counts only applications that are still sent, not those you moved back to Saved.
 
 ## 1.1.0, 25 December 2026

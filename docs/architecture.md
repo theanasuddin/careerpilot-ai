@@ -186,8 +186,8 @@ address (`links.yml`). It opens the page the way the app does, prints what it fo
 
 Rules in `api/landswell/reading/` read every ad after it's stored. They split it into
 sections by its headings, sort the lines into must-haves and nice-to-haves, find skills
-from a catalog of about 470, and work out which languages, years of experience and permits the
-employer wants. Each finding keeps the line it came from. What a job pays and whom to ask
+from a list of some 1,200, and work out which languages, years of experience and permits the
+employer wants. Which skill does instead of which is in `matching/related.py` (decision 17). Each finding keeps the line it came from. What a job pays and whom to ask
 about it comes from the same rules (`salary.py`, `people.py`). The result lives in
 `job_requirements`, and `READER_VERSION` marks which rules read an ad: raising it makes the
 scheduler read them all again. `NORMALIZER_VERSION` in `jobs/ingest.py` does the same for how

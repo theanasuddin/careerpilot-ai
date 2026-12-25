@@ -148,6 +148,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 14. [People add sections of their own, and no model reads them](docs/decisions/0014-sections-of-ones-own.md)
 15. [A CV is a choice from the profile](docs/decisions/0015-what-stays-off-a-cv.md)
 16. [People bring ads from anywhere, and rules read them](docs/decisions/0016-ads-from-anywhere.md)
+17. [Each skill goes by its own name](docs/decisions/0017-one-name-one-skill.md)
 
 </details>
 
@@ -183,7 +184,7 @@ whose answers are written by hand:
 
 | What we measure | Now | On the first try |
 | --- | --- | --- |
-| Answers about ads that are right | 347 of 348 (99%) | 229 of 288 (79%) |
+| Answers about ads that are right | 346 of 348 (99%) | 229 of 288 (79%) |
 | Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
 | Made-up sentences in letters that get a mark | 51 of 51 (100%) | 34 of 40 (85%) |
 | Fine sentences that are left alone | 157 of 159 (98%) | 61 of 70 (87%) |

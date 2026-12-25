@@ -21,7 +21,7 @@ html = """
 
 [expected]
 must_skills = ["Linux", "Networking"]
-nice_skills = ["SQL", "Zendesk", "Jira"]
+nice_skills = ["SQL", "Zendesk", "Jira", "DICOM"]
 languages = ["de required", "en required"]
 finnish = "not_mentioned"
 years = 1

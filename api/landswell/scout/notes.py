@@ -90,10 +90,14 @@ def what_you_have(fit: Fit, desk: Desk) -> str:
     asks = [ask for ask in fit.skills.asks if ask.must]
     met = [ask for ask in asks if ask.credit >= 1]
     known = catalog().skills
+    # One skill can meet two of them: AWS, where they ask for EC2 and S3.
+    mine = dict.fromkeys(
+        next((slug for slug in ask.skills if slug in desk.viewer.skills), ask.met_by[0])
+        for ask in met
+    )
     names = [
         in_a_sentence(known[slug].name)
-        for ask in met
-        for slug in ([each for each in ask.skills if each in desk.viewer.skills] or ask.met_by)[:1]
+        for slug in mine
         if slug in known and slug not in LINES_OF_WORK
     ]
     if not names:

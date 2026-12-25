@@ -101,6 +101,32 @@ def test_one_of_a_choice_is_enough_and_related_skills_count_a_little() -> None:
     assert by_first["terraform"].credit == 0
 
 
+def test_a_skill_in_detail_is_asked_for_once() -> None:
+    def asked(*must: str, nice: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
+        found = ad("Developer", must, nice)
+        return [ask.skills for ask in score(person(), found).skills.asks if ask.must]
+
+    assert asked("AWS (EC2, S3, RDS)", "Python", "Kotlin") == [("aws",), ("python",), ("kotlin",)]
+    assert asked("Good at Jest", "Vitest") == [("jest",)]
+    assert asked("CI/CD tools such as Jenkins or CircleCI") == [("ci-cd",)]
+    assert asked("Azure or Google Cloud") == [("azure", "google-cloud")]
+    # It's as firm as the firmest line about it.
+    assert asked("Ubuntu servers", nice=("Linux",)) == [("linux",)]
+
+
+def test_details_come_with_the_whole() -> None:
+    fit = score(person(), ad(must=["EC2 and S3", "AWS Lambda", "Azure Functions"]))
+    credit = {ask.skills[0]: ask.credit for ask in fit.skills.asks if ask.must}
+    assert credit["amazon-ec2"] == credit["amazon-s3"] == 1
+    assert 0.8 < credit["aws-lambda"] < 1
+    assert credit["azure-functions"] == 0
+
+
+def test_skills_in_the_persons_own_words() -> None:
+    own = parts(skills=["Java 17", "AWS (S3, EC2)", "Python"])
+    assert {"java", "aws", "amazon-s3", "python"} <= person(profile_parts=own).skills
+
+
 def test_missing_most_of_the_skills_holds_a_job_down() -> None:
     few = score(person(), ad(must=["Java", "Oracle Database", "Kubernetes", "Angular"]))
     assert [limit.name for limit in few.limits] == ["skills"]
