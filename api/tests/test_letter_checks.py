@@ -10,6 +10,7 @@ from landswell.letters.sides import (
     Side,
     only_about_them,
     parts_of,
+    said_to_them,
     speaks_as_them,
     speaks_past_them,
 )
@@ -17,6 +18,7 @@ from landswell.letters.style import habits_in, same_starts
 from landswell.letters.text import (
     contracted,
     halved,
+    in_good_english,
     lines_of,
     names_of,
     sentences_of,
@@ -761,6 +763,10 @@ def test_ours_in_an_ad_is_yours_in_a_letter(sentence: str, ours: str | None) -> 
     ]
     found = speaks_as_them(sentence, ad, ["Wrote the first version of our app."])
     assert (found and found[0]) == ours
+    # What a model writes is put right without asking anyone.
+    said = said_to_them(sentence, ad, ["Wrote the first version of our app."])
+    theirs = {"ours": "to yours.", "our": " your data team.", "Our": "Your booking system"}
+    assert (theirs[ours] in said and speaks_as_them(said, ad) is None) if ours else said == sentence
 
 
 def test_a_letter_that_says_ours_gets_a_mark() -> None:
@@ -834,3 +840,37 @@ def test_a_letter_can_be_too_short() -> None:
     [advice] = advice_on(review("I run pipelines. I like yours.", grounds()), letter=True)
     assert advice.startswith("It has 6 words, so there's room for more.")
     assert advice_on(review("I run pipelines.", grounds()), letter=False) == []
+
+
+def test_two_numbers_are_told_once() -> None:
+    """The second time it's a repetition, even in a sentence about something else."""
+    search = "At Loimu I cut the order search from 900 ms to 200 ms with a PostgreSQL index."
+    show = "I could show you the plan of the query that went from 900 ms to 200 ms."
+    first, second = review(f"{search}\n\n{show}", grounds()).sentences
+    assert not first.habits
+    assert "The letter has these numbers already" in str(second.habits[-1])
+    # One of them may come again, and other numbers may come at any time.
+    for fine in ("The 200 ms have held since then.", "I run 40 pipelines, and 2 people read them."):
+        found = review(f"{search}\n\n{fine}", grounds()).sentences[1]
+        assert not any("these numbers" in str(habit) for habit in found.habits)
+
+
+# What models get wrong, and rules put right
+
+
+@pytest.mark.parametrize(
+    ("said", "right"),
+    [
+        ("I'd start with the links to the harbours own systems.",
+         "I'd start with the links to the harbours' own systems."),
+        ("Most of the harbours own a boat lift.", "Most of the harbours own a boat lift."),
+        ("I like my own systems.", "I like my own systems."),
+        ("Since August 2024 I built the booking service.",
+         "Since August 2024 I've built the booking service."),
+        ("Since 2023 I also ran the reports.", "Since 2023 I've also run the reports."),
+        ("Since then I built two more.", "Since then I built two more."),
+        ("In August 2024 I built the page.", "In August 2024 I built the page."),
+    ],
+)  # fmt: skip
+def test_good_english(said: str, right: str) -> None:
+    assert in_good_english(said) == right

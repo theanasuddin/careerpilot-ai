@@ -218,6 +218,28 @@ _WORDS = _any(
     r"myriad",
     r"plethora",
 )
+# Words from reports. They're no mistake in somebody's own letter. In the place of an everyday word
+# they make a sentence sound like nobody.
+_OFFICE = _any(
+    r"identif(?:y|ies|ied|ying)",
+    r"optimi[sz](?:e|es|ed|ing|ations?)",
+    r"bottlenecks?",
+    r"implement(?:s|ed|ing|ations?)?",
+    r"integrat(?:e|es|ed|ing|ions?)",
+    r"functionalit(?:y|ies)",
+    r"demonstrat(?:e|es|ed|ing)",
+    r"initiat(?:e|es|ed|ing|ives?)",
+    r"perform(?:s|ed|ing|ance)?",
+    r"simultaneous(?:ly)?",
+    r"numerous",
+    r"various",
+    r"multiple",
+    r"obtain(?:s|ed|ing)?",
+    r"achiev(?:e|es|ed|ing)",
+    r"regarding",
+    r"prior to",
+    r"in order to",
+)
 _NOT_ONLY = _any(
     r"not (?:only|just|merely|simply)\b.{3,120}?\b(?:but|it's|they're)",
     r"(?:isn't|wasn't|aren't|weren't) (?:just|only|merely|simply)",
@@ -338,6 +360,10 @@ def worn_out(text: str, familiar: Set[str] = frozenset()) -> list[Habit]:
     return found
 
 
+def office_words(text: str) -> set[str]:
+    return {match[0].lower() for match in (*_OFFICE.finditer(text), *_WORDS.finditer(text))}
+
+
 def same_starts(sentences: Sequence[str]) -> set[int]:
     """The sentences that are the third in a row, or later, to begin with "I"."""
     found: set[int] = set()
@@ -355,6 +381,7 @@ SAME_START_HABIT = Habit(
     "Three sentences in a row begin with \u201cI\u201d. Begin one with when or where it was.",
 )
 SAID_TWICE = Habit(None, "The letter says this already. Cut it, or tell something new.")
+SAME_NUMBERS = Habit(None, "The letter has these numbers already. Once is enough.")
 ANOTHER_GAP = Habit(None, "Once is enough for what you haven't done. Cut this one.")
 NOT_ASKED = Habit(None, "There's no need to say what you haven't done here. Cut that part.")
 LEADS_NOWHERE = Habit(None, "They know what they do. Say what it has to do with you, or cut it.")

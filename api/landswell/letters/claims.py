@@ -935,6 +935,13 @@ def says_again(sentence: str, earlier: Iterable[str]) -> bool:
     )
 
 
+def has_the_numbers(sentence: str, earlier: Iterable[str]) -> bool:
+    """Whether one of the sentences before this one had two of its numbers together: "from 2 s to
+    300 ms"."""
+    numbers = _numbers_in(sentence)
+    return len(numbers) > 1 and any(len(numbers & _numbers_in(each)) > 1 for each in earlier)
+
+
 def _entries_named(sentence: str, entries: Iterable[Entry]) -> list[Entry]:
     said = f" {fold(sentence)} "
     return [entry for entry in entries if any(f" {fold(name)} " in said for name in entry.known_as)]

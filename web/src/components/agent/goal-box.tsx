@@ -146,19 +146,22 @@ export function GoalBox({
               framed ? "min-h-20 pt-4 text-base leading-relaxed" : "min-h-10 pt-1.5 text-sm leading-relaxed",
             )}
           />
-          <div className="flex items-center gap-2 pb-2.5 pl-4 pr-2.5 pt-1">
-            <p id={`${id}-left`} className="min-w-0 flex-1 text-xs text-fg-muted">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-2.5 pl-4 pr-2.5 pt-1">
+            <p id={`${id}-left`} className="min-w-0 grow basis-32 text-xs text-fg-muted">
               <Left />
             </p>
-            <ModelButton kind="agent" />
-            <Button type="submit" size="sm" disabled={!ready}>
-              {pending ? (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              ) : (
-                <ArrowUp aria-hidden="true" />
-              )}
-              {button}
-            </Button>
+            {/* With a long name, these two go on a line of their own. */}
+            <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
+              <ModelButton kind="agent" />
+              <Button type="submit" size="sm" disabled={!ready}>
+                {pending ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowUp aria-hidden="true" />
+                )}
+                {button}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

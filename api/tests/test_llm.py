@@ -321,7 +321,7 @@ async def test_the_best_model_is_worth_a_short_wait(
         waits.clear()
         respx.post(GROQ).mock(side_effect=replies)
         answer = await ask(
-            session, settings, "fix_text", answer=Colour,
+            session, settings, "fix_cv", answer=Colour,
             system="Name a colour.", user="?", max_output=900, min_output=500, patience=5,
         )  # fmt: skip
         return answer.model.name

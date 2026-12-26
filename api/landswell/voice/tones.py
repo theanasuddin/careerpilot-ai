@@ -84,19 +84,18 @@ _PLAIN = Tone(
         Example(
             {
                 "them": """\
-Airflow brings your shops their stock numbers before the doors open. At Havu it fills the reports \
-that sales reads in the morning, in forty pipelines a night that I run. I built checks into them \
-too, and when a number looks wrong, the run stops.""",
+Your shops need their stock numbers before the doors open. At Havu it's the reports that sales \
+reads in the morning, and I run the forty Airflow pipelines that fill them at night. I built \
+checks into them too, and when a number looks wrong, the run stops.""",
                 "work": """\
 Every night I run forty pipelines in Airflow at Havu, and they fill the reports that sales reads \
 in the morning. I built checks into them too, and when a number looks wrong, the run stops. At \
-your shops it's the stock numbers that have to be there before the doors open, and Airflow brings \
-them too.""",
+your shops it's the stock numbers that have to be there before the doors open.""",
                 "reason": """\
 My parents ran a corner shop, and nothing was worse than an empty shelf on a Saturday. Your shops \
-see what's in stock before the doors open, in numbers that Airflow brings them. At Havu it fills \
-the reports that sales reads in the morning, in forty pipelines a night that I run. When a number \
-looks wrong, the checks I built stop the run.""",
+see what's in stock before the doors open. At Havu it's the reports that sales reads in the \
+morning, and I run the forty Airflow pipelines that fill them at night. When a number looks wrong, \
+the checks I built stop the run.""",
             },
             """\
 I also moved our oldest jobs from cron to dbt, one table at a time, and they went from five hours \
@@ -159,21 +158,19 @@ _WARM = Tone(
         Example(
             {
                 "them": """\
-Someone in each of your shops needs to know what's in stock before the doors open, and Airflow \
-brings them the answer. At Havu it's the people in sales who read their reports in the morning. I \
-run the forty pipelines that fill them every night, and I built checks into them that stop a run \
-when a number looks wrong.""",
+Someone in each of your shops needs to know what's in stock before the doors open. At Havu it's \
+the people in sales who read their reports in the morning. I run the forty Airflow pipelines that \
+fill them every night, and I built checks into them that stop a run when a number looks wrong.""",
                 "work": """\
 The people in sales at Havu read their reports in the morning, and the forty Airflow pipelines I \
 run every night are what fills them. I built checks into them too, and when a number looks wrong, \
-the run stops. In each of your shops someone needs to know what's in stock before the doors open, \
-and Airflow brings them the answer.""",
+the run stops. In each of your shops someone needs to know what's in stock before the doors \
+open.""",
                 "reason": """\
 My parents ran a corner shop, and for them nothing was worse than an empty shelf on a Saturday. \
-Someone in each of your shops needs to know what's in stock before the doors open, and Airflow \
-brings them the answer. At Havu it's the people in sales who read their reports in the morning. I \
-run the forty pipelines that fill them every night, and I built checks into them that stop a run \
-when a number looks wrong.""",
+Someone in each of your shops needs to know what's in stock before the doors open. At Havu it's \
+the people in sales who read their reports in the morning. I run the forty Airflow pipelines that \
+fill them every night, and I built checks into them that stop a run when a number looks wrong.""",
             },
             """\
 Our oldest jobs were still on cron, so I moved them to dbt, one table at a time, and what took \
@@ -238,18 +235,18 @@ _CONFIDENT = Tone(
         Example(
             {
                 "them": """\
-Your shops open on the stock numbers that Airflow brings them. I run forty Airflow pipelines a \
-night at Havu, for the reports that sales reads in the morning. I built the checks that stop a run \
-when a number looks wrong.""",
+Your shops get their stock numbers before the doors open. I run forty Airflow pipelines a night at \
+Havu, for the reports that sales reads in the morning. I built the checks that stop a run when a \
+number looks wrong.""",
                 "work": """\
 I run forty Airflow pipelines a night at Havu, for the reports that sales reads in the morning. I \
-built the checks that stop a run when a number looks wrong. Your shops open on the stock numbers \
-that Airflow brings them.""",
+built the checks that stop a run when a number looks wrong. Your stock numbers have to be in the \
+shops before the doors open.""",
                 "reason": """\
 An empty shelf on a Saturday was the worst thing that could happen in my parents' corner shop. \
-Your shops open on the stock numbers that Airflow brings them. I run forty Airflow pipelines a \
-night at Havu, for the reports that sales reads in the morning, and I built the checks that stop \
-a run when a number looks wrong.""",
+Your shops get their stock numbers before the doors open. I run forty Airflow pipelines a night at \
+Havu, for the reports that sales reads in the morning, and I built the checks that stop a run when \
+a number looks wrong.""",
             },
             """\
 I cut our oldest jobs from five hours to two. They ran on cron, and I moved them to dbt, one table \
@@ -310,20 +307,19 @@ _FORMAL = Tone(
         Example(
             {
                 "them": """\
-Your shops rely on Airflow for their stock numbers, which have to be there before the doors open. \
-At Havu it fills the reports that the sales team reads in the morning, in forty pipelines a night \
-that I have run since 2023. I also built the checks that stop a run when a number looks wrong.""",
+Your shops rely on stock numbers that have to be there before the doors open. At Havu the sales \
+team reads its reports in the morning, and since 2023 I have run the forty Airflow pipelines that \
+fill them every night. I also built the checks that stop a run when a number looks wrong.""",
                 "work": """\
 Since 2023 I have run forty pipelines a night in Airflow at Havu, which fill the reports that the \
 sales team reads in the morning. I also built the checks that stop a run when a number looks \
-wrong. Your shops rely on Airflow as well, for stock numbers that have to be there before the \
+wrong. Your shops rely on their stock numbers in the same way, which have to be there before the \
 doors open.""",
                 "reason": """\
 My parents ran a corner shop, where an empty shelf on a Saturday was the worst thing that could \
-happen. Your shops rely on Airflow for their stock numbers, which have to be there before the \
-doors open. At Havu it fills the reports that the sales team reads in the morning, in forty \
-pipelines a night that I have run since 2023. I also built the checks that stop a run when a \
-number looks wrong.""",
+happen. Your shops rely on stock numbers that have to be there before the doors open. At Havu the \
+sales team reads its reports in the morning, and since 2023 I have run the forty Airflow pipelines \
+that fill them every night. I also built the checks that stop a run when a number looks wrong.""",
             },
             """\
 I moved our oldest jobs from cron to dbt, one table at a time, which brought them from five hours \
@@ -389,18 +385,18 @@ _LIVELY = Tone(
         Example(
             {
                 "them": """\
-The doors of your shops open, and the stock numbers have to be there already. Airflow brings them. \
-At Havu it's my job that it does: forty pipelines a night, for the reports that sales reads in the \
-morning. And when a number looks wrong? The checks I built stop the run.""",
+The doors of your shops open, and the stock numbers have to be there already. At Havu it's the \
+reports that sales reads in the morning. Forty Airflow pipelines fill them at night, and I'm the \
+one who runs them. And when a number looks wrong? The checks I built stop the run.""",
                 "work": """\
 Forty pipelines a night, in Airflow, and sales reads the reports in the morning. That's what I run \
 at Havu. When a number looks wrong, the checks I built stop the run. At your shops it's the stock \
 numbers, and they have to be there before the doors open.""",
                 "reason": """\
-An empty shelf on a Saturday. In my parents' corner shop nothing was worse. Your shops have \
-Airflow to bring them the stock numbers before the doors open. I run forty pipelines of it a \
-night at Havu, for the reports that sales reads in the morning. When a number looks wrong, the \
-checks I built stop the run.""",
+An empty shelf on a Saturday. In my parents' corner shop nothing was worse. Your shops get their \
+stock numbers before the doors open. At Havu I run forty Airflow pipelines a night, for the \
+reports that sales reads in the morning. When a number looks wrong, the checks I built stop the \
+run.""",
             },
             """\
 Five hours. That's what our oldest jobs took on cron. I moved them to dbt, one table at a time, \
@@ -410,7 +406,7 @@ years of sensor data in Python for a map of where the ground freezes.
 Snowflake? Not yet, only BigQuery. I'd start with the pages your shop staff look at, and I'd ask \
 them which number they check twice.
 
-I could show you one of those checks. It knows when a number looks wrong, and I'll tell you how.""",
+I could show you one of those checks, and a run that it stopped.""",
         ),
         Example(
             {

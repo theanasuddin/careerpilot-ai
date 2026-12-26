@@ -34,7 +34,9 @@ find the lines it rests on.
 A model takes over how the example letters are written, their mistakes included. One of them said "so I
 hear of it before anyone opens a report", which its plan didn't have, and the model wrote "so the page
 loads before the resident gives up" for someone who had never said so. The examples now say only what
-their plans say, and a test holds them to that.
+their plans say, and a test holds them to that. Later many of them had a tool do something for the
+reader, as in "Airflow brings your shops their stock numbers". In a letter to a company with harbours
+that became "Python and PostgreSQL do the heavy lifting", so tools only come up in what the person did.
 
 When there's no gap in the plan, the instructions say to leave out what they haven't done. Asked for the
 gap all the same, the model made one up: "I haven't used AI to improve my work yet." A sentence like that
@@ -66,18 +68,24 @@ in groups with one piece of advice each. It also finds sentences over 32 words, 
 begin the same way, eight words in a row from the ad, the employer's name where a letter could say
 "you", and the ad's "ours" where it has to be "yours".
 
-Qwen writes first. Its letters sound most like a person, and it takes two seconds. gpt-oss-120b on Groq
-corrects first, because it's better at doing what it's told.
+Qwen writes first. Its letters sound most like a person, and it takes two seconds. A letter has one of
+five tones, or the person's own (decision 19). The plan and the checks are the same for all of them.
 
-A letter has one of five tones, or the person's own, and before anyone sees it a second model reads it
-the way the employer would. Decision 19 has both. The plan and the checks are the same for all of them.
+Most of the time only the end of a sentence is wrong. "The search took 2 s, and now it takes 300 ms, so
+residents see their options without waiting" is true up to the last comma. Rules cut it there, and
+every other word stays the way it was written. What's left has to pass all the checks in its place, and a
+number, a tool or a name that was fine may not go with the rest. A sentence that says what another one
+says already goes as a whole, and so does a second gap.
 
-Sentences with a problem go back to a model with the reason, twice at most, and the second time to
-another one. Rewriting only those keeps the good ones as they are and fits into the tokens of a minute.
-After that the person decides, and
-every mark says what's behind it. The rules can't know what's true, only what the profile says, so
-"Yes, it's true" is always there. A letter with an open claim can't be approved, and only an approved
-one can be downloaded. A worn-out phrase doesn't stop anyone.
+What no cut puts right goes back to a model with the reason, twice at most. Qwen gets the first try,
+since it wrote the letter, and another model the second. A new sentence counts only when it has fewer
+problems than the old one and is still the same sentence. A line about the employer that comes back as
+something the person has done is turned away, and so is one that has "identify" and "bottlenecks" where
+the old one had everyday words. Rewriting only a few sentences also fits into the tokens of a minute.
+
+After that the person decides, and every mark says what's behind it. The rules can't know what's true,
+only what the profile says, so "Yes, it's true" is always there. A letter with an open claim can't be
+approved, and only an approved one can be downloaded. A worn-out phrase doesn't stop anyone.
 
 Answers to questions in application forms go through the same checks. When the profile has nothing
 to answer with, the model asks the person, because the alternative is a story that never happened.
@@ -104,8 +112,15 @@ of the evals now.
 - A second model that makes the plan. I tried it with gpt-oss-120b for the plan and Qwen for the letter.
   It chose the right work, and its plans were so stiff that the letters sounded like them. It also
   invented a reason to want the job. The plan by rules took half the tokens, and the letter was better.
-- A second model as the judge: see above. The one that reads each draft now may only say where it got
-  lost, and what's true stays with the rules.
+- A second model as the judge: see above.
+- A second model that reads each draft the way the employer would and says where it got lost. That was
+  live for some hours on 26 December. In twelve letters it had 24 remarks, and three of them were
+  useful. A few asked for something that wasn't true. Each one sent a sentence to be written again, and
+  most of those had been good: "Your harbours book out on a warm Friday in July, and the system has to
+  hold" came back as "I built the booking service that handles the busy Friday bookings". That isn't
+  true, and no rule had caught it, because each of its words was in the ad or on the profile.
+- gpt-oss-120b as the first one to correct. It does what it's told, and its sentences sound like a
+  report: "I want to identify performance bottlenecks early." Among Qwen's they stood out.
 - A model that names its lines before each sentence, or that fills in fields. That was the first version.
   It wrote sentences that were all true, and no letter.
 - A letter from a template with gaps: it can't lie, and everybody can tell.

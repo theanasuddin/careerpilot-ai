@@ -381,14 +381,14 @@ class Tailor:
         answer = await ask(
             self._session,
             self._settings,
-            "fix_text",
+            "fix_cv",
             system=FIX_SYSTEM,
             user=f"{self._sources()}\n\n{_to_fix(wrong)}",
             answer=Fixes,
             max_output=MAX_FIX_OUTPUT,
             min_output=MIN_FIX_OUTPUT,
             user_id=self._user_id,
-            models=self._routes["fix_text"],
+            models=self._routes["fix_cv"],
             temperature=0.3,
             seconds=self._left,
         )

@@ -6,7 +6,7 @@ ad. "I'd like to do the same for you" claims nothing at all.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -145,6 +145,16 @@ def speaks_past_them(sentence: str, company: str) -> str | None:
     return match[0] if about_them and not _YOU.search(plain) else None
 
 
+def claims_something(sentence: str, company: str = "") -> bool:
+    """Whether it says something about the person that's true or isn't. A wish claims nothing."""
+    parts = parts_of(sentence, company)
+    return any(
+        part.side == "person" and not part.wish and _DOES.search(part.text) for part in parts
+    )
+
+
+# "My first question is ..." has nobody doing anything in it.
+_DOES = re.compile(rf"\b(?:{_SUBJECTS})\b", re.IGNORECASE)
 _OURS = {"we": "you", "us": "you", "our": "your", "ours": "yours"}
 _WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
 # As many words in a row, that one included, as an ad and a letter don't share by accident: in
@@ -157,15 +167,29 @@ def speaks_as_them(
 ) -> tuple[str, str] | None:
     """The ad's "ours" in a letter, and what it has to be there: "I'd connect the harbours'
     systems to ours" is right only for someone who works there."""
+    found = _their_ours(sentence, ad, own)
+    return (found[0], _OURS[found[0].lower()]) if found else None
+
+
+def said_to_them(sentence: str, ad: Sequence[str], own: Sequence[str] = ()) -> str:
+    """The same with "yours" in the place of the ad's "ours"."""
+    while found := _their_ours(sentence, ad, own):
+        word = _OURS[found[0].lower()]
+        word = word.capitalize() if found[0][0].isupper() else word
+        sentence = f"{sentence[: found.start()]}{word}{sentence[found.end() :]}"
+    return sentence
+
+
+def _their_ours(sentence: str, ad: Iterable[str], own: Iterable[str]) -> re.Match[str] | None:
     plain = sentence.replace("\u2019", "'")
-    words = _WORD.findall(plain)
-    if _OURS.keys().isdisjoint(map(str.lower, words)):
+    words = list(_WORD.finditer(plain))
+    if _OURS.keys().isdisjoint(word[0].lower() for word in words):
         return None
-    stems = [in_stems(word) for word in words]
+    stems = [in_stems(word[0]) for word in words]
     theirs, mine = ([f" {in_stems(line)} " for line in lines] for lines in (ad, own))
     would = _WISH.search(plain) is not None
-    for at, word in enumerate(words):
-        if word.lower() not in _OURS:
+    for at, found in enumerate(words):
+        if (word := found[0]).lower() not in _OURS:
             continue
         least = IN_A_CLAIM if not would else WITH_OURS if word.lower() == "ours" else IN_A_WISH
         for start in range(max(0, at - least + 1), min(at, len(words) - least) + 1):
@@ -173,7 +197,7 @@ def speaks_as_them(
             if not stems_of(run).keys() - PLAIN or any(run in line for line in mine):
                 continue
             if any(run in line for line in theirs):
-                return word, _OURS[word.lower()]
+                return found
     return None
 
 

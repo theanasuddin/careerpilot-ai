@@ -8,7 +8,7 @@ from typing import Any
 
 from landswell.demo.story import BOARD, HER_TEXTS, MADE_UP, SAVED_LATELY, SEARCHES, SIGNATURE
 from landswell.interviews import coach, wording
-from landswell.letters import instructions, reader
+from landswell.letters import instructions
 from landswell.profile import sample
 from landswell.voice.tones import Opening
 from landswell.voice.voice import VoiceName
@@ -34,7 +34,7 @@ INTERVIEW_VERSION = _version(VERSION, wording.SYSTEM, coach.SYSTEM)
 def _letter_version(tone: VoiceName, opens: Opening) -> str:
     voice = Writing(samples=tuple(text for _, text in HER_TEXTS)).voice(tone)
     told = instructions.for_a_letter(voice, opens), instructions.for_a_fix(voice)
-    return _version(VERSION, told, reader.SYSTEM)
+    return _version(VERSION, told)
 
 
 _THE_OTHERS: tuple[VoiceName, ...] = ("warm", "confident", "formal", "lively")

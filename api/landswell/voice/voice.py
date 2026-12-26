@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Literal
 
-from landswell.letters.text import contracted, names_of, written_out
+from landswell.letters.text import contracted, in_good_english, names_of, written_out
 from landswell.voice.measure import Manner
 from landswell.voice.spelling import Spelling, spelled
 from landswell.voice.tones import PLANS, SAID, TONES, Opening, Tone, ToneName
@@ -78,6 +78,7 @@ class Voice:
 
     def said(self, sentence: str) -> str:
         """A sentence from a model, with what a rule can put right about the way it sounds."""
+        sentence = in_good_english(sentence)
         if self.writes_out:
             sentence = written_out(sentence)
         elif not self._manner or self._manner.contracts != "some":

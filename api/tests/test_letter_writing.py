@@ -16,12 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from landswell.core.config import Settings
 from landswell.core.steps import Step
 from landswell.db.models import ModelCall
-from landswell.letters import reader
 from landswell.letters.plan import plan_for
 from landswell.letters.write import Writer
 from landswell.llm.router import NoModelAvailable
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, draft, grounds, only_reads, reading
+from tests.letter_helpers import BUSY, draft, grounds
 
 pytestmark = pytest.mark.db
 
@@ -42,9 +41,9 @@ WORN_OUT = "I'm very excited about your company."
 
 @pytest.fixture(autouse=True)
 def cloudflare() -> Iterator[respx.Route]:
-    """Reads every letter, and has nothing to say against it."""
+    """Is busy, whatever it's asked."""
     with respx.mock as net:
-        route = respx.post(CLOUDFLARE, name="cloudflare").mock(side_effect=only_reads())
+        route = respx.post(CLOUDFLARE, name="cloudflare").mock(return_value=BUSY)
         yield route
         if not route.called:
             net.pop("cloudflare", None)
@@ -94,16 +93,9 @@ async def test_a_draft_without_problems_is_the_letter(
     assert written.made_by == "qwen3.8-27b on Groq"
     read = "Read the ad and your profile"
     chose = "Chose what goes in"
-    by_the_employer = "Read it the way the employer would"
-    assert told[-1] == [
-        read, chose, "Wrote a first draft", "Checked 5 sentences", by_the_employer
-    ]  # fmt: skip
+    assert told[-1] == [read, chose, "Wrote a first draft", "Checked 5 sentences"]
     assert [read, chose, "Writing a first draft"] in told
-    assert [step.found for step in written.steps][2:] == [
-        "95 words",
-        "All of them hold up.",
-        f"No sentence lost the reader. The one to remember: \u201c{FIRST}\u201d",
-    ]
+    assert [step.found for step in written.steps][2:] == ["95 words", "All of them hold up."]
     [question] = asked(groq)
     said = question["messages"][1]["content"]
     assert said.startswith("AD\n1. Senior Data Engineer at Tulva Payments Oy in Espoo, Finland\n")
@@ -132,17 +124,19 @@ async def test_a_letter_without_a_gap_isnt_asked_for_one(
     session: AsyncSession, settings: Settings
 ) -> None:
     own_idea = "I haven't used AI to improve my work yet, only my own intuition."
-    groq = respx.post(GROQ).mock(
-        side_effect=[draft([FIRST, SECOND], [THIRD, own_idea], [OFFER]), fixes(s4="")]
-    )
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, own_idea], [OFFER]))
     written = await Writer(session, settings, replace(grounds(), gap=None)).letter("Mira Lind")
 
-    first, again = asked(groq)
-    assert GAP not in first["messages"][0]["content"]
-    assert "Nothing about what they haven't done." in first["messages"][0]["content"]
-    assert "There's no need to say what you haven't done" in again["messages"][1]["content"]
+    [question] = asked(groq)
+    assert GAP not in question["messages"][0]["content"]
+    assert "Nothing about what they haven't done." in question["messages"][0]["content"]
+    # A model that does it all the same is wrong, and that takes no other model to see.
     assert own_idea not in written.body
-    assert written.steps[5].changes[0]["now"] == ""
+    left_out = written.steps[4]
+    assert left_out.title == "Left out 1 sentence"
+    [change] = left_out.changes
+    assert change["now"] == ""
+    assert "There's no need to say what you haven't done" in change["why"][0]
 
 
 async def test_the_person_may_say_what_they_havent_done(
@@ -196,18 +190,15 @@ async def test_only_the_sentences_with_a_problem_are_written_again(
             "Checked 6 sentences",
             "1 says more than your profile or the ad, and 1 sounds like a machine.",
         ),
-        # Nobody will remember a sentence that's about to go.
-        ("Read it the way the employer would", "No sentence lost the reader."),
         ("Wrote 2 sentences again", None),
         ("Checked again", "All of them hold up."),
     ]
-    [worn_out, made_up] = steps[5].changes
+    [worn_out, made_up] = steps[4].changes
     assert worn_out["was"] == WORN_OUT
     assert worn_out["why"][0].startswith("\u201cI'm very excited\u201d: Say what interests you")
     assert "Your profile doesn't mention Kubernetes" in " ".join(made_up["why"])
     first, second = asked(groq)
-    # The one that writes best isn't the one that fixes best.
-    assert (first["model"], second["model"]) == ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
+    assert (first["model"], second["model"]) == ("qwen/qwen3.8-27b", "qwen/qwen3.8-27b")
     to_fix = second["messages"][1]["content"].partition("SENTENCES TO FIX\n")[2]
     assert to_fix.startswith(f"1. {WORN_OUT}\n- ") and f"\n4. {MADE_UP}\n- " in to_fix
     assert FIRST not in to_fix
@@ -227,7 +218,7 @@ async def test_a_new_sentence_has_to_be_better(session: AsyncSession, settings: 
     ] * 2
     # The second try is another model's.
     assert [question["model"] for question in asked(groq)[1:]] == [
-        "openai/gpt-oss-120b", "qwen/qwen3.8-27b",
+        "qwen/qwen3.8-27b", "openai/gpt-oss-120b",
     ]  # fmt: skip
 
 
@@ -247,34 +238,34 @@ async def test_a_new_sentence_says_something_new(session: AsyncSession, settings
 
     # What nothing backs up goes, and the half that's new stays.
     assert f"{SECOND}\n\n{THIRD} Your payment events are what I'd like to work on. {OFFER}" in body
-    assert [change["now"] for change in steps[5].changes] == [
+    assert [change["now"] for change in steps[4].changes] == [
         "", "Your payment events are what I'd like to work on.",
     ]  # fmt: skip
 
 
 async def test_what_the_letter_says_twice_goes(session: AsyncSession, settings: Settings) -> None:
     again = "At Kuura I run forty Airflow pipelines, and sales reads the reports they fill."
-    respx.post(GROQ).mock(
-        side_effect=[draft([FIRST, SECOND], [THIRD, KAFKA], [again, OFFER]), fixes(s5="")]
+    groq = respx.post(GROQ).mock(
+        return_value=draft([FIRST, SECOND], [THIRD, KAFKA], [again, OFFER])
     )
 
     body, steps = await write(session, settings)
 
     assert again not in body and body.count("forty") == 1
-    [gone] = steps[5].changes
+    assert groq.call_count == 1
+    [gone] = steps[4].changes
     assert gone["why"] == ["The letter says this already. Cut it, or tell something new."]
 
 
 async def test_what_leads_nowhere_goes(session: AsyncSession, settings: Settings) -> None:
     flat = "You run card payments for banks and fintechs."
-    respx.post(GROQ).mock(
-        side_effect=[draft([FIRST, flat], [SECOND, THIRD], [KAFKA, OFFER]), fixes(s2="")]
-    )
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, flat], [SECOND, THIRD], [KAFKA, OFFER]))
 
     body, steps = await write(session, settings)
 
     assert f"{FIRST}\n\n{SECOND}" in body
-    [gone] = steps[5].changes
+    assert groq.call_count == 1
+    [gone] = steps[4].changes
     assert gone["why"] == ["They know what they do. Say what it has to do with you, or cut it."]
 
 
@@ -295,11 +286,11 @@ async def test_a_sentence_goes_when_nothing_true_is_left(
     assert f"{SECOND}\n\n{THIRD}" in body
     assert "Your payment events are what I'd like to work on." in body
     assert [step.title for step in steps[3:]] == [
-        "Checked 6 sentences", "Read it the way the employer would",
+        "Checked 6 sentences",
         "Wrote 1 sentence again", "Checked again",
         "Wrote 1 sentence again", "Checked again",
     ]  # fmt: skip
-    assert steps[5].changes[0]["now"] == ""
+    assert steps[4].changes[0]["now"] == ""
 
 
 async def test_what_cannot_be_fixed_is_left_for_the_person(
@@ -333,7 +324,7 @@ async def test_without_a_model_there_is_no_letter(
 
 async def test_half_a_letter_is_not_enough(session: AsyncSession, settings: Settings) -> None:
     respx.post(GROQ).mock(
-        side_effect=[draft([SECOND]), draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]), reading()]
+        side_effect=[draft([SECOND]), draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER])]
     )
 
     body, steps = await write(session, settings)
@@ -394,127 +385,137 @@ async def test_calls_are_logged_for_the_person(session: AsyncSession, settings: 
     await write(session, settings)
 
     calls = await session.scalars(select(ModelCall).order_by(ModelCall.created_at))
-    assert [(call.purpose, call.status) for call in calls] == [
-        ("write_text", "ok"), ("read_letter", "ok"),
-    ]  # fmt: skip
+    assert [(call.purpose, call.status) for call in calls] == [("write_text", "ok")]
 
 
-# Another model reads it
+# What rules put right by themselves
 
-BY_THE_EMPLOYER = "Read it the way the employer would"
+GUESS = f"{SECOND[:-1]}, so nobody in sales reads a wrong one."
+SEARCH = "At Loimu I cut the order search from 900 ms to 200 ms with a PostgreSQL index."
 
 
-async def test_a_sentence_that_loses_the_reader_is_written_again(
-    session: AsyncSession, settings: Settings, cloudflare: respx.Route
+async def test_only_what_doesnt_hold_goes(session: AsyncSession, settings: Settings) -> None:
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, GUESS], [THIRD, KAFKA], [OFFER]))
+
+    body, steps = await write(session, settings)
+
+    assert f"{FIRST} {SECOND}\n\n" in body
+    # Nobody had to write anything again.
+    assert groq.call_count == 1
+    assert [(step.title, step.found) for step in steps[4:]] == [
+        ("Shortened 1 sentence", "Every other word is the same."),
+        ("Checked again", "All of them hold up."),
+    ]
+    [change] = steps[4].changes
+    assert (change["was"], change["now"]) == (GUESS, SECOND)
+    assert "doesn't say this came of it (\u201cso nobody in sales" in change["why"][0]
+    assert steps[4].made_by is None
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        (f"{SEARCH[:-1]}, so couriers see their orders without waiting.", SEARCH),
+        ("I built REST APIs for the courier app at Loimu in Kotlin and Go.",
+         "I built REST APIs for the courier app at Loimu in Kotlin."),
+        ("I'd start with working with finance and compliance to agree what each number means.",
+         "I'd start with working with finance."),
+    ],
+)  # fmt: skip
+async def test_a_cut_takes_no_more_than_it_has_to(
+    session: AsyncSession, settings: Settings, said: str, kept: str
 ) -> None:
-    asks = "Which numbers does the check look at?"
-    cloudflare.mock(side_effect=only_reads(reading((2, "vague", asks), remembers=1)))
-    better = "A check I wrote in Python stops a pipeline when the numbers look wrong."
+    respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [said, KAFKA], [OFFER]))
+
+    body, _ = await write(session, settings)
+
+    assert f"{SECOND}\n\n{kept} {KAFKA}" in body
+
+
+async def test_nothing_sound_is_cut(session: AsyncSession, settings: Settings) -> None:
+    """Without its end, this one would say nothing of Kotlin."""
+    said = "I built REST APIs for the courier app at Loimu in Go and Kotlin."
+    better = "I built REST APIs for the courier app at Loimu in Kotlin."
     groq = respx.post(GROQ).mock(
-        side_effect=[draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]), fixes(s2=better)]
+        side_effect=[draft([FIRST, SECOND], [said, KAFKA], [OFFER]), fixes(s3=better)]
     )
 
     body, steps = await write(session, settings)
 
-    assert f"{FIRST} {better}\n\n" in body
-    read, wrote = steps[4], steps[5]
-    assert (read.kind, read.title, read.made_by) == (
-        "reader", BY_THE_EMPLOYER, "gpt-oss-120b on Cloudflare",
-    )  # fmt: skip
-    assert read.found == (f"1 sentence lost the reader. The one to remember: \u201c{FIRST}\u201d")
-    why = f"A reader at the company would say: \u201c{asks}\u201d"
-    assert wrote.changes == [{"was": SECOND, "now": better, "why": [why]}]
-    assert why in asked(groq)[1]["messages"][1]["content"]
-    # It gets the ad and the letter. The profile isn't in front of an employer either.
-    [question] = asked(cloudflare)
-    said = question["messages"][1]["content"]
-    assert said.startswith("AD\n1. Senior Data Engineer") and "PROFILE" not in said
-    assert f"\n\nLETTER\n1. {FIRST}\n2. {SECOND}\n" in said
+    assert f"{better} {KAFKA}" in body
+    assert [step.title for step in steps[3:]] == [
+        "Checked 5 sentences", "Wrote 1 sentence again", "Checked again",
+    ]  # fmt: skip
+    # Whoever wrote the letter corrects it, so it goes on sounding like one person.
+    assert [question["model"] for question in asked(groq)] == ["qwen/qwen3.8-27b"] * 2
 
 
-async def test_the_rules_have_the_last_word(
-    session: AsyncSession, settings: Settings, cloudflare: respx.Route
-) -> None:
-    """A reader who wants to know more doesn't get something made up."""
-    cloudflare.mock(side_effect=only_reads(reading((2, "vague", "How many people used it?"))))
-    respx.post(GROQ).mock(
+async def test_what_was_tried_already_is_told(session: AsyncSession, settings: Settings) -> None:
+    worse = "I led all of it on Kubernetes."
+    groq = respx.post(GROQ).mock(
         side_effect=[
-            draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]),
-            fixes(s2="A check I wrote for 400 people stops the pipeline."),
-            # The other model has nothing new to say.
-            fixes(s2=SECOND),
-        ]
-    )
-
-    body, steps = await write(session, settings)
-
-    assert SECOND in body and "400" not in body
-    assert [step.title for step in steps[-2:]] == ["Tried again"] * 2
-
-
-@pytest.mark.parametrize(("what", "gone"), [("anyone", True), ("vague", False), ("unclear", False)])
-async def test_what_anyone_could_have_written_may_go(
-    session: AsyncSession,
-    settings: Settings,
-    cloudflare: respx.Route,
-    what: reader.What,
-    gone: bool,
-) -> None:
-    said = reading((3, what, "Every other letter says this too."))
-    cloudflare.mock(side_effect=only_reads(said))
-    respx.post(GROQ).mock(
-        side_effect=[
-            draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]), fixes(s3=""), fixes(s3=""),
+            draft([FIRST, SECOND, MADE_UP], [THIRD, OFFER]), fixes(s3=worse), fixes(s3=""),
         ]
     )  # fmt: skip
 
     body, _ = await write(session, settings)
 
-    assert (THIRD not in body) == gone
+    assert MADE_UP not in body
+    second, third = (question["messages"][1]["content"] for question in asked(groq)[1:])
+    said = f"This was tried already, and it's no better: {worse}"
+    assert said not in second and said in third
 
 
-@pytest.mark.parametrize(
-    ("number", "say"),
-    [
-        # Said on purpose: a gap, and an offer at the end.
-        (4, "Why don't they know Kafka yet?"),
-        (5, "What would they show me?"),
-        # What the letter leaves out on purpose.
-        (2, "I can't tell how enthusiastic they are about the job."),
-        (2, "It doesn't say how this matches our need for Snowflake."),
-        # There's no such sentence, and no remark.
-        (9, "What is this about?"),
-        (2, "Hm."),
-    ],
-)
-async def test_some_remarks_are_passed_over(
-    session: AsyncSession, settings: Settings, cloudflare: respx.Route, number: int, say: str
+async def test_a_corrected_sentence_is_still_the_same(
+    session: AsyncSession, settings: Settings
 ) -> None:
-    cloudflare.mock(side_effect=only_reads(reading((number, "vague", say))))
-    groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER]))
-
-    _, steps = await write(session, settings)
-
-    assert (steps[-1].title, groq.call_count) == (BY_THE_EMPLOYER, 1)
-    assert steps[-1].found and steps[-1].found.startswith("No sentence lost the reader.")
-
-
-async def test_nobody_marks_their_own_work(session: AsyncSession, settings: Settings) -> None:
-    """The model that wrote it isn't asked what it thinks of it, wherever it runs."""
-    groq = respx.post(GROQ).mock(
-        side_effect=[BUSY, draft([FIRST, SECOND], [THIRD, KAFKA], [OFFER])]
+    """A line about them doesn't turn into something the person has done."""
+    theirs = "Your 40 banks send you their payment events through Kafka."
+    mine = "I built the check that looks after payment events."
+    put_right = "Your banks send you their payment events through Kafka."
+    respx.post(GROQ).mock(
+        side_effect=[
+            draft([theirs, FIRST, SECOND], [THIRD, KAFKA], [OFFER]),
+            fixes(s1=mine),
+            fixes(s1=put_right),
+        ]
     )
 
-    _, steps = await write(session, settings)
+    body, steps = await write(session, settings)
 
-    assert steps[2].made_by == "gpt-oss-120b on Groq"
-    # Qwen is busy, and nobody else is there.
-    last = steps[-1]
-    assert (last.title, last.status) == ("Nobody else has read it", "failed")
-    assert groq.call_count == 2
-    assert not {"gpt-oss-120b"} & {
-        model.short_name for model in reader.others_than("gpt-oss-120b on Groq")
-    }
+    assert mine not in body and f"{put_right} {FIRST}" in body
+    assert [step.title for step in steps[4:]] == [
+        "Tried again", "Wrote 1 sentence again", "Checked again",
+    ]  # fmt: skip
+
+
+async def test_a_number_is_not_given_up_at_once(session: AsyncSession, settings: Settings) -> None:
+    """An empty text from the first model would take the 200 ms with it."""
+    said = "I led the work that cut the order search at Loimu to 200 ms."
+    nothing = fixes(s3="")
+    respx.post(GROQ).mock(
+        side_effect=[draft([FIRST, SECOND], [said, KAFKA], [OFFER]), nothing, fixes(s3=SEARCH)]
+    )
+    body, _ = await write(session, settings)
+    assert SEARCH in body
+
+    respx.post(GROQ).mock(
+        side_effect=[draft([FIRST, SECOND], [said, KAFKA], [OFFER]), nothing, nothing]
+    )
+    body, _ = await write(session, settings)
+    # When both have nothing better, a letter that's true comes first.
+    assert "200 ms" not in body and said not in body
+
+
+async def test_yours_and_not_ours(session: AsyncSession, settings: Settings) -> None:
+    """Models copy the ad's "our" into a sentence that the person writes."""
+    said = "I'd like to start with connecting our data platform on AWS to what finance reads."
+    groq = respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [THIRD, said], [OFFER]))
+
+    body, _ = await write(session, settings)
+
+    assert "connecting your data platform on AWS" in body
+    assert groq.call_count == 1
 
 
 # Answers to questions in a form
@@ -609,8 +610,7 @@ async def test_a_quarrel_is_not_for_a_model_to_make_up(
 
 async def test_one_gap_is_enough_for_a_letter(session: AsyncSession, settings: Settings) -> None:
     gap, more = "I haven't used Kafka yet.", "I haven't used Terraform or Kubernetes either."
-    paragraphs = ([FIRST, SECOND], [gap, more, THIRD], [OFFER])
-    respx.post(GROQ).mock(side_effect=[draft(*paragraphs), fixes(s4="")])
+    respx.post(GROQ).mock(return_value=draft([FIRST, SECOND], [gap, more, THIRD], [OFFER]))
 
     body, _ = await write(session, settings)
 

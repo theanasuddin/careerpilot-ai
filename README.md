@@ -68,8 +68,8 @@ settle what's marked and approve the text. Your salary request and your start da
 
 A letter can be plain, warm, confident, formal or lively, or it can sound like you. For that you paste a
 few texts of your own, such as a long email, and see what the app noticed about how you write. Have two
-drafts that begin differently, and take the paragraphs you like from each. Before you see one, a second
-model reads it the way the employer would and says where it got lost.
+drafts that begin differently, and take the paragraphs you like from each. When the end of a sentence
+claims more than your profile does, only that end goes, and every other word stays as it was written.
 
 Free models do the work, and you can pick one yourself. If you'd like a stronger one, connect your own
 account at OpenRouter with a button. A letter by one of the strongest costs a few cents there.

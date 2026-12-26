@@ -64,9 +64,9 @@ Purpose = Literal[
     "check_goal",
     "pick_jobs",
     "write_text",
-    "read_letter",
+    "fix_letter",
     "suggest_cv",
-    "fix_text",
+    "fix_cv",
     "read_picture",
     "word_questions",
     "coach_answer",
@@ -105,13 +105,18 @@ ROUTES: Routes = {
         thinking(GROQ_GPT_OSS_120B, "medium", needs=3_000),
         CLOUDFLARE_GPT_OSS_120B,
     ),
-    # Reads a letter as the employer. It's never the one that wrote it. Cloudflare comes first,
-    # because Groq's minute is needed for the sentences to write again.
-    "read_letter": (CLOUDFLARE_GPT_OSS_120B, GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_QWEN),
-    # What to change in a CV, and the sentences that failed a check. The first one is better at
+    # Sentences of a letter that failed a check. Whoever wrote them corrects them, because the
+    # other one's sound like a report.
+    "fix_letter": (
+        GROQ_QWEN,
+        CLOUDFLARE_QWEN,
+        thinking(GROQ_GPT_OSS_120B, "low", needs=700),
+        CLOUDFLARE_GPT_OSS_120B,
+    ),
+    # What to change in a CV, and the wordings that failed a check. The first one is better at
     # doing what it's told.
     "suggest_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
-    "fix_text": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
+    "fix_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),
     # Questions for an interview, and what to say about an answer to one. Both have to sound
     # like a person who's curious, and someone is waiting.
     "word_questions": (GROQ_QWEN, GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),

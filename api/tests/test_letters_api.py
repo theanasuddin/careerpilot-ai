@@ -28,7 +28,7 @@ from landswell.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, Letters, code, draft, fix, only_reads, sentence
+from tests.letter_helpers import BUSY, Letters, code, draft, fix, sentence
 from tests.voice_helpers import CHATTY
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
@@ -47,7 +47,7 @@ WORN_OUT = "I'm thrilled to work with Spark."
 def models() -> Iterator[respx.Route]:
     """What Groq answers. Cloudflare only reads what others wrote."""
     with respx.mock:
-        respx.post(CLOUDFLARE).mock(side_effect=only_reads())
+        respx.post(CLOUDFLARE).mock(return_value=BUSY)
         yield respx.post(GROQ)
 
 
@@ -97,7 +97,7 @@ async def test_watching_a_letter_being_written(
     assert (last["in_doubt"], last["could_be_plainer"], last["advice"]) == (0, 0, [])
     assert [step["title"] for step in last["steps"]] == [
         "Read the ad and your profile", "Chose what goes in", "Wrote a first draft",
-        "Checked 4 sentences", "Read it the way the employer would",
+        "Checked 4 sentences",
     ]  # fmt: skip
     assert (last["made_by"], last["short"]) == ("qwen3.8-27b on Groq", True)
     assert [line["kind"] for line in last["lines"]] == [

@@ -13,13 +13,16 @@ from landswell.letters.claims import (
     NOT_YET,
     Grounds,
     check_claims,
+    has_the_numbers,
     in_common,
     says_again,
 )
 from landswell.letters.plan import Plan
 from landswell.letters.sides import (
     Side,
+    claims_something,
     only_about_them,
+    parts_of,
     speaks_as_them,
     speaks_past_them,
 )
@@ -30,9 +33,11 @@ from landswell.letters.style import (
     MANY_GAPS,
     NOT_ASKED,
     SAID_TWICE,
+    SAME_NUMBERS,
     SAME_START_HABIT,
     Habit,
     habits_in,
+    office_words,
     same_starts,
     says_ours,
     says_the_name,
@@ -162,6 +167,8 @@ def review(
                 habits = [habit for habit in habits if habit.say != GUESSES]
             if says_again(sentence, earlier):
                 habits.append(SAID_TWICE)
+            elif has_the_numbers(sentence, earlier):
+                habits.append(SAME_NUMBERS)
             # A letter may begin with the reader, and has to go on from there anywhere else. One
             # that begins with the person leads over to the reader.
             ends = index == len(line.sentences) - 1 and (
@@ -202,6 +209,34 @@ def review(
         lines.append(ReviewedLine("text", line.gap, tuple(found)))
         begins = False
     return Review(tuple(lines), words_in(text))
+
+
+# A sentence that's put right doesn't need many more words than it had.
+_LONGER, _ENOUGH_WORDS = 1.25, 16
+_WE = re.compile(r"\b(?:we|us|ours?)\b", re.IGNORECASE)
+_BACK_THEN = re.compile(
+    r"\b(?:(?:was|were|had|did|could)(?:n't)?|"
+    r"(?:everyone|everybody|nobody|people|they|teams?|users|colleagues|customers) \w+ed)\b",
+    re.IGNORECASE,
+)
+
+
+def is_another(new: str, old: str, company: str) -> bool:
+    """Whether a sentence that was only to be put right has become another one. Asked to correct
+    "Your harbours are full in July", a model wrote "I built the service that handles July"."""
+    return (
+        (claims_something(new, company) and not claims_something(old, company))
+        or bool(_WE.search(new) and not _WE.search(old))
+        or (_tells_of_back_then(new, company) and not _tells_of_back_then(old, company))
+        or not office_words(new) <= office_words(old)
+        or words_in(new) > max(words_in(old) * _LONGER, _ENOUGH_WORDS)
+    )
+
+
+def _tells_of_back_then(sentence: str, company: str) -> bool:
+    """ "Nobody had to wait after that": something that came of their work, without an "I"."""
+    sides = [part.side for part in parts_of(sentence, company)]
+    return not any(sides) and _BACK_THEN.search(sentence) is not None
 
 
 def unchecked(text: str, grounds: Grounds) -> Review:

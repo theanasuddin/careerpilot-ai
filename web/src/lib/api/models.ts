@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { demoToken } from "@/lib/demo";
+
 import { getApi, type ModelChoices, type WorkKind } from "./client";
 import { call } from "./errors";
 import { allTextsKey, creditKey, modelChoicesKey, offeredModelsKey } from "./keys";
 
-/** Which model someone wants for what, and their account at OpenRouter. */
-export function useModelChoices({ enabled = true }: { enabled?: boolean } = {}) {
+/** Which model someone wants for what, and their account at OpenRouter. The demo asks no models. We look
+ * at that just before we'd ask, because a page that has only come to life doesn't know where it is. */
+export function useModelChoices() {
   return useQuery({
     queryKey: modelChoicesKey,
     queryFn: () => call(getApi().GET("/models/choices")),
-    enabled,
+    enabled: () => typeof document === "undefined" || demoToken() === null,
   });
 }
 

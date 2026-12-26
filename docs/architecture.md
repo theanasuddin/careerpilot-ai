@@ -384,12 +384,13 @@ Writing goes like this (`letters/write.py`):
    to the ad. `private.py` finds what only the person can know, such as a childhood or a visit to the
    office. `style.py` looks for the phrases that make a letter sound like a machine or like nobody in
    particular.
-5. Another model reads it the way the employer would, with the ad beside it (`reader.py`). It names up
-   to three sentences that lost it and says why. When it's busy, or time runs out, the letter goes on
-   without it.
-6. Only the sentences with a problem go to a model again, with the reason. The second time it's another
-   model, and there's no third. A new sentence is kept when it has fewer problems than the old one. One
-   that nothing backs up can also go. The checks from step 4 have the last word.
+5. Where only a part of a sentence doesn't hold, `shorter.py` cuts that part: ", so nobody waits" at the
+   end, or "and Go" in a list. What's left has to pass every check in its place, and the cut may not take
+   a number, a tool or a name along that was fine. A sentence that repeats another one goes as a whole.
+6. What no cut puts right goes to a model again, with the reason: first to the one that wrote it, then to
+   another one, and there's no third time. A new sentence is kept when it has fewer problems than the old
+   one and still says the same thing. One that nothing backs up can also go. The checks from step 4 have
+   the last word.
 7. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
    the way they want it. Typos in what they wrote themselves are marked too (`reading/spelling.py`,
    decision 12), with a button for the right word.

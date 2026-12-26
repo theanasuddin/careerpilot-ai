@@ -29,7 +29,7 @@ from landswell.db.models import (
 )
 from tests.agent_helpers import FERRIES, PIPELINES, Opening, call, calls, desk_of, says, set_up
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, only_reads
+from tests.letter_helpers import BUSY
 from tests.tailor_helpers import tailored
 from tests.test_letters_api import FIRST, GOOD_DRAFT, LAST, LETTER, MADE_UP, SECOND, THIRD, draft
 
@@ -43,7 +43,7 @@ JOB = Opening("Data Engineer", ASKS, "Helsinki, Finland", company="kuura")
 def models() -> Iterator[respx.Route]:
     """What Groq answers. Cloudflare only reads what others wrote."""
     with respx.mock:
-        respx.post(CLOUDFLARE).mock(side_effect=only_reads())
+        respx.post(CLOUDFLARE).mock(return_value=BUSY)
         yield respx.post(GROQ)
 
 
@@ -111,8 +111,6 @@ async def test_a_letter_in_a_run(
     assert parts[1].startswith("Chose what goes in: it opens with your work at ")
     assert parts[2:] == [
         "Wrote a first draft: 60 words", "Checked 4 sentences: all of them hold up.",
-        "Read it the way the employer would: no sentence lost the reader. "
-        f"The one to remember: \u201c{FIRST}\u201d",
     ]  # fmt: skip
     assert (title, f"{parts[0]}\n{parts[1]}\nWriting a first draft", "working") in seen
     assert desk.steps.all[-1].jobs == [ids[PIPELINES]]

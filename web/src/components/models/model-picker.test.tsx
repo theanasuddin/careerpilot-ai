@@ -57,13 +57,15 @@ describe("The list of models", () => {
     ]);
   });
 
-  it("shows a few of them at first, and all when they want to", () => {
+  it("shows a few of them at first, and all when they want to", async () => {
     open();
     expect(options()).toHaveLength(3 + 8 + 1);
     fireEvent.click(screen.getByRole("option", { name: "Show all 12" }));
     expect(options()).toHaveLength(3 + 12);
     // Whoever uses the keyboard goes on with the first new one.
-    expect(screen.getByRole("option", { name: /^Model 5/ }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: /^Model 5/ }).getAttribute("aria-selected")).toBe("true"),
+    );
   });
 
   it("finds one among all of them by its name or its maker", async () => {
@@ -139,7 +141,7 @@ describe("The list of models", () => {
 });
 
 describe("One that takes an account", () => {
-  it("says what that is before they go", () => {
+  it("says what that is before they go", async () => {
     open();
     fireEvent.click(screen.getByRole("option", { name: /^Claude Sonnet 5.6/ }));
     expect(pick.mutate).not.toHaveBeenCalled();
@@ -150,7 +152,19 @@ describe("One that takes an account", () => {
       connectAt: "https://openrouter.ai/auth", wanted: { kinds: ["writing"], name: SONNET.name, title: SONNET.title },
     });
     fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+    // Back where they were, ready to look for another one.
     expect(options()).toHaveLength(12);
+    expect(screen.getByRole("option", { name: /^Claude Sonnet 5.6/ }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText(/^Find a model/)));
+  });
+
+  it("still shows all of them when they come back from one further down", () => {
+    open();
+    fireEvent.click(screen.getByRole("option", { name: "Show all 12" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Model 7/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+    expect(options()).toHaveLength(3 + 12);
+    expect(screen.getByRole("option", { name: /^Model 7/ }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("says how far a free one goes", () => {

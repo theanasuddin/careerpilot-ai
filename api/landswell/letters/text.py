@@ -180,6 +180,31 @@ def written_out(sentence: str) -> str:
     return sentence
 
 
+# "The connections to the harbours own systems", where the apostrophe is missing.
+_THEIR_OWN = re.compile(
+    r"\b((?:to|with|of|for|in|on|from|by|at|into|through) (?:the|your|our|my|their|its) "
+    r"(?:\w+ )?\w+[^\Ws]s) (?=own (?!(?:an?|the|one|two|some|many|no|their|its|my|your|our)\b)\w)"
+)
+# "Since August 2024 I built" goes on until today, so it's "I've built".
+_SINCE = re.compile(
+    r"\b([Ss]ince (?:[A-Z]\w+ )?(?:19|20)\d\d,? I) (also |mostly |mainly )?"
+    r"(was|did|gave|had|ran|saw|took|wrote|been|built|cut|held|kept|led|made|run|set|spent|taught|"
+    r"\w{3,}ed)\b"
+)
+_SINCE_THEN = {
+    "was": "been", "did": "done", "gave": "given", "ran": "run", "saw": "seen", "took": "taken",
+    "wrote": "written",
+}  # fmt: skip
+
+
+def in_good_english(sentence: str) -> str:
+    """With two mistakes put right that models make."""
+    sentence = _THEIR_OWN.sub(r"\1' ", sentence)
+    return _SINCE.sub(
+        lambda said: f"{said[1]}'ve {said[2] or ''}{_SINCE_THEN.get(said[3], said[3])}", sentence
+    )
+
+
 _NEW_THOUGHT = re.compile(
     r"(?:,? (?P<word>and|but|so)|;) (?=(?:I|we|you|it|they|that|this)(?:'\w+)? \w)"
 )

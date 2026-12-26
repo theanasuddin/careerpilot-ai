@@ -6,7 +6,7 @@ import { useModelChoices } from "@/lib/api/models";
  * and nothing until we know. */
 export function useWork(kind: WorkKind) {
   const inDemo = useInDemo();
-  const { data: choices } = useModelChoices({ enabled: !inDemo });
+  const { data: choices } = useModelChoices();
   if (inDemo || !choices) return null;
   return { choices, work: choices.work.find((work) => work.kind === kind)! };
 }

@@ -46,11 +46,6 @@ employer does, or with why they want the job, if they've said so. Both stand sid
 their own, and people take one or a paragraph from each. The rest of the letter has the same plan, so the
 paragraphs go together. When two of them tell about the same work, the page says so.
 
-Before the person sees a draft, another model reads it the way the employer would, with the ad beside it.
-It names three sentences at most that lose it: too vague, could be by anyone, unclear. It says what's
-missing, and the writer tries once more with that. The rules come last, so nothing gets in that way that
-isn't true.
-
 ## What we looked at
 
 - A [study of everyday writers](https://arxiv.org/html/2509.14543v1): with examples of someone's own
@@ -75,8 +70,8 @@ isn't true.
   Counting gives numbers that people can look at and put right.
 - A scale from formal to casual. Nobody knows what 7 out of 10 sounds like. An example shows it.
 - Two drafts from the same instructions. They have other words in the same places, and that's no choice.
-- A model as the judge of whether a letter is true. The reader may only say what it didn't understand
-  (decision 6 has the reasons).
+- A model that judges a letter, or reads it before the person does. Decision 6 has the reasons, and what
+  came of trying the second one.
 - Learning from every correction without a word. People should see what the app thinks of their style.
 
 ## What it means

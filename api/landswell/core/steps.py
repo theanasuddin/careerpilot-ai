@@ -5,6 +5,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, TypedDict
 
+# A "reader" was a second model that said what it made of a letter. A few letters from 26 December
+# 2026 still have that step.
 StepKind = Literal["read", "plan", "draft", "check", "reader", "fix"]
 
 

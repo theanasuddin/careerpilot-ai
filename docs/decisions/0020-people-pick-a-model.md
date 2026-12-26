@@ -26,9 +26,9 @@ app adds nothing to the price.
 The list has models that can keep to a form and use tools, because the app needs both, and that at least
 one company runs without keeping anything. On 26 December 2026 those were 184. Each says who makes it,
 what a letter or a goal costs with it, and how strong it is in the tests of
-[Artificial Analysis](https://artificialanalysis.ai/methodology/intelligence-benchmarking). Those tests are
-about knowledge, science and code, so the list adds that they don't say how well a model writes. The strongest comes first, then the best
-for a tenth of its price, and then the best free one.
+[Artificial Analysis](https://artificialanalysis.ai/methodology/intelligence-benchmarking). Those tests
+are about knowledge, science and code, so the list adds that they don't say how well a model writes. The
+strongest comes first, then the best for a tenth of its price, and then the best free one.
 
 What it costs was measured with real ads. A letter reads about 6,000 tokens and writes 3,000, with the
 thinking and the corrections. With Claude Sonnet 5.6 that's 4 cents, and a longer goal for the agent is
@@ -49,8 +49,8 @@ When someone's own model has no answer, a shared one takes over, so nobody goes 
 their credit ran out. They hear what was wrong, as only they can put it right.
 
 The rules stay the same for every model: what none of them gets to see, the check of each sentence, and
-the agent's question before it changes something. The model that reads a draft the way the employer would
-is still a shared one, because a writer doesn't notice its own mistakes. Only the agent may do more for
+the agent's question before it changes something. When sentences have to be written again, the model that
+someone picked gets both tries, so that a letter sounds like one person. Only the agent may do more for
 someone who pays for it, 16 questions and 150,000 tokens in place of 9 and 45,000. That limit was there
 for the free plans.
 

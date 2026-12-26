@@ -38,8 +38,9 @@ New:
 
 Better:
 
-- Before you see a letter, a second model reads it the way the employer would. What it didn't understand is
-  written again.
+- Corrections leave more of a draft alone. When only the end of a sentence claims too much, that end goes
+  and every other word stays. What has to be written again comes from the model that wrote the letter, so
+  it still sounds like one person.
 - The checks on letters give fewer false alarms, for example when a sentence compares the employer's work
   with yours.
 - A number stays on one line with its unit, in PDFs and in Word files.

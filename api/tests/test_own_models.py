@@ -27,7 +27,7 @@ from landswell.tasks.tick import HANDLERS, Context
 from tests.agent_helpers import PIPELINES, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import Letters, code, draft, only_reads
+from tests.letter_helpers import BUSY, Letters, code, draft
 from tests.openrouter_helpers import API, CHAT, KEY, PLACES, ROWS, SONNET, connected, place
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
@@ -384,7 +384,7 @@ async def for_text(session: AsyncSession, settings: Settings, user_id: uuid.UUID
 async def for_json(session: AsyncSession, settings: Settings, user_id: uuid.UUID) -> Asked:
     routes = await routes_for(session, settings, user_id, "writing")
     return await ask(
-        session, settings, "fix_text", models=routes["fix_text"], system="Name a colour.",
+        session, settings, "fix_letter", models=routes["fix_letter"], system="Name a colour.",
         user="Mira", answer=Colour, max_output=1_000, min_output=500, user_id=user_id,
     )  # fmt: skip
 
@@ -611,7 +611,7 @@ async def test_a_letter_by_the_model_they_picked(
     letters: Letters, session: AsyncSession, settings: Settings, user_id: uuid.UUID
 ) -> None:
     await connected(session, settings, user_id, "writing")
-    respx.post(CLOUDFLARE).mock(side_effect=only_reads())
+    respx.post(CLOUDFLARE).mock(return_value=BUSY)
     respx.post(GROQ).mock(return_value=GOOD_DRAFT)
     respx.post(CHAT).mock(side_effect=[GOOD_DRAFT, error(402, "Insufficient credits"), GOOD_DRAFT])
 

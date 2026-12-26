@@ -2,15 +2,16 @@
 
 The model writes plain text. One that has to name its lines between the sentences, or fill in
 fields, writes sentences and no letter. Rules look up every sentence afterwards and find what it
-rests on, and for a letter another model reads it the way the employer would. Only the sentences
-with a problem go back to a model, twice at most, and the rules have the last word. What's left
-after that is for the person to decide. Every step is told as it happens, so they can watch.
+rests on. Where only a part of a sentence doesn't hold, they cut that part, and every other word
+stays. What can't be cut goes back to the model that wrote it, then to another one, and the rules
+have the last word. What's left after that is for the person to decide. Every step is told as it
+happens, so they can watch.
 """
 
 import re
 import time
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.core.config import Settings
 from landswell.core.steps import Rewrite, Step, Steps, TellSteps
-from landswell.letters.claims import Grounds
+from landswell.letters.claims import Grounds, lost
 from landswell.letters.instructions import (
     for_a_fix,
     for_a_letter,
@@ -28,8 +29,9 @@ from landswell.letters.instructions import (
 )
 from landswell.letters.plan import Plan, plan_for
 from landswell.letters.questions import to_tell_first
-from landswell.letters.reader import Read, read_as_employer
-from landswell.letters.review import RestsOn, Review, Sentence, review
+from landswell.letters.review import RestsOn, Review, Sentence, is_another, review
+from landswell.letters.shorter import shorter
+from landswell.letters.sides import said_to_them
 from landswell.letters.style import (
     ANOTHER_GAP,
     LEADS_NOWHERE,
@@ -55,7 +57,7 @@ from landswell.voice.voice import Voice
 # At most, and at least. A model that thinks first needs most of it for that.
 MAX_OUTPUT, MIN_OUTPUT = 4_500, 600
 MAX_ANSWER_OUTPUT, MIN_ANSWER_OUTPUT = 4_000, 500
-MAX_FIX_OUTPUT, MIN_FIX_OUTPUT = 1_600, 700
+MAX_FIX_OUTPUT, MIN_FIX_OUTPUT = 1_600, 300
 # How often the sentences with a problem go back.
 ROUNDS = 2
 # A draft with fewer words isn't a letter, and another model gets a try.
@@ -71,8 +73,6 @@ MAX_LINES_NAMED = 4
 MAX_SECONDS = 150.0
 # The one that writes best is worth waiting for, when it's only busy for a moment.
 PATIENCE = 10.0
-# With less time than this, a letter isn't read by another model any more.
-TIME_TO_READ = 30.0
 
 
 class Fix(BaseModel):
@@ -122,6 +122,9 @@ class Reworded:
 
 
 type _Paragraphs = list[list[str]]
+# What comes in the place of a sentence, given its number and the text before and after it: other
+# sentences, or none. None to keep it.
+type _Instead = Callable[[int, Sentence, _Paragraphs, _Paragraphs], list[str] | None]
 
 
 class Writer:
@@ -146,7 +149,7 @@ class Writer:
         self.named: dict[str, RestsOn] = {}
         self._steps = Steps(tell)
         self._session, self._settings, self._user_id = session, settings, user_id
-        self._writers, self._fixers = routes["write_text"], routes["fix_text"]
+        self._writers, self._fixers = routes["write_text"], routes["fix_letter"]
         # Why the model they've picked didn't write it, if it didn't.
         self._instead: str | None = None
         self._voice = voice
@@ -179,7 +182,7 @@ class Writer:
             raise
         words = words_in(_joined(paragraphs))
         await self._steps.done("Wrote a first draft", self._said(words), made_by=made_by)
-        text = _joined(await self._polished(paragraphs, read_by_others_than=made_by))
+        text = _joined(await self._polished(paragraphs))
         voice = self._voice
         body = "\n\n".join([voice.hello(self.grounds.company), text, voice.bye(name)])
         return Written(body, self._named_in(text), made_by, self.steps, opens=opens)
@@ -435,12 +438,16 @@ class Writer:
         """The sentences of each paragraph that a model gave, without greetings and goodbyes, and
         with what rules can put right about how they sound."""
         lines = _GREETS.sub("", text, count=1).splitlines()
+        theirs = [line.text for line in self.grounds.whole_ad]
+        mine = [line.text for line in [*self.grounds.whole_profile, *self.grounds.own]]
         found = [
             [
                 half
                 for sentence in sentences_of(tidy_sentence(line))
                 if not _GOODBYE.match(sentence)
-                for half in halved(self._voice.said(sentence), self._voice.longest)
+                for half in halved(
+                    self._voice.said(said_to_them(sentence, theirs, mine)), self._voice.longest
+                )
             ]
             for line in (_NUMBERED.sub("", line) for line in lines)
         ]
@@ -448,20 +455,29 @@ class Writer:
 
     # The checks, and what they lead to
 
-    async def _polished(
-        self, paragraphs: _Paragraphs, *, read_by_others_than: str | None = None
-    ) -> _Paragraphs:
+    async def _polished(self, paragraphs: _Paragraphs) -> _Paragraphs:
         found = await self._checked(paragraphs, again=False)
-        read = await self._read_by_another(found, read_by_others_than)
+        shortened, changes = _with(found, self._shortened)
+        if changes:
+            await self._steps.begin("fix", "Taking out what doesn't hold")
+            await self._steps.done(
+                _what_went(changes), "Every other word is the same.", changes=changes
+            )
+            paragraphs = shortened
+            found = await self._checked(paragraphs, again=True)
         models = self._fixers
-        for _ in range(ROUNDS):
-            wrong = _to_write_again(found, read)
+        # What a model made of a sentence that wasn't any better.
+        tried: dict[str, str] = {}
+        for left in reversed(range(ROUNDS)):
+            wrong = _to_write_again(found, tried)
             count = len(wrong)
             if not count or self._left < SOONEST_ANSWER:
                 break
             await self._steps.begin("fix", f"Writing {_sentences(count)} again")
             try:
-                paragraphs, changes, made_by = await self._fixed(found, wrong, read, models)
+                paragraphs, changes, made_by = await self._fixed(
+                    found, wrong, models, tried, last=not left
+                )
             except NoModelAvailable:
                 await self._steps.failed(
                     f"Couldn't write {_sentences(count)} again",
@@ -476,33 +492,7 @@ class Writer:
                 f"Wrote {_sentences(len(changes))} again", made_by=made_by, changes=changes
             )
             found = await self._checked(paragraphs, again=True)
-            # What the reader said was about the draft. The rules read what's there now.
-            read = Read()
         return paragraphs
-
-    async def _read_by_another(self, found: Review, writer: str | None) -> Read:
-        """What another model says as the employer. Nobody, when there's no `writer`."""
-        if writer is None or self._left < TIME_TO_READ:
-            return Read()
-        await self._steps.begin("reader", "Reading it the way the employer would")
-        sentences = [sentence.text for sentence in found.sentences]
-        try:
-            read = await read_as_employer(
-                self._session, self._settings, self.grounds.ad, sentences,
-                written_by=writer, user_id=self._user_id, seconds=self._left,
-            )  # fmt: skip
-        except NoModelAvailable:
-            await self._steps.failed(
-                "Nobody else has read it", "Every other model is busy right now."
-            )
-            return Read()
-        count = len(read.remarks)
-        said = f"{_sentences(count)} lost the reader." if count else "No sentence lost the reader."
-        best = read.remembers
-        if best and best not in read.remarks and not _badness(found.sentences[best - 1]):
-            said += f" The one to remember: \u201c{sentences[best - 1]}\u201d"
-        await self._steps.done("Read it the way the employer would", said, made_by=read.made_by)
-        return read
 
     async def _checked(self, paragraphs: _Paragraphs, *, again: bool) -> Review:
         await self._steps.begin(
@@ -519,40 +509,42 @@ class Writer:
             voice=self._voice, opens=self._opens,
         )  # fmt: skip
 
+    def _shortened(
+        self, _: int, old: Sentence, before: _Paragraphs, after: _Paragraphs
+    ) -> list[str] | None:
+        """A sentence without the part that's wrong with it, when nothing sound goes with that."""
+        if not _badness(old):
+            return None
+        for new in shorter(old.text):
+            fine = not _problems(self._in_place(before, [new], after))
+            if fine and not _loses(old, [*before, [new], *after]):
+                return [new]
+        alone = not before[-1] and not after[0]
+        return [] if not alone and _says_nothing_new(old, [*before, *after]) else None
+
     async def _fixed(
         self,
         found: Review,
         wrong: Mapping[int, list[str]],
-        read: Read,
         models: tuple[Model, ...],
+        tried: dict[str, str],
+        *,
+        last: bool,
     ) -> tuple[_Paragraphs, list[Rewrite], str]:
         """Ask for better sentences, and keep those that are."""
         fixes, made_by = await self._ask_to_fix(found, wrong, models)
-        old_ones = [[sentence.text for sentence in line.sentences] for line in found.lines]
-        paragraphs: _Paragraphs = []
-        changes: list[Rewrite] = []
-        number = 0
-        for here, line in enumerate(found.lines):
-            if line.kind != "text":
-                paragraphs.append(old_ones[here])
-                continue
-            done: list[str] = []
-            for index, old in enumerate(line.sentences):
-                number += 1
-                after = [old_ones[here][index + 1 :], *old_ones[here + 1 :]]
-                new = fixes.get(number)
-                if new is not None:
-                    new = self._worth(
-                        new, old, [*paragraphs, done], after,
-                        remarked=number in read.remarks, needless=number in read.anyone,
-                    )  # fmt: skip
-                if new is None:
-                    done.append(old.text)
-                    continue
-                changes.append({"was": old.text, "now": " ".join(new), "why": wrong[number]})
-                done += new
-            if done:
-                paragraphs.append(done)
+
+        def instead(
+            number: int, old: Sentence, before: _Paragraphs, after: _Paragraphs
+        ) -> list[str] | None:
+            if (new := fixes.get(number)) is None:
+                return None
+            better = self._worth(new, old, before, after, last=last)
+            if better is None and new:
+                tried[old.text] = " ".join(new)
+            return better
+
+        paragraphs, changes = _with(found, instead)
         return paragraphs, changes, made_by
 
     async def _ask_to_fix(
@@ -563,7 +555,7 @@ class Writer:
         answer = await ask(
             self._session,
             self._settings,
-            "fix_text",
+            "fix_letter",
             system=for_a_fix(self._voice),
             user=f"{self._sources()}\n\n{_to_fix(found.sentences, wrong)}",
             answer=Fixes,
@@ -589,11 +581,10 @@ class Writer:
         before: _Paragraphs,
         after: _Paragraphs,
         *,
-        remarked: bool,
-        needless: bool,
+        last: bool,
     ) -> list[str] | None:
-        """What comes in the place of a sentence: a better one, or nothing. None to keep it.
-        `remarked` when it lost its reader, and `needless` when anyone could have written it."""
+        """What comes in the place of a sentence: the same one put right, or nothing. None to keep
+        it."""
         if new == [old.text]:
             return None
         there = self._in_place(before, new, after)
@@ -601,11 +592,14 @@ class Writer:
         there = [each for each in there if not _too_much(each)]
         if not there:
             # Better no sentence than one that isn't true, that comes twice or that says nothing.
-            # A paragraph needs one, though.
-            alone = not before[-1] and not after[0]
-            return [] if old.in_doubt or _too_much(old) or (needless and not alone) else None
-        better = _problems(there) < _badness(old) + remarked
-        return [each.text for each in there] if better else None
+            # But the other model gets a try first, when something about it is sound.
+            rest = [*before, *after]
+            nothing_sound = _says_nothing_new(old, rest) or not _loses(old, rest)
+            return [] if (old.in_doubt or _too_much(old)) and (last or nothing_sound) else None
+        kept = [each.text for each in there]
+        if _problems(there) >= _badness(old) or _loses(old, [*before, kept, *after]):
+            return None
+        return None if is_another(" ".join(kept), old.text, self.grounds.company) else kept
 
     def _in_place(
         self, before: _Paragraphs, new: Sequence[str], after: _Paragraphs
@@ -617,15 +611,57 @@ class Writer:
         return self._review(text).sentences[start : start + len(new)]
 
 
+def _with(found: Review, instead: _Instead) -> tuple[_Paragraphs, list[Rewrite]]:
+    """The text with something else in the place of some sentences, and what changed."""
+    old_ones = [[sentence.text for sentence in line.sentences] for line in found.lines]
+    paragraphs: _Paragraphs = []
+    changes: list[Rewrite] = []
+    number = 0
+    for here, line in enumerate(found.lines):
+        if line.kind != "text":
+            paragraphs.append(old_ones[here])
+            continue
+        done: list[str] = []
+        for index, old in enumerate(line.sentences):
+            number += 1
+            after = [old_ones[here][index + 1 :], *old_ones[here + 1 :]]
+            new = instead(number, old, [*paragraphs, done], after)
+            if new is None:
+                done.append(old.text)
+                continue
+            changes.append({"was": old.text, "now": " ".join(new), "why": problems_of(old)})
+            done += new
+        if done:
+            paragraphs.append(done)
+    return paragraphs, changes
+
+
 def _too_much(sentence: Sentence) -> bool:
     """Whether a text is better off without it."""
     needless = (SAID_TWICE, ANOTHER_GAP, NOT_ASKED, LEADS_NOWHERE)
     return any(habit in sentence.habits for habit in needless)
 
 
+def _says_nothing_new(sentence: Sentence, rest: _Paragraphs) -> bool:
+    """The same, looking at what would go with it. A second gap has names in it that nobody
+    needs, and what's said twice can have a number that's new."""
+    if SAID_TWICE in sentence.habits:
+        return not _loses(sentence, rest)
+    return _too_much(sentence)
+
+
+def _loses(old: Sentence, paragraphs: _Paragraphs) -> bool:
+    """Whether a number, a tool or a name of a sentence is gone from the text, although nobody
+    doubted it."""
+    doubted = " ".join(old.doubts)
+    return any(what not in doubted for what in lost(old.text, _joined(paragraphs)))
+
+
 def _another_first(models: tuple[Model, ...], asked: str) -> tuple[Model, ...]:
-    """Whoever couldn't do it goes to the end of the line."""
-    return tuple(sorted(models, key=lambda model: model.label == asked))
+    """Whoever couldn't do it goes to the end of the line, wherever it runs. The one that the
+    person has picked stays the first."""
+    name = asked.split(" on ")[0]
+    return tuple(sorted(models, key=lambda model: model.short_name == name and not model.is_own))
 
 
 # A model that greets and says goodbye although it was asked not to.
@@ -673,15 +709,23 @@ def _to_fix(sentences: Sequence[Sentence], wrong: Mapping[int, Sequence[str]]) -
     return "\n".join(["THE TEXT", *text, "", "SENTENCES TO FIX", *to_fix])
 
 
-def _to_write_again(found: Review, read: Read) -> dict[int, list[str]]:
+def _what_went(changes: Sequence[Rewrite]) -> str:
+    """ "Shortened 2 sentences and left out 1"."""
+    shorter = sum(bool(change["now"]) for change in changes)
+    gone = len(changes) - shorter
+    if not shorter:
+        return f"Left out {_sentences(gone)}"
+    return f"Shortened {_sentences(shorter)}" + (f" and left out {gone}" if gone else "")
+
+
+def _to_write_again(found: Review, tried: Mapping[str, str]) -> dict[int, list[str]]:
     """The sentences that something is wrong with, by their numbers."""
     wrong: dict[int, list[str]] = {}
     for number, sentence in enumerate(found.sentences, 1):
-        said = problems_of(sentence) if _badness(sentence) else []
-        if remark := read.remarks.get(number):
-            said.append(f"A reader at the company would say: \u201c{remark}\u201d")
-        if said:
-            wrong[number] = said
+        if _badness(sentence):
+            wrong[number] = problems_of(sentence)
+            if before := tried.get(sentence.text):
+                wrong[number].append(f"This was tried already, and it's no better: {before}")
     return wrong
 
 

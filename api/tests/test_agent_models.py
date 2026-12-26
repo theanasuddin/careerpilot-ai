@@ -232,7 +232,8 @@ async def test_the_model_they_picked_is_asked_first(make: MakeModel, log: Any) -
     assert model.asks_own and not make(world).asks_own
     [body], [key] = world.asked, world.keys
     assert (body["model"], key) == ("anthropic/claude-sonnet-5.6", KEY)
-    assert body["provider"] == {"zdr": True, "data_collection": "deny"}
+    keeps_nothing = {"zdr": True, "data_collection": "deny", "only": ["amazon-bedrock"]}
+    assert body["provider"] == keeps_nothing
     # Room to think, on top of what a question of ours takes. It takes no temperature.
     assert (body["reasoning"], body["max_tokens"]) == ({"effort": "low"}, 5_800)
     assert "temperature" not in body and "max_completion_tokens" not in body

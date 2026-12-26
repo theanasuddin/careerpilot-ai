@@ -101,6 +101,7 @@ function List({
   choices,
   offered,
   box,
+  from,
   onDone,
   onNeedsAccount,
 }: {
@@ -108,27 +109,48 @@ function List({
   choices: ModelChoices;
   offered: ReturnType<typeof useOfferedModels>;
   box: RefObject<HTMLInputElement | null>;
+  /** The model they've come back from. */
+  from: string | null;
   onDone: () => void;
   onNeedsAccount: (model: OfferedModel) => void;
 }) {
   const pick = usePickModel();
-  const [typed, setTyped] = useState("");
-  const [everything, setEverything] = useState(false);
-  const { picked, usual } = choices.work.find((work) => work.kind === kind)!;
-  // The one that Enter would pick.
-  const [at, setAt] = useState(picked ? (picked.own ? picked.name : `shared ${picked.name}`) : AUTOMATIC);
-  const canConnect = choices.connect_at !== null;
-  const connected = choices.account !== null && choices.account.trouble !== "disconnected";
-
   const offer = offered.data;
   const models = offer?.models ?? [];
   const marks = offer ? marksIn(offer) : new Map<string | null, string>();
-  const isPicked = (model: OfferedModel) => picked?.own === true && picked.name === model.name;
   // The ones that stand out come first, then the others from strong to weak.
   const inOrder = [...models.filter(({ name }) => marks.has(name)), ...models.filter(({ name }) => !marks.has(name))];
+
+  const list = useRef<HTMLDivElement>(null);
+  const [typed, setTyped] = useState("");
+  const [everything, setEverything] = useState(inOrder.findIndex(({ name }) => name === from) >= AT_FIRST);
+  const { picked, usual } = choices.work.find((work) => work.kind === kind)!;
+  // The one that Enter would pick.
+  const [at, setAt] = useState(
+    from ?? (picked ? (picked.own ? picked.name : `shared ${picked.name}`) : AUTOMATIC),
+  );
+  const canConnect = choices.connect_at !== null;
+  const connected = choices.account !== null && choices.account.trouble !== "disconnected";
+
+  const isPicked = (model: OfferedModel) => picked?.own === true && picked.name === model.name;
   // Whoever types a name looks among all of them.
   const shown = everything || typed.trim() ? inOrder : inOrder.filter((model, at) => at < AT_FIRST || isPicked(model));
   const strongest = models.find(({ name }) => name === offer?.strongest)?.strength;
+
+  function showAll() {
+    const next = inOrder.find((model) => !shown.includes(model))!.name;
+    const top = list.current?.scrollTop ?? 0;
+    setEverything(true);
+    // Once the line that was pressed is gone, the list goes back to its first one by itself. People go on
+    // where they were, with the first model that wasn't there before.
+    requestAnimationFrame(() => {
+      setAt(next);
+      if (!list.current) return;
+      list.current.scrollTop = top;
+      const rows = [...list.current.querySelectorAll("[cmdk-item]")];
+      rows.find((row) => row.getAttribute("data-value") === next)?.scrollIntoView({ block: "nearest" });
+    });
+  }
 
   function choose(name: string | null, own = false) {
     if (!pick.isPending) pick.mutate({ kinds: [kind], name, own }, { onSuccess: onDone });
@@ -156,7 +178,11 @@ function List({
           className="h-12 w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
         />
       </div>
-      <Command.List label="Models" className="min-h-0 flex-1 scroll-py-10 overflow-y-auto overscroll-contain px-3 pb-3">
+      <Command.List
+        ref={list}
+        label="Models"
+        className="min-h-0 flex-1 scroll-py-10 overflow-y-auto overscroll-contain px-3 pb-3"
+      >
         <Command.Empty className="px-3 py-6 text-sm leading-relaxed text-fg-muted">
           {offered.isLoading
             ? "Looking for it."
@@ -213,15 +239,7 @@ function List({
               />
             ))}
             {shown.length < inOrder.length && !typed.trim() ? (
-              <Command.Item
-                value="show all"
-                onSelect={() => {
-                  setEverything(true);
-                  // On with the first of those that weren't there before.
-                  setAt(inOrder.find((model) => !shown.includes(model))!.name);
-                }}
-                className={itemClasses}
-              >
+              <Command.Item value="show all" onSelect={showAll} className={itemClasses}>
                 <ChevronsDown className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
                 <span className="text-fg-muted">Show all {inOrder.length}</span>
               </Command.Item>
@@ -328,10 +346,18 @@ export function ModelPicker({
   const mouse = useClientValue(hasMouse, false);
   const offered = useOfferedModels(open && choices.connect_at !== null);
   const [without, setWithout] = useState<OfferedModel | null>(null);
+  const [from, setFrom] = useState<string | null>(null);
 
   function change(next: boolean) {
     onOpenChange(next);
-    if (!next) setWithout(null);
+    if (next) return;
+    setWithout(null);
+    setFrom(null);
+  }
+  function goBack() {
+    setFrom(without!.name);
+    setWithout(null);
+    if (mouse) requestAnimationFrame(() => box.current?.focus());
   }
   useOnLeave(() => {
     if (open) change(false);
@@ -354,7 +380,7 @@ export function ModelPicker({
             kind={kind}
             model={without}
             connectAt={choices.connect_at}
-            onBack={() => setWithout(null)}
+            onBack={goBack}
           />
         ) : (
           <List
@@ -362,6 +388,7 @@ export function ModelPicker({
             choices={choices}
             offered={offered}
             box={box}
+            from={from}
             onDone={() => change(false)}
             onNeedsAccount={setWithout}
           />
