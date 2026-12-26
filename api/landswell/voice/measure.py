@@ -70,15 +70,25 @@ def length_of(usual: int) -> Length:
     return "short" if usual <= _SHORT else "medium" if usual <= _MEDIUM else "long"
 
 
+def still_missing(texts: Iterable[str]) -> int:
+    """About how many more words we need to tell how someone writes."""
+    sentences = _sentences_in(texts)
+    of_sentences = (ENOUGH_SENTENCES - len(sentences)) * LENGTHS["medium"][0]
+    return max(ENOUGH_WORDS - sum(map(words_in, sentences)), of_sentences, 0)
+
+
+def _sentences_in(texts: Iterable[str]) -> list[str]:
+    prose = (paragraph for text in texts for paragraph in paragraphs_of(text))
+    return [each for paragraph in prose for each in sentences_of(paragraph) if words_in(each) > 1]
+
+
 def measure(texts: Iterable[str]) -> Manner | None:
     """None when there's too little to go by."""
     texts = list(texts)
-    prose = [paragraph for text in texts for paragraph in paragraphs_of(text)]
-    sentences = [each for paragraph in prose for each in sentences_of(paragraph)]
-    sentences = [each for each in sentences if words_in(each) > 1]
-    words = sum(map(words_in, sentences))
-    if words < ENOUGH_WORDS or len(sentences) < ENOUGH_SENTENCES:
+    if still_missing(texts):
         return None
+    sentences = _sentences_in(texts)
+    words = sum(map(words_in, sentences))
     lengths = sorted(map(words_in, sentences))
     whole = _straight(" ".join(sentences))
     often = _Often(len(sentences))

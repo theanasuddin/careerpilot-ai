@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, ChevronRight, CircleCheck, LoaderCircle, Pencil } from "lucide-react";
+import { Check, ChevronRight, CircleCheck, Columns2, LoaderCircle, Pencil } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Problem } from "@/components/ui/problem";
@@ -16,6 +16,7 @@ import { useText } from "@/lib/api/texts";
 import { momentLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { charsLabel, checkedSentences, countOpen, nextOpen, openLabel } from "@/lib/letters";
+import { compareHref, inTone, isOneOfTwo, tellApart } from "@/lib/writing";
 
 import { Legend, MarkedText } from "./marked-text";
 import { SentencePanel } from "./sentence-panel";
@@ -41,7 +42,7 @@ function Status({ text }: { text: WrittenText }) {
   }
   return (
     <p className="text-sm text-fg-muted">
-      {text.made_by ? "A draft" : "Yours"}, {size}.
+      {!text.made_by ? "Yours" : text.kind === "letter" && text.tone ? `A draft ${inTone(text.tone)}` : "A draft"}, {size}.
     </p>
   );
 }
@@ -52,6 +53,7 @@ export function TextView({
   text,
   title,
   onNew,
+  onOther,
   children,
 }: {
   applicationId: string;
@@ -60,6 +62,8 @@ export function TextView({
   title: ReactNode;
   /** Have another draft written. Left out for what only the person can write. */
   onNew?: () => void;
+  /** Have one written that begins differently. */
+  onOther?: () => void;
   /** Where to take it once it's approved. */
   children?: ReactNode;
 }) {
@@ -154,7 +158,9 @@ export function TextView({
             </Button>
             <TextMenu
               text={text}
+              compareHref={isLetter ? compareHref(applicationId) : undefined}
               onNew={onNew}
+              onOther={onOther}
               onGoBack={() => goBack.mutate(undefined, { onSuccess: settle })}
               onDelete={() => setDeleting(true)}
             />
@@ -187,6 +193,15 @@ export function TextView({
         />
       ) : (
         <>
+          {isOneOfTwo(text) ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg bg-surface px-4 py-3 text-sm text-fg ring-1 ring-line">
+              <p className="min-w-0 flex-1 basis-60">There are two drafts. {tellApart(text)}</p>
+              <ButtonLink href={compareHref(applicationId)} size="sm" variant="secondary">
+                <Columns2 aria-hidden="true" />
+                Compare them
+              </ButtonLink>
+            </div>
+          ) : null}
           {toSettle ? (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
               <p role="status" className="text-sm text-fg">
@@ -294,7 +309,7 @@ export function TextView({
           if (!next) remove.reset();
         }}
         title={isLetter ? "Delete this letter?" : "Delete this question and your answer?"}
-        description={text.has_previous ? "Both versions of it go. There's no way to get them back." : "There's no way to get it back."}
+        description={text.before ? "Both versions of it go. There's no way to get them back." : "There's no way to get it back."}
         confirm="Delete"
         pending={remove.isPending}
         error={messageOf(remove.error)}

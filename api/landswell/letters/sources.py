@@ -6,7 +6,7 @@ isn't in doubt because of a line that was left out.
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from functools import cached_property
 from urllib.parse import urlsplit
@@ -34,6 +34,11 @@ from landswell.matching.person import Person, describe_person, months_of
 from landswell.profile.store import ProfileParts, read_parts
 from landswell.reading.blocks import Section, parse_blocks, split_sections
 from landswell.sources.text import fold
+from landswell.voice.spelling import Spelling, spelling_of
+from landswell.voice.store import read_writing
+from landswell.voice.suggest import Suggestion, suggested
+from landswell.voice.voice import Voice, VoiceName
+from landswell.voice.writing import Writing
 
 MAX_AD, MAX_PROFILE = 5_000, 6_000
 ABOUT_LINES, DUTY_LINES = 3, 8
@@ -69,10 +74,26 @@ class BothSides:
     most_skills: int | None = None
     language: PaperLanguage | None = None
     called: Called | None = None
+    # How they write, and how they want it to sound.
+    writing: Writing = field(default_factory=Writing)
 
     @cached_property
     def grounds(self) -> Grounds:
         return grounds_of(self.job, self.found, self.person, self.profile, self.parts)
+
+    @cached_property
+    def suits(self) -> Suggestion:
+        """The tone that goes with the ad."""
+        job = self.job
+        return suggested(job.title, job.company_name, job.description_text, job.language)
+
+    def voice(self, name: VoiceName | None = None) -> Voice:
+        """A tone the way this person wants it. Without a name, it's what a new text gets."""
+        return self.writing.voice(name or self.writing.tone_for(self.suits), self._spelling)
+
+    def _spelling(self) -> Spelling | None:
+        """The ad's, because a letter that goes to Boston doesn't need two spellings."""
+        return spelling_of(self.job.description_text)
 
 
 async def read_both_sides(session: AsyncSession, application: Application) -> BothSides:
@@ -87,6 +108,7 @@ async def read_both_sides(session: AsyncSession, application: Application) -> Bo
         job, found or JobRequirements(must=[], nice=[]), person, profile, parts,
         pages=design.get("pages"), most_skills=design.get("most_skills"),
         language=design.get("language"), called=design.get("called"),
+        writing=await read_writing(session, preferences),
     )  # fmt: skip
 
 

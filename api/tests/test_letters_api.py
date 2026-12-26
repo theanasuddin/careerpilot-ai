@@ -12,7 +12,7 @@ import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from landswell.db.models import (
     ApplicationText,
@@ -29,6 +29,7 @@ from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.letter_helpers import BUSY, Letters, code, draft, fix, only_reads, sentence
+from tests.voice_helpers import CHATTY
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -219,7 +220,7 @@ async def test_putting_a_typo_right(letters: Letters) -> None:
     assert f"{FIRST} {right} {SECOND}" in now["body"]
     # It's as true as it was, and they get to see it once more before it goes out.
     assert (now["in_doubt"], now["misspelt"], sentence(now, right)["vouched"]) == (0, 0, True)
-    assert (now["status"], now["has_previous"]) == ("draft", True)
+    assert now["status"] == "draft" and now["before"]["was_approved"]
     gone = await letters.correct(letter, wrong, "poeple", "people")
     assert code(gone) == (409, "changed")
     assert code(await letters.correct(letter, right, "poeple", "people")) == (409, "changed")
@@ -276,7 +277,7 @@ async def test_an_approved_letter_that_changes(letters: Letters) -> None:
     assert await letters.standing() == "approved"
 
     changed = await letters.decide(letter, SECOND, "remove")
-    assert (changed["status"], changed["has_previous"]) == ("draft", True)
+    assert changed["status"] == "draft" and changed["before"]["was_approved"]
     # The one they approved stays the version before, however much changes after that.
     await letters.done("PUT", path, body=changed["body"].replace(LAST, "Let me show you one."))
     assert await letters.standing() == "draft"
@@ -296,13 +297,126 @@ async def test_a_new_draft_and_back_again(letters: Letters, models: respx.Route)
     assert states[0]["body"] == LETTER and states[0]["status"] == "writing"
     new = states[-1]
     assert (new["id"], new["status"], new["own_words"]) == (letter["id"], "draft", None)
-    assert f"{SECOND} {FIRST}" in new["body"] and new["has_previous"]
+    assert f"{SECOND} {FIRST}" in new["body"]
+    assert new["before"] == {
+        "tone": "plain", "opens": "them", "made_by": "qwen3.8-27b on Groq", "was_approved": True,
+    }  # fmt: skip
 
     path = f"/texts/{letter['id']}/previous"
     back = await letters.done("POST", path)
     assert (back["body"], back["status"]) == (LETTER, "approved")
     assert back["own_words"] == "I grew up next to a ferry line."
     assert (await letters.done("POST", path))["body"] == new["body"]
+
+
+async def test_a_letter_in_another_tone(letters: Letters, models: respx.Route) -> None:
+    models.mock(return_value=draft([FIRST, SECOND], ["I've used Airflow too.", LAST]))
+    there = await letters.texts()
+    assert (there["suits"]["tone"], there["usual_tone"], there["has_own_tone"]) == (
+        "plain", "plain", False,
+    )  # fmt: skip
+    letter = await letters.write(tone="formal")
+    assert (letter["tone"], letter["opens"]) == ("formal", "them")
+    assert "I have used Airflow too." in letter["body"]
+    assert letter["body"].endswith("Yours sincerely,\nTest Person")
+    said = json.loads(models.calls.last.request.content)["messages"][0]["content"]
+    assert "Every word is written out" in said
+
+    # It stays the tone of this letter, whatever is done to it.
+    short = await letters.decide(letter, "I have used Airflow too.", "remove")
+    assert short["tone"] == "formal"
+    # Their own way needs texts of theirs, and nobody has a tone called "loud".
+    assert (await letters.write(tone="own"))["tone"] == "plain"
+    path = f"/applications/{letters.application}/letter"
+    assert (await letters.ask("POST", path, tone="loud")).status_code == 422
+    # What they wrote themselves has none.
+    assert (await letters.own(LETTER))["tone"] is None
+
+
+OTHER = draft([SECOND, FIRST], [THIRD, LAST])
+
+
+async def test_two_drafts_to_choose_from(letters: Letters, models: respx.Route) -> None:
+    models.mock(side_effect=[GOOD_DRAFT, OTHER])
+    states = await letters.states(short=True, two=True, own_words="Ferries got me to school.")
+    now = states[-1]
+    assert (now["status"], now["opens"], now["tone"]) == ("draft", "reason", "plain")
+    assert f"{SECOND} {FIRST}" in now["body"] and now["own_words"] == "Ferries got me to school."
+    assert (now["before"]["opens"], now["before"]["was_approved"]) == ("them", False)
+    # Whoever watches sees that the first is there, and it stays in sight.
+    assert now["steps"][0]["title"] == "The first of two is ready"
+    assert now["steps"][0]["found"] == "It begins with what they do."
+    second = [state for state in states if state["opens"] == "reason"]
+    assert second[0]["body"] == LETTER and second[0]["status"] == "writing"
+    assert (await letters.texts())["letters_left"] == 6
+
+    path = f"/texts/{now['id']}/previous"
+    first = await letters.done("GET", path)
+    assert (first["body"], first["opens"], first["before"]) == (LETTER, "them", None)
+    assert sentence(first, FIRST)["profile"]
+    # Looking at it changes nothing.
+    assert (await letters.now())["body"] == now["body"]
+
+
+async def test_the_second_of_two_comes_to_nothing(
+    letters: Letters, app: FastAPI, models: respx.Route
+) -> None:
+    models.mock(side_effect=[GOOD_DRAFT, *[BUSY] * 9])
+    letter = await letters.write(two=True)
+    assert (letter["body"], letter["status"], letter["opens"]) == (LETTER, "draft", "them")
+    assert (letter["problem"], letter["before"]) == ("models_busy", None)
+    assert (await letters.texts())["letters_left"] == 7
+
+    # And when it was the last one for today, there's one.
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(DailyUsage).values(used=7))
+        await session.execute(delete(ModelCall))
+        await session.commit()
+    models.mock(side_effect=[OTHER, GOOD_DRAFT])
+    letter = await letters.write(two=True)
+    assert (letter["problem"], letter["before"]["opens"]) == (None, "them")
+    assert f"{SECOND} {FIRST}" in letter["body"]
+    assert (await letters.texts())["letters_left"] == 0
+
+
+async def test_the_best_of_both(letters: Letters, models: respx.Route) -> None:
+    # Nobody has time to say the last sentence better.
+    models.mock(side_effect=[GOOD_DRAFT, draft([SECOND, FIRST], [LAST, WORN_OUT]), *[BUSY] * 6])
+    letter = await letters.write(two=True, tone="warm")
+    letter = await letters.decide(letter, WORN_OUT, "keep")
+    path = f"/texts/{letter['id']}/mix"
+    ours, theirs = f"{SECOND} {FIRST}", f"{FIRST} {SECOND}"
+    ends = f"{LAST} {WORN_OUT}"
+
+    mixed = await letters.done("POST", path, paragraphs=[theirs, ends])
+    assert mixed["body"] == (
+        f"Hello Acme team,\n\n{theirs}\n\n{ends}\n\nWarm regards,\nTest Person"
+    )
+    assert (mixed["opens"], mixed["tone"], mixed["status"]) == ("them", "warm", "draft")
+    # What stands behind a sentence and what they've said about it come along.
+    assert sentence(mixed, WORN_OUT)["kept"] and sentence(mixed, FIRST)["profile"]
+    assert mixed["before"]["opens"] == "work"
+    back = await letters.done("POST", f"/texts/{letter['id']}/previous")
+    assert ours in back["body"]
+
+    # All of one is that one, and all of the other is the other.
+    assert (await letters.done("POST", path, paragraphs=[ours, ends]))["body"] == back["body"]
+    other = await letters.done("POST", path, paragraphs=[theirs, ends])
+    assert (other["body"], other["before"]["opens"]) == (mixed["body"], "work")
+    assert sentence(other, WORN_OUT)["kept"]
+    # Nothing that isn't in either of them.
+    refused = await letters.ask("POST", path, paragraphs=[theirs, "I led nine people."])
+    assert code(refused) == (409, "changed")
+    assert (await letters.ask("POST", path, paragraphs=[])).status_code == 422
+
+
+async def test_without_a_version_before(letters: Letters) -> None:
+    letter = await letters.own(LETTER)
+    assert letter["before"] is None
+    path = f"/texts/{letter['id']}"
+    assert code(await letters.ask("GET", f"{path}/previous")) == (409, "nothing_before")
+    refused = await letters.ask("POST", f"{path}/mix", paragraphs=[FIRST])
+    assert code(refused) == (409, "nothing_before")
 
 
 async def test_no_model_has_time(letters: Letters, models: respx.Route) -> None:
@@ -541,6 +655,14 @@ async def test_checking_a_letter(
     assert (response.json()["body"], response.json()["asks"]) == ("", ask)
     nobody = await client.post("/internal/check-letter", json={"job_id": 0}, headers=headers)
     assert nobody.status_code == 404
+    # In another tone, and in the way that somebody writes.
+    models.mock(return_value=draft([built], [long_enough]))
+    for body, ends in (
+        ({"tone": "formal", "opens": "work"}, "Yours sincerely"),
+        ({"tone": "own", "samples": [CHATTY]}, "Best wishes"),
+    ):
+        response = await client.post("/internal/check-letter", json=body, headers=headers)
+        assert f"\n\n{ends}," in response.json()["body"]
     # The made-up person is gone.
     async with app.state.sessionmaker() as session:
         assert await session.scalar(select(func.count()).select_from(Profile)) == 1

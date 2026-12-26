@@ -118,6 +118,19 @@ async def test_a_letter_in_a_run(
     assert desk.steps.all[-1].jobs == [ids[PIPELINES]]
 
 
+async def test_a_letter_in_the_tone_they_ask_for(
+    app: FastAPI, desk: Desk, ids: dict[Opening, int], models: respx.Route
+) -> None:
+    models.mock(return_value=GOOD_DRAFT)
+    said = await call(desk, "draft_cover_letter", id=ids[PIPELINES], tone="formal")
+    letter = await one(app, ApplicationText)
+    assert letter.tone == "formal" and letter.body.endswith("Yours sincerely,\nTest Person")
+    assert said.startswith("The draft is on the application's page.")
+    # A tone that doesn't exist is no reason to give up.
+    await call(desk, "draft_cover_letter", id=ids[PIPELINES], tone="friendly", again=True)
+    assert (await one(app, ApplicationText)).tone == "plain"
+
+
 async def test_a_letter_that_is_there_already(
     app: FastAPI, desk: Desk, ids: dict[Opening, int], models: respx.Route
 ) -> None:

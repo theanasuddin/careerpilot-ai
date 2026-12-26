@@ -16,6 +16,7 @@ import {
   Mail,
   MessageSquareText,
   PaletteIcon,
+  PenLine,
   Plus,
   Scale,
   Search,
@@ -261,6 +262,14 @@ function Palette({ close }: { close: () => void }) {
           >
             <PaletteIcon aria-hidden="true" />
             Choose a design for your documents
+          </Item>
+          <Item
+            value="Say how you write"
+            keywords={["tone", "voice", "style", "letter", "sample", "own", "formal", "warm", "words", "spelling", "british"]}
+            onSelect={() => run(() => router.push("/documents/writing"))}
+          >
+            <PenLine aria-hidden="true" />
+            Say how you write
           </Item>
           <Item
             value="See what people notice in your CV"

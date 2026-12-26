@@ -40,6 +40,12 @@ class SavedPage:
     url: str
     charset: str | None = None
 
+    @property
+    def text(self) -> str:
+        """All of it, whatever it's about."""
+        page = parse_html(decoded(self.content, self.charset))
+        return "" if page is None else html_to_text(pieces_to_html(pieces_of(page)))
+
 
 @dataclass(frozen=True)
 class Drawn:
@@ -49,6 +55,10 @@ class Drawn:
 
 
 type Opened = Written | SavedPage | Drawn
+
+
+class UnknownKind(UnreadableFile):
+    """Nothing that we know how to open."""
 
 
 def open_files(files: Sequence[bytes]) -> Opened:
@@ -77,7 +87,7 @@ def open_files(files: Sequence[bytes]) -> Opened:
         return _page(data)
     if (typed := _typed(data)) is not None:
         return Written(typed)
-    raise UnreadableFile(_what_to_do(data))
+    raise UnknownKind(_what_to_do(data))
 
 
 def _text_of(found: Parts) -> str:
@@ -128,7 +138,7 @@ def _page(content: bytes, url: str | None = None, charset: str | None = None) ->
     if page is None or not text_of(page):
         raise UnreadableFile("This page is empty.")
     if is_endless(page):
-        raise UnreadableFile("This page is too long for one job ad.")
+        raise UnreadableFile("This page is too long for us. Copy the part you need and paste it.")
     for address in (url, *page.xpath(_ITS_ADDRESS)):
         if address and str(address).startswith("http") and (found := _checked(str(address))):
             return SavedPage(content, found, charset)
@@ -166,7 +176,7 @@ def _message_in(data: bytes) -> Opened | None:
             return Written(html_to_text(html), html)
     if plain := found.get("text/plain"):
         return Written(decoded(*plain))
-    raise UnreadableFile("There's no text in this email. Copy the ad and paste it instead.")
+    raise UnreadableFile("There's no text in this email. Copy what you see and paste it instead.")
 
 
 # Plain text

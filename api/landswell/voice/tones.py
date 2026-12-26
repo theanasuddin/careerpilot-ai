@@ -303,7 +303,7 @@ _FORMAL = Tone(
         "Every word is written out: I have, I do not, you are, cannot. No contractions at all.",
         "Calm, whole sentences of 15 to 28 words that say how things hang together, with words "
         'such as "which", "where", "while" and "after".',
-        'Polite and exact: "I would like to begin with", "I would be glad to". Still everyday '
+        'Polite and exact: "I would like to begin with", "I would gladly explain". Still everyday '
         'words, so "use" and not "utilise", and nothing puffed up.',
     ),
     letters=(
@@ -333,8 +333,8 @@ years of sensor data in Python for a map of where the ground freezes.
 I have not used Snowflake yet, only BigQuery. I would like to begin with the pages that your shop \
 staff look at, and my first question to them would be which number they check twice.
 
-I would be glad to show you one of those checks and to explain how it recognises that a number \
-looks wrong.""",
+I would gladly show you one of those checks and explain how it recognises that a number looks \
+wrong.""",
         ),
         Example(
             {
@@ -360,7 +360,7 @@ I would like to begin with the link to the hospitals' own calendars. My first qu
 which of the two is right when they disagree, and who is called when a shift is left without a \
 nurse.
 
-I would be glad to explain the part of the code that decides who gets the room.""",
+I would gladly explain the part of the code that decides who gets the room.""",
         ),
     ),
     greeting="Dear",

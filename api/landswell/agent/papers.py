@@ -25,8 +25,10 @@ from landswell.cv.rules import listing
 from landswell.db.models import Application, ApplicationCv, ApplicationText
 from landswell.jobs.search import JobRow
 from landswell.letters import store as letters
+from landswell.letters.sources import read_both_sides
 from landswell.llm.plain import tidy_line
 from landswell.reading.language_names import LANGUAGE_NAMES
+from landswell.voice.voice import VoiceName
 
 # With less time than this there'd be a draft, but nobody would have checked it.
 LEAST_SECONDS = 60.0
@@ -44,7 +46,14 @@ _NOT_NOW: dict[type[Exception], str] = {
 
 
 async def draft_letter(
-    desk: Desk, why: str, job_id: int, *, their_words: str | None, short: bool, again: bool
+    desk: Desk,
+    why: str,
+    job_id: int,
+    *,
+    their_words: str | None,
+    short: bool,
+    again: bool,
+    tone: VoiceName | None = None,
 ) -> str:
     """Have a letter written, unless there is one. Returns what the agent hears."""
     desk.tried.add(kind := "draft_cover_letter")
@@ -73,7 +82,7 @@ async def draft_letter(
             async with desk.sessions() as session:
                 application = await on_their_board(session, desk, job_id)
                 text_id = await letters.begin_letter(
-                    session, application, own_words=own_words or None, short=short
+                    session, application, own_words=own_words or None, short=short, tone=tone
                 )
         except tuple(_NOT_NOW) as exc:
             return _gave_up(step, _NOT_NOW[type(exc)])
@@ -181,7 +190,7 @@ def _in_a_line(part: Mapping[str, Any]) -> str:
 async def _about_letter(desk: Desk, row: JobRow, text_id: uuid.UUID) -> str:
     async with desk.sessions() as session:
         text, application = await letters.find(session, desk.user_id, text_id)
-        found = letters.look_over(text, await letters.read_grounds(session, application))
+        found = letters.look_over(text, await read_both_sides(session, application))
     paragraphs = [
         " ".join(sentence.text for sentence in line.sentences)
         for line in found.lines

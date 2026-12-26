@@ -3,6 +3,7 @@
 import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 import { Misspelt, WAVY } from "@/components/ui/misspelt";
+import { Unbroken } from "@/components/ui/unbroken";
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { couldBePlainer, countOpen, isInDoubt, isMisspelt, isOpen, placedLines } from "@/lib/letters";
@@ -13,7 +14,7 @@ const MARKS = {
 };
 
 function Words({ sentence }: { sentence: CheckedSentence }) {
-  if (!isMisspelt(sentence)) return sentence.text;
+  if (!isMisspelt(sentence)) return <Unbroken text={sentence.text} />;
   return <Misspelt text={sentence.text} words={sentence.typos.map(({ word }) => word)} />;
 }
 

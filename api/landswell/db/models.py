@@ -147,12 +147,36 @@ class Preferences(Base):
     # What the check of their CV found and they said is fine: the keys of
     # `landswell.cv.noticed.Notice`.
     cv_left_as_is: Mapped[list[str]] = _text_list()
+    # How their letters and answers sound: a `landswell.voice.writing.WritingChoices`, without what
+    # they left as it is.
+    writing: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb"), nullable=False
+    )
     # Lets the link in an email switch emails off without signing in. It can't do more.
     email_token: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), server_default=text("gen_random_uuid()"), nullable=False, unique=True
     )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+
+
+class WritingSample(Base):
+    """Something they wrote themselves, to learn from how they write."""
+
+    __tablename__ = "writing_samples"
+    __table_args__ = (Index("ix_writing_samples_user_id", "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
 
 
 class Signature(Base):
@@ -864,6 +888,10 @@ class ApplicationText(Base):
     # What the person said about this job, for the text to build on.
     own_words: Mapped[str | None] = mapped_column(Text)
     short: Mapped[bool] = _no()
+    # How a model was to write it: a `landswell.voice.voice.VoiceName`, and for a letter a
+    # `landswell.voice.tones.Opening`.
+    tone: Mapped[str | None] = mapped_column(Text)
+    opens: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default=text("'writing'"), nullable=False)
     # As it goes out, with the greeting and the name.
     body: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)

@@ -70,6 +70,11 @@ from landswell.typeset.design import (
 from landswell.typeset.design import Part as CvPart
 from landswell.typeset.ink import Ink
 from landswell.typeset.reading import Found
+from landswell.voice.measure import Contracts, Length
+from landswell.voice.spelling import Spelling
+from landswell.voice.tones import Opening, ToneName
+from landswell.voice.voice import VoiceName
+from landswell.voice.writing import ToneChoice, WritingChoices
 
 Seniority = Literal["junior", "mid", "senior", "lead"]
 
@@ -1434,6 +1439,15 @@ class EarlierAnswerOut(BaseModel):
     at: datetime
 
 
+class VersionOut(BaseModel):
+    """What there is to know about the version before."""
+
+    tone: VoiceName | None
+    opens: Opening | None
+    made_by: str | None
+    was_approved: bool
+
+
 class TextOut(BaseModel):
     """A letter, or an answer to a question in a form, with what the checks found."""
 
@@ -1451,6 +1465,10 @@ class TextOut(BaseModel):
     # What the person said about this job for it to build on.
     own_words: str | None
     short: bool
+    # How it's meant to sound and what a letter begins with: what they do, the closest work, or
+    # why the person wants this job. Neither is known for a text that no model wrote.
+    tone: VoiceName | None
+    opens: Opening | None
     status: Literal["writing", "draft", "approved", "failed"]
     body: str
     # What it's written in, for whoever has the page read to them.
@@ -1474,16 +1492,34 @@ class TextOut(BaseModel):
     # Why there's nothing new, and when a model is free again.
     problem: Problem | None
     retry_at: datetime | None
-    has_previous: bool
+    # To compare it with, or to go back to. GET it from `/texts/{text_id}/previous`.
+    before: VersionOut | None
     approved_at: datetime | None
     updated_at: datetime
 
 
+class TakeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tone: VoiceName
+    opens: Opening
+
+
 class RecordedLetterOut(BaseModel):
-    """In the demo: a letter that a visitor can watch being written."""
+    """In the demo: a letter that a visitor can watch being written, and in which ways."""
 
     application_id: uuid.UUID
     company: str
+    takes: list[TakeOut]
+
+
+class SuitsOut(BaseModel):
+    """The tone that goes with the ad, and why: "It's a senior role, where results come first." """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    tone: ToneName
+    why: str
 
 
 class TextsOut(BaseModel):
@@ -1494,6 +1530,11 @@ class TextsOut(BaseModel):
     answers: list[TextOut]
     # False while there's no work on the profile to write about.
     can_write: bool
+    suits: SuitsOut
+    # What a new text gets when they pick no other, and whether there's enough of their own to
+    # write like them.
+    usual_tone: VoiceName
+    has_own_tone: bool
     letters_left: int
     letters_a_day: int
     answers_left: int
@@ -1504,6 +1545,12 @@ class TextsOut(BaseModel):
 class LetterIn(BaseModel):
     own_words: Text2000 = None
     short: bool = False
+    # Without one it's their usual tone.
+    tone: VoiceName | None = None
+    opens: Opening = "them"
+    # Two drafts that begin differently. The first is the version before the second, and each
+    # counts as one of the day's letters.
+    two: bool = False
 
 
 class QuestionIn(BaseModel):
@@ -1517,6 +1564,7 @@ class AnswerIn(BaseModel):
     """What the person would say, for an answer to build on."""
 
     own_words: Text2000 = None
+    tone: VoiceName | None = None
 
 
 class BodyIn(BaseModel):
@@ -1535,10 +1583,97 @@ class SentenceTypoIn(TypoIn):
     sentence: SentenceText
 
 
+class MixIn(BaseModel):
+    """Paragraphs of a letter and of the version before it, in their new order. The greeting and
+    the end come from the version that the first one is from."""
+
+    paragraphs: Annotated[
+        list[Annotated[str, StringConstraints(min_length=1, max_length=4000)]],
+        Field(min_length=1, max_length=20),
+    ]
+
+
 class SayAgainIn(BaseModel):
     sentence: SentenceText
     # What to change about it, in the person's own words.
     wish: Annotated[str | None, Field(max_length=300), AfterValidator(_blank_to_none)] = None
+
+
+# How someone writes
+
+
+class ToneOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: ToneName
+    title: str
+    says: str
+    suits: str
+    # The same piece of work in each of them.
+    example: str
+
+
+class SampleOut(BaseModel):
+    """A text of their own."""
+
+    id: uuid.UUID
+    title: str
+    text: str
+    words: int
+    created_at: datetime
+
+
+class MannerOut(BaseModel):
+    """What we counted in their texts, before they put anything right."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    words: int
+    sentences: int
+    # Words in the sentence in the middle, and what we call that.
+    usual: int
+    length: Length
+    # Whether they write "I'm". None when there was no place for it.
+    contracts: Contracts | None
+    # Whether they begin sentences with "And" or "But", ask questions, and so on.
+    links: bool
+    asks: bool
+    exclaims: bool
+    dashes: bool
+    favourites: list[str]
+    spelling: Spelling | None
+    greeting: str | None
+    goodbye: str | None
+
+
+class PassageOut(BaseModel):
+    text: str
+    # Whether a model gets to read it.
+    used: bool
+
+
+class WritingOut(BaseModel):
+    """How someone writes, and how their letters should sound."""
+
+    tones: list[ToneOut]
+    choices: WritingChoices
+    # What a new letter gets when they pick no other tone. "ad" is whatever suits the ad.
+    usual: ToneChoice
+    # The oldest first.
+    samples: list[SampleOut]
+    samples_at_most: int
+    # About how many more words in whole sentences we need before we can tell anything.
+    words_missing: int
+    found: MannerOut | None
+    # The tone that comes closest to it.
+    closest: ToneName | None
+    # Out of these they can pick what a model reads.
+    passages: list[PassageOut]
+
+
+class SampleIn(BaseModel):
+    title: Text80 = None
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60_000)]
 
 
 # CVs

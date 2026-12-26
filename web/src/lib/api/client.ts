@@ -104,6 +104,16 @@ export type CheckedSentence = Schemas["CheckedSentenceOut"];
 export type WritingStep = Schemas["WritingStepOut"];
 export type SourceLine = Schemas["SourceLineOut"];
 export type LetterInput = Schemas["LetterIn"];
+/** How a letter sounds: one of five tones, or the person's own way. */
+export type VoiceName = WrittenTexts["usual_tone"];
+/** What a letter begins with. */
+export type Opening = NonNullable<WrittenText["opens"]>;
+/** How someone writes: their own texts, what we found in them, and what they chose. */
+export type WritingPage = Schemas["WritingOut"];
+export type WritingChoices = Schemas["WritingChoices"];
+export type Tone = Schemas["ToneOut"];
+export type WritingSample = Schemas["SampleOut"];
+export type Manner = Schemas["MannerOut"];
 export type QuestionInput = Schemas["QuestionIn"];
 export type SentenceDecision = Schemas["DecisionIn"]["decision"];
 /** The CV for one job, with every change in its place. */

@@ -32,8 +32,9 @@ from landswell.db.models import (
     Profile,
     Task,
 )
-from landswell.demo import DEMO_PERSON, ahead, interview, letter, reel
+from landswell.demo import DEMO_PERSON, ahead, interview, reel
 from landswell.demo.ahead import Turn, begin, take_turn
+from landswell.demo.letter import Take
 from landswell.demo.reel import GOALS, Goal, NotKept, goals_on_show, goals_to_record, record
 from landswell.demo.stage import ZONE, set_the_stage
 from landswell.demo.story import BOARD
@@ -395,16 +396,21 @@ async def test_first_the_runs_and_then_the_words(
         await session.commit()
 
     monkeypatch.setattr(ahead, "record", recorded)
-    for name, what in (("record_letter", letter), ("record_interview", interview)):
+    for name in ("record_letter", "record_interview"):
 
         async def kept(*_: Any, name: str = name) -> None:
             done.append(name)
 
-        async def is_due(*_: Any, name: str = name) -> bool:
-            return name not in done
-
         monkeypatch.setattr(ahead, name, kept)
-        monkeypatch.setattr(what, "is_due", is_due)
+
+    async def interview_is_due(*_: Any) -> bool:
+        return "record_interview" not in done
+
+    async def letters_due(*_: Any) -> list[Take]:
+        return [] if "record_letter" in done else [Take()]
+
+    monkeypatch.setattr(interview, "is_due", interview_is_due)
+    monkeypatch.setattr(ahead, "takes_to_record", letters_due)
     monkeypatch.setattr(explain, "explain", explained)
     async with app.state.sessionmaker() as session:
         await begin(session)

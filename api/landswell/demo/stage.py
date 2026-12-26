@@ -32,12 +32,14 @@ from landswell.db.models import (
     SavedSearch,
     ScoutedJob,
     Task,
+    WritingSample,
 )
 from landswell.demo import DEMO_PERSON, story
 from landswell.demo.days import ZONE, moment, soon
 from landswell.demo.interview import put_ready
 from landswell.demo.story import (
     BOARD,
+    HER_TEXTS,
     MADE_UP,
     SAVED_LATELY,
     SEARCHES,
@@ -58,6 +60,7 @@ from landswell.scout.candidates import shortlist
 from landswell.sources.text import fold, work_mode_from
 from landswell.tasks.queue import enqueue
 from landswell.typeset.store import save_signature
+from landswell.voice.store import add_sample
 
 log = logging.getLogger(__name__)
 
@@ -89,12 +92,15 @@ async def set_the_stage(session: AsyncSession, today: date) -> None:
         alerts_enabled=False,
         digest_hour=HER_HOUR,
         document_design={"signature": True},
+        writing={},
     )
     await save_signature(session, DEMO_PERSON, SIGNATURE)
     # Her daily round needs someone who has a use for it.
     seen = update(Profile).where(Profile.user_id == DEMO_PERSON).values(last_seen_at=func.now())
     await session.execute(seen.execution_options(synchronize_session=False))
     await _tidy_up(session)
+    for title, text in HER_TEXTS:
+        await add_sample(session, DEMO_PERSON, title, text)
     jobs = await _put_up_ads(session, today)
     applications = {
         ad: await _put_on_board(session, jobs[ad], progress, today)
@@ -119,7 +125,13 @@ async def set_the_stage(session: AsyncSession, today: date) -> None:
 async def _tidy_up(session: AsyncSession) -> None:
     """Her board begins anew, and every job may come up again in her daily round."""
     old_run = AgentRun.created_at < datetime.now(UTC) - KEEP_RUNS
-    everything = ((Application, None), (ScoutedJob, None), (SavedSearch, None), (AgentRun, old_run))
+    everything = (
+        (Application, None),
+        (ScoutedJob, None),
+        (SavedSearch, None),
+        (WritingSample, None),
+        (AgentRun, old_run),
+    )
     for table, where in everything:
         gone = delete(table).where(table.user_id == DEMO_PERSON)
         if where is not None:

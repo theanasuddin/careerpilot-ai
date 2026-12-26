@@ -37,7 +37,8 @@ from landswell.demo.visitors import AT_LEAST, LASTS, clear_out
 from landswell.jobs import refresh
 from landswell.jobs.reading import write_english
 from landswell.letters.review import advice_on
-from landswell.letters.store import look_over, read_grounds
+from landswell.letters.sources import read_both_sides
+from landswell.letters.store import look_over
 from landswell.letters.write import problems_of
 from landswell.matching.meaning import embed_ads
 from landswell.tasks.tick import run_tick
@@ -287,7 +288,7 @@ async def test_what_the_story_claims(app: FastAPI, ids: dict[Opening, int]) -> N
         )
         problems = {}
         for text, application in found.all():
-            review = look_over(text, await read_grounds(session, application))
+            review = look_over(text, await read_both_sides(session, application))
             problems |= {each.text: problems_of(each) for each in review.sentences}
             assert not advice_on(review, letter=text.kind == "letter"), text.body
             if text.max_chars:

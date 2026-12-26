@@ -318,6 +318,9 @@ def test_what_nobody_mentions_is_named_the_way_its_written() -> None:
     assert doubt == "The ad doesn't mention Tampere or sauna."
     [doubt] = check_claims("At Kuura I run twelve clusters.", grounds()).doubts
     assert doubt == "Your profile doesn't mention twelve clusters."
+    # Two words with a capital next to each other are one name.
+    [doubt] = check_claims("At Kuura I use Sauna Desk and Rovaniemi.", grounds()).doubts
+    assert doubt == "Neither the ad nor your profile mentions Sauna Desk or Rovaniemi."
 
 
 def test_tests_on_every_pull_request_are_automated_tests() -> None:

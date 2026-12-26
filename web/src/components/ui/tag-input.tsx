@@ -91,16 +91,16 @@ export function TagInput({
         {value.map((item, index) => (
           <span
             key={`${item}-${index}`}
-            className="inline-flex items-center gap-1 rounded-md bg-line/60 py-0.5 pl-2 pr-1 text-sm text-fg"
+            className="inline-flex max-w-full items-center gap-1 rounded-md bg-line/60 py-0.5 pl-2 pr-1 text-sm text-fg"
           >
-            {item}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
             <button
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
                 remove(index);
               }}
-              className="grid size-5 place-items-center rounded text-fg-muted hover:bg-accent-fill hover:text-white"
+              className="grid size-5 shrink-0 place-items-center rounded text-fg-muted hover:bg-accent-fill hover:text-white"
               aria-label={`Remove ${itemLabel} ${item}`}
             >
               <X className="size-3" aria-hidden="true" />

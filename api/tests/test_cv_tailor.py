@@ -194,7 +194,7 @@ async def test_what_says_too_much_is_written_again_or_left_out(
     headline, wish, count, courier = steps[-1].changes
     assert (headline["now"], headline["why"]) == (
         HEADLINE,
-        ["Your profile doesn't mention Apache Kafka or senior."],
+        ["Your profile doesn't mention senior or Apache Kafka."],
     )
     assert (wish["now"], wish["why"][0]) == ("", "It's a wish. That belongs in the letter.")
     assert count["why"] == [

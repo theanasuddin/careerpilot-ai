@@ -1,4 +1,4 @@
-"""What models do for the demo ahead of time: the agent's runs and a letter to play back, the
+"""What models do for the demo ahead of time: the agent's runs and the letters to play back, the
 questions for Mira's next interview, and her matches in words. So nobody who looks around has to
 wait for a model, or uses up what others need.
 
@@ -16,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from landswell.core.config import Settings
 from landswell.db.models import Application, DemoRun, Job, MatchExplanation
-from landswell.demo import DEMO_PERSON, NotKept, interview, letter
+from landswell.demo import DEMO_PERSON, NotKept, interview
 from landswell.demo.days import ZONE
 from landswell.demo.interview import record_interview
-from landswell.demo.letter import record_letter
+from landswell.demo.letter import TAKES, Take, record_letter, takes_to_record
 from landswell.demo.reel import Goal, goals_to_record, record
 from landswell.demo.stage import HER_HOUR
 from landswell.demo.versions import ON_STAGE
@@ -38,10 +38,15 @@ APART = timedelta(minutes=3)
 # When no model says when it's free again.
 LATER = timedelta(minutes=30)
 # A recording that couldn't be kept is tried again, but not all day.
-MOST_RUNS = 10
+MOST_RUNS = 20
 MOST_THINGS = 60
+# The letters that come before everything else. The other tones can wait.
+FIRST_LETTERS = TAKES[:3]
 # How many of the best jobs that aren't on her board get their match in words too.
 BEST = 8
+
+
+type _Recording = Goal | Take | Literal["interview"]
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,8 @@ class Turn:
     runs: int = 0
     # Jobs whose match no model could put in words.
     skip: list[int] = field(default_factory=list)
+    # What couldn't be kept in this round. The others go first.
+    tried: list[str] = field(default_factory=list)
     # Why recordings weren't kept, for whoever looks after the app.
     not_kept: list[str] = field(default_factory=list)
 
@@ -90,26 +97,30 @@ async def take_turn(
     over = turn.day != now.astimezone(ZONE).date().isoformat() or turn.story != ON_STAGE
     if over or turn.number >= MOST_THINGS:
         return
-    to_record: list[Goal | Literal["letter", "interview"]] = []
+    to_record: list[_Recording] = []
     if turn.runs < MOST_RUNS:
         async with sessions() as session:
-            if await letter.is_due(session, now):
-                to_record.append("letter")
+            letters = await takes_to_record(session, now)
+            to_record += [take for take in letters if take in FIRST_LETTERS]
             if await interview.is_due(session, now):
                 to_record.append("interview")
             to_record += await goals_to_record(session, now)
+            to_record += [take for take in letters if take not in FIRST_LETTERS]
     wait_until = now + APART
     done = replace(turn, number=turn.number + 1)
     try:
         if to_record:
-            done = replace(done, runs=turn.runs + 1)
-            match to_record[turn.runs % len(to_record)]:
-                case "letter":
-                    await record_letter(sessions, settings)
+            left = [each for each in to_record if _name_of(each) not in turn.tried]
+            next_one = (left or to_record)[0]
+            tried = [*(turn.tried if left else ()), _name_of(next_one)]
+            done = replace(done, runs=turn.runs + 1, tried=tried)
+            match next_one:
+                case Take() as take:
+                    await record_letter(sessions, settings, take)
+                case Goal() as goal:
+                    await record(sessions, settings, goal)
                 case "interview":
                     await record_interview(sessions, settings)
-                case goal:
-                    await record(sessions, settings, goal)
         elif not await _put_in_words(sessions, settings, turn.skip):
             return
     except NotKept as exc:
@@ -122,6 +133,16 @@ async def take_turn(
     async with sessions() as session:
         await _queue(session, done, wait_until)
         await session.commit()
+
+
+def _name_of(recording: Goal | Take | str) -> str:
+    match recording:
+        case Take():
+            return recording.goal
+        case Goal():
+            return recording.text
+        case _:
+            return recording
 
 
 class _NoWords(Exception):

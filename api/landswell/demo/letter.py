@@ -1,16 +1,16 @@
-"""A letter that visitors of the demo can watch being written.
+"""A letter that visitors of the demo can watch being written, in the tone they pick.
 
-A model writes it for one of Mira's jobs the way it writes everyone's, and it's kept when the
-checks have nothing to say about it. Visitors see the recording, so nobody waits for a model or
-uses up what others need. The real thing is over in three seconds, which is too quick to follow,
-so it's played back slower.
+A model writes it for one of Mira's jobs the way it writes everyone's, once in each tone and with
+each way to begin, and it's kept when the checks have nothing to say about it. Visitors see the
+recording, so nobody waits for a model or uses up what others need. The real thing is over in a few
+seconds, which is too quick to follow, so it's played back slower.
 """
 
 import asyncio
 import time
 import uuid
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypedDict
 
@@ -20,20 +20,42 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from landswell.core.config import Settings
 from landswell.core.steps import Step, TellSteps
-from landswell.db.models import Application, ApplicationText, DemoRun, Profile
+from landswell.db.models import Application, ApplicationText, DemoRun
 from landswell.demo import DEMO_PERSON, NotKept
 from landswell.demo.story import HARBOURS
-from landswell.demo.versions import LETTER_VERSION
+from landswell.demo.versions import LETTER_VERSIONS
 from landswell.demo.visitors import application_for, own_copy
-from landswell.letters.claims import Grounds
 from landswell.letters.review import RestsOn, Sentence, review
-from landswell.letters.store import as_json, from_json, read_grounds
+from landswell.letters.sources import BothSides, read_both_sides
+from landswell.letters.store import as_json, from_json
 from landswell.letters.write import Writer, Written
 from landswell.llm.router import ROUTES
+from landswell.voice.tones import Opening
+from landswell.voice.voice import VoiceName
 
 # A job she has saved, with a letter that isn't ready.
 FOR = HARBOURS.company
 GOAL = f"The letter to {FOR}"
+
+
+@dataclass(frozen=True)
+class Take:
+    """One of the ways to write it."""
+
+    tone: VoiceName = "plain"
+    opens: Opening = "them"
+
+    @property
+    def goal(self) -> str:
+        """What it's kept under. The plain one was there before the others."""
+        return GOAL if self == Take() else f"{GOAL}, {self.tone}, {self.opens} first"
+
+    @property
+    def version(self) -> str:
+        return LETTER_VERSIONS[self.tone, self.opens]
+
+
+TAKES = tuple(Take(*each) for each in LETTER_VERSIONS)
 # The ad and her profile stay the same, so it only gets old when the instructions do. This is for
 # what they don't say, such as another version of the model.
 GETS_OLD = timedelta(days=30)
@@ -54,20 +76,32 @@ class Frame(TypedDict):
 # Recording
 
 
-async def is_due(session: AsyncSession, now: datetime | None = None) -> bool:
-    """Whether there's no recording, or one that we wouldn't get like this today."""
-    kept = await session.get(DemoRun, GOAL)
+async def takes_to_record(session: AsyncSession, now: datetime | None = None) -> list[Take]:
+    """Those without a recording, or with one that we wouldn't get like this today."""
     old = (now or datetime.now(UTC)) - GETS_OLD
-    if kept is None or kept.story != LETTER_VERSION or kept.made_at < old:
-        return True
-    if (application := await application_for(session, DEMO_PERSON, FOR)) is None:
-        return False
-    # The checks may have learned something since.
-    grounds = await read_grounds(session, application)
-    return _not_for_show(_written(kept), grounds) is not None
+    kept = await _kept(session)
+    application = await application_for(session, DEMO_PERSON, FOR)
+    sides = await read_both_sides(session, application) if application else None
+
+    def is_due(take: Take) -> bool:
+        there = kept.get(take)
+        if there is None or there.story != take.version or there.made_at < old:
+            return True
+        # The checks may have learned something since.
+        return sides is not None and _not_for_show(_written(there), sides, take) is not None
+
+    return [take for take in TAKES if is_due(take)]
 
 
-async def record_letter(sessions: async_sessionmaker[AsyncSession], settings: Settings) -> None:
+async def _kept(session: AsyncSession) -> dict[Take, DemoRun]:
+    goals = {take.goal: take for take in TAKES}
+    rows = await session.scalars(select(DemoRun).where(DemoRun.goal.in_(goals)))
+    return {goals[row.goal]: row for row in rows}
+
+
+async def record_letter(
+    sessions: async_sessionmaker[AsyncSession], settings: Settings, take: Take
+) -> None:
     """Have it written, and keep how that went. Raises NotKept when it can't be shown, and
     NoModelAvailable. Then the one before stays."""
     frames: list[Frame] = []
@@ -85,14 +119,14 @@ async def record_letter(sessions: async_sessionmaker[AsyncSession], settings: Se
         application = await application_for(session, user_id, FOR)
         if application is None:
             raise NotKept(f"She has nothing on her board for {FOR}.")
-        grounds = await read_grounds(session, application)
-        profile = await session.get_one(Profile, user_id)
-        written = await Writer(session, settings, grounds, tell=listen).letter(profile.full_name)
-    if wrong := _not_for_show(written, grounds):
-        raise NotKept(wrong)
+        sides = await read_both_sides(session, application)
+        writer = Writer(session, settings, sides.grounds, tell=listen, voice=sides.voice(take.tone))
+        written = await writer.letter(sides.profile.full_name, opens=take.opens)
+    if wrong := _not_for_show(written, sides, take):
+        raise NotKept(f"{take.tone}, {take.opens} first: {wrong}")
     values = {
         "frames": frames,
-        "story": LETTER_VERSION,
+        "story": take.version,
         "answer": {
             "text": written.body,
             "rests_on": {sentence: as_json(basis) for sentence, basis in written.named.items()},
@@ -104,20 +138,21 @@ async def record_letter(sessions: async_sessionmaker[AsyncSession], settings: Se
     async with sessions() as session:
         await session.execute(
             insert(DemoRun)
-            .values(goal=GOAL, **values)
+            .values(goal=take.goal, **values)
             .on_conflict_do_update(index_elements=["goal"], set_=values | {"made_at": func.now()})
         )
         await session.commit()
 
 
-def _not_for_show(written: Written, grounds: Grounds) -> str | None:
+def _not_for_show(written: Written, sides: BothSides, take: Take) -> str | None:
     """It's one of our best, and there's nothing left in it to settle."""
-    found = review(written.body, grounds, named=written.named)
+    voice = sides.voice(take.tone)
+    found = review(written.body, sides.grounds, named=written.named, voice=voice, opens=take.opens)
     if marked := [marks for sentence in found.sentences if (marks := _marks_on(sentence))]:
         return " ".join(marked)
     if found.words not in WORDS:
         return f"The letter has {found.words} words."
-    if written.made_by != ROUTES["write_text"][0].label:
+    if written.made_by.split(" on ")[0] != ROUTES["write_text"][0].short_name:
         return f"The letter is by {written.made_by}."
     for step in written.steps:
         if step.status != "done" or step.milliseconds > WAITED:
@@ -142,20 +177,44 @@ def _written(kept: DemoRun) -> Written:
 # Playing back
 
 
-async def on_show(session: AsyncSession, visitor: uuid.UUID) -> Application | None:
-    """The application whose letter they can watch being written. None when there's no recording
-    yet, or when they've taken the job off their board."""
-    if await session.scalar(select(DemoRun.goal).where(DemoRun.goal == GOAL)) is None:
+@dataclass(frozen=True)
+class OnShow:
+    """The application whose letter they can watch being written, and in which ways."""
+
+    application: Application
+    takes: tuple[Take, ...]
+
+    def closest(self, tone: VoiceName | None, opens: Opening) -> Take:
+        """The one they asked for, or else one that's like it."""
+        wanted = Take(tone or "own", opens)
+        return min(
+            self.takes,
+            key=lambda take: (take.tone != wanted.tone, take.opens != wanted.opens),
+        )
+
+    def other_than(self, first: Take) -> Opening | None:
+        """How else a letter in the same tone can begin."""
+        for take in self.takes:
+            if take.tone == first.tone and take.opens != first.opens:
+                return take.opens
         return None
-    return await application_for(session, visitor, FOR)
+
+
+async def on_show(session: AsyncSession, visitor: uuid.UUID) -> OnShow | None:
+    """None when there's no recording yet, or when they've taken the job off their board."""
+    kept = await _kept(session)
+    application = await application_for(session, visitor, FOR) if kept else None
+    takes = tuple(take for take in TAKES if take in kept)
+    return OnShow(application, takes) if application else None
 
 
 async def play(
     session: AsyncSession, application: Application, text: ApplicationText, tell: TellSteps
 ) -> Written:
     """Writes the text of a visitor the way it was written before."""
-    kept = await session.get_one(DemoRun, GOAL)
-    written, frames = _written(kept), kept.frames
+    take = Take(text.tone or "plain", text.opens or "them")  # type: ignore[arg-type]
+    kept = await session.get_one(DemoRun, take.goal)
+    written, frames = replace(_written(kept), opens=take.opens), kept.frames
     # The database has others to serve in the meantime.
     await session.commit()
     for frame in frames:

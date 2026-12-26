@@ -18,6 +18,9 @@ from landswell.letters.check import check_letter
 from landswell.llm.check import check_models
 from landswell.scout.check import check_picks
 from landswell.tasks.tick import run_tick
+from landswell.voice.tones import Opening
+from landswell.voice.voice import VoiceName
+from landswell.voice.writing import MOST_SAMPLES
 
 
 async def _require_secret(
@@ -106,13 +109,18 @@ async def check_a_letter(
     model: Annotated[str | None, Body()] = None,
     effort: Annotated[str | None, Body()] = None,
     system: Annotated[str | None, Body()] = None,
+    tone: Annotated[VoiceName, Body()] = "plain",
+    opens: Annotated[Opening, Body()] = "them",
+    samples: Annotated[list[str], Body(max_length=MOST_SAMPLES)] = [],  # noqa: B006
 ) -> dict[str, Any]:
     """Have a letter written for a made-up person, or an answer to a question in a form, and
-    show what the checks make of it. `system` tries other instructions."""
+    show what the checks make of it. `system` tries other instructions, and `samples` are texts
+    for the tone "own"."""
     state = request.app.state
     found = await check_letter(
         state.sessionmaker, state.settings, job_id=job_id, short=short, own_words=own_words,
         question=question, max_chars=max_chars, model=model, effort=effort, system=system,
+        tone=tone, opens=opens, samples=samples,
     )  # fmt: skip
     if found is None:
         raise ApiError(404, "not_found", "There's no ad like that.")

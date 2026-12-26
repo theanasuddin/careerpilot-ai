@@ -18,15 +18,19 @@ from landswell.api.schemas import (
     EarlierAnswerOut,
     ErrorOut,
     LetterIn,
+    MixIn,
     QuestionIn,
     RecordedLetterOut,
     SayAgainIn,
     SentenceTypoIn,
     SourceLineOut,
+    SuitsOut,
+    TakeOut,
     TextLineOut,
     TextOut,
     TextsOut,
     TypoOut,
+    VersionOut,
     WritingStepOut,
 )
 from landswell.applications import board
@@ -39,9 +43,9 @@ from landswell.db.models import Application, ApplicationText
 from landswell.db.usage import DAILY_LIMITS, left_today
 from landswell.demo import letter as recording
 from landswell.letters import store
-from landswell.letters.claims import Grounds
 from landswell.letters.questions import WHY_ONLY_YOU, only_they_know, to_tell_first
 from landswell.letters.review import Sentence, advice_on
+from landswell.letters.sources import BothSides, read_both_sides
 from landswell.llm.grounding import Line
 from landswell.typeset.store import cv_for, letter_for
 
@@ -74,10 +78,22 @@ def _to_tell_first(text: ApplicationText) -> str | None:
     return None if only_they_know(text.question) else to_tell_first(text.question)
 
 
+def _version_before(text: ApplicationText) -> VersionOut | None:
+    if not text.previous:
+        return None
+    before = store.before(text)
+    return VersionOut(
+        tone=before.tone,  # type: ignore[arg-type]
+        opens=before.opens,  # type: ignore[arg-type]
+        made_by=before.made_by,
+        was_approved=before.approved_at is not None,
+    )
+
+
 def _out(
-    text: ApplicationText, grounds: Grounds, earlier: store.EarlierAnswer | None = None
+    text: ApplicationText, sides: BothSides, earlier: store.EarlierAnswer | None = None
 ) -> TextOut:
-    found = store.look_over(text, grounds)
+    found = store.look_over(text, sides)
     topic = only_they_know(text.question) if text.question else None
     return TextOut(
         id=text.id,
@@ -89,6 +105,8 @@ def _out(
         earlier=EarlierAnswerOut.model_validate(earlier) if earlier else None,
         own_words=text.own_words,
         short=text.short,
+        tone=text.tone,  # type: ignore[arg-type]
+        opens=text.opens,  # type: ignore[arg-type]
         status=text.status,  # type: ignore[arg-type]
         body=text.body,
         language=language_of(text.body),
@@ -109,7 +127,7 @@ def _out(
         made_by=text.made_by,
         problem=text.problem,  # type: ignore[arg-type]
         retry_at=text.retry_at,
-        has_previous=text.previous is not None,
+        before=_version_before(text),
         approved_at=text.approved_at,
         updated_at=text.updated_at,
     )
@@ -119,8 +137,8 @@ async def _now(session: SessionDep, text: ApplicationText, application: Applicat
     """The text after a change."""
     await session.commit()
     await session.refresh(text)
-    grounds = await store.read_grounds(session, application)
-    return _out(text, grounds, await _earlier(session, text, application))
+    sides = await read_both_sides(session, application)
+    return _out(text, sides, await _earlier(session, text, application))
 
 
 async def _earlier(
@@ -143,21 +161,24 @@ async def read_texts(
         application = await board.find(session, user.id, application_id)
     texts = await store.texts_of(session, application)
     letter = next((text for text in texts if text.kind == "letter"), None)
-    grounds = await store.read_grounds(session, application)
+    sides = await read_both_sides(session, application)
     open_ones = [text.question for text in texts if text.question and not text.body]
     earlier = await store.earlier_answers(session, application, open_ones)
     settings = request.app.state.settings
     return TextsOut(
-        letter=_out(letter, grounds) if letter else None,
+        letter=_out(letter, sides) if letter else None,
         better_writer=letter is not None
         and not user.in_demo
-        and await store.better_writer(session, settings, letter, grounds),
+        and await store.better_writer(session, settings, letter, sides),
         answers=[
-            _out(text, grounds, None if text.body else earlier.get(text.question))
+            _out(text, sides, None if text.body else earlier.get(text.question))
             for text in texts
             if text.question
         ],
-        can_write=bool(grounds.entries),
+        can_write=bool(sides.grounds.entries),
+        suits=SuitsOut.model_validate(sides.suits),
+        usual_tone=sides.voice().name,
+        has_own_tone=sides.writing.manner is not None,
         letters_left=await left_today(session, user.id, "write_letter"),
         letters_a_day=DAILY_LIMITS["write_letter"],
         answers_left=await left_today(session, user.id, "write_answer"),
@@ -174,7 +195,11 @@ _ONLY_RECORDED = (
 
 async def _recorded(session: SessionDep, user: CurrentUserDep) -> RecordedLetterOut | None:
     shown = await recording.on_show(session, user.id) if user.in_demo else None
-    return shown and RecordedLetterOut(application_id=shown.id, company=recording.FOR)
+    return shown and RecordedLetterOut(
+        application_id=shown.application.id,
+        company=recording.FOR,
+        takes=[TakeOut.model_validate(take) for take in shown.takes],
+    )
 
 
 async def _states(live: Live, request: Request) -> AsyncIterator[TextOut]:
@@ -183,8 +208,7 @@ async def _states(live: Live, request: Request) -> AsyncIterator[TextOut]:
         async with request.app.state.sessionmaker() as session:
             if text := await session.get(ApplicationText, live.id):
                 application = await session.get_one(Application, text.application_id)
-                grounds = await store.read_grounds(session, application)
-                yield _out(text, grounds)
+                yield _out(text, await read_both_sides(session, application))
 
 
 async def _begun(
@@ -195,19 +219,29 @@ async def _begun(
     request: Request,
 ) -> AsyncIterator[Live]:
     state = request.app.state
+    first, second = body.opens, store.other_opening(body.own_words) if body.two else None
     with in_plain_words():
         application = await board.find(session, user.id, application_id, to_change=True)
         if user.in_demo:
             shown = await recording.on_show(session, user.id)
-            if shown is None or shown.id != application.id:
+            if shown is None or shown.application.id != application.id:
                 raise ApiError(403, "demo", _ONLY_RECORDED)
-            text_id = await store.begin_letter(session, application)
-            writing = store.written_by(recording.play, state.sessionmaker, text_id)
+            take = shown.closest(body.tone, first)
+            text_id = await store.begin_letter(
+                session, application, tone=take.tone, opens=take.opens
+            )
+            another = shown.other_than(take) if second else None
+            writing = store.written_by(recording.play, state.sessionmaker, text_id, then=another)
         else:
             text_id = await store.begin_letter(
-                session, application, own_words=body.own_words, short=body.short
+                session,
+                application,
+                own_words=body.own_words,
+                short=body.short,
+                tone=body.tone,
+                opens=first,
             )
-            writing = store.write(state.sessionmaker, state.settings, text_id)
+            writing = store.write(state.sessionmaker, state.settings, text_id, then=second)
     async with writing as live:
         yield live
 
@@ -263,7 +297,7 @@ async def _answer_begun(
         text, application = await store.find(session, user.id, text_id, to_change=True)
         if not text.question:
             raise store.NoSuchText
-        await store.begin_answer(session, application, text, body.own_words)
+        await store.begin_answer(session, application, text, body.own_words, body.tone)
     state = request.app.state
     async with store.write(state.sessionmaker, state.settings, text_id) as live:
         yield live
@@ -369,8 +403,8 @@ async def approve_text(text_id: uuid.UUID, user: CurrentUserDep, session: Sessio
     """Say that it's true and ready to send. Every sentence in doubt has to be settled first."""
     with in_plain_words():
         text, application = await store.find(session, user.id, text_id, to_change=True)
-        grounds = await store.read_grounds(session, application)
-        await store.approve(session, application, text, grounds)
+        sides = await read_both_sides(session, application)
+        await store.approve(session, application, text, sides)
     return await _now(session, text, application)
 
 
@@ -391,7 +425,16 @@ type Approved = Annotated[tuple[ApplicationText, Application], Depends(_approved
 _FILE = {**NONE, **NOT_NOW, **LIMIT, **A_FILE}
 
 
-# Before the one with a format, or it would be taken for one.
+# These two come before the one with a format, or they'd be taken for one.
+@router.get("/texts/{text_id}/previous", responses={**NONE, **NOT_NOW})
+async def read_previous(text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep) -> TextOut:
+    """The version before this one, with what the checks say about it."""
+    with in_plain_words():
+        text, application = await store.find(session, user.id, text_id)
+        before = store.before(text)
+    return _out(before, await read_both_sides(session, application))
+
+
 @router.get("/texts/{text_id}/with-cv", response_class=Response, responses=_FILE)
 async def letter_with_the_cv(found: Approved, session: SessionDep) -> Response:
     """An approved letter in one PDF with the CV for the same job, for forms that take one file."""
@@ -414,4 +457,15 @@ async def go_back(text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep)
     with in_plain_words():
         text, application = await store.find(session, user.id, text_id, to_change=True)
         store.go_back(text)
+    return await _now(session, text, application)
+
+
+@router.post("/texts/{text_id}/mix", responses={**NONE, **NOT_NOW})
+async def mix_versions(
+    text_id: uuid.UUID, body: MixIn, user: CurrentUserDep, session: SessionDep
+) -> TextOut:
+    """One letter from the best paragraphs of two versions."""
+    with in_plain_words():
+        text, application = await store.find(session, user.id, text_id, to_change=True)
+        store.mix(text, body.paragraphs)
     return await _now(session, text, application)

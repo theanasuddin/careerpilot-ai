@@ -192,7 +192,8 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
         else:
             _of_either(part.text, grounds, found)
     if names:
-        found.doubts.append(f"Neither the ad nor your profile mentions {_list(names)}.")
+        told = _side_by_side(names, sentence)
+        found.doubts.append(f"Neither the ad nor your profile mentions {_list(told)}.")
     if has_link(sentence):
         found.doubts.append("It has a link or an address in it.")
     return Checked(
@@ -940,13 +941,27 @@ def _as_written(words: Iterable[str], counted: Sequence[str], text: str) -> list
     ends = -1
     places = [(_place_of(word, text), word) for word in words if fold(word) not in said]
     for (start, end), word in sorted(places, key=lambda each: each[0]):
-        written = text[start:end] or word
+        # The capital of the first word says nothing.
+        written = text[start:end] if start else word
         if start == ends + 1 and text[ends] in " -":
+            if shown[-1].islower() and written[0].isupper():
+                shown[-1] = shown[-1].capitalize()
             shown[-1] += text[ends] + written
         else:
-            shown.append(written)
+            shown.append(written or word)
         ends = end if start < end else -1
     return [*shown, *counted]
+
+
+def _side_by_side(names: Iterable[str], text: str) -> list[str]:
+    """ "Visual" and "Studio" as the one name that they are in the text."""
+    shown: list[str] = []
+    for name in names:
+        if shown and f"{shown[-1]} {name}" in text:
+            shown[-1] += f" {name}"
+        else:
+            shown.append(name)
+    return shown
 
 
 def _place_of(word: str, text: str) -> tuple[int, int]:

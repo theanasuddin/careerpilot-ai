@@ -7195,6 +7195,182 @@
         }
       }
     },
+    "/texts/{text_id}/previous": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Read Previous",
+        "description": "The version before this one, with what the checks say about it.",
+        "operationId": "read_previous_texts__text_id__previous_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Go Back",
+        "description": "Go back to the version before this one. Doing it twice changes nothing.",
+        "operationId": "go_back_texts__text_id__previous_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Text Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/texts/{text_id}/with-cv": {
       "get": {
         "tags": [
@@ -7403,14 +7579,14 @@
         }
       }
     },
-    "/texts/{text_id}/previous": {
+    "/texts/{text_id}/mix": {
       "post": {
         "tags": [
           "letters"
         ],
-        "summary": "Go Back",
-        "description": "Go back to the version before this one. Doing it twice changes nothing.",
-        "operationId": "go_back_texts__text_id__previous_post",
+        "summary": "Mix Versions",
+        "description": "One letter from the best paragraphs of two versions.",
+        "operationId": "mix_versions_texts__text_id__mix_post",
         "security": [
           {
             "HTTPBearer": []
@@ -7428,6 +7604,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MixIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7481,6 +7667,359 @@
           },
           "409": {
             "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/writing": {
+      "get": {
+        "tags": [
+          "writing"
+        ],
+        "summary": "Read Writing",
+        "operationId": "read_writing_writing_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "writing"
+        ],
+        "summary": "Save Writing",
+        "description": "What they chose. Letters that are there stay the way they are.",
+        "operationId": "save_writing_writing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WritingChoices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/writing/samples": {
+      "post": {
+        "tags": [
+          "writing"
+        ],
+        "summary": "Add Sample",
+        "description": "A text of their own. We take out contact details and keep the rest.",
+        "operationId": "add_sample_writing_samples_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/writing/samples/file": {
+      "post": {
+        "tags": [
+          "writing"
+        ],
+        "summary": "Add Sample File",
+        "description": "The same from a PDF, Word or text file. Only its text is kept.",
+        "operationId": "add_sample_file_writing_samples_file_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_sample_file_writing_samples_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/writing/samples/{sample_id}": {
+      "delete": {
+        "tags": [
+          "writing"
+        ],
+        "summary": "Remove Sample",
+        "operationId": "remove_sample_writing_samples__sample_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10540,6 +11079,25 @@
               }
             ],
             "title": "Own Words"
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "warm",
+                  "confident",
+                  "formal",
+                  "lively",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
           }
         },
         "type": "object",
@@ -11091,6 +11649,21 @@
           "body"
         ],
         "title": "BodyIn"
+      },
+      "Body_add_sample_file_writing_samples_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_add_sample_file_writing_samples_file_post"
       },
       "Body_look_at_their_files_jobs_look_files_post": {
         "properties": {
@@ -17342,6 +17915,40 @@
             "type": "boolean",
             "title": "Short",
             "default": false
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "warm",
+                  "confident",
+                  "formal",
+                  "lively",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          },
+          "opens": {
+            "type": "string",
+            "enum": [
+              "them",
+              "work",
+              "reason"
+            ],
+            "title": "Opens",
+            "default": "them"
+          },
+          "two": {
+            "type": "boolean",
+            "title": "Two",
+            "default": false
           }
         },
         "type": "object",
@@ -17549,6 +18156,125 @@
         ],
         "title": "LookOut",
         "description": "What we make of a link, a text, a page or a file."
+      },
+      "MannerOut": {
+        "properties": {
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "sentences": {
+            "type": "integer",
+            "title": "Sentences"
+          },
+          "usual": {
+            "type": "integer",
+            "title": "Usual"
+          },
+          "length": {
+            "type": "string",
+            "enum": [
+              "short",
+              "medium",
+              "long"
+            ],
+            "title": "Length"
+          },
+          "contracts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "always",
+                  "some",
+                  "never"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracts"
+          },
+          "links": {
+            "type": "boolean",
+            "title": "Links"
+          },
+          "asks": {
+            "type": "boolean",
+            "title": "Asks"
+          },
+          "exclaims": {
+            "type": "boolean",
+            "title": "Exclaims"
+          },
+          "dashes": {
+            "type": "boolean",
+            "title": "Dashes"
+          },
+          "favourites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Favourites"
+          },
+          "spelling": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "british",
+                  "american"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spelling"
+          },
+          "greeting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Greeting"
+          },
+          "goodbye": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goodbye"
+          }
+        },
+        "type": "object",
+        "required": [
+          "words",
+          "sentences",
+          "usual",
+          "length",
+          "contracts",
+          "links",
+          "asks",
+          "exclaims",
+          "dashes",
+          "favourites",
+          "spelling",
+          "greeting",
+          "goodbye"
+        ],
+        "title": "MannerOut",
+        "description": "What we counted in their texts, before they put anything right."
       },
       "MarketOut": {
         "properties": {
@@ -17759,6 +18485,27 @@
         ],
         "title": "MessageIn",
         "description": "What's wrong or missing, and where they were when they noticed."
+      },
+      "MixIn": {
+        "properties": {
+          "paragraphs": {
+            "items": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Paragraphs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paragraphs"
+        ],
+        "title": "MixIn",
+        "description": "Paragraphs of a letter and of the version before it, in their new order. The greeting and\nthe end come from the version that the first one is from."
       },
       "ModelUseOut": {
         "properties": {
@@ -18450,6 +19197,24 @@
         ],
         "title": "PageIn",
         "description": "A page the way someone's own browser shows it."
+      },
+      "PassageOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "used": {
+            "type": "boolean",
+            "title": "Used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "used"
+        ],
+        "title": "PassageOut"
       },
       "PickOut": {
         "properties": {
@@ -19784,15 +20549,23 @@
           "company": {
             "type": "string",
             "title": "Company"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/TakeOut"
+            },
+            "type": "array",
+            "title": "Takes"
           }
         },
         "type": "object",
         "required": [
           "application_id",
-          "company"
+          "company",
+          "takes"
         ],
         "title": "RecordedLetterOut",
-        "description": "In the demo: a letter that a visitor can watch being written."
+        "description": "In the demo: a letter that a visitor can watch being written, and in which ways."
       },
       "RemarkOut": {
         "properties": {
@@ -20199,6 +20972,69 @@
         "title": "RunOut",
         "description": "One question to the agent, everything it did, and its answer."
       },
+      "SampleIn": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SampleIn"
+      },
+      "SampleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "text",
+          "words",
+          "created_at"
+        ],
+        "title": "SampleOut",
+        "description": "A text of their own."
+      },
       "SampledJobOut": {
         "properties": {
           "job_id": {
@@ -20328,6 +21164,106 @@
           "sentence"
         ],
         "title": "SayAgainIn"
+      },
+      "Says": {
+        "properties": {
+          "length": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "short",
+                  "medium",
+                  "long"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length"
+          },
+          "contracts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "always",
+                  "some",
+                  "never"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracts"
+          },
+          "links": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Links"
+          },
+          "asks": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asks"
+          },
+          "exclaims": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclaims"
+          },
+          "dashes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashes"
+          },
+          "favourites": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 2
+                },
+                "type": "array",
+                "maxItems": 5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourites"
+          }
+        },
+        "type": "object",
+        "title": "Says",
+        "description": "Where what we measured isn't how they see it."
       },
       "SchedulerHealthOut": {
         "properties": {
@@ -21195,6 +22131,63 @@
         ],
         "title": "StepOut"
       },
+      "SuitsOut": {
+        "properties": {
+          "tone": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "warm",
+              "confident",
+              "formal",
+              "lively"
+            ],
+            "title": "Tone"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tone",
+          "why"
+        ],
+        "title": "SuitsOut",
+        "description": "The tone that goes with the ad, and why: \"It's a senior role, where results come first.\" "
+      },
+      "TakeOut": {
+        "properties": {
+          "tone": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "warm",
+              "confident",
+              "formal",
+              "lively",
+              "own"
+            ],
+            "title": "Tone"
+          },
+          "opens": {
+            "type": "string",
+            "enum": [
+              "them",
+              "work",
+              "reason"
+            ],
+            "title": "Opens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tone",
+          "opens"
+        ],
+        "title": "TakeOut"
+      },
       "TextLineOut": {
         "properties": {
           "kind": {
@@ -21310,6 +22303,41 @@
             "type": "boolean",
             "title": "Short"
           },
+          "tone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "warm",
+                  "confident",
+                  "formal",
+                  "lively",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "them",
+                  "work",
+                  "reason"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -21418,9 +22446,15 @@
             ],
             "title": "Retry At"
           },
-          "has_previous": {
-            "type": "boolean",
-            "title": "Has Previous"
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "approved_at": {
             "anyOf": [
@@ -21451,6 +22485,8 @@
           "earlier",
           "own_words",
           "short",
+          "tone",
+          "opens",
           "status",
           "body",
           "language",
@@ -21466,7 +22502,7 @@
           "made_by",
           "problem",
           "retry_at",
-          "has_previous",
+          "before",
           "approved_at",
           "updated_at"
         ],
@@ -21499,6 +22535,25 @@
           "can_write": {
             "type": "boolean",
             "title": "Can Write"
+          },
+          "suits": {
+            "$ref": "#/components/schemas/SuitsOut"
+          },
+          "usual_tone": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "warm",
+              "confident",
+              "formal",
+              "lively",
+              "own"
+            ],
+            "title": "Usual Tone"
+          },
+          "has_own_tone": {
+            "type": "boolean",
+            "title": "Has Own Tone"
           },
           "letters_left": {
             "type": "integer",
@@ -21533,12 +22588,55 @@
           "better_writer",
           "answers",
           "can_write",
+          "suits",
+          "usual_tone",
+          "has_own_tone",
           "letters_left",
           "letters_a_day",
           "answers_left",
           "answers_a_day"
         ],
         "title": "TextsOut"
+      },
+      "ToneOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "warm",
+              "confident",
+              "formal",
+              "lively"
+            ],
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          },
+          "suits": {
+            "type": "string",
+            "title": "Suits"
+          },
+          "example": {
+            "type": "string",
+            "title": "Example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "says",
+          "suits",
+          "example"
+        ],
+        "title": "ToneOut"
       },
       "TryIn": {
         "properties": {
@@ -21764,6 +22862,69 @@
         ],
         "title": "ValidationError"
       },
+      "VersionOut": {
+        "properties": {
+          "tone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "warm",
+                  "confident",
+                  "formal",
+                  "lively",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "them",
+                  "work",
+                  "reason"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
+          },
+          "made_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By"
+          },
+          "was_approved": {
+            "type": "boolean",
+            "title": "Was Approved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tone",
+          "opens",
+          "made_by",
+          "was_approved"
+        ],
+        "title": "VersionOut",
+        "description": "What there is to know about the version before."
+      },
       "WaitOut": {
         "properties": {
           "application_id": {
@@ -21912,6 +23073,199 @@
           "too_long"
         ]
       },
+      "WritingChoices": {
+        "properties": {
+          "tone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ad",
+                  "plain",
+                  "warm",
+                  "confident",
+                  "formal",
+                  "lively",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          },
+          "spelling": {
+            "type": "string",
+            "enum": [
+              "ad",
+              "british",
+              "american"
+            ],
+            "title": "Spelling",
+            "default": "ad"
+          },
+          "avoided": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Avoided",
+            "default": []
+          },
+          "greeting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Dear",
+                  "Hello",
+                  "Hi"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Greeting"
+          },
+          "goodbye": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Kind regards",
+                  "Best regards",
+                  "Warm regards",
+                  "Best wishes",
+                  "Yours sincerely",
+                  "Best"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goodbye"
+          },
+          "says": {
+            "$ref": "#/components/schemas/Says",
+            "default": {}
+          },
+          "passages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passages"
+          }
+        },
+        "type": "object",
+        "title": "WritingChoices"
+      },
+      "WritingOut": {
+        "properties": {
+          "tones": {
+            "items": {
+              "$ref": "#/components/schemas/ToneOut"
+            },
+            "type": "array",
+            "title": "Tones"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/WritingChoices"
+          },
+          "usual": {
+            "type": "string",
+            "enum": [
+              "ad",
+              "plain",
+              "warm",
+              "confident",
+              "formal",
+              "lively",
+              "own"
+            ],
+            "title": "Usual"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/SampleOut"
+            },
+            "type": "array",
+            "title": "Samples"
+          },
+          "samples_at_most": {
+            "type": "integer",
+            "title": "Samples At Most"
+          },
+          "words_missing": {
+            "type": "integer",
+            "title": "Words Missing"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MannerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "warm",
+                  "confident",
+                  "formal",
+                  "lively"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closest"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageOut"
+            },
+            "type": "array",
+            "title": "Passages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tones",
+          "choices",
+          "usual",
+          "samples",
+          "samples_at_most",
+          "words_missing",
+          "found",
+          "closest",
+          "passages"
+        ],
+        "title": "WritingOut",
+        "description": "How someone writes, and how their letters should sound."
+      },
       "WritingStepOut": {
         "properties": {
           "kind": {
@@ -21921,6 +23275,7 @@
               "plan",
               "draft",
               "check",
+              "reader",
               "fix"
             ],
             "title": "Kind"

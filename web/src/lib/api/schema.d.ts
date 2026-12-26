@@ -1404,6 +1404,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/texts/{text_id}/previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Previous
+         * @description The version before this one, with what the checks say about it.
+         */
+        get: operations["read_previous_texts__text_id__previous_get"];
+        put?: never;
+        /**
+         * Go Back
+         * @description Go back to the version before this one. Doing it twice changes nothing.
+         */
+        post: operations["go_back_texts__text_id__previous_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/texts/{text_id}/with-cv": {
         parameters: {
             query?: never;
@@ -1444,7 +1468,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/texts/{text_id}/previous": {
+    "/texts/{text_id}/mix": {
         parameters: {
             query?: never;
             header?: never;
@@ -1454,11 +1478,89 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Go Back
-         * @description Go back to the version before this one. Doing it twice changes nothing.
+         * Mix Versions
+         * @description One letter from the best paragraphs of two versions.
          */
-        post: operations["go_back_texts__text_id__previous_post"];
+        post: operations["mix_versions_texts__text_id__mix_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Writing */
+        get: operations["read_writing_writing_get"];
+        /**
+         * Save Writing
+         * @description What they chose. Letters that are there stay the way they are.
+         */
+        put: operations["save_writing_writing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/writing/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Sample
+         * @description A text of their own. We take out contact details and keep the rest.
+         */
+        post: operations["add_sample_writing_samples_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/writing/samples/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Sample File
+         * @description The same from a PDF, Word or text file. Only its text is kept.
+         */
+        post: operations["add_sample_file_writing_samples_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/writing/samples/{sample_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Sample */
+        delete: operations["remove_sample_writing_samples__sample_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2106,6 +2208,8 @@ export interface components {
         AnswerIn: {
             /** Own Words */
             own_words?: string | null;
+            /** Tone */
+            tone?: ("plain" | "warm" | "confident" | "formal" | "lively" | "own") | null;
         };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
@@ -2267,6 +2371,14 @@ export interface components {
         BodyIn: {
             /** Body */
             body: string;
+        };
+        /** Body_add_sample_file_writing_samples_file_post */
+        Body_add_sample_file_writing_samples_file_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** Body_look_at_their_files_jobs_look_files_post */
         Body_look_at_their_files_jobs_look_files_post: {
@@ -4113,6 +4225,19 @@ export interface components {
              * @default false
              */
             short: boolean;
+            /** Tone */
+            tone?: ("plain" | "warm" | "confident" | "formal" | "lively" | "own") | null;
+            /**
+             * Opens
+             * @default them
+             * @enum {string}
+             */
+            opens: "them" | "work" | "reason";
+            /**
+             * Two
+             * @default false
+             */
+            two: boolean;
         };
         /**
          * LetterStandingOut
@@ -4179,6 +4304,41 @@ export interface components {
             jobs: components["schemas"]["OtherJobOut"][];
             /** Copied By */
             copied_by: string | null;
+        };
+        /**
+         * MannerOut
+         * @description What we counted in their texts, before they put anything right.
+         */
+        MannerOut: {
+            /** Words */
+            words: number;
+            /** Sentences */
+            sentences: number;
+            /** Usual */
+            usual: number;
+            /**
+             * Length
+             * @enum {string}
+             */
+            length: "short" | "medium" | "long";
+            /** Contracts */
+            contracts: ("always" | "some" | "never") | null;
+            /** Links */
+            links: boolean;
+            /** Asks */
+            asks: boolean;
+            /** Exclaims */
+            exclaims: boolean;
+            /** Dashes */
+            dashes: boolean;
+            /** Favourites */
+            favourites: string[];
+            /** Spelling */
+            spelling: ("british" | "american") | null;
+            /** Greeting */
+            greeting: string | null;
+            /** Goodbye */
+            goodbye: string | null;
         };
         /**
          * MarketOut
@@ -4250,6 +4410,15 @@ export interface components {
                 number,
                 number
             ] | null;
+        };
+        /**
+         * MixIn
+         * @description Paragraphs of a letter and of the version before it, in their new order. The greeting and
+         *     the end come from the version that the first one is from.
+         */
+        MixIn: {
+            /** Paragraphs */
+            paragraphs: string[];
         };
         /**
          * ModelUseOut
@@ -4480,6 +4649,13 @@ export interface components {
             url: string;
             /** Html */
             html: string;
+        };
+        /** PassageOut */
+        PassageOut: {
+            /** Text */
+            text: string;
+            /** Used */
+            used: boolean;
         };
         /** PickOut */
         PickOut: {
@@ -4875,7 +5051,7 @@ export interface components {
         };
         /**
          * RecordedLetterOut
-         * @description In the demo: a letter that a visitor can watch being written.
+         * @description In the demo: a letter that a visitor can watch being written, and in which ways.
          */
         RecordedLetterOut: {
             /**
@@ -4885,6 +5061,8 @@ export interface components {
             application_id: string;
             /** Company */
             company: string;
+            /** Takes */
+            takes: components["schemas"]["TakeOut"][];
         };
         /**
          * RemarkOut
@@ -5011,6 +5189,35 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** SampleIn */
+        SampleIn: {
+            /** Title */
+            title?: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
+         * SampleOut
+         * @description A text of their own.
+         */
+        SampleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Words */
+            words: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** SampledJobOut */
         SampledJobOut: {
             /** Job Id */
@@ -5052,6 +5259,26 @@ export interface components {
             sentence: string;
             /** Wish */
             wish?: string | null;
+        };
+        /**
+         * Says
+         * @description Where what we measured isn't how they see it.
+         */
+        Says: {
+            /** Length */
+            length?: ("short" | "medium" | "long") | null;
+            /** Contracts */
+            contracts?: ("always" | "some" | "never") | null;
+            /** Links */
+            links?: boolean | null;
+            /** Asks */
+            asks?: boolean | null;
+            /** Exclaims */
+            exclaims?: boolean | null;
+            /** Dashes */
+            dashes?: boolean | null;
+            /** Favourites */
+            favourites?: string[] | null;
         };
         /** SchedulerHealthOut */
         SchedulerHealthOut: {
@@ -5325,6 +5552,32 @@ export interface components {
             /** Milliseconds */
             milliseconds: number;
         };
+        /**
+         * SuitsOut
+         * @description The tone that goes with the ad, and why: "It's a senior role, where results come first."
+         */
+        SuitsOut: {
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "plain" | "warm" | "confident" | "formal" | "lively";
+            /** Why */
+            why: string;
+        };
+        /** TakeOut */
+        TakeOut: {
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "plain" | "warm" | "confident" | "formal" | "lively" | "own";
+            /**
+             * Opens
+             * @enum {string}
+             */
+            opens: "them" | "work" | "reason";
+        };
         /** TextLineOut */
         TextLineOut: {
             /**
@@ -5365,6 +5618,10 @@ export interface components {
             own_words: string | null;
             /** Short */
             short: boolean;
+            /** Tone */
+            tone: ("plain" | "warm" | "confident" | "formal" | "lively" | "own") | null;
+            /** Opens */
+            opens: ("them" | "work" | "reason") | null;
             /**
              * Status
              * @enum {string}
@@ -5401,8 +5658,7 @@ export interface components {
             problem: ("models_busy" | "models_missing" | "broke_off") | null;
             /** Retry At */
             retry_at: string | null;
-            /** Has Previous */
-            has_previous: boolean;
+            before: components["schemas"]["VersionOut"] | null;
             /** Approved At */
             approved_at: string | null;
             /**
@@ -5420,6 +5676,14 @@ export interface components {
             answers: components["schemas"]["TextOut"][];
             /** Can Write */
             can_write: boolean;
+            suits: components["schemas"]["SuitsOut"];
+            /**
+             * Usual Tone
+             * @enum {string}
+             */
+            usual_tone: "plain" | "warm" | "confident" | "formal" | "lively" | "own";
+            /** Has Own Tone */
+            has_own_tone: boolean;
             /** Letters Left */
             letters_left: number;
             /** Letters A Day */
@@ -5429,6 +5693,22 @@ export interface components {
             /** Answers A Day */
             answers_a_day: number;
             recorded?: components["schemas"]["RecordedLetterOut"] | null;
+        };
+        /** ToneOut */
+        ToneOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "plain" | "warm" | "confident" | "formal" | "lively";
+            /** Title */
+            title: string;
+            /** Says */
+            says: string;
+            /** Suits */
+            suits: string;
+            /** Example */
+            example: string;
         };
         /** TryIn */
         TryIn: {
@@ -5510,6 +5790,20 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * VersionOut
+         * @description What there is to know about the version before.
+         */
+        VersionOut: {
+            /** Tone */
+            tone: ("plain" | "warm" | "confident" | "formal" | "lively" | "own") | null;
+            /** Opens */
+            opens: ("them" | "work" | "reason") | null;
+            /** Made By */
+            made_by: string | null;
+            /** Was Approved */
+            was_approved: boolean;
+        };
+        /**
          * WaitOut
          * @description An application that nobody has answered.
          */
@@ -5556,13 +5850,62 @@ export interface components {
         WhyNoAd: components["schemas"]["WhyNot"] | ("not_an_address" | "not_public" | "no_such_site" | "not_allowed" | "refused" | "gone" | "unavailable" | "too_slow" | "too_long" | "in_circles") | ("by_hand" | "unreadable" | "busy");
         /** @enum {string} */
         WhyNot: "empty" | "wall" | "closed" | "list" | "other" | "too_short" | "too_long";
+        /** WritingChoices */
+        WritingChoices: {
+            /** Tone */
+            tone?: ("ad" | "plain" | "warm" | "confident" | "formal" | "lively" | "own") | null;
+            /**
+             * Spelling
+             * @default ad
+             * @enum {string}
+             */
+            spelling: "ad" | "british" | "american";
+            /**
+             * Avoided
+             * @default []
+             */
+            avoided: string[];
+            /** Greeting */
+            greeting?: ("Dear" | "Hello" | "Hi") | null;
+            /** Goodbye */
+            goodbye?: ("Kind regards" | "Best regards" | "Warm regards" | "Best wishes" | "Yours sincerely" | "Best") | null;
+            /** @default {} */
+            says: components["schemas"]["Says"];
+            /** Passages */
+            passages?: string[] | null;
+        };
+        /**
+         * WritingOut
+         * @description How someone writes, and how their letters should sound.
+         */
+        WritingOut: {
+            /** Tones */
+            tones: components["schemas"]["ToneOut"][];
+            choices: components["schemas"]["WritingChoices"];
+            /**
+             * Usual
+             * @enum {string}
+             */
+            usual: "ad" | "plain" | "warm" | "confident" | "formal" | "lively" | "own";
+            /** Samples */
+            samples: components["schemas"]["SampleOut"][];
+            /** Samples At Most */
+            samples_at_most: number;
+            /** Words Missing */
+            words_missing: number;
+            found: components["schemas"]["MannerOut"] | null;
+            /** Closest */
+            closest: ("plain" | "warm" | "confident" | "formal" | "lively") | null;
+            /** Passages */
+            passages: components["schemas"]["PassageOut"][];
+        };
         /** WritingStepOut */
         WritingStepOut: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "read" | "plan" | "draft" | "check" | "fix";
+            kind: "read" | "plan" | "draft" | "check" | "reader" | "fix";
             /** Title */
             title: string;
             /**
@@ -10868,6 +11211,140 @@ export interface operations {
             };
         };
     };
+    read_previous_texts__text_id__previous_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    go_back_texts__text_id__previous_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                text_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     letter_with_the_cv_texts__text_id__with_cv_get: {
         parameters: {
             query?: never;
@@ -11025,7 +11502,7 @@ export interface operations {
             };
         };
     };
-    go_back_texts__text_id__previous_post: {
+    mix_versions_texts__text_id__mix_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -11034,7 +11511,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11074,6 +11555,282 @@ export interface operations {
             };
             /** @description Not in the state it's in */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_writing_writing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_writing_writing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WritingChoices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_sample_writing_samples_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_sample_file_writing_samples_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_sample_file_writing_samples_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    remove_sample_writing_samples__sample_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

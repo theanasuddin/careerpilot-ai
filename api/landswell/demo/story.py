@@ -595,4 +595,44 @@ SEARCHES = (
 )
 
 # How she signs her letters.
+# What she wrote herself, for a letter that sounds like her.
+HER_TEXTS = (
+    (
+        "A mail about the bus map",
+        """\
+Hi Sanna,
+
+Thanks for asking about the map. It's quite a small thing, but I like it. I built it in the \
+autumn when I moved to Hervanta and kept missing my bus. The city gives out the positions of all \
+its buses, so I just had to put them on a map. That took one evening. Making it work on my old \
+phone took three weeks!
+
+What surprised me was how many people use it. My neighbour does, and so does the driver of the \
+number 3, who told me that his bus was drawn on the wrong side of the river. He was right. I'd \
+mixed up two numbers.
+
+So I still look after it. It isn't pretty, and I don't have time to make it pretty. But it tells \
+you when to leave the house, and that's really all I wanted.
+
+Shall I show it to your class? I could come on a Thursday.
+
+Best wishes,
+Mira""",
+    ),
+    (
+        "For the house's newsletter",
+        """\
+The sauna in our house is always taken on Fridays, and nobody knew by whom. So I counted. There's \
+a paper list on the wall, and I had photos of four months of it, because I'm that neighbour.
+
+It turned out to be quite simple. Three flats had the same hour every week, and two of them hardly \
+ever went. They weren't being rude. They'd written their names down in the winter and forgotten \
+about it.
+
+I put a note next to the list and asked everyone to cross out what they don't use. That was all! \
+Now there's a free hour on most Fridays, and somebody has brought a plant.
+
+I like problems like that. The answer is on the wall, and someone just has to read it.""",
+    ),
+)
 SIGNATURE = Ink.model_validate_json(Path(__file__).with_name("signature.json").read_text())

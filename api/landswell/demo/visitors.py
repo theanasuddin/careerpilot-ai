@@ -44,6 +44,7 @@ from landswell.db.models import (
     ProfileSkill,
     SavedSearch,
     Signature,
+    WritingSample,
 )
 from landswell.db.usage import use_one
 from landswell.demo import DEMO_PERSON
@@ -203,7 +204,8 @@ async def _copy_everything(session: AsyncSession, visitor: uuid.UUID) -> None:
     await _copy(session, Preferences, user_id=mine, email_token=func.gen_random_uuid())
     for table in (ProfileItem, ProfileSkill, ProfileLanguage, SavedSearch, Signature):
         await _copy(session, table, user_id=mine)
-    await _copy(session, Document, user_id=mine, id=theirs(Document.id))
+    for table in (Document, WritingSample):
+        await _copy(session, table, user_id=mine, id=theirs(table.id))
     for table in (MatchProfile, Match, MatchExplanation):
         await _copy(session, table, user_id=mine)
 

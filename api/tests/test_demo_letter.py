@@ -18,10 +18,11 @@ from landswell.core.steps import Step
 from landswell.db.models import DemoRun, DemoVisitor, Task
 from landswell.demo import ahead, letter
 from landswell.demo.ahead import Turn, take_turn
-from landswell.demo.letter import FOR, GOAL, is_due, record_letter
+from landswell.demo.letter import FOR, GOAL, TAKES, Take, record_letter, takes_to_record
 from landswell.demo.reel import GOALS, Goal, NotKept
 from landswell.demo.stage import ZONE, set_the_stage
 from landswell.demo.story import WIND
+from landswell.demo.versions import LETTER_VERSIONS
 from landswell.llm.router import NoModelAvailable
 from tests.agent_helpers import SAUNAS, add_openings
 from tests.conftest import auth
@@ -31,6 +32,7 @@ from tests.letter_helpers import Letters as Browser
 
 pytestmark = pytest.mark.db
 
+PLAIN = Take()
 DRAFT = """\
 Your booking system has to hold when 140 harbours are busy on the same Friday in July. At \
 Saunavuoro I built a booking service too, for shared saunas and laundry rooms, in Python and \
@@ -73,13 +75,13 @@ def groq() -> Iterator[respx.Route]:
         yield net.post(GROQ).mock(return_value=model_reply(DRAFT))
 
 
-async def record_it(app: FastAPI) -> None:
-    await record_letter(app.state.sessionmaker, app.state.settings)
+async def record_it(app: FastAPI, take: Take = PLAIN) -> None:
+    await record_letter(app.state.sessionmaker, app.state.settings, take)
 
 
-async def due(app: FastAPI, now: datetime | None = None) -> bool:
+async def due(app: FastAPI, now: datetime | None = None, take: Take = PLAIN) -> bool:
     async with app.state.sessionmaker() as session:
-        return await is_due(session, now)
+        return take in await takes_to_record(session, now)
 
 
 async def visit(client: httpx.AsyncClient) -> Browser:
@@ -120,7 +122,7 @@ async def test_when_a_new_one_is_due(app: FastAPI, monkeypatch: pytest.MonkeyPat
     assert await due(app, datetime.now(UTC) + timedelta(days=31))
     # A model gets told something else now.
     with monkeypatch.context() as other:
-        other.setattr(letter, "LETTER_VERSION", "another")
+        other.setattr(letter, "LETTER_VERSIONS", {**LETTER_VERSIONS, ("plain", "them"): "another"})
         assert await due(app)
     # The checks have learned something, and it wouldn't get past them today.
     async with app.state.sessionmaker() as session:
@@ -135,8 +137,11 @@ async def test_when_a_new_one_is_due(app: FastAPI, monkeypatch: pytest.MonkeyPat
     ("replies", "why"),
     [
         # Nobody finds a better way to say it, so the person would have to settle it.
-        ([MADE_UP, BUSY, BUSY, BUSY, BUSY], "^\u201cI led the team.+ doesn't say you led"),
-        ([DRAFT.split("\n\nI'd like to start")[0] + " It runs." * 8], "^The letter has \\d+ words"),
+        ([MADE_UP, BUSY, BUSY, BUSY, BUSY], ": \u201cI led the team.+ doesn't say you led"),
+        (
+            [DRAFT.split("\n\nI'd like to start")[0] + " It runs." * 8],
+            ": The letter has \\d+ words",
+        ),
         ([BUSY, DRAFT], "The letter is by gpt-oss-120b on Groq."),
     ],
 )
@@ -173,8 +178,8 @@ async def test_the_letter_takes_turns_with_the_runs(
         tried.append(goal.text)
         raise NotKept("It never got to save_jobs.")
 
-    async def no_letter(*_: Any) -> None:
-        tried.append(GOAL)
+    async def no_letter(_sessions: Any, _settings: Any, take: Take) -> None:
+        tried.append(take.goal)
         raise NoModelAvailable(configured=True, retry_at=None)
 
     async def no_interview(*_: Any) -> None:
@@ -185,13 +190,18 @@ async def test_the_letter_takes_turns_with_the_runs(
     monkeypatch.setattr(ahead, "record_letter", no_letter)
     monkeypatch.setattr(ahead, "record_interview", no_interview)
     turn = Turn(datetime.now(ZONE).date().isoformat())
-    for _ in range(7):
+    count = len(TAKES) + 1 + len(GOALS)
+    for _ in range(count + 1):
         await take_turn(app.state.sessionmaker, settings, turn)
         async with app.state.sessionmaker() as session:
             tasks = select(Task).where(Task.kind == ahead.DEMO_AHEAD).order_by(Task.id.desc())
             turn = Turn.of((await session.scalars(tasks)).first().payload)
-    assert tried == [GOAL, "the interview", *(goal.text for goal in GOALS), GOAL]
-    assert turn.runs == 7
+    # Three letters first, then everything else, and the other tones after that.
+    letters = [take.goal for take in TAKES]
+    assert letters[:3] == [GOAL, f"{GOAL}, own, them first", f"{GOAL}, own, work first"]
+    goals = [goal.text for goal in GOALS]
+    assert tried == [*letters[:3], "the interview", *goals, *letters[3:], letters[0]]
+    assert turn.runs == count + 1
 
 
 # Watching
@@ -209,7 +219,11 @@ async def test_a_visitor_watches_it_being_written(
     asked = groq.call_count
     mira = await visit(client)
     recorded = (await mira.texts())["recorded"]
-    assert recorded == {"application_id": mira.application, "company": FOR}
+    assert recorded == {
+        "application_id": mira.application,
+        "company": FOR,
+        "takes": [{"tone": "plain", "opens": "them"}],
+    }
 
     # What they'd say about the job can't change a recording.
     states = await mira.states(short=True, own_words="I've sailed since I was six.")
@@ -223,9 +237,38 @@ async def test_a_visitor_watches_it_being_written(
     assert [step["title"] for step in done["steps"]] == WATCHED
     assert done["in_doubt"] == done["could_be_plainer"] == 0
     # The one from before is still there, and nobody asked a model.
-    assert done["has_previous"] and groq.call_count == asked
+    assert done["before"] and groq.call_count == asked
     approved = await mira.done("POST", f"/texts/{done['id']}/approve")
     assert approved["status"] == "approved"
+
+
+async def test_in_the_tone_they_pick(app: FastAPI, client: httpx.AsyncClient) -> None:
+    for take in (PLAIN, Take("own"), Take("own", "work"), Take("formal")):
+        await record_it(app, take)
+    mira = await visit(client)
+    texts = await mira.texts()
+    # She has written enough herself for a letter that sounds like her.
+    assert (texts["usual_tone"], texts["has_own_tone"]) == ("own", True)
+    assert {"tone": "formal", "opens": "them"} in texts["recorded"]["takes"]
+
+    async def watched(**wanted: Any) -> Any:
+        return (await mira.states(**wanted))[-1]
+
+    own = await watched(tone="own")
+    assert (own["tone"], own["opens"], own["in_doubt"], own["could_be_plainer"]) == (
+        "own", "them", 0, 0,
+    )  # fmt: skip
+    assert own["body"].startswith("Hi Kaarnavene team,") and "Best wishes,\nMira" in own["body"]
+    formal = await watched(tone="formal")
+    assert "Yours sincerely" in formal["body"] and "I would like to start" in formal["body"]
+    assert formal["before"]["tone"] == "own"
+    # What isn't recorded is played in a way that is.
+    assert (await watched(tone="lively"))["tone"] == "plain"
+    assert (await watched(tone="formal", opens="work"))["opens"] == "them"
+    # Two of them, when there are two.
+    both = await watched(tone="own", two=True)
+    assert (both["opens"], both["before"]["opens"]) == ("work", "them")
+    assert (await watched(tone="formal", two=True))["opens"] == "them"
 
 
 async def test_the_checks_go_by_what_the_profile_says_now(

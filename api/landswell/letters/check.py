@@ -5,6 +5,7 @@ and shows what the checks made of the first draft and of the last one.
 """
 
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -15,12 +16,13 @@ from landswell.core.config import Settings
 from landswell.db.models import Application, Job, JobRequirements
 from landswell.demo import DEMO_PERSON
 from landswell.letters.review import review
-from landswell.letters.store import read_grounds
+from landswell.letters.sources import read_both_sides
 from landswell.letters.write import Writer, problems_of
 from landswell.llm.router import NoModelAvailable, only
 from landswell.profile.sample import SAMPLE_NAME, calls_of, made_up_person, unanswered
-from landswell.voice.tones import Opening, ToneName
-from landswell.voice.voice import Voice
+from landswell.voice.tones import Opening
+from landswell.voice.voice import VoiceName
+from landswell.voice.writing import Writing
 
 
 @dataclass
@@ -69,20 +71,23 @@ async def check_letter(
     model: str | None = None,
     effort: str | None = None,
     system: str | None = None,
-    tone: ToneName = "plain",
+    tone: VoiceName = "plain",
     opens: Opening = "them",
+    samples: Sequence[str] = (),
 ) -> LetterCheck | None:
     """A letter, or an answer when there's a `question`. `model` is part of the name of the
     only model to write the draft, `effort` how long it thinks, and `system` other instructions
-    for a letter. None for the usual ones, and for the newest ad that asks for Python."""
+    for a letter. None for the usual ones, and for the newest ad that asks for Python. `samples`
+    are texts of the person whose way of writing is "own"."""
     if (job := await an_ad(sessions, job_id)) is None:
         return None
     check = LetterCheck(f"{job.title}, {job.company_name}")
     async with made_up_person(sessions) as user_id, sessions() as session:
         application = Application(user_id=user_id, job_id=job.id)
-        grounds = (await read_grounds(session, application)).with_own_words(own_words)
+        sides = await read_both_sides(session, application)
+        grounds = sides.grounds.with_own_words(own_words)
         models = only("write_text", model, effort)
-        voice = Voice(tone)
+        voice = Writing(samples=tuple(samples)).voice(tone)
         writer = Writer(
             session, settings, grounds, user_id=user_id, voice=voice, models=models, system=system
         )

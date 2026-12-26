@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Download, Ellipsis, FileText, Palette, Trash2 } from "lucide-react";
+import { Download, Ellipsis, FileText, Palette, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -163,10 +163,16 @@ export function DocumentsView() {
         title="Documents"
         description="Your CVs and cover letters, for any job and for the ones you apply to."
         action={
-          <ButtonLink href="/documents/design" variant="secondary">
-            <Palette aria-hidden="true" />
-            Choose a design
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/documents/writing" variant="secondary">
+              <PenLine aria-hidden="true" />
+              How you write
+            </ButtonLink>
+            <ButtonLink href="/documents/design" variant="secondary">
+              <Palette aria-hidden="true" />
+              Choose a design
+            </ButtonLink>
+          </div>
         }
       />
       <div className="space-y-8">

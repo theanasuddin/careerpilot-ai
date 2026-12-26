@@ -7,7 +7,7 @@ wrote is opened by its number.
 """
 
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from agents import FunctionTool, RunContextWrapper
 from agents.decorators import tool
@@ -45,6 +45,7 @@ from landswell.agent.steps import Step
 from landswell.applications.board import Stage, count_stages
 from landswell.insights.market import Gap
 from landswell.matching.explain import profile_lines
+from landswell.voice.voice import VoiceName
 
 TOOL_SECONDS = 20.0
 
@@ -55,6 +56,10 @@ Why = Annotated[str, Field(description="Tell them why, in one short sentence")]
 # Models write null for what they leave out, whatever the kind.
 Names = Annotated[list[str], BeforeValidator(lambda sent: sent or [])]
 YesNo = Annotated[bool, BeforeValidator(lambda sent: sent or False)]
+# "friendly" isn't one of them, and no reason to call again.
+Tone = Annotated[
+    VoiceName | None, BeforeValidator(lambda sent: sent if sent in get_args(VoiceName) else None)
+]
 
 
 def _tool_failed(ctx: RunContextWrapper[Desk], error: Exception) -> str:
@@ -297,11 +302,14 @@ async def draft_cover_letter(
         Field(description="What they said about this job, copied word for word, if anything"),
     ] = None,
     short: Annotated[YesNo, Field(description="Two paragraphs, not four")] = False,
+    tone: Annotated[
+        Tone, Field(description="Only if they name one. own is the way they write themselves")
+    ] = None,
     again: Annotated[YesNo, Field(description="Another, when there is one already")] = False,
 ) -> str:
     """Write a cover letter for one job. It waits on their board, for them to edit and approve."""
     return await draft_letter(
-        ctx.context, why, id, their_words=their_words, short=short, again=again
+        ctx.context, why, id, their_words=their_words, short=short, again=again, tone=tone
     )
 
 

@@ -44,7 +44,7 @@ function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}
     in_doubt: sentences.filter(({ doubts, vouched }) => doubts.length && !vouched).length,
     could_be_plainer: sentences.filter(({ habits, kept }) => habits.length && !kept).length,
     misspelt: sentences.filter(({ typos, kept }) => typos.length && !kept).length,
-    advice: [], steps: [], made_by: "gpt-oss-120b on Groq", problem: null, retry_at: null, has_previous: false,
+    advice: [], steps: [], made_by: "gpt-oss-120b on Groq", problem: null, retry_at: null, before: null, tone: null, opens: null,
     approved_at: null, updated_at: "2026-12-22T10:00:00Z", ...changes,
   };
 }

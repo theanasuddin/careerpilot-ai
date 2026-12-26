@@ -11,7 +11,7 @@ import {
 import { call } from "./errors";
 import { download, type FileFormat } from "./files";
 import { follow, isFollowed } from "./follow";
-import { applicationKey, applicationsKey, designPreviewsKey, textsKey } from "./keys";
+import { applicationKey, applicationsKey, designPreviewsKey, previousTextKey, textsKey } from "./keys";
 
 /** The letter and the answers of an application, with what the checks make of them now. */
 export function useTexts(applicationId: string) {
@@ -26,9 +26,18 @@ export function useTexts(applicationId: string) {
   });
 }
 
+/** The version before this one, with what the checks make of it. */
+export function usePreviousText(id: string) {
+  return useQuery({
+    queryKey: previousTextKey(id),
+    queryFn: () => call(getApi().GET("/texts/{text_id}/previous", { params: { path: { text_id: id } } })),
+  });
+}
+
 /** Put a text where it was, or a new question after the others. A letter looks different on paper
  * now, too. */
 function textChanged(queryClient: QueryClient, applicationId: string, text: WrittenText) {
+  void queryClient.invalidateQueries({ queryKey: previousTextKey(text.id) });
   if (text.kind === "letter") void queryClient.invalidateQueries({ queryKey: designPreviewsKey });
   queryClient.setQueryData<WrittenTexts>(textsKey(applicationId), (texts) => {
     if (!texts) return texts;
@@ -173,6 +182,12 @@ export function useText(applicationId: string, id: string) {
     }),
     goBack: useMutation({
       mutationFn: () => call(getApi().POST("/texts/{text_id}/previous", { params })),
+      ...change,
+    }),
+    /** One letter from these paragraphs of the two versions. */
+    mix: useMutation({
+      mutationFn: (paragraphs: string[]) =>
+        call(getApi().POST("/texts/{text_id}/mix", { params, body: { paragraphs } })),
       ...change,
     }),
     approve: useMutation({

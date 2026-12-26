@@ -8,11 +8,13 @@ import { useInDemo } from "@/components/demo/use-in-demo";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { LoadError } from "@/components/ui/load-error";
+import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollToHash } from "@/components/ui/use-scroll-to-hash";
-import type { ApplicationDetail, LetterInput, WrittenTexts } from "@/lib/api/client";
+import type { ApplicationDetail, LetterInput, WrittenText, WrittenTexts } from "@/lib/api/client";
 import { useSaveOwnLetter, useTexts, useWriteLetter } from "@/lib/api/texts";
 import { goTo } from "@/lib/go-to";
+import { otherOpening, recordedTones } from "@/lib/writing";
 
 import { BeingWritten, BetterWriter, Recording, WritingProblem } from "./being-written";
 import { Exports } from "./exports";
@@ -24,6 +26,11 @@ import { TextView } from "./text-view";
 type Mode = "letter" | "new" | "own";
 
 const linkClasses = "font-medium text-accent-text underline-offset-4 hover:underline";
+
+/** What to ask for when the next draft should be like this letter. */
+function like({ own_words, short, tone, opens }: WrittenText): LetterInput {
+  return { own_words, short, tone, opens: opens ?? "them", two: false };
+}
 
 function Letters({
   application,
@@ -67,11 +74,6 @@ function Letters({
         pressed.current = false;
       },
     });
-  }
-
-  /** Nobody in the demo has said anything about the job, and a recording couldn't mind it. */
-  function watch() {
-    start({ own_words: null, short: false });
   }
 
   /** The form is a lot shorter than a letter, so what they see would be further down the page. */
@@ -124,27 +126,50 @@ function Letters({
     );
   }
 
+  const wanted = write.variables;
+  // The first of two came through, and then every model was busy.
+  const isHalf = Boolean(wanted?.two && there?.made_by && there.tone === wanted.tone && there.opens === wanted.opens);
+  const other = there?.made_by ? { ...like(there), opens: otherOpening(there) } : null;
   const problem = letter ? (
     <WritingProblem
       text={letter}
+      isHalf={isHalf}
       pending={write.isPending}
-      onRetry={() => start(write.variables ?? { own_words: letter.own_words, short: letter.short })}
+      onRetry={() => start((isHalf ? other : wanted) ?? other ?? like(letter))}
     />
   ) : null;
 
   if (there && mode === "letter") {
+    const recordedHere = recorded?.application_id === application.id ? recorded : null;
+    const canHaveOther = inDemo
+      ? recordedHere?.takes.some(({ tone, opens }) => tone === other?.tone && opens === other.opens)
+      : canWrite && texts.letters_left > 0;
     return (
       <div className="space-y-5">
-        <TextView key={there.id} applicationId={application.id} text={there} title={heading} onNew={startNew}>
+        <TextView
+          key={there.id}
+          applicationId={application.id}
+          text={there}
+          title={heading}
+          onNew={startNew}
+          onOther={other && canHaveOther ? () => start(other) : undefined}
+        >
           <Exports applicationId={application.id} letter={there} />
         </TextView>
         {problem}
+        <Problem error={write.error} />
         {texts.better_writer && !there.approved_at && !there.problem ? (
           <BetterWriter onNew={startNew} />
         ) : null}
         {/* The one that came of it shows its steps itself. */}
-        {recorded?.application_id === application.id && !there.made_by && !there.problem ? (
-          <Recording pending={write.isPending} onWatch={watch} />
+        {recordedHere && !there.made_by && !there.problem ? (
+          <Recording
+            pending={write.isPending}
+            onWatch={() =>
+              start({ own_words: null, short: false, tone: texts.usual_tone, opens: "them", two: false })
+            }
+            onPickTone={recordedTones(recordedHere).length > 1 ? startNew : undefined}
+          />
         ) : null}
       </div>
     );
@@ -166,10 +191,10 @@ function Letters({
         {canWrite && inDemo ? (
           <LetterInDemo
             applicationId={application.id}
-            recorded={recorded}
+            texts={texts}
             starting={write.isPending}
             error={write.error}
-            onWatch={watch}
+            onWatch={start}
             onOwn={() => setMode("own")}
             onCancel={there || sent ? () => setMode("letter") : undefined}
           />

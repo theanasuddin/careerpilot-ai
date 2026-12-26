@@ -35,6 +35,10 @@ export const textsKey = (applicationId: string) => [...allTextsKey, applicationI
 /** What someone has for the interviews of an application. */
 export const preparationsKey = ["preparation"] as const;
 export const preparationKey = (applicationId: string) => [...preparationsKey, applicationId] as const;
+/** A letter before its last draft, to look at next to that one. */
+export const previousTextKey = (id: string) => [...allTextsKey, "previous", id] as const;
+/** How someone writes. */
+export const writingKey = ["writing"] as const;
 export const cvsKey = ["cv"] as const;
 export const cvKey = (applicationId: string) => [...cvsKey, applicationId] as const;
 /** How many pages each of them takes. That changes with the design, too. */

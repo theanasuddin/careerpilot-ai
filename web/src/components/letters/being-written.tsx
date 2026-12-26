@@ -45,21 +45,27 @@ function Notice({
   button,
   disabled,
   onPress,
+  also,
   children,
 }: {
   /** Left out when nothing can be done about it. */
   button?: string;
   disabled?: boolean;
   onPress: () => void;
+  /** Another button in front of it. */
+  also?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg bg-surface px-4 py-3 text-sm text-fg ring-1 ring-line">
       <p className="min-w-0 flex-1 basis-60">{children}</p>
       {button ? (
-        <Button size="sm" variant="secondary" disabled={disabled} onClick={onPress}>
-          {button}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {also}
+          <Button size="sm" variant="secondary" disabled={disabled} onClick={onPress}>
+            {button}
+          </Button>
+        </div>
       ) : null}
     </div>
   );
@@ -76,9 +82,29 @@ export function BetterWriter({ onNew }: { onNew: () => void }) {
 }
 
 /** For a letter in the demo that has a recording. */
-export function Recording({ pending, onWatch }: { pending: boolean; onWatch: () => void }) {
+export function Recording({
+  pending,
+  onWatch,
+  onPickTone,
+}: {
+  pending: boolean;
+  onWatch: () => void;
+  /** Left out when there's just one. */
+  onPickTone?: () => void;
+}) {
   return (
-    <Notice button="Watch it being written" disabled={pending} onPress={onWatch}>
+    <Notice
+      button="Watch it being written"
+      disabled={pending}
+      onPress={onWatch}
+      also={
+        onPickTone ? (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={onPickTone}>
+            Pick a tone
+          </Button>
+        ) : null
+      }
+    >
       See how Landswell writes a letter for this job: what it chooses, the draft, and what the checks say. It&apos;s a
       recording of a real model.
     </Notice>
@@ -88,11 +114,14 @@ export function Recording({ pending, onWatch }: { pending: boolean; onWatch: () 
 /** Why the last try brought nothing, and a way to try again. */
 export function WritingProblem({
   text: { problem, retry_at: retryAt },
+  isHalf,
   pending,
   onRetry,
   brokeOff = "The last draft broke off halfway.",
 }: {
   text: Pick<WrittenText, "problem" | "retry_at">;
+  /** They wanted two, and one is there. */
+  isHalf?: boolean;
   pending: boolean;
   onRetry: () => void;
   brokeOff?: string;
@@ -105,7 +134,12 @@ export function WritingProblem({
     broke_off: brokeOff,
   }[problem];
   return (
-    <Notice button={problem === "models_missing" ? undefined : "Try again"} disabled={pending} onPress={onRetry}>
+    <Notice
+      button={problem === "models_missing" ? undefined : isHalf ? "Write the other one" : "Try again"}
+      disabled={pending}
+      onPress={onRetry}
+    >
+      {isHalf ? "This is one draft instead of two. " : null}
       {said}
     </Notice>
   );

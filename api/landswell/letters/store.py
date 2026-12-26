@@ -8,6 +8,7 @@ The one that was there before stays until the new one is done.
 
 import logging
 import re
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass
@@ -21,29 +22,35 @@ from landswell.applications import board
 from landswell.core.config import Settings
 from landswell.core.live import Live, Tell
 from landswell.core.steps import Step, TellSteps
-from landswell.db.models import Application, ApplicationText, Job, Profile
+from landswell.db.models import Application, ApplicationText, Job
 from landswell.db.usage import Action, give_back, use_one
-from landswell.letters.claims import Grounds
 from landswell.letters.questions import ALIKE, alike, only_they_know
 from landswell.letters.review import RestsOn, Review, review, unchecked
-from landswell.letters.sources import read_both_sides
+from landswell.letters.sources import BothSides, read_both_sides
 from landswell.letters.text import lines_of, names_of
 from landswell.letters.write import MAX_SECONDS, Writer, Written
 from landswell.llm.grounding import Line
 from landswell.llm.router import ROUTES, NoModelAvailable
 from landswell.reading.spelling import is_english
 from landswell.sources.text import fold
+from landswell.voice.tones import Opening
+from landswell.voice.voice import Voice, VoiceName
 
 log = logging.getLogger(__name__)
 
 # Writing takes less time than this. One that has been quiet for longer ended with the server
 # it was written on.
 QUIET = timedelta(minutes=3)
+# A server stops after 300 seconds, whatever it's doing.
+MAX_SECONDS_FOR_TWO = 280.0
 
 Decision = Literal["vouch", "keep", "reopen", "remove"]
 Problem = Literal["models_busy", "models_missing", "broke_off"]
 # What belongs to one version of a text, next to when it was approved.
-_VERSION = ("body", "vouched", "kept", "rests_on", "steps", "made_by", "own_words", "short")
+_VERSION = (
+    "body", "vouched", "kept", "rests_on", "steps", "made_by", "own_words", "short", "tone",
+    "opens",
+)  # fmt: skip
 _SIDES = ("ad", "profile")
 # Forms with more questions than this are rare, and worth a second thought.
 MAX_QUESTIONS = 25
@@ -124,26 +131,29 @@ async def texts_of(session: AsyncSession, application: Application) -> Sequence[
     ).all()
 
 
-async def read_grounds(session: AsyncSession, application: Application) -> Grounds:
-    """The ad and the profile as they are now, without what the person said about this job."""
-    return (await read_both_sides(session, application)).grounds
+def voice_of(text: ApplicationText, sides: BothSides) -> Voice:
+    """How a text is meant to sound. What someone wrote themselves is held to their own way."""
+    name = text.tone or ("plain" if text.made_by else "own")
+    return sides.voice(name)  # type: ignore[arg-type]
 
 
-def look_over(text: ApplicationText, grounds: Grounds) -> Review:
+def look_over(text: ApplicationText, sides: BothSides) -> Review:
     """Both checks, with what the person has decided so far."""
     if (text.question and only_they_know(text.question)) or not is_english(text.body):
-        return unchecked(text.body, grounds)
+        return unchecked(text.body, sides.grounds)
     return review(
         text.body,
-        grounds.with_question(text.question).with_own_words(text.own_words),
+        sides.grounds.with_question(text.question).with_own_words(text.own_words),
         named={sentence: from_json(lines) for sentence, lines in text.rests_on.items()},
         vouched=text.vouched,
         kept=text.kept,
+        voice=voice_of(text, sides),
+        opens=text.opens or "them",  # type: ignore[arg-type]
     )
 
 
 async def better_writer(
-    session: AsyncSession, settings: Settings, letter: ApplicationText, grounds: Grounds
+    session: AsyncSession, settings: Settings, letter: ApplicationText, sides: BothSides
 ) -> bool:
     """Whether a draft is from a model that only stood in, and one that writes better has time
     now."""
@@ -152,7 +162,8 @@ async def better_writer(
     wrote = (letter.made_by or "").split(" on ")[0]
     if letter.status != "draft" or wrote not in writers[1:]:
         return False
-    writer = Writer(session, settings, grounds.with_own_words(letter.own_words))
+    grounds = sides.grounds.with_own_words(letter.own_words)
+    writer = Writer(session, settings, grounds, voice=voice_of(letter, sides))
     free = await writer.who_would_write(short=letter.short)
     return free is not None and writers.index(free.short_name) < writers.index(wrote)
 
@@ -256,19 +267,28 @@ async def begin_letter(
     *,
     own_words: str | None = None,
     short: bool = False,
+    tone: VoiceName | None = None,
+    opens: Opening = "them",
 ) -> uuid.UUID:
     """Get a letter ready to be written. One that's there stays until the new one is done.
-    `application` has to be locked. Commits."""
+    Without a `tone` it gets the one the person usually wants. `application` has to be locked.
+    Commits."""
     await _end_quiet_ones(session, application)
     letter = await letter_of(session, application) or _new_text(application, "letter")
-    return await _begin(session, application, letter, own_words=own_words, short=short)
+    return await _begin(
+        session, application, letter, own_words=own_words, short=short, tone=tone, opens=opens
+    )
 
 
 async def begin_answer(
-    session: AsyncSession, application: Application, text: ApplicationText, own_words: str | None
+    session: AsyncSession,
+    application: Application,
+    text: ApplicationText,
+    own_words: str | None,
+    tone: VoiceName | None = None,
 ) -> uuid.UUID:
     """The same for the answer to a question that's there."""
-    return await _begin(session, application, text, own_words=own_words)
+    return await _begin(session, application, text, own_words=own_words, tone=tone)
 
 
 async def _begin(
@@ -278,8 +298,11 @@ async def _begin(
     *,
     own_words: str | None,
     short: bool = False,
+    tone: VoiceName | None = None,
+    opens: Opening | None = None,
 ) -> uuid.UUID:
-    if not (await read_grounds(session, application)).entries:
+    sides = await read_both_sides(session, application)
+    if not sides.grounds.entries:
         raise EmptyProfile
     if text.status == "writing":
         raise StillWriting
@@ -289,6 +312,7 @@ async def _begin(
     if text.body:
         text.previous = _version(text) | {"before": text.previous}
     text.own_words, text.short = own_words, short
+    text.tone, text.opens = sides.voice(tone).name, opens
     text.status, text.steps = "writing", []
     text.problem = text.retry_at = text.asks = None
     session.add(text)
@@ -316,39 +340,98 @@ def write(
     text_id: uuid.UUID,
     *,
     seconds: float = MAX_SECONDS,
+    then: Opening | None = None,
 ) -> Live:
-    """Has it written, in about so many seconds at most."""
+    """Has it written, in about so many seconds at most. `then` is for a second draft, see
+    `written_by`."""
+    over = time.monotonic() + MAX_SECONDS_FOR_TWO
 
     async def ask_a_model(
         session: AsyncSession, application: Application, text: ApplicationText, tell: TellSteps
     ) -> Written:
         user_id = application.user_id
-        profile = await session.get_one(Profile, user_id)
-        grounds = (await read_grounds(session, application)).with_own_words(text.own_words)
-        writer = Writer(session, settings, grounds, user_id=user_id, tell=tell, seconds=seconds)
+        sides = await read_both_sides(session, application)
+        writer = Writer(
+            session, settings, sides.grounds.with_own_words(text.own_words), user_id=user_id,
+            tell=tell, voice=voice_of(text, sides), seconds=min(seconds, over - time.monotonic()),
+        )  # fmt: skip
         if text.question:
             return await writer.answer(text.question, max_chars=text.max_chars)
-        return await writer.letter(profile.full_name, short=text.short)
+        opens: Opening = text.opens or "them"  # type: ignore[assignment]
+        return await writer.letter(sides.profile.full_name, short=text.short, opens=opens)
 
-    return written_by(ask_a_model, sessions, text_id)
+    return written_by(ask_a_model, sessions, text_id, then=then)
 
 
 def written_by(
-    writes: Write, sessions: async_sessionmaker[AsyncSession], text_id: uuid.UUID
+    writes: Write,
+    sessions: async_sessionmaker[AsyncSession],
+    text_id: uuid.UUID,
+    *,
+    then: Opening | None = None,
 ) -> Live:
-    """The same for whoever else can write one."""
-    return Live(text_id, lambda tell: _write(writes, sessions, text_id, tell))
+    """The same for whoever else can write one. With `then`, another one follows that begins with
+    that, and the first is the version before it. When nothing comes of the second, the first
+    stays."""
+
+    async def work(tell: Tell) -> None:
+        there = await _write(writes, sessions, text_id, tell)
+        if there and then and (first := await _begin_another(sessions, text_id, then)):
+            await _write(writes, sessions, text_id, tell, after=first)
+
+    return Live(text_id, work)
+
+
+async def _begin_another(
+    sessions: async_sessionmaker[AsyncSession], text_id: uuid.UUID, opens: Opening
+) -> Step | None:
+    """A second draft next to the one that's there. Returns what to say about the first, or None
+    when it's the last one for today or no longer the draft we wrote."""
+    async with sessions() as session:
+        text = await session.get(ApplicationText, text_id)
+        if text is None or text.status != "draft" or not text.body:
+            return None
+        there = await session.get_one(Application, text.application_id)
+        try:
+            application = await board.find(session, there.user_id, there.id, to_change=True)
+            tone: VoiceName | None = text.tone  # type: ignore[assignment]
+            begins = _HOW_IT_BEGINS[text.opens or "them"]
+            await begin_letter(
+                session, application, own_words=text.own_words, short=text.short, tone=tone,
+                opens=opens,
+            )  # fmt: skip
+        except (LimitReached, StillWriting, board.NoSuchApplication):
+            return None
+    return Step("draft", "The first of two is ready", "done", f"It begins with {begins}.")
+
+
+_HOW_IT_BEGINS: dict[str, str] = {
+    "them": "what they do",
+    "work": "your closest work",
+    "reason": "why you want this job",
+}
+
+
+def other_opening(own_words: str | None) -> Opening:
+    """How the second of two drafts begins. Why they want the job only they can say."""
+    return "reason" if own_words else "work"
 
 
 async def _write(
-    writes: Write, sessions: async_sessionmaker[AsyncSession], text_id: uuid.UUID, tell: Tell
-) -> None:
+    writes: Write,
+    sessions: async_sessionmaker[AsyncSession],
+    text_id: uuid.UUID,
+    tell: Tell,
+    after: Step | None = None,
+) -> bool:
+    """Returns whether there's something new."""
+
     async def store(steps: Sequence[Step]) -> None:
         async with sessions() as session:
             await session.execute(
                 update(ApplicationText)
                 .where(ApplicationText.id == text_id)
-                .values(steps=[asdict(step) for step in steps])
+                .values(steps=[asdict(step) for step in (*([after] if after else []), *steps)])
             )
             await session.commit()
         tell()
@@ -358,7 +441,7 @@ async def _write(
     retry_at: datetime | None = None
     async with sessions() as session:
         if (text := await session.get(ApplicationText, text_id)) is None:
-            return
+            return False
         application = await session.get_one(Application, text.application_id)
         user_id = application.user_id
         try:
@@ -372,12 +455,13 @@ async def _write(
         # They may have deleted it in the meantime.
         text = await session.get(ApplicationText, text_id, with_for_update=True)
         if text is None or text.status != "writing":
-            return
+            return False
         if written:
             _put_in(text, written)
         else:
             await _give_up(session, user_id, text, problem, retry_at)
         await session.commit()
+    return written is not None and not written.asks
 
 
 def _put_in(text: ApplicationText, written: Written) -> None:
@@ -387,12 +471,12 @@ def _put_in(text: ApplicationText, written: Written) -> None:
         _go_on_with_the_one_before(text)
         text.asks = written.asks
         return
-    text.body, text.made_by = written.body, written.made_by
+    text.body, text.made_by, text.opens = written.body, written.made_by, written.opens
     text.rests_on = {sentence: as_json(basis) for sentence, basis in written.named.items()}
     text.vouched, text.kept = [], []
     text.status, text.approved_at = "draft", None
     if text.previous:
-        text.previous = {name: text.previous[name] for name in (*_VERSION, "approved_at")}
+        text.previous = {name: text.previous.get(name) for name in (*_VERSION, "approved_at")}
 
 
 async def _give_up(
@@ -445,8 +529,9 @@ def _version(text: ApplicationText) -> dict[str, Any]:
 
 
 def _restore(text: ApplicationText, version: dict[str, Any]) -> None:
+    # Those from before there were tones have none.
     for name in _VERSION:
-        setattr(text, name, version[name])
+        setattr(text, name, version.get(name))
     approved = version["approved_at"]
     text.status = "approved" if approved else "draft"
     text.approved_at = datetime.fromisoformat(approved) if approved else None
@@ -466,7 +551,7 @@ async def save_own(session: AsyncSession, application: Application, body: str) -
         session.add(letter)
     elif letter.body and letter.body != _tidy(body):
         letter.previous, letter.approved_at = _version(letter), None
-    letter.steps, letter.made_by = [], None
+    letter.steps, letter.made_by, letter.tone, letter.opens = [], None, None, None
     change(letter, body)
     await session.flush()
     await board.see_if_started(session, application)
@@ -566,10 +651,10 @@ async def correct(
 
 
 async def approve(
-    session: AsyncSession, application: Application, text: ApplicationText, grounds: Grounds
+    session: AsyncSession, application: Application, text: ApplicationText, sides: BothSides
 ) -> None:
     """The person has read it and would send it like this."""
-    if look_over(text, grounds).in_doubt or not text.body:
+    if look_over(text, sides).in_doubt or not text.body:
         raise InDoubt
     await _approve(session, application, text)
 
@@ -590,6 +675,64 @@ def go_back(text: ApplicationText) -> None:
     text.previous = now
 
 
+def before(text: ApplicationText) -> ApplicationText:
+    """The version before, to look at next to this one. It isn't in the database."""
+    if not text.previous:
+        raise NothingBefore
+    other = ApplicationText(
+        id=text.id, application_id=text.application_id, kind=text.kind, question=text.question,
+        max_chars=text.max_chars, updated_at=text.updated_at,
+    )  # fmt: skip
+    _restore(other, text.previous)
+    return other
+
+
+def mix(text: ApplicationText, picked: Sequence[str]) -> None:
+    """One letter from the paragraphs of this version and the one before, which it replaces."""
+    other = before(text)
+    ours, theirs = _paragraphs(text.body), _paragraphs(other.body)
+    if not picked or any(paragraph not in (*ours, *theirs) for paragraph in picked):
+        raise NoSuchSentence
+    if list(picked) == ours:
+        return
+    if list(picked) == theirs:
+        go_back(text)
+        return
+    now, first = _version(text), text if picked[0] in ours else other
+    greeting, ends = _around(first.body)
+    body = [greeting, *picked, ends]
+    text.rests_on = other.rests_on | text.rests_on
+    text.vouched = list(dict.fromkeys([*text.vouched, *other.vouched]))
+    text.kept = list(dict.fromkeys([*text.kept, *other.kept]))
+    # What they said about the job can be in either.
+    said = dict.fromkeys(filter(None, (text.own_words, other.own_words)))
+    text.own_words = "\n".join(said) or None
+    text.tone, text.opens = first.tone, first.opens
+    text.approved_at = None
+    change(text, "\n\n".join(filter(None, body)))
+    text.previous = now
+
+
+def _paragraphs(body: str) -> list[str]:
+    """What stands between the greeting and the end, by paragraph."""
+    found: list[str] = []
+    for line in lines_of(body):
+        if line.kind != "text":
+            continue
+        said = " ".join(line.sentences)
+        if found and not line.gap:
+            found[-1] += f"\n{said}"
+        else:
+            found.append(said)
+    return found
+
+
+def _around(body: str) -> tuple[str, str]:
+    lines = lines_of(body)
+    greeting = next((line.sentences[0] for line in lines if line.kind == "greeting"), "")
+    return greeting, "\n".join(line.sentences[0] for line in lines if line.kind == "closing")
+
+
 async def say_again(
     session: AsyncSession,
     settings: Settings,
@@ -600,14 +743,14 @@ async def say_again(
 ) -> None:
     """Have a model write one sentence again. Commits, because it can take a while."""
     text, application = await find(session, user_id, text_id)
-    grounds = await read_grounds(session, application)
-    found = look_over(text, grounds)
+    sides = await read_both_sides(session, application)
+    found = look_over(text, sides)
     if not any(each.text == sentence for each in found.sentences):
         raise NoSuchSentence
     if not await use_one(session, user_id, "write_sentence"):
         raise LimitReached("write_sentence")
-    grounds = grounds.with_own_words(text.own_words)
-    writer = Writer(session, settings, grounds, user_id=user_id)
+    grounds = sides.grounds.with_own_words(text.own_words)
+    writer = Writer(session, settings, grounds, user_id=user_id, voice=voice_of(text, sides))
     try:
         new = await writer.again(found, sentence, wish, question=text.question)
     except NoModelAvailable:

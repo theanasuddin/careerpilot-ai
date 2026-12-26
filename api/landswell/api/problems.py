@@ -1,4 +1,5 @@
-"""What can go wrong with letters, answers, CVs and interviews, in plain words."""
+"""What can go wrong with letters, answers, CVs, interviews and samples of someone's writing, in
+plain words."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -13,6 +14,8 @@ from landswell.interviews import speech
 from landswell.interviews import store as preparing
 from landswell.letters import store
 from landswell.llm.router import NoModelAvailable
+from landswell.voice import store as writing
+from landswell.voice.writing import MOST_SAMPLES
 
 _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
     board.NoSuchApplication: (404, "not_found", "We couldn't find that application."),
@@ -70,6 +73,19 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
         422,
         "nothing_heard",
         "We couldn't hear anyone. Is the right microphone on?",
+    ),
+    writing.NoSuchSample: (404, "not_found", "We couldn't find that text."),
+    writing.TooManySamples: (
+        409,
+        "too_many_texts",
+        f"There's room for {MOST_SAMPLES} texts. More don't tell us anything new, so delete one "
+        "first.",
+    ),
+    writing.TooLittleText: (
+        422,
+        "too_little_text",
+        "There are hardly any whole sentences in this. A letter, a long email or a page of a "
+        "blog works well.",
     ),
     NoModelAvailable: (
         503,
