@@ -37,8 +37,9 @@ export function PrivacyNote() {
         </p>
         <p>
           When you ask for a match in words, a cover letter or changes to your CV, your experience,
-          studies, skills and languages go to a model at Groq or Cloudflare together with the ad.
-          What you say about the job goes along with them. Your name and contact details don&apos;t.
+          studies, skills and languages go to a model together with the ad. It&apos;s at Groq or
+          Cloudflare, or it&apos;s the one you&apos;ve picked in your settings. What you say about the job goes
+          along with them. Your name and contact details don&apos;t.
         </p>
         <p>
           Deleting a CV here deletes the file, its text and the draft. What you saved to your profile

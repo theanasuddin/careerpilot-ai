@@ -61,6 +61,15 @@ export type ScoringInput = Schemas["ScoringIn"];
 export type Share = Schemas["ShareOut"];
 /** What one language model did in the last 24 hours, for everyone together. */
 export type ModelUse = Schemas["ModelUseOut"];
+/** Which model someone wants for what, and the account that pays for the ones that aren't free. */
+export type ModelChoices = Schemas["ModelChoicesOut"];
+export type WorkKind = ModelChoices["work"][number]["kind"];
+/** One of the free models that everyone here shares. */
+export type SharedModel = Schemas["SharedModelOut"];
+export type ModelAccount = Schemas["ModelAccountOut"];
+/** What there is to pick from with an account of one's own. */
+export type Offer = Schemas["OfferOut"];
+export type OfferedModel = Schemas["OfferedModelOut"];
 /** Which emails someone gets, and when. */
 export type EmailSettings = Schemas["EmailSettingsOut"];
 export type EmailSettingsInput = Schemas["EmailSettingsIn"];

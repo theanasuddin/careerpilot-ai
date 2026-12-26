@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { useWork } from "@/components/models/use-work";
 import { Button } from "@/components/ui/button";
 import { PulseDot } from "@/components/ui/pulse-dot";
 import { timeLabel } from "@/lib/agent";
@@ -71,12 +72,14 @@ function Notice({
   );
 }
 
-/** For a draft from a model that only stood in. */
+/** For a draft from a model that only stood in, or from before they picked one. */
 export function BetterWriter({ onNew }: { onNew: () => void }) {
+  const picked = useWork("writing")?.work.picked;
   return (
     <Notice button="Write a new draft" onPress={onNew}>
-      The model that writes best was busy when you asked for this letter. It has time now, and a new draft may read
-      better.
+      {picked
+        ? `${picked.title} didn't write this draft. It has time now, and a new one may read better.`
+        : "The model that writes best was busy when you asked for this letter. It has time now, and a new draft may read better."}
     </Notice>
   );
 }

@@ -17,7 +17,7 @@ CHAT = f"{API}/chat/completions"
 KEY = "sk-or-v1-made-up-for-the-tests"
 SONNET = Chosen(
     name="anthropic/claude-sonnet-5.6", title="Claude Sonnet 5.6", own=True, effort="low",
-    warm=False,
+    warm=False, only=("amazon-bedrock",),
 )  # fmt: skip
 
 
@@ -60,6 +60,23 @@ GEMMA = row(
     supported_parameters=["structured_outputs", "temperature", "tools"], reasoning=None,
 )  # fmt: skip
 ROWS = [row(), FLASH, GEMMA]
+
+
+def place(model: str, tag: str, holds_on: bool | None = False) -> dict[str, Any]:
+    """One of those who run a model. `holds_on` is whether it does so to questions, to look for
+    misuse."""
+    return {
+        "name": f"{tag} | {model}", "model_id": model, "tag": tag, "provider_name": tag,
+        "context_length": 1_000_000, "status": 0,
+    } | ({} if holds_on is None else {"safety_retention": holds_on})  # fmt: skip
+
+
+PLACES = [
+    place(SONNET.name, "anthropic", True),
+    place(SONNET.name, "amazon-bedrock/eu-west-1"),
+    place(FLASH["id"], "deepinfra/fp8"),
+    place(GEMMA["id"], "google-vertex/global"),
+]
 
 
 async def connected(

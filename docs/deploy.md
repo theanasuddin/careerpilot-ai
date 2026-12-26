@@ -83,7 +83,10 @@ After that, a push to `main` that changes a migration migrates `prod` on its own
    texts. The other three are for emails. Without them nobody gets any, and today's picks are
    only in the app. For another mail provider add `SMTP_HOST` and `SMTP_PORT` (465 or 587;
    Vercel blocks 25). `CORS_ALLOWED_ORIGINS` takes more addresses that may call the API, with
-   commas between them. A new variable counts from the next deployment.
+   commas between them. `SEALING_SECRET` locks the keys to people's own OpenRouter accounts. Any
+   long random text will do, for example from `openssl rand -base64 32`. Without it the key to Groq
+   does the locking, and after a new one everybody has to connect their account again. A new
+   variable counts from the next deployment.
 
 4. Deploy, then open `<api address>/health` and `<api address>/health/db`. Both should say
    `ok`.

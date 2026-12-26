@@ -126,6 +126,9 @@ async def _account(
     if own.key_of(settings, account) is None:
         out.trouble = "disconnected"
         out.said = "We've lost the key to your account. Connect it again."
+    elif gone := next((each for each in chosen.values() if each.gone), None):
+        out.trouble = "nobody"
+        out.said = in_words(gone.title, out.trouble)
     elif last and last.status != "ok" and last.created_at > account.connected_at:
         titles = {each.name: each.title for each in chosen.values()}
         out.trouble = trouble_with(last.status, last.error)
@@ -194,6 +197,7 @@ async def list_offered(user: CurrentUserDep, catalog: CatalogDep) -> OfferOut:
         strongest=first.name if first else None,
         best_for_its_price=cheap.name if cheap else None,
         best_free=free.name if free else None,
+        strict=all(each.only for each in models),
     )
 
 

@@ -17,6 +17,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
 import { useSavedFlash } from "@/components/forms/use-saved-flash";
+import { ModelButton } from "@/components/models/model-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
@@ -342,6 +343,7 @@ export function Practice({
                   </Button>
                 ) : null}
                 {speaks && recorded ? <ListenBack recording={recorded.recording}>Listen to it</ListenBack> : null}
+                <ModelButton kind="interview" />
                 <p className="ml-auto text-xs text-fg-muted">{speaks ? null : aloudLabel(words)}</p>
               </div>
             </div>

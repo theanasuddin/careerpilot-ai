@@ -29,6 +29,7 @@ const KEPT = [
   "What you asked the agent, what it did and what it answered.",
   "The emails we sent you, and the feedback you sent us, with the page you were on and your browser.",
   "How often a language model worked for you and which one it was, without what it was asked.",
+  "The models you've picked, and if you connect an account at OpenRouter, our key to it. The key is locked, and we never show it.",
 ];
 
 const HELPERS = [
@@ -47,6 +48,11 @@ const HELPERS = [
     name: "Cloudflare",
     place: "Worldwide",
     does: "Runs the other models, and drops the text once it has answered.",
+  },
+  {
+    name: "OpenRouter",
+    place: "United States",
+    does: "Only if you connect your account there. It passes questions on to the model you've picked.",
   },
   { name: "Gmail", place: "Worldwide", does: "Sends our emails and brings us your feedback, and holds a copy of each one." },
 ];
@@ -165,6 +171,15 @@ export default function PrivacyPage() {
             another one writes it down, and the recording is gone after that. No model gets the names
             of the people you&apos;ll meet, unless you write them to the agent yourself.
           </p>
+          <p>
+            You can pick a model through your own account at{" "}
+            <a href="https://openrouter.ai/privacy" className={linkClasses}>
+              OpenRouter
+            </a>
+            . It gets to see what the usual one would, and nothing more. We ask only companies there that keep
+            nothing of a question and learn nothing from it. For that we go by what OpenRouter says about each. Your
+            CV and the ads are still read by the usual ones.
+          </p>
           <p>The score of a job comes from fixed rules. No model has a say in it.</p>
         </Part>
 
@@ -183,7 +198,8 @@ export default function PrivacyPage() {
             <Link href="/settings#data" className={linkClasses}>
               Settings
             </Link>
-            . Then everything goes at once. There&apos;s no backup it could come back from.
+            . Then everything goes at once. There&apos;s no backup it could come back from. If you had
+            connected OpenRouter, our key stays on its page there until you delete it, but nobody has it any more.
           </p>
           <p>
             Two things stay: the number of calls to language models, which no longer says whose they

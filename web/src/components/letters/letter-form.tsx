@@ -4,6 +4,7 @@ import { LoaderCircle, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 
+import { ModelChoice } from "@/components/models/model-button";
 import { Button } from "@/components/ui/button";
 import { SingleChoiceChips } from "@/components/ui/choice-chips";
 import { Field, Textarea } from "@/components/ui/field";
@@ -98,6 +99,7 @@ export function LetterForm({
           </Link>
         </p>
       </div>
+      <ModelChoice kind="writing" legend="Which model?" />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={starting || !left}>
           {starting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <PenLine aria-hidden="true" />}

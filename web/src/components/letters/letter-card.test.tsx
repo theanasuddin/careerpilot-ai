@@ -2,18 +2,24 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApplicationDetail, WrittenText, WrittenTexts } from "@/lib/api/client";
+import { choicesWith, SONNET } from "@/lib/models.fixture";
 
 import { LetterCard } from "./letter-card";
 
 const action = vi.hoisted(() => () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }));
-const { write, variables, inDemo } = vi.hoisted(() => ({
+const { write, variables, inDemo, choices } = vi.hoisted(() => ({
   write: vi.fn(),
+  /** The models they've picked. */
+  choices: vi.fn<() => object | undefined>(),
   /** What they asked for last. */
   variables: vi.fn<() => object | undefined>(),
   inDemo: vi.fn(() => false),
 }));
 let texts: WrittenTexts;
 vi.mock("@/components/demo/use-in-demo", () => ({ useInDemo: inDemo }));
+vi.mock("@/lib/api/models", () => ({
+  useModelChoices: () => ({ data: choices() }), useOfferedModels: () => ({}), usePickModel: () => ({}),
+}));
 vi.mock("@/lib/api/texts", () => ({
   useTexts: () => ({ data: texts }),
   useWriteLetter: () => ({ ...action(), mutate: write, variables: variables() }),
@@ -67,6 +73,15 @@ describe("LetterCard", () => {
     expect(screen.getByRole("heading", { name: "A new draft" })).toBeTruthy();
     expect(screen.getByText(/^The letter you have stays/)).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: /^Why this job/ }));
+  });
+
+  it("names the model that they've picked since", () => {
+    choices.mockReturnValue(choicesWith({ writing: SONNET }));
+    show();
+    expect(screen.getByText(/^Claude Sonnet 5.6 didn't write this draft\. It has time now/)).toBeTruthy();
+    fireEvent.click(newDraft()!);
+    expect(screen.getByRole("button", { name: "Which model? Claude Sonnet 5.6" })).toBeTruthy();
+    choices.mockReset();
   });
 
   it("leaves a letter alone that they're happy with, or that needs something else first", () => {

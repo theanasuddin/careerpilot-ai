@@ -71,6 +71,9 @@ few texts of your own, such as a long email, and see what the app noticed about 
 drafts that begin differently, and take the paragraphs you like from each. Before you see one, a second
 model reads it the way the employer would and says where it got lost.
 
+Free models do the work, and you can pick one yourself. If you'd like a stronger one, connect your own
+account at OpenRouter with a button. A letter by one of the strongest costs a few cents there.
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
   <img src="docs/images/letter-dark.png" alt="A cover letter in Landswell. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
@@ -135,9 +138,9 @@ flowchart LR
 | [`web/`](web) | Next.js 16 app, the part people use | Vercel (Hobby) |
 | [`api/`](api) | FastAPI service: data, matching, documents and the agent | Vercel Python function, Dublin |
 | Database, sign-in, files | Postgres with pgvector, Supabase Auth, Supabase Storage | Supabase (Free), Ireland |
-| Language models | gpt-oss and Qwen, with Gemma for translations | Groq (Free), Cloudflare Workers AI (Free) |
+| Language models | gpt-oss and Qwen, with Gemma for translations. People can pick others | Groq (Free), Cloudflare Workers AI (Free), and OpenRouter through people's own accounts |
 
-Nothing here costs money. When one model is used up, the next one answers, and when all are, the work
+Nothing here costs money, unless someone picks a paid model for themselves. When one model is used up, the next one answers, and when all are, the work
 waits. [The architecture](docs/architecture.md) explains each part, and
 [the deployment guide](docs/deploy.md) walks through setting up Supabase, GitHub and Vercel.
 
@@ -163,6 +166,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 17. [Each skill goes by its own name](docs/decisions/0017-one-name-one-skill.md)
 18. [Rules choose what to practise for an interview, and a model finds the words](docs/decisions/0018-interviews.md)
 19. [Rules measure how someone writes, and a model reads two short passages](docs/decisions/0019-letters-that-sound-like-you.md)
+20. [People can pick a model, and pay for a strong one themselves](docs/decisions/0020-people-pick-a-model.md)
 
 </details>
 

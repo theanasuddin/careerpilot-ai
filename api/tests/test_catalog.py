@@ -18,8 +18,8 @@ from landswell.llm.catalog import (
     read_row,
     strongest,
 )
-from landswell.llm.openrouter import OutOfReach
-from tests.openrouter_helpers import API, FLASH, GEMMA, ROWS, row
+from landswell.llm.openrouter import OutOfReach, who_keeps_nothing
+from tests.openrouter_helpers import API, FLASH, GEMMA, PLACES, ROWS, SONNET, place, row
 
 TODAY = date(2026, 12, 26)
 
@@ -96,6 +96,81 @@ def test_two_worth_a_look() -> None:
     assert strongest(models[2:]) is None
 
 
+# Whom to ask
+
+
+def places_are(*rows: dict[str, Any]) -> respx.Route:
+    answer = httpx.Response(200, json={"data": list(rows)})
+    return respx.get(f"{API}/endpoints/zdr").mock(return_value=answer)
+
+
+@respx.mock
+async def test_who_never_holds_on_to_a_question(settings: Settings) -> None:
+    places_are(
+        *PLACES,
+        place("a/b", "mistral/eu"),
+        place("a/b", "mistral/us", True),
+        place("a/b", "deepinfra/fp8"),
+        place("a/b", "deepinfra/fp8/flex"),
+        # The same place twice: once is enough.
+        place("a/b", "together", True),
+        place("a/b", "together"),
+        # It wouldn't work for the agent there.
+        place("a/b", "phala") | {"supported_parameters": ["structured_outputs"]},
+        place("c/d", "openai", True),
+        # They don't say.
+        place("e/f", "somebody", None),
+        {"tag": "odd"},
+    )
+    assert await who_keeps_nothing(settings) == {
+        SONNET.name: ("amazon-bedrock",),
+        FLASH["id"]: ("deepinfra",),
+        GEMMA["id"]: ("google-vertex",),
+        "a/b": ("mistral/eu", "deepinfra"),
+        "c/d": (),
+    }
+    places_are(place("e/f", "somebody", None))
+    assert await who_keeps_nothing(settings) is None
+
+
+@respx.mock
+async def test_models_that_only_others_run_are_not_offered(
+    settings: Settings, clock: list[float]
+) -> None:
+    respx.get(f"{API}/models").mock(return_value=httpx.Response(200, json={"data": ROWS}))
+    places_are(*PLACES[:3], place(GEMMA["id"], "google-vertex/global", True))
+    offered = Catalog(settings)
+
+    found = {each.title: each.only for each in await offered.models()}
+
+    assert found == {
+        "Claude Sonnet 5.6": ("amazon-bedrock",),
+        "DeepSeek V4.1 Flash 1214": ("deepinfra",),
+    }
+    # An hour later they don't say, so it's still what they said last.
+    respx.get(f"{API}/endpoints/zdr").mock(return_value=httpx.Response(503))
+    clock[0] += 3_601
+    assert {each.title: each.only for each in await offered.models()} == found
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "places",
+    [
+        [place(each["id"], "somebody", None) for each in ROWS],
+        # The other list has names that we don't know.
+        [place(f"{each['id']}-20261214", "somebody") for each in ROWS],
+        [],
+    ],
+)
+async def test_when_nobody_says_who_holds_on_to_questions(
+    settings: Settings, places: list[dict[str, Any]]
+) -> None:
+    respx.get(f"{API}/models").mock(return_value=httpx.Response(200, json={"data": ROWS}))
+    places_are(*places)
+    assert [each.only for each in await Catalog(settings).models()] == [(), (), ()]
+
+
 # The list
 
 
@@ -111,6 +186,7 @@ async def test_the_list_is_asked_for_once_an_hour(settings: Settings, clock: lis
     route = respx.get(f"{API}/models").mock(
         return_value=httpx.Response(200, json={"data": [GEMMA, FLASH, row(), {"id": "?"}, "odd"]})
     )
+    places_are(*PLACES)
     offered = Catalog(settings)
 
     names = [each.title for each in await offered.models()]
@@ -143,6 +219,7 @@ async def test_an_old_list_is_better_than_none(
     route = respx.get(f"{API}/models").mock(
         side_effect=[answer, httpx.Response(200, json={"data": ROWS}), answer, answer]
     )
+    places_are(*PLACES)
     offered = Catalog(settings)
     with pytest.raises(OutOfReach):
         await offered.models()
@@ -164,6 +241,7 @@ async def test_the_free_one_is_as_strong_as_the_one_it_is(settings: Settings) ->
     respx.get(f"{API}/models").mock(
         return_value=httpx.Response(200, json={"data": [GEMMA, free, row(), paid]})
     )
+    places_are(*PLACES, place(paid["id"], "z-ai"), place(free["id"], "z-ai"))
 
     models = await Catalog(settings).models()
 

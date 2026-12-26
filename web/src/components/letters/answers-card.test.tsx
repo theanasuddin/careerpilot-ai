@@ -15,6 +15,7 @@ const actions = {
 let texts: WrittenTexts;
 const inDemo = vi.fn(() => false);
 vi.mock("@/components/demo/use-in-demo", () => ({ useInDemo: () => inDemo() }));
+vi.mock("@/lib/api/models", () => ({ useModelChoices: () => ({}) }));
 vi.mock("@/lib/api/texts", () => ({
   useTexts: () => ({ data: texts }),
   useAddQuestion: () => add,

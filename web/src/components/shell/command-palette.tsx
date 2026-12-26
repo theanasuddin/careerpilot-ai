@@ -7,6 +7,7 @@ import {
   Bot,
   Building2,
   Check,
+  Cpu,
   Eye,
   FileUp,
   Languages,
@@ -319,6 +320,16 @@ function Palette({ close }: { close: () => void }) {
             <Mail aria-hidden="true" />
             Choose your emails
           </Item>
+          {inDemo ? null : (
+            <Item
+              value="Choose your models"
+              keywords={["ai", "language model", "openrouter", "claude", "gpt", "stronger", "automatic", "qwen"]}
+              onSelect={() => run(() => router.push("/settings#models"))}
+            >
+              <Cpu aria-hidden="true" />
+              Choose your models
+            </Item>
+          )}
           {inDemo ? null : (
             <Item
               value="Add an employer"

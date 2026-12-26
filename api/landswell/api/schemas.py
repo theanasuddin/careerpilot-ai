@@ -337,7 +337,7 @@ class OfferedModelOut(BaseModel):
     name: str
     title: str
     maker: str
-    # From 0 to 100, in tests of knowledge, reasoning and code. None when nobody has tested it.
+    # From 0 to 100, in tests of knowledge, science and code. None when nobody has tested it.
     strength: int | None
     free: bool
     # Dollars for a million tokens.
@@ -353,6 +353,8 @@ class OfferOut(BaseModel):
     strongest: str | None
     best_for_its_price: str | None
     best_free: str | None
+    # Whether we know who holds on to questions to look for misuse, and leave those out.
+    strict: bool
 
 
 class DemoOut(BaseModel):

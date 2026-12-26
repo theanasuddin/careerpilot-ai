@@ -19,14 +19,16 @@ from landswell.core.config import Settings
 from landswell.db.models import ModelAccount, ModelCall, Preferences
 from landswell.llm import own
 from landswell.llm.catalog import Catalog
-from landswell.llm.own import routes_for
+from landswell.llm.own import Chosen, routes_for
 from landswell.llm.router import ROUTES, Answer, ask, ask_for_text, models_at_rest
 from landswell.llm.trouble import Trouble, trouble_with
+from landswell.tasks.errors import TaskError
+from landswell.tasks.tick import HANDLERS, Context
 from tests.agent_helpers import PIPELINES, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
 from tests.letter_helpers import Letters, code, draft, only_reads
-from tests.openrouter_helpers import API, CHAT, KEY, ROWS, SONNET, connected
+from tests.openrouter_helpers import API, CHAT, KEY, PLACES, ROWS, SONNET, connected, place
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -36,8 +38,14 @@ VERIFIER = "v" * 43
 @pytest.fixture(autouse=True)
 def outside() -> Iterator[None]:
     with respx.mock:
-        respx.get(f"{API}/models").mock(return_value=httpx.Response(200, json={"data": ROWS}))
+        lists_are(ROWS, PLACES)
         yield
+
+
+def lists_are(models: list[dict[str, Any]], places: list[dict[str, Any]]) -> None:
+    for path, rows in (("/models", models), ("/endpoints/zdr", places)):
+        answer = httpx.Response(200, json={"data": rows})
+        respx.get(f"{API}{path}").mock(return_value=answer)
 
 
 @pytest.fixture(autouse=True)
@@ -168,6 +176,20 @@ async def test_the_list_to_pick_from(page: Page) -> None:
     assert offer["best_for_its_price"] == second["name"]
     assert offer["best_free"] == third["name"]
     assert third["free"] and third["costs"]["agent"] == 0
+    assert offer["strict"]
+
+
+async def test_when_they_do_not_say_who_holds_on_to_questions(
+    page: Page, app: FastAPI, session: AsyncSession, user_id: uuid.UUID
+) -> None:
+    lists_are(ROWS, [])
+
+    offer = await page.done("GET", "/offered")
+    assert len(offer["models"]) == 3 and not offer["strict"]
+
+    await page.connect()
+    await page.pick("writing", SONNET.name, own=True)
+    assert (await own.read_chosen(session, user_id))["writing"].only == ()
 
 
 async def test_without_a_list(page: Page) -> None:
@@ -271,6 +293,76 @@ async def test_a_key_that_no_longer_opens(
     assert await routes_for(session, settings, user_id, "writing") is ROUTES
 
 
+# The list changes
+
+
+async def look_again(app: FastAPI, session: AsyncSession, settings: Settings) -> object:
+    """What the scheduler does once a day."""
+    async with httpx.AsyncClient() as client:
+        context = Context(session, app.state.sessionmaker, client, settings, 1)
+        return await HANDLERS[own.KEEP_UP](context, {})
+
+
+async def test_choices_keep_up_with_the_list(
+    app: FastAPI, page: Page, session: AsyncSession, settings: Settings, user_id: uuid.UUID
+) -> None:
+    await connected(session, settings, user_id, "writing", "agent")
+    await own.choose(session, user_id, "cv", Chosen(name="qwen3.8-27b", title="Qwen 3.8 27B"))
+    assert await look_again(app, session, settings) == 0
+
+    # Amazon begins to hold on to questions, and another company runs it without doing so.
+    now = [*PLACES[2:], place(SONNET.name, "amazon-bedrock", True), place(SONNET.name, "azure")]
+    lists_are(ROWS, now)
+    assert await look_again(app, session, settings) == 1
+    chosen = await own.read_chosen(session, user_id)
+    assert (chosen["writing"].only, chosen["agent"].only) == (("azure",), ("azure",))
+    assert not chosen["cv"].own and chosen["cv"].title == "Qwen 3.8 27B"
+
+    # They no longer say, so it stays with the one that didn't.
+    lists_are(ROWS, [])
+    assert await look_again(app, session, settings) == 0
+
+
+async def test_one_that_nobody_offers_any_more_is_not_asked(
+    app: FastAPI, page: Page, session: AsyncSession, settings: Settings, user_id: uuid.UUID
+) -> None:
+    await connected(session, settings, user_id, "writing")
+    lists_are(ROWS, [*PLACES[2:], place(SONNET.name, "anthropic", True)])
+    assert await look_again(app, session, settings) == 1
+
+    assert await routes_for(session, settings, user_id, "writing") is ROUTES
+    now = await page.done("GET", "/choices")
+    # It's still what they picked, and they hear why it does nothing.
+    assert picks(now)["writing"] == "Claude Sonnet 5.6"
+    assert (now["account"]["trouble"], now["account"]["said"]) == (
+        "nobody",
+        "Claude Sonnet 5.6 didn't answer: "
+        "at the moment nobody offers it at OpenRouter without keeping what it reads.",
+    )
+
+    lists_are(ROWS, PLACES)
+    assert await look_again(app, session, settings) == 1
+    assert (await page.done("GET", "/choices"))["account"]["trouble"] is None
+    routes = await routes_for(session, settings, user_id, "writing")
+    assert routes["write_text"][0].is_own
+
+
+async def test_the_list_is_looked_at_once_a_day(
+    app: FastAPI, session: AsyncSession, settings: Settings, user_id: uuid.UUID
+) -> None:
+    morning = datetime(2026, 12, 26, 6, 0, tzinfo=UTC)
+    # There's no need for it while nobody has an account.
+    assert not await own.queue_keeping_up(session, morning)
+    await connected(session, settings, user_id)
+    assert await own.queue_keeping_up(session, morning)
+    assert not await own.queue_keeping_up(session, morning + timedelta(hours=12))
+    assert await own.queue_keeping_up(session, morning + timedelta(days=1))
+
+    respx.get(f"{API}/models").mock(return_value=httpx.Response(503))
+    with pytest.raises(TaskError, match="No list of models"):
+        await look_again(app, session, settings)
+
+
 # Asking
 
 
@@ -315,8 +407,8 @@ async def test_theirs_is_asked_first(
         "messages": [
             {"role": "system", "content": "Write."}, {"role": "user", "content": "Mira"},
         ],
-        # Nobody may keep it, and it takes no temperature.
-        "provider": {"zdr": True, "data_collection": "deny"},
+        # Nobody may keep it, not even to look for misuse. And it takes no temperature.
+        "provider": {"zdr": True, "data_collection": "deny", "only": ["amazon-bedrock"]},
         "reasoning": {"effort": "low"},
         # Room to think, on top of what the answer takes.
         "max_tokens": 5_000,
@@ -363,12 +455,11 @@ async def test_an_answer_in_json(
     assert (first.value.name, second.value.name, second.instead) == ("red", "blue", None)
     strict, _, loose = (json.loads(call.request.content) for call in route.calls)
     assert strict["response_format"]["json_schema"]["strict"] is True
-    assert strict["provider"] == {
-        "zdr": True, "data_collection": "deny", "require_parameters": True,
-    }  # fmt: skip
+    keeps_nothing = {"zdr": True, "data_collection": "deny", "only": ["amazon-bedrock"]}
+    assert strict["provider"] == keeps_nothing | {"require_parameters": True}
     assert '"additionalProperties":false' in strict["messages"][0]["content"]
     assert "response_format" not in loose
-    assert loose["provider"] == {"zdr": True, "data_collection": "deny"}
+    assert loose["provider"] == keeps_nothing
 
 
 def error(status: int, message: str, **headers: str) -> httpx.Response:

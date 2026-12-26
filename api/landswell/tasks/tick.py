@@ -38,6 +38,9 @@ from landswell.jobs.refresh import (
     fetch_company,
     sync_watchlist,
 )
+from landswell.llm import own
+from landswell.llm.catalog import Catalog
+from landswell.llm.openrouter import OutOfReach
 from landswell.matching.upkeep import keep_scores_fresh, meet
 from landswell.scout.alert import ALERT_LOOK, look, queue_alerts
 from landswell.scout.round import DAILY_ROUND, make_it_again, make_round, queue_rounds
@@ -112,6 +115,14 @@ async def _week_note(context: Context, payload: dict[str, Any]) -> object:
     return await put_week(context.session, context.settings, who, day)
 
 
+async def _keep_up_models(context: Context, payload: dict[str, Any]) -> object:
+    try:
+        models = await Catalog(context.settings).models()
+    except OutOfReach as exc:
+        raise TaskError(f"No list of models from OpenRouter: {exc}", retryable=True) from exc
+    return await own.keep_up(context.session, models)
+
+
 async def _owner_report(context: Context, payload: dict[str, Any]) -> object:
     return await put_report(context.session)
 
@@ -147,6 +158,7 @@ HANDLERS: dict[str, Handler] = {
     INTERVIEW_NOTE: _interview_note,
     WEEK_NOTE: _week_note,
     OWNER_REPORT: _owner_report,
+    own.KEEP_UP: _keep_up_models,
     interviews.PREPARE: _prepare_interview,
     SEND_EMAIL: _send_email,
     DEMO_DAY: _demo_day,
@@ -195,6 +207,7 @@ async def run_tick(
             summary.notes += await queue_weeks(session) + await put_welcomes(session, settings)
             if settings.owner_email:
                 await queue_report(session)
+        await own.queue_keeping_up(session)
         if settings.has_demo:
             await queue_demo_day(session)
             await clear_out(session)

@@ -8,6 +8,7 @@ import { GoalBox } from "./goal-box";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const agent = { runs_left: 3, runs_a_day: 10 };
+vi.mock("@/lib/api/models", () => ({ useModelChoices: () => ({}) }));
 vi.mock("@/lib/api/agent", () => ({ useAgent: () => ({ data: agent }) }));
 
 beforeEach(() => void (agent.runs_left = 3));

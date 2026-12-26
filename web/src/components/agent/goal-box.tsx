@@ -4,6 +4,7 @@ import { ArrowUp, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 
+import { ModelButton } from "@/components/models/model-button";
 import { Button } from "@/components/ui/button";
 import { CheckNote } from "@/components/ui/check-note";
 import { HairlineFrame } from "@/components/ui/hairline-frame";
@@ -145,10 +146,11 @@ export function GoalBox({
               framed ? "min-h-20 pt-4 text-base leading-relaxed" : "min-h-10 pt-1.5 text-sm leading-relaxed",
             )}
           />
-          <div className="flex items-center justify-between gap-4 pb-2.5 pl-4 pr-2.5 pt-1">
-            <p id={`${id}-left`} className="text-xs text-fg-muted">
+          <div className="flex items-center gap-2 pb-2.5 pl-4 pr-2.5 pt-1">
+            <p id={`${id}-left`} className="min-w-0 flex-1 text-xs text-fg-muted">
               <Left />
             </p>
+            <ModelButton kind="agent" />
             <Button type="submit" size="sm" disabled={!ready}>
               {pending ? (
                 <LoaderCircle className="animate-spin" aria-hidden="true" />

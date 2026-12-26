@@ -11,6 +11,7 @@ const action = () => ({
   mutate: vi.fn<(said?: unknown, options?: Options) => void>(), reset: vi.fn(), isPending: false, error: null, variables: undefined,
 });
 const actions = { decide: action(), write: action(), leaveOut: action(), suggest: action(), acceptAll: action(), startOver: action() };
+vi.mock("@/lib/api/models", () => ({ useModelChoices: () => ({}) }));
 vi.mock("@/lib/api/cvs", () => ({
   useDecideOnChange: () => actions.decide,
   useWriteByHand: () => actions.write,

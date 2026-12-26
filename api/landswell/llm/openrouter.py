@@ -6,7 +6,7 @@ between them and OpenRouter. Our side of that is OAuth with PKCE, so the code th
 through their browser is worth nothing without what their page kept to itself.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,8 +17,12 @@ from landswell.core.config import Settings
 
 TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 # Only companies that keep nothing of a question and learn nothing from it may answer. It's said
-# with every question, whatever someone has set in their account.
+# with every question, whatever someone has set in their account. Those that hold on to one for a
+# while to look for misuse may answer as well, unless the account rules it out, so the others are
+# asked by name: see `who_keeps_nothing`.
 KEEP_NOTHING: Mapping[str, Any] = {"zdr": True, "data_collection": "deny"}
+# What a model has to be able to do: keep to a form in its answer, and use tools for the agent.
+_NEEDED = {"structured_outputs", "tools"}
 
 
 class NotAccepted(Exception):
@@ -76,16 +80,47 @@ async def list_models(settings: Settings) -> list[dict[str, Any]]:
     wanted = {
         # "strict" leaves out those that may keep a text for a while to look for misuse.
         "zdr": "strict",
-        "supported_parameters": "structured_outputs,tools",
+        "supported_parameters": ",".join(sorted(_NEEDED)),
         "sort": "intelligence-high-to-low",
         "limit": "1000",
     }
+    return await _list(settings, "/models", params=wanted)
+
+
+async def who_keeps_nothing(settings: Settings) -> dict[str, tuple[str, ...]] | None:
+    """For each model whom to ask, so that nobody holds on to a question, not even to look for
+    misuse. None when OpenRouter doesn't say who does. Raises OutOfReach."""
+    found: dict[str, dict[str, dict[str, bool]]] = {}
+    for row in await _list(settings, "/endpoints/zdr"):
+        # "mistralai/mistral-5-flash", "mistral/eu", False
+        match row.get("model_id"), row.get("tag"), row.get("safety_retention"):
+            case str(model), str(place), bool(holds_on):
+                company = place.partition("/")[0]
+                places = found.setdefault(model, {}).setdefault(company, {})
+                # The same model can do less at one company than at another.
+                can = set(row.get("supported_parameters") or _NEEDED) >= _NEEDED
+                places[place] = can and not holds_on and places.get(place, True)
+    if not found:
+        return None
+    return {model: tuple(_to_ask(companies)) for model, companies in found.items()}
+
+
+def _to_ask(companies: Mapping[str, Mapping[str, bool]]) -> Iterator[str]:
+    """ "mistral" when all of its places will do, or else those that do: "mistral/eu"."""
+    for company, places in companies.items():
+        if all(places.values()):
+            yield company
+        else:
+            yield from (place for place, will_do in places.items() if will_do)
+
+
+async def _list(settings: Settings, path: str, **what: Any) -> list[dict[str, Any]]:
     try:
-        payload = await _ask(settings, "GET", "/models", params=wanted)
+        payload = await _ask(settings, "GET", path, **what)
     except NotAccepted as exc:
         raise OutOfReach(str(exc)) from exc
     if not isinstance(rows := payload.get("data"), list):
-        raise OutOfReach("No list in the answer")
+        raise OutOfReach(f"No list in the answer from {path}")
     return [row for row in rows if isinstance(row, dict)]
 
 

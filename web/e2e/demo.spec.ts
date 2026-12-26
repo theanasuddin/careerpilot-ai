@@ -148,6 +148,7 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
   await test.step("everything the app keeps, in one file", async () => {
     await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).click();
     await expect(page.getByRole("region", { name: "Daily limits" }).getByRole("listitem").first()).toContainText("left");
+    await expect(page.getByRole("region", { name: "Models" })).toContainText("The demo asks no models.");
     const button = page.getByRole("region", { name: "Your data" }).getByRole("button", { name: "Download" });
     const everything = JSON.parse((await fileFrom(page, button)).content.toString());
     expect(everything.profiles[0].full_name).toBe("Mira Lind");

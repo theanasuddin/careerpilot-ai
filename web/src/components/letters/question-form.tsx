@@ -4,6 +4,7 @@ import { LoaderCircle, PenLine } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
+import { ModelButton } from "@/components/models/model-button";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
@@ -83,7 +84,8 @@ export function QuestionForm({
             characters
           </div>
         </Field>
-        <div className="flex gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ModelButton kind="writing" />
           {onCancel ? (
             <Button variant="ghost" onClick={onCancel}>
               Cancel

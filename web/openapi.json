@@ -19742,6 +19742,10 @@
               }
             ],
             "title": "Best Free"
+          },
+          "strict": {
+            "type": "boolean",
+            "title": "Strict"
           }
         },
         "type": "object",
@@ -19749,7 +19753,8 @@
           "models",
           "strongest",
           "best_for_its_price",
-          "best_free"
+          "best_free",
+          "strict"
         ],
         "title": "OfferOut"
       },

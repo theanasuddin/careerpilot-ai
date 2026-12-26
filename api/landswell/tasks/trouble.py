@@ -42,6 +42,7 @@ _TASKS = {
     "demo_day": ("The demo is still at yesterday", "The demo failed to begin a day {} times", 1),
     "demo_ahead": ("The demo gets nothing new", "The demo got nothing new {} times", 1),
     "prepare_interview": ("An interview isn't prepared", "{} interviews aren't prepared", 1),
+    "keep_up_models": ("OpenRouter sent no list", "OpenRouter sent no list {} times", 1),
     # An ad in Finnish is still there to read, and the free models do run out some days.
     "english_ad": ("", "{} ads couldn't be put into English", 5),
 }

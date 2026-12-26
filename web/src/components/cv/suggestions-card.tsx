@@ -6,6 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { WritingProblem } from "@/components/letters/being-written";
 import { WritingSteps } from "@/components/letters/writing-steps";
+import { ModelButton } from "@/components/models/model-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -140,7 +141,10 @@ export function SuggestionsCard({
           "Get it ready for this job",
           `You get suggestions for what to put first${cv.new_wordings ? ", a headline, a summary and a few clearer lines" : ""}. Nothing changes until you say so, and your profile stays as it is.`,
         )}
-        {look}
+        <div className="flex flex-wrap items-center gap-2">
+          {look}
+          {cv.new_wordings ? <ModelButton kind="cv" /> : null}
+        </div>
         <Problem error={suggest.error} />
         <p className="text-xs leading-relaxed text-fg-muted">
           {left ? (
@@ -189,6 +193,7 @@ export function SuggestionsCard({
           </>
         ) : null}
         {look}
+        {cv.new_wordings ? <ModelButton kind="cv" /> : null}
         {changes.length ? (
           <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
             Start over

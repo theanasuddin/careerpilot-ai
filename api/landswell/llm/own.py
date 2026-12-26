@@ -7,6 +7,7 @@ Theirs is then asked first, and the usual ones wait behind it for when it has no
 
 import hashlib
 import uuid
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -23,6 +24,7 @@ from landswell.llm.catalog import KINDS, Kind, Listed
 from landswell.llm.openrouter import KEEP_NOTHING
 from landswell.llm.providers import Model
 from landswell.llm.router import ROUTES, Purpose, Routes
+from landswell.tasks.queue import enqueue
 
 # The question that each kind of work begins with, which says who usually does it.
 _FIRST: dict[Kind, Purpose] = {
@@ -34,6 +36,7 @@ _FIRST: dict[Kind, Purpose] = {
 # Even a little thought can take a thousand tokens, and none of them may be missing in the answer.
 ROOM_TO_THINK = 4_000
 LATELY = timedelta(hours=24)
+KEEP_UP = "keep_up_models"
 
 
 class NoSuchModel(Exception):
@@ -55,15 +58,30 @@ class Chosen(BaseModel):
     # See `landswell.llm.catalog.Listed`.
     effort: str | None = None
     warm: bool = True
+    only: tuple[str, ...] = ()
+    # Nobody offers it any more without keeping what it reads, so it isn't asked.
+    gone: bool = False
 
     @classmethod
     def from_list(cls, listed: Listed) -> "Chosen":
         return cls(
-            name=listed.name, title=listed.title, own=True, effort=listed.effort, warm=listed.warm
-        )
+            name=listed.name, title=listed.title, own=True, effort=listed.effort,
+            warm=listed.warm, only=listed.only,
+        )  # fmt: skip
+
+    def as_of(self, models: Mapping[str, Listed]) -> "Chosen":
+        """The same model as it's in the list now."""
+        if not self.own:
+            return self
+        if self.name not in models:
+            return self.model_copy(update={"gone": True})
+        now = self.from_list(models[self.name])
+        # What they said last is better than nothing.
+        return now if now.only else now.model_copy(update={"only": self.only})
 
     def as_model(self, key: SecretStr) -> Model:
-        options: dict[str, Any] = {"provider": dict(KEEP_NOTHING)}
+        whom: dict[str, Any] = {**KEEP_NOTHING, **({"only": list(self.only)} if self.only else {})}
+        options: dict[str, Any] = {"provider": whom}
         if self.effort:
             options["reasoning"] = (
                 {"enabled": False} if self.effort == "none" else {"effort": self.effort}
@@ -108,21 +126,52 @@ async def choose(
         raise NoSuchModel
     if chosen and chosen.own and await account_of(session, user_id) is None:
         raise NotConnected
-    # Two choices at the same moment would each forget the other.
-    await session.execute(
-        select(Preferences.user_id).where(Preferences.user_id == user_id).with_for_update()
-    )
-    now = await read_chosen(session, user_id)
+    now = await _to_change(session, user_id)
     now.pop(kind, None)
     if chosen:
         now[kind] = chosen
     await _keep(session, user_id, now)
 
 
+async def _to_change(session: AsyncSession, user_id: uuid.UUID) -> dict[Kind, Chosen]:
+    """Two changes at the same moment would each forget the other, so the second one waits."""
+    await session.execute(
+        select(Preferences.user_id).where(Preferences.user_id == user_id).with_for_update()
+    )
+    return await read_chosen(session, user_id)
+
+
 async def _keep(session: AsyncSession, user_id: uuid.UUID, chosen: dict[Kind, Chosen]) -> None:
     values = {kind: each.model_dump(exclude_defaults=True) for kind, each in chosen.items()}
     whose = Preferences.user_id == user_id
     await repositories.save_quietly(session, whose, {"models": values})
+
+
+# Companies come and go at OpenRouter, and one that kept nothing may begin to
+
+
+async def queue_keeping_up(session: AsyncSession, now: datetime | None = None) -> bool:
+    """A look at the list once a day, while anyone has an account connected."""
+    if await session.scalar(select(ModelAccount.user_id).limit(1)) is None:
+        return False
+    key = f"{KEEP_UP}:{now or datetime.now(UTC):%Y-%m-%d}"
+    return await enqueue(session, KEEP_UP, {}, idempotency_key=key)
+
+
+async def keep_up(session: AsyncSession, models: Sequence[Listed]) -> int:
+    """Everyone's own models as they're in the list now. Commits, and returns for how many people
+    something has changed."""
+    by_name = {each.name: each for each in models}
+    changed = 0
+    for user_id in list(await session.scalars(select(ModelAccount.user_id))):
+        before = await _to_change(session, user_id)
+        now: dict[Kind, Chosen] = {kind: each.as_of(by_name) for kind, each in before.items()}
+        if now != before:
+            changed += 1
+            await _keep(session, user_id, now)
+        else:
+            await session.commit()
+    return changed
 
 
 # The account
@@ -188,7 +237,7 @@ async def routes_for(
 ) -> Routes:
     """Whom to ask when it's for this person: what they picked first, and then as usual."""
     chosen = (await read_chosen(session, user_id)).get(kind) if user_id else None
-    if chosen is None or user_id is None:
+    if chosen is None or chosen.gone or user_id is None:
         return ROUTES
     if not chosen.own:
         name = chosen.name

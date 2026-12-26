@@ -8,7 +8,7 @@ ask it is kept along with the choice, so nobody waits for the list when a letter
 import asyncio
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, get_args
@@ -16,7 +16,7 @@ from typing import Any, Literal, get_args
 from pydantic import BaseModel, ValidationError
 
 from landswell.core.config import Settings
-from landswell.llm.openrouter import OutOfReach, list_models
+from landswell.llm.openrouter import OutOfReach, list_models, who_keeps_nothing
 
 log = logging.getLogger(__name__)
 
@@ -50,13 +50,16 @@ class Listed:
     # Dollars for a million tokens.
     to_read: float
     to_write: float
-    # From 0 to 100: how it does in tests of knowledge, reasoning and code.
+    # From 0 to 100: how it does in tests of knowledge, science and code.
     strength: int | None
     # How hard to have it think: one of OpenRouter's words, "none" when it can only be told not
     # to, and None when it never does.
     effort: str | None
     # Whether it takes a temperature.
     warm: bool
+    # Who may answer, in OpenRouter's words: only those that never hold on to a question. Empty
+    # when OpenRouter doesn't say who does.
+    only: tuple[str, ...] = ()
 
     @property
     def free(self) -> bool:
@@ -176,6 +179,7 @@ class Catalog:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._models: tuple[Listed, ...] = ()
+        self._to_ask: dict[str, tuple[str, ...]] | None = None
         self._until = 0.0
         self._asking = asyncio.Lock()
 
@@ -184,7 +188,10 @@ class Catalog:
         async with self._asking:
             if time.monotonic() >= self._until:
                 try:
-                    self._models = _in_order(await list_models(self._settings))
+                    rows, to_ask = await asyncio.gather(
+                        list_models(self._settings), self._whom_to_ask()
+                    )
+                    self._models = _in_order(rows, to_ask or {})
                 except OutOfReach as exc:
                     log.warning("No list of models from OpenRouter: %s", exc)
                     if not self._models:
@@ -195,16 +202,32 @@ class Catalog:
                     self._until = time.monotonic() + KEPT_FOR
             return self._models
 
+    async def _whom_to_ask(self) -> dict[str, tuple[str, ...]] | None:
+        """As they say now, or else as they said last."""
+        try:
+            self._to_ask = await who_keeps_nothing(self._settings) or self._to_ask
+        except OutOfReach as exc:
+            log.warning("OpenRouter doesn't say who holds on to questions: %s", exc)
+        return self._to_ask
+
     async def find(self, name: str) -> Listed | None:
         """Raises OutOfReach."""
         return next((each for each in await self.models() if each.name == name), None)
 
 
-def _in_order(rows: Sequence[dict[str, Any]]) -> tuple[Listed, ...]:
+def _in_order(
+    rows: Sequence[dict[str, Any]], to_ask: Mapping[str, tuple[str, ...]]
+) -> tuple[Listed, ...]:
     today = datetime.now(UTC).date()
     found = [listed for row in rows if (listed := read_row(row, today))]
     if not found:
         raise OutOfReach("Nothing in the list that we could use")
+    strict = [replace(each, only=to_ask[each.name]) for each in found if to_ask.get(each.name)]
+    # Should the two lists ever name things differently, most would be gone.
+    if len(strict) > len(found) / 2:
+        found = strict
+    elif to_ask:
+        log.warning("Only %s of %s models are in both lists", len(strict), len(found))
     # The free one is the same model, and only the other one has been measured.
     strengths = {each.name: each.strength for each in found}
     found = [

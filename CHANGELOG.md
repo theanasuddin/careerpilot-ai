@@ -21,6 +21,9 @@ New:
   suits the ad.
 - Two drafts that begin differently, side by side. Take one, or pick the paragraphs you like from each.
 - Words you'd never use stay out of your letters. You say which ones.
+- Pick the model: one for letters, one for your CV, one for interviews and one for the agent. Connect your
+  own account at OpenRouter with a button to use the strongest there are. A letter costs a few cents, and
+  one of the good models is free.
 - Get ready for an interview. Paste the invitation, and Landswell reads the day, the time, the place and
   the people from it. Then it shows what they're likely to ask about this job, each question with its
   reason and with what on your profile answers it.

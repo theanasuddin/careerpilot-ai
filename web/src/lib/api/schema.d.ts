@@ -4746,6 +4746,8 @@ export interface components {
             best_for_its_price: string | null;
             /** Best Free */
             best_free: string | null;
+            /** Strict */
+            strict: boolean;
         };
         /**
          * OfferedModelOut

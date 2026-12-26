@@ -759,14 +759,30 @@ button that the README and shared links show. The words below the film come from
 ## Models
 
 `llm/router.py` holds a list of models for each kind of question and tries them in order.
-Both providers are asked for JSON that follows a schema, and the answer is checked against
+All providers are asked for JSON that follows a schema, and the answer is checked against
 it again. Every call is logged in `model_calls` with its status, tokens and time, never its
 text. When a provider says how long to wait, the router leaves that model alone until then.
 Settings shows what each model did for everyone in the last 24 hours, how much of its free plan
 that is, and until when a full one rests (`llm/use.py`).
 
+People can put a model of their own choice at the head of that list, for letters, for their CV, for
+interviews and for the agent (`preferences.models`). It's one of the shared ones, or any that
+OpenRouter has, through an account of theirs (`model_accounts`):
+
+| File in `api/landswell` | What it does |
+| --- | --- |
+| `llm/own.py` | what someone has picked, their account, and whom to ask for them |
+| `llm/catalog.py` | the models on offer: what a letter costs, how strong each is, who may answer |
+| `llm/openrouter.py` | the key to an account, OpenRouter's lists, and what's been used |
+| `llm/trouble.py` | why someone's own model had no answer, in words for them |
+| `core/sealing.py` | locks the key before it's stored |
+
+In `web/`, `lib/models.ts` leads people to OpenRouter and takes them in again at `/settings/openrouter`,
+and `components/models` has the list and the buttons.
+
 Decision 3 explains the choice of models, decision 4 what they do for the scores, decision 6 who writes
-letters and who corrects them, and decision 16 what happens with pictures.
+letters and who corrects them, decision 16 what happens with pictures, and decision 20 how people pick
+their own.
 
 ## Limits
 
