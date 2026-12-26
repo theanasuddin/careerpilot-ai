@@ -20,7 +20,7 @@ const STEPS: { title: string; body: string; picture: ReactNode }[] = [
   },
   {
     title: "Write the application",
-    body: "It drafts the letter, answers the questions in the form and fits your CV to the job. A sentence that goes further than your CV is underlined, and you have to settle it before you send anything. The PDFs are set in LaTeX, in a design you choose.",
+    body: "It drafts the letter in a tone you pick or in your own, answers the questions in the form and fits your CV to the job. A sentence that goes further than your CV is underlined, and you have to settle it before you send anything. The PDFs are set in LaTeX, in a design you choose.",
     picture: <LetterPicture />,
   },
   {

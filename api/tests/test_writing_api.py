@@ -194,6 +194,17 @@ async def test_too_little(page: Page) -> None:
     assert now["usual"] == "ad" and now["passages"] == []
 
 
+async def test_not_in_english(page: Page) -> None:
+    said = (
+        "Moi kaikki! Sain eilen uuden pyörän, ja se on aika hieno. Ajoin sillä kolme tuntia enkä "
+        "edes huomannut, että alkoi sataa. Kahvila oli jo kiinni, mutta sen voi antaa anteeksi, "
+        "kun rannalla ei ollut ketään muuta. Voisin lainata sitä teille viikonloppuna. Olen itse "
+        "vapaalla torstaina ja perjantaina, joten sopisiko teille jompikumpi niistä?"
+    )
+    refused = await page.ask("POST", "/samples", json={"text": said})
+    assert code(refused) == (422, "not_in_english")
+
+
 async def test_room_for_a_few(
     page: Page, client: httpx.AsyncClient, make_token: TokenFactory
 ) -> None:

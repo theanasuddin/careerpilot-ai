@@ -363,10 +363,10 @@ to the employer ready, which people change, copy or open in their own email.
 
 ## Cover letters
 
-A letter belongs to an application. `application_texts` has it with the person's own words about the
-job, what they decided about single sentences, the steps of the writing and one earlier version. What
-the checks find isn't stored: `letters/review.py` works it out whenever someone looks, so a sentence
-is fine as soon as the profile backs it up.
+A letter belongs to an application. `application_texts` has it with its tone, the person's own words
+about the job, what they decided about single sentences, the steps of the writing and one earlier
+version. What the checks find isn't stored: `letters/review.py` works it out whenever someone looks, so
+a sentence is fine as soon as the profile backs it up.
 
 Writing goes like this (`letters/write.py`):
 
@@ -377,16 +377,20 @@ Writing goes like this (`letters/write.py`):
 2. `plan.py` settles what goes in: the work it opens with, what that work and the ad have in common,
    what else they've done, and the one gap to be open about, if there is one. Only rules, no model.
 3. A model writes four paragraphs of plain text from this plan, or two when the person wants a short
-   letter. The instructions show it two plans of other people, and the letters that came of them.
+   letter. The instructions show it two plans of other people and the letters that came of them, in the
+   tone that the person picked. For their own tone they also say how the person writes.
 4. `review.py` looks up every sentence and finds the lines it rests on. Two checks go over it.
    `claims.py` holds what it says about the person to the profile, and what it says about the employer
    to the ad. `private.py` finds what only the person can know, such as a childhood or a visit to the
    office. `style.py` looks for the phrases that make a letter sound like a machine or like nobody in
    particular.
-5. Only the sentences with a problem go to a model again, with the reason. The second time it's another
+5. Another model reads it the way the employer would, with the ad beside it (`reader.py`). It names up
+   to three sentences that lost it and says why. When it's busy, or time runs out, the letter goes on
+   without it.
+6. Only the sentences with a problem go to a model again, with the reason. The second time it's another
    model, and there's no third. A new sentence is kept when it has fewer problems than the old one. One
-   that nothing backs up can also go.
-6. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
+   that nothing backs up can also go. The checks from step 4 have the last word.
+7. What's left is marked. The person says it's true, keeps it, takes it out, or has it written again
    the way they want it. Typos in what they wrote themselves are marked too (`reading/spelling.py`,
    decision 12), with a button for the right word.
 
@@ -395,11 +399,35 @@ its own and stores every step, so the page can be closed. The letter from before
 one is done, and a change to an approved letter keeps the approved one as the other version. Nobody
 can approve a letter while a claim in it is open, and only an approved one can be downloaded.
 
-The greeting, the goodbye and what stands at the top come from code. A person has 8 letters, 12
-answers and 40 sentences a day.
+Someone who wants a choice gets two drafts. The second follows the same plan and begins with something
+else: their closest work, or why they want the job. It becomes the letter and the first one the version
+before it, so all that's needed for two drafts was there already. `/applications/[id]/compare` shows them
+side by side, and `POST /texts/{id}/mix` puts a letter together from paragraphs of both.
+
+The greeting and the goodbye go with the tone and come from code, like what stands at the top. A person
+has 8 letters, 12 answers and 40 sentences a day, and two drafts are two letters.
 
 Models write letters in English, whatever the language of the ad. People can write their own in any
 language. The checks only know English, so another language gets no marks, and the page says so.
+
+### How someone writes
+
+A letter can have one of five tones or the person's own (decision 19). `voice/` has what's needed for
+that, and no model works in it:
+
+| File | What's in it |
+| --- | --- |
+| `tones.py` | the five tones: what each sounds like, its greeting and goodbye, and six example letters |
+| `suggest.py` | which tone suits an ad, and why |
+| `measure.py` | what rules count in someone's own texts: sentences, short forms, questions, favourite words |
+| `spelling.py` | British or American |
+| `passages.py` | the two short passages of their texts that the writer gets to see |
+| `voice.py` | what a writing model is told about a tone, whichever it is |
+| `writing.py`, `store.py`, `files.py` | what the person chose or put right, and their texts |
+
+`writing_samples` holds up to five texts, without the contact details in them, and `preferences.writing`
+what the person said about their own way of writing. `GET /writing` has all of the page "How you write"
+in one answer, and each change to it sends the whole answer again.
 
 ### Questions from application forms
 
@@ -669,7 +697,9 @@ over the real jobs (`demo/`). Decision 9 has the reasons.
 - They can watch a letter being written, too (`letter.py`). It's recorded the same way, with the steps
   of `letters/write.py`, and kept only when the checks find nothing in it. Playing it back goes through
   the same code as writing one (`written_by` in `letters/store.py`), so the letter ends up in their copy
-  with its checks, and they can edit it, approve it or switch back to the one from before.
+  with its checks, and they can edit it, approve it or switch back to the one from before. There are
+  twelve recordings: five tones and Mira's own, each with two beginnings. Hers comes from two texts in
+  `story.py`.
 - Her next interview is always two working days ahead (`days.py`). Models have worded its questions and
   looked at two answers that she practised, once, the way they do it for everybody (`interview.py`). One
   of the two was spoken: a machine reads it out (`scripts/demo_voice.py`), and Whisper writes it down.
@@ -777,7 +807,7 @@ Since then it goes by steps, each with a [milestone on GitHub](https://github.co
 | 1 (live) | The name Landswell, new emails, names for files, what search engines need |
 | 2 (live) | Any ad from anywhere: a link to any page, its text, a file or a picture |
 | 3 (live) | Preparing for an interview: the invitation, likely questions, practice, and a page for the day |
-| 4 | Letters that sound like the person who sends them, and a choice of model |
+| 4 (in part) | Letters that sound like the person who sends them, and a choice of model |
 | 5 | Certificates and other documents, and which of them to attach |
 | 6 | Knowing the employer before a letter gets written |
 | 7 | Every text an application needs: emails, motivation letters, answers to forms |

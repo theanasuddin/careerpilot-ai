@@ -81,6 +81,12 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
         f"There's room for {MOST_SAMPLES} texts. More don't tell us anything new, so delete one "
         "first.",
     ),
+    writing.NotInEnglish: (
+        422,
+        "not_in_english",
+        "This isn't in English. Letters are written in English, so only texts in English can "
+        "tell how you write.",
+    ),
     writing.TooLittleText: (
         422,
         "too_little_text",
@@ -95,6 +101,7 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
 }
 _LIMITS: dict[Action, str] = {
     "write_letter": "You've had today's {limit} letters. Try again tomorrow, or write it yourself.",
+    "watch_letter": "You've watched {limit} letters being written today. Come back tomorrow.",
     "write_answer": "You've had today's {limit} answers. Try again tomorrow, or write it yourself.",
     "write_sentence": "You've had {limit} sentences written again today. Edit this one yourself.",
     "suggest_cv": "You've had suggestions for {limit} CVs today. Try again tomorrow.",

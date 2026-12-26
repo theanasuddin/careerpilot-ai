@@ -175,7 +175,8 @@ test.describe("on a phone", () => {
     const [application] = items;
     const invited = `/applications/${items.find(({ interview }: { interview: object | null }) => interview).id}`;
     const pages = ["/today", "/jobs", `/jobs/${application.job.id}`, "/jobs/add", "/applications"]
-      .concat([`/applications/${application.id}`, "/documents", "/documents/design", "/profile", "/insights"])
+      .concat([`/applications/${application.id}`, `/applications/${application.id}/compare`, "/documents"])
+      .concat(["/documents/design", "/documents/writing", "/profile", "/insights"])
       .concat([`${invited}/interview`, `${invited}/interview/practice`, "/agent", "/settings", "/privacy"]);
     for (const path of pages) {
       await test.step(path, async () => {

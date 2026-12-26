@@ -361,10 +361,12 @@ _NO_INTERVIEW = (
     "it is, call update_application first."
 )
 _HOW_TO_ANSWER = (
-    "(In your answer, at most six short sentences: when it is, the two questions to practise "
-    "first and which piece of their own work answers each, and what's missing and how to talk "
-    "about it. Don't list the other questions: they're on the interview's page, where they can "
-    "practise them too. No line for the job.)"
+    "(Answer in four to six whole sentences, the way you'd say it to a friend: when it is, the "
+    "two questions to practise first, word for word, each with the piece of their own work that "
+    "answers it, and what the ad wants that isn't on their profile, with an honest way to talk "
+    "about that. No labels such as “Practise first:”, no quotes from the ad, and nothing about "
+    "work or studies that aren't on their profile. Don't list the other questions: they're on the "
+    "interview's page, where they can practise them too. No line for the job.)"
 )
 
 

@@ -47,9 +47,10 @@ export async function fileFrom(page: Page, button: Locator): Promise<{ name: str
   return { name: file.suggestedFilename(), content: await readFile(await file.path()) };
 }
 
-/** Throws the copy away, so there's room for people. */
+/** Throws the copy away, so there's room for people. A page that still asks for something after that
+ * gets a refusal, so it's from one that has loaded and gone quiet. */
 export async function leaveDemo(page: Page): Promise<void> {
-  await page.waitForLoadState("networkidle");
+  await page.goto("/today", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Leave the demo" }).first().click();
   await expect(page).toHaveURL("/");
 }

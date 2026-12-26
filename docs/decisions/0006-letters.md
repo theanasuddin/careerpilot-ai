@@ -1,6 +1,6 @@
 # 6. Models write letters, rules check them, and the person decides
 
-Date: 2026-12-22, last changed 2026-12-25. Status: accepted.
+Date: 2026-12-22, last changed 2026-12-26. Status: accepted.
 
 ## Context
 
@@ -69,6 +69,9 @@ begin the same way, eight words in a row from the ad, the employer's name where 
 Qwen writes first. Its letters sound most like a person, and it takes two seconds. gpt-oss-120b on Groq
 corrects first, because it's better at doing what it's told.
 
+A letter has one of five tones, or the person's own, and before anyone sees it a second model reads it
+the way the employer would. Decision 19 has both. The plan and the checks are the same for all of them.
+
 Sentences with a problem go back to a model with the reason, twice at most, and the second time to
 another one. Rewriting only those keeps the good ones as they are and fits into the tokens of a minute.
 After that the person decides, and
@@ -83,10 +86,10 @@ to ask when it has nothing, a model made up a quarrel all the same. Salary, star
 never reach a model at all.
 
 The rules raise few false alarms. I put the profiles of four made-up people into sentences and held them
-to 120 real ads each, and none of the 3,286 pairs got a mark. True sentences in freer words did now and
+to 120 real ads each, and none of the 3,287 pairs got a mark. True sentences in freer words did now and
 then: 5 of 45. The other way round, I had the same people say "I've used it at work" and "I know it well"
-about each skill that 150 real ads ask for and that isn't on their list. That makes 7,220 pairs, and only
-the 138 about something that a line of the profile does mention went without a mark.
+about each skill that 120 real ads ask for and that isn't on their list. That makes 6,628 pairs, and only
+the 98 about something that a line of the profile does mention went without a mark.
 
 Whole letters show more than single sentences do. I wrote 16 letters and 51 answers the way a careful
 person would, and the checks doubted a dozen things in them for no reason: "alone" about a circuit
@@ -101,7 +104,8 @@ of the evals now.
 - A second model that makes the plan. I tried it with gpt-oss-120b for the plan and Qwen for the letter.
   It chose the right work, and its plans were so stiff that the letters sounded like them. It also
   invented a reason to want the job. The plan by rules took half the tokens, and the letter was better.
-- A second model as the judge: see above.
+- A second model as the judge: see above. The one that reads each draft now may only say where it got
+  lost, and what's true stays with the rules.
 - A model that names its lines before each sentence, or that fills in fields. That was the first version.
   It wrote sentences that were all true, and no letter.
 - A letter from a template with gaps: it can't lie, and everybody can tell.

@@ -269,6 +269,7 @@ async def begin_letter(
     short: bool = False,
     tone: VoiceName | None = None,
     opens: Opening = "them",
+    counts_as: Action = "write_letter",
 ) -> uuid.UUID:
     """Get a letter ready to be written. One that's there stays until the new one is done.
     Without a `tone` it gets the one the person usually wants. `application` has to be locked.
@@ -276,8 +277,9 @@ async def begin_letter(
     await _end_quiet_ones(session, application)
     letter = await letter_of(session, application) or _new_text(application, "letter")
     return await _begin(
-        session, application, letter, own_words=own_words, short=short, tone=tone, opens=opens
-    )
+        session, application, letter, own_words=own_words, short=short, tone=tone, opens=opens,
+        counts_as=counts_as,
+    )  # fmt: skip
 
 
 async def begin_answer(
@@ -288,7 +290,9 @@ async def begin_answer(
     tone: VoiceName | None = None,
 ) -> uuid.UUID:
     """The same for the answer to a question that's there."""
-    return await _begin(session, application, text, own_words=own_words, tone=tone)
+    return await _begin(
+        session, application, text, own_words=own_words, tone=tone, counts_as="write_answer"
+    )
 
 
 async def _begin(
@@ -300,15 +304,15 @@ async def _begin(
     short: bool = False,
     tone: VoiceName | None = None,
     opens: Opening | None = None,
+    counts_as: Action,
 ) -> uuid.UUID:
     sides = await read_both_sides(session, application)
     if not sides.grounds.entries:
         raise EmptyProfile
     if text.status == "writing":
         raise StillWriting
-    action = _WRITES[text.kind]
-    if not await use_one(session, application.user_id, action):
-        raise LimitReached(action)
+    if not await use_one(session, application.user_id, counts_as):
+        raise LimitReached(counts_as)
     if text.body:
         text.previous = _version(text) | {"before": text.previous}
     text.own_words, text.short = own_words, short
@@ -369,6 +373,7 @@ def written_by(
     text_id: uuid.UUID,
     *,
     then: Opening | None = None,
+    counts_as: Action = "write_letter",
 ) -> Live:
     """The same for whoever else can write one. With `then`, another one follows that begins with
     that, and the first is the version before it. When nothing comes of the second, the first
@@ -376,14 +381,17 @@ def written_by(
 
     async def work(tell: Tell) -> None:
         there = await _write(writes, sessions, text_id, tell)
-        if there and then and (first := await _begin_another(sessions, text_id, then)):
+        if there and then and (first := await _begin_another(sessions, text_id, then, counts_as)):
             await _write(writes, sessions, text_id, tell, after=first)
 
     return Live(text_id, work)
 
 
 async def _begin_another(
-    sessions: async_sessionmaker[AsyncSession], text_id: uuid.UUID, opens: Opening
+    sessions: async_sessionmaker[AsyncSession],
+    text_id: uuid.UUID,
+    opens: Opening,
+    counts_as: Action,
 ) -> Step | None:
     """A second draft next to the one that's there. Returns what to say about the first, or None
     when it's the last one for today or no longer the draft we wrote."""
@@ -398,7 +406,7 @@ async def _begin_another(
             begins = _HOW_IT_BEGINS[text.opens or "them"]
             await begin_letter(
                 session, application, own_words=text.own_words, short=text.short, tone=tone,
-                opens=opens,
+                opens=opens, counts_as=counts_as,
             )  # fmt: skip
         except (LimitReached, StillWriting, board.NoSuchApplication):
             return None

@@ -77,7 +77,7 @@ export function OwnWay({
         <CardHeader
           id={titleId}
           title="Your own way"
-          description="Give us something you wrote yourself: an old letter, a long email, a page of your blog. What it's about doesn't matter. Rules count how you write, and nobody at an employer ever sees it."
+          description="Give us something you wrote yourself, in English: an old letter, a long email, a page of your blog. What it's about doesn't matter. Rules count how you write, and nobody at an employer ever sees it."
         />
         <div className="space-y-3">
           {samples.length ? (

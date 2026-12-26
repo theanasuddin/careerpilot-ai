@@ -641,6 +641,7 @@ def _miscounted(text: str, lines: Iterable[Line], above: int = 0) -> list[str]:
 
 
 def _of_employer(text: str, grounds: Grounds, found: _Found) -> None:
+    text = _IN_PLACE_OF.sub(lambda of: "" if _is_mine(of["mine"], grounds) else of[0], text)
     theirs, plain = grounds.theirs, PLAIN_IN_LETTERS | EVERYDAY
     basis = basis_of(text, [], theirs, grounds.profile, also_plain=plain, about=grounds.about)
     new = _from_nowhere(text, found, theirs, grounds, plain | ANY_EMPLOYER)
@@ -652,6 +653,22 @@ def _of_employer(text: str, grounds: Grounds, found: _Found) -> None:
     elif missing := _as_written(unfounded, _miscounted(text, theirs, A_FEW), text):
         found.doubts.append(f"The ad doesn't mention {_list(missing)}.")
     found.ad += basis.lines
+
+
+# "You have the same Fridays, with 140 harbours in place of saunas." The harbours are theirs, and
+# the saunas are what the person knows.
+_IN_PLACE_OF = re.compile(
+    r"\b(?:in place of|instead of|rather than|where (?:mine|ours) (?:was|were|is|are|had|has))\s+"
+    r"(?P<mine>[^,;.:?!]{1,80})",
+    re.IGNORECASE,
+)
+
+
+def _is_mine(words: str, grounds: Grounds) -> bool:
+    """Whether the profile has all of it that isn't an everyday word."""
+    known, mine = PLAIN | PLAIN_IN_LETTERS | SMALL | EVERYDAY, all_words(grounds.mine)
+    named = [stem for stem in stems_of(words) if not has_stem(known, stem)]
+    return bool(named) and all(has_stem(mine, stem) for stem in named)
 
 
 def _is_about_both(text: str, side: Side, grounds: Grounds) -> bool:

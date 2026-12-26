@@ -284,8 +284,8 @@ async def test_skills_worth_learning(app: FastAPI, user_id: uuid.UUID) -> None:
         "It's also asked for most, by 2 jobs."
     )
     assert lines[2] == "skill | jobs that ask for it | more strong matches if they knew it"
-    assert lines[3] == "Apache Kafka | 2 | 1"
-    assert "Scala | 1 | " in said
+    # Only one of the ads asks for Scala.
+    assert lines[3:] == ["Apache Kafka | 2 | 1"]
     assert lines[0] == "2 jobs, 1 of them a strong match now."
     assert desk.steps.all[0].found == lines[0].rstrip(".")
     assert (await call(desk, "skill_gaps", places=["Atlantis"])).startswith(

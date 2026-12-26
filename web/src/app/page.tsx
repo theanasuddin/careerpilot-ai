@@ -42,6 +42,7 @@ const WHAT_IT_IS = {
         "Openings from employers' own job boards, read every four hours",
         "A score against your CV, with the reasons",
         "Cover letters, answers and a CV for each job, held to what's on your profile",
+        "Letters in five tones, or in the way you write yourself",
         "A board for your applications",
         "Likely questions for each interview, with what on your profile answers them, and practice",
       ],

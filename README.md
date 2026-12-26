@@ -66,6 +66,11 @@ your CV. Rules hold every sentence to the ad and your profile. A skill you don't
 nowhere or "led" where you helped gets a mark, and so does a phrase that sounds like a machine. You
 settle what's marked and approve the text. Your salary request and your start date stay yours to answer.
 
+A letter can be plain, warm, confident, formal or lively, or it can sound like you. For that you paste a
+few texts of your own, such as a long email, and see what the app noticed about how you write. Have two
+drafts that begin differently, and take the paragraphs you like from each. Before you see one, a second
+model reads it the way the employer would and says where it got lost.
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/letter-light.png">
   <img src="docs/images/letter-dark.png" alt="A cover letter in Landswell. The sentence &quot;I've led a team of five developers&quot; is underlined, and the app asks whether it's true, because the profile doesn't say so.">
@@ -157,6 +162,7 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 16. [People bring ads from anywhere, and rules read them](docs/decisions/0016-ads-from-anywhere.md)
 17. [Each skill goes by its own name](docs/decisions/0017-one-name-one-skill.md)
 18. [Rules choose what to practise for an interview, and a model finds the words](docs/decisions/0018-interviews.md)
+19. [Rules measure how someone writes, and a model reads two short passages](docs/decisions/0019-letters-that-sound-like-you.md)
 
 </details>
 

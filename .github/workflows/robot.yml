@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: "37 4 * * *"
   workflow_dispatch:
+    inputs:
+      every_tone:
+        description: Only print the demo's letter in every tone
+        type: boolean
+        default: false
 
 concurrency:
   group: robot
@@ -78,7 +83,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm e2e
+      - env:
+          EVERY_TONE: ${{ inputs.every_tone }}
+        run: if [ "$EVERY_TONE" = true ]; then pnpm e2e words -g "every tone"; else pnpm e2e; fi
       - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:

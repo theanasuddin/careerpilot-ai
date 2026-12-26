@@ -1,9 +1,10 @@
 import { expect, leaveDemo, openDemo, test, watchLetter } from "./visitor";
 
+const note = (title: string, text: string) => console.log(`\n== ${title}\n${text.replace(/\n{2,}/g, "\n")}`);
+
 /** Puts what the models wrote for the demo in the log, so that someone can read it there. */
 test("what the models wrote", async ({ page }) => {
   test.setTimeout(240_000);
-  const note = (title: string, text: string) => console.log(`\n== ${title}\n${text.replace(/\n{2,}/g, "\n")}`);
   await openDemo(page);
   note("Picks", await page.getByRole("region", { name: /^Picked for you/ }).innerText());
 
@@ -64,6 +65,43 @@ test("what the models wrote", async ({ page }) => {
       note("It says", await run.innerText());
       await openAgent();
       await expect(goals.first()).toBeVisible();
+    });
+  }
+  await leaveDemo(page);
+});
+
+test("the letter in every tone", async ({ page }) => {
+  test.skip(process.env.EVERY_TONE !== "true", "It takes minutes, so it only runs when someone asks for it.");
+  test.setTimeout(600_000);
+  await openDemo(page);
+  await page.getByRole("link", { name: "Settle a sentence in a cover letter" }).click();
+  const letter = page.getByRole("region", { name: /^(?:Cover letter|A new draft)$/ });
+  await letter.getByRole("button", { name: "Pick a tone" }).click();
+  const tones = await letter.getByRole("radio").evaluateAll((all) => all.map((radio) => radio.closest("label")!.innerText));
+  /** The steps and what each of them changed. They stay open when the other version comes. */
+  const openAll = () => letter.locator("details").evaluateAll((all) => all.forEach((each) => ((each as HTMLDetailsElement).open = true)));
+  for (const tone of tones) {
+    await test.step(tone, async () => {
+      if (!(await letter.getByRole("radio").count())) {
+        await letter.getByRole("button", { name: "More for this letter" }).click();
+        await page.getByRole("menuitem", { name: "Write a new draft" }).click();
+      }
+      await letter.getByText(tone, { exact: true }).click();
+      const two = letter.getByRole("button", { name: "Watch two to choose from" });
+      const watch = (await two.isVisible()) ? two : letter.getByRole("button", { name: "Watch it being written" });
+      const isTwo = watch === two;
+      await watch.click();
+      await expect(letter.getByRole("list", { name: "Steps" })).toBeVisible();
+      await expect(letter.getByRole("button", { name: "Edit" })).toBeVisible({ timeout: 120_000 });
+      await openAll();
+      note(`${tone}${isTwo ? ", the second" : ""}`, await letter.innerText());
+      if (!isTwo) return;
+      await letter.getByRole("button", { name: "More for this letter" }).click();
+      const said = await letter.innerText();
+      await page.getByRole("menuitem", { name: "Switch to the other version" }).click();
+      await expect.poll(() => letter.innerText()).not.toBe(said);
+      await openAll();
+      note(`${tone}, the first`, await letter.innerText());
     });
   }
   await leaveDemo(page);

@@ -228,10 +228,12 @@ async def _begun(
                 raise ApiError(403, "demo", _ONLY_RECORDED)
             take = shown.closest(body.tone, first)
             text_id = await store.begin_letter(
-                session, application, tone=take.tone, opens=take.opens
+                session, application, tone=take.tone, opens=take.opens, counts_as="watch_letter"
             )
-            another = shown.other_than(take) if second else None
-            writing = store.written_by(recording.play, state.sessionmaker, text_id, then=another)
+            writing = store.written_by(
+                recording.play, state.sessionmaker, text_id,
+                then=shown.other_than(take) if second else None, counts_as="watch_letter",
+            )  # fmt: skip
         else:
             text_id = await store.begin_letter(
                 session,

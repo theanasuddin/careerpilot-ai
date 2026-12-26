@@ -5,6 +5,7 @@ from datetime import date
 from zoneinfo import ZoneInfo
 
 from landswell.applications.board import Outcome, Stage
+from landswell.applications.nudges import UNANSWERED
 from landswell.db.models import Application, Interview
 from landswell.interviews.planned import DUE, Kind, clock
 from landswell.jobs.search import JobRow
@@ -90,6 +91,17 @@ def whats_next(application: Application, interview: Interview | None, today: dat
         said = f"{step.rstrip('.')}{when_label(application.next_on, today)}"
         ahead.append((application.next_on or date.max, said))
     return [said for _, said in sorted(ahead, key=lambda each: each[0])]
+
+
+def still_silent(application: Application, today: date) -> str:
+    """What to make of an employer who hasn't answered yet, for the agent. Asking them after four
+    days helps nobody."""
+    if application.stage != "applied" or not application.applied_on:
+        return ""
+    ask_from = application.applied_on + UNANSWERED
+    if ask_from <= today:
+        return "no answer yet, so it's time to ask them"
+    return f"no answer yet, and it's too early to ask before {day_label(ask_from, today)}"
 
 
 def interview_in_words(interview: Interview, today: date) -> str:

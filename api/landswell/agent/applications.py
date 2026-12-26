@@ -16,7 +16,7 @@ from landswell.agent.days import applied_when
 from landswell.agent.desk import Desk
 from landswell.agent.interviews import Invited, in_words, invited, put_on_board
 from landswell.agent.jobs import read_jobs
-from landswell.agent.stages import ENDED, STAGES, day_label, when_label
+from landswell.agent.stages import ENDED, STAGES, day_label, still_silent, when_label
 from landswell.applications import board
 from landswell.applications.board import ORDER, Outcome, Stage
 from landswell.cv import store as cvs
@@ -82,12 +82,12 @@ def board_table(desk: Desk, there: Sequence[OnBoard]) -> str:
     lines = [COLUMNS]
     for each in there[:ROWS]:
         job, fit = each.row.job, desk.viewer.fit(each.row)
-        stage, ahead = desk.standing(each.row), "; ".join(desk.whats_next(each.row))
+        ahead = "; ".join(desk.whats_next(each.row)) or still_silent(each.application, desk.today)
         letter, cv = each.letter, each.cv
         papers = ", ".join(filter(None, [letter and _LETTER[letter.state], cv and _CV[cv.state]]))
         cells = [
-            str(job.id), tidy_line(job.title, 60), job.company_name, stage, ahead, papers,
-            str(fit.total) if fit else "?",
+            str(job.id), tidy_line(job.title, 60), job.company_name, desk.standing(each.row),
+            ahead, papers, str(fit.total) if fit else "?",
         ]  # fmt: skip
         lines.append(" | ".join(cell.replace("|", "/") for cell in cells))
     if len(there) > ROWS:

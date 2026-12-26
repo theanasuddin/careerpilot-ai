@@ -128,10 +128,14 @@ class Gap:
 
 
 def worth_learning(viewer: Viewer, reach: Sequence[Opening], most: int) -> list[Gap]:
-    """The skills they lack that would help most, the best first."""
+    """The skills they lack that would help most, the best first. One that a single ad asks for
+    says more about that job than about what to learn, so it only counts when there's no other."""
     matcher = viewer.matcher
     assert matcher is not None
-    asked = dict(_ranked(reach))
+    ranked = _ranked(reach)
+    lacking = {*unmet([slug for slug, _ in ranked], viewer.skills)}
+    often = {slug: count for slug, count in ranked if count > 1}
+    asked = often if lacking & often.keys() else dict(ranked)
     gaps: list[Gap] = []
     for slug in unmet(asked, viewer.skills)[: most * 2]:
         learned = _knowing(matcher, skills=viewer.skills | with_implied({slug}))

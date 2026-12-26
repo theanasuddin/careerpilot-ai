@@ -163,9 +163,16 @@ async def test_the_board_begins_with_what_needs_them(there: Board) -> None:
     assert [int(row[0]) for row in table] == [
         there.ids[each] for each in (PIPELINES, BERLIN, FERRIES, SAUNAS, OLD)
     ]
-    ago = desk.today - timedelta(days=19)
+    ago, ask_from = desk.today - timedelta(days=19), desk.today + timedelta(days=10)
     assert table[0][4:6] == ["Call Laura, tomorrow", "letter drafted"]
     assert table[1][3] == f"applied 19 days ago, on {on(ago, desk.today)}"
+    # Four days of silence are nothing.
+    assert [row[4] for row in table[1:]] == [
+        "no answer yet, so it's time to ask them",
+        f"no answer yet, and it's too early to ask before {on(ask_from, desk.today)}",
+        "",
+        "",
+    ]
     assert "they said no" in table[4][3]
     [step] = desk.steps.all
     assert (step.title, step.found, step.status) == ("Looked at your board", found, "done")
@@ -455,6 +462,7 @@ async def said_of(desk: Desk, line: str, job_id: int) -> tuple[str, tuple[str, .
         ("You have an offer from them.", ""),
         ("You applied 19 days ago. I sent them a message.", "You applied 19 days ago."),
         ("You applied 19 days ago. Your application was sent.", "You applied 19 days ago."),
+        ("You applied 19 days ago, so it's time to ask them.", None),
     ],
 )
 async def test_what_may_be_said_about_an_application(

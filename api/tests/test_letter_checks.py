@@ -284,6 +284,26 @@ def test_a_sentence_that_leads_over_is_about_both(
 
 
 @pytest.mark.parametrize(
+    ("sentence", "doubts"),
+    [
+        ("You have the same problem, with card payments in place of couriers.", ()),
+        ("Your team counts payment events instead of my couriers' orders.", ()),
+        # Only what comes after it can be the person's, and it has to be on their profile.
+        (
+            "You have the same problem, with saunas in place of couriers.",
+            ("The ad doesn't mention saunas.",),
+        ),
+        (
+            "You have the same problem, with trams in place of saunas.",
+            ("The ad doesn't mention trams or saunas.",),
+        ),
+    ],
+)
+def test_what_they_have_in_place_of_what_you_know(sentence: str, doubts: tuple[str, ...]) -> None:
+    assert check_claims(sentence, grounds()).doubts == doubts
+
+
+@pytest.mark.parametrize(
     "sentence",
     [
         "There you learn to ask first.",

@@ -14,6 +14,13 @@ New:
   Android phones Landswell is in the Share menu once it's on your home screen.
 - The agent takes links too: "Is this one a good fit for me?" It shows you the job and asks before it
   adds it.
+- Letters that sound like you. Paste or upload a few texts of your own under "How you write". You see what
+  Landswell noticed, such as how long your sentences are and which small words you like, and you can put
+  each of it right.
+- Five tones: plain, warm, confident, formal and lively. You see the same work told in each, and which one
+  suits the ad.
+- Two drafts that begin differently, side by side. Take one, or pick the paragraphs you like from each.
+- Words you'd never use stay out of your letters. You say which ones.
 - Get ready for an interview. Paste the invitation, and Landswell reads the day, the time, the place and
   the people from it. Then it shows what they're likely to ask about this job, each question with its
   reason and with what on your profile answers it.
@@ -28,6 +35,11 @@ New:
 
 Better:
 
+- Before you see a letter, a second model reads it the way the employer would. What it didn't understand is
+  written again.
+- The checks on letters give fewer false alarms, for example when a sentence compares the employer's work
+  with yours.
+- A number stays on one line with its unit, in PDFs and in Word files.
 - Landswell knows some 1,200 skills by name instead of 468, and each keeps its own. Vitest stays Vitest
   on your CV and doesn't turn into Jest any more, and "Java 17" counts for jobs that ask for Java.
 - An ad that names a skill in detail, such as "AWS (EC2, S3, RDS)", asks for it once. So do your gaps and

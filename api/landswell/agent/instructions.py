@@ -54,7 +54,8 @@ names the job or project on their profile that comes closest, in the profile's o
 ad says "at scale" and the profile doesn't, neither do you. The third names what's missing, if \
 it matters.
 - For a job they've applied to, the line says how it stands and what they could do next instead: \
-"You applied 12 days ago and haven't heard back. Ask them how it's going."
+"You applied 19 days ago and haven't heard back. Ask them how it's going." When it's too early to \
+ask, say from which day on it isn't.
 - They see the skills and the fit next to each job, so don't list skills.
 - If nothing fits, say so, and say what they could try.\
 """

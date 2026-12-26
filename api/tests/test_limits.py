@@ -141,7 +141,7 @@ async def test_whats_left_of_today(client: httpx.AsyncClient, make_token: TokenF
 
     fresh = await left()
     # Nobody plans their day by the others.
-    others = {"change_in_demo", "send_message", "set_document"}
+    others = {"change_in_demo", "watch_letter", "send_message", "set_document"}
     assert set(fresh) == set(SHARES) == set(DAILY_LIMITS) - others
     assert all(left == a_day for left, a_day in fresh.values())
 

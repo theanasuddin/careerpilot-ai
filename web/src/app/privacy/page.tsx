@@ -23,6 +23,7 @@ const KEPT = [
   "The jobs you want, the searches you keep, the jobs you saved or rated, and how well each opening fits you.",
   "The ads you added, with the people they name for questions. Nobody else sees them.",
   "Your applications, with their letters, answers, notes and dates.",
+  "The texts you gave us so that letters sound like you, and what you told us about how you write. We take email addresses, phone numbers and links out of them first.",
   "Your interviews: when and where they are, who you'll meet, your notes, and the answers you've practised.",
   "What your documents look like, and your signature if you add one. When you take it from a photo, we keep only the ink.",
   "What you asked the agent, what it did and what it answered.",
@@ -149,6 +150,11 @@ export default function PrivacyPage() {
             it gets your experience, studies, skills and languages, the ad, and what you typed in
             yourself. The agent also sees how your applications stand. Your name, your contact details
             and the sections of your CV with a heading of your own stay with us.
+          </p>
+          <p>
+            For a letter in your own style, it also gets what rules noticed about how you write, and
+            up to two short passages from your texts. The page &quot;How you write&quot; shows which
+            ones, and you can pick others. The rest of those texts goes to no model.
           </p>
           <p>
             When you add an ad as a picture, a model copies the words out of it. A picture can show

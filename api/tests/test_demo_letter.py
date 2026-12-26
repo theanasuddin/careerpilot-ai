@@ -16,6 +16,7 @@ from landswell.core.config import Settings
 from landswell.core.limits import Limiter
 from landswell.core.steps import Step
 from landswell.db.models import DemoRun, DemoVisitor, Task
+from landswell.db.usage import DAILY_LIMITS
 from landswell.demo import ahead, letter
 from landswell.demo.ahead import Turn, take_turn
 from landswell.demo.letter import FOR, GOAL, TAKES, Take, record_letter, takes_to_record
@@ -262,6 +263,8 @@ async def test_in_the_tone_they_pick(app: FastAPI, client: httpx.AsyncClient) ->
     formal = await watched(tone="formal")
     assert "Yours sincerely" in formal["body"] and "I would like to start" in formal["body"]
     assert formal["before"]["tone"] == "own"
+    # Nobody asked a model, so there are as many letters left as before.
+    assert (await mira.texts())["letters_left"] == DAILY_LIMITS["write_letter"]
     # What isn't recorded is played in a way that is.
     assert (await watched(tone="lively"))["tone"] == "plain"
     assert (await watched(tone="formal", opens="work"))["opens"] == "them"
@@ -269,6 +272,21 @@ async def test_in_the_tone_they_pick(app: FastAPI, client: httpx.AsyncClient) ->
     both = await watched(tone="own", two=True)
     assert (both["opens"], both["before"]["opens"]) == ("work", "them")
     assert (await watched(tone="formal", two=True))["opens"] == "them"
+
+
+async def test_enough_of_them_for_a_day(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for take in (PLAIN, Take("plain", "work")):
+        await record_it(app, take)
+    monkeypatch.setitem(DAILY_LIMITS, "watch_letter", 3)
+    mira = await visit(client)
+    # There's only one left for the second pair.
+    assert (await mira.states(two=True))[-1]["opens"] == "work"
+    assert (await mira.states(two=True))[-1]["opens"] == "them"
+    refused = await mira.ask("POST", f"/applications/{mira.application}/letter", two=True)
+    assert code(refused) == (429, "daily_limit")
+    assert "watched 3 letters" in refused.json()["error"]["message"]
 
 
 async def test_the_checks_go_by_what_the_profile_says_now(
