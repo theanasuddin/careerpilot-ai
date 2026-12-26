@@ -37,7 +37,7 @@ export function ApplicationsTable({ applications, onMove }: { applications: Appl
   const Arrow = order.reversed ? ArrowUp : ArrowDown;
 
   return (
-    <div className="overflow-x-auto rounded-xl bg-surface/50 ring-1 ring-line">
+    <div className="relative overflow-x-auto rounded-xl bg-surface/50 ring-1 ring-line">
       <table className="w-full min-w-3xl text-left text-sm">
         <thead className="border-b border-line text-xs text-fg-muted">
           <tr>

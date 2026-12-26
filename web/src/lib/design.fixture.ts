@@ -68,6 +68,7 @@ export const DESIGN_PAGE: DesignPage = {
     en: { ...PART_NAMES },
     fi: { ...PART_NAMES, summary: "Profiili", skills: "Taidot", experience: "Työkokemus", education: "Koulutus" },
   },
+  uploaded_headings: {},
   skills: 12,
   language: "en",
   signature: null,

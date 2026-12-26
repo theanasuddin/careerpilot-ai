@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckedSentence, WrittenText } from "@/lib/api/client";
+import type { ProfileChange } from "@/lib/api/undo";
 
 import { Exports } from "./exports";
 import { TextView } from "./text-view";
@@ -14,19 +15,24 @@ const actions = {
 vi.mock("@/lib/api/texts", () => ({
   useText: () => actions,
   useDownloadText: () => ({ mutate: vi.fn(), isPending: false, error: null }),
-  useDownloadWithCv: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+}));
+const profile = { add: vi.fn<(names: string[], options: { onSuccess: (change: ProfileChange) => void }) => void>(), undo: vi.fn() };
+vi.mock("@/lib/api/undo", () => ({
+  useAddSkills: () => ({ mutate: profile.add, isPending: false, error: null }),
+  useUndoOnProfile: () => ({ mutate: profile.undo, reset: vi.fn(), isPending: false, error: null }),
 }));
 const copied = vi.fn(() => Promise.resolve());
 Object.defineProperty(navigator, "clipboard", { value: { writeText: copied }, configurable: true });
 
 beforeEach(() => {
   Object.values(actions).forEach(({ mutate }) => mutate.mockReset());
+  Object.values(profile).forEach((mutate) => mutate.mockReset());
   copied.mockClear();
 });
 afterEach(cleanup);
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
-  return { text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
+  return { text, doubts: [], vouched: false, skills: [], habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
 }
 
 const TRUE = sentence("I built pipelines.", { profile: [{ text: "Built pipelines", where: "Kuura" }] });
@@ -38,7 +44,7 @@ const RECIEVED = sentence("It recieved orders.", {
 
 function letter(sentences: CheckedSentence[], changes: Partial<WrittenText> = {}): WrittenText {
   return {
-    id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, earlier: null,
+    id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, story: null, earlier: null,
     own_words: null, short: false, status: "draft", body: "The letter.",
     lines: [{ kind: "text", gap: false, sentences }], words: 9, chars: 11, checked: true, language: "en",
     in_doubt: sentences.filter(({ doubts, vouched }) => doubts.length && !vouched).length,
@@ -79,6 +85,26 @@ describe("TextView", () => {
     // Nothing in doubt any more, so it's up to them.
     press("Approve");
     expect(actions.approve.mutate).toHaveBeenCalled();
+  });
+
+  it("offers to put a skill on their profile that they've vouched for", () => {
+    const kafka = sentence("I've run Kafka for years.", { doubts: ["Your profile doesn't mention Kafka."], skills: ["Apache Kafka"] });
+    const { rerender } = render(view(letter([kafka])));
+    press("Look at it");
+    press("Yes, it's true");
+    const vouched = letter([{ ...kafka, vouched: true }]);
+    answers("decide", vouched);
+    rerender(view(vouched));
+    expect(screen.getByText("Apache Kafka isn't on your profile yet.")).toBeTruthy();
+
+    press("Add it");
+    expect(profile.add.mock.lastCall?.[0]).toEqual(["Apache Kafka"]);
+    const change = { before: {}, after: {} } as ProfileChange;
+    act(() => profile.add.mock.lastCall![1].onSuccess(change));
+    expect(screen.getByText("Apache Kafka is on your profile now.")).toBeTruthy();
+    press("Undo");
+    expect(profile.undo.mock.lastCall?.[0]).toBe(change);
+    expect(screen.queryByText("Apache Kafka is on your profile now.")).toBeNull();
   });
 
   it("shows what a sentence rests on", () => {

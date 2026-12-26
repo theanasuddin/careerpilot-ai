@@ -123,18 +123,22 @@ function saved(id: string, closes_on: string | null, more: { closed_at?: string;
   return { ...known, stage: "saved", job: { ...known.job, closes_on, closed_at: more.closed_at ?? null } };
 }
 
-describe("the CV and the letter on a card", () => {
+describe("the CV, the letter and the answers on a card", () => {
   const at = "2026-12-22T10:00:00Z";
+  const papers = (more: Partial<Application>) => papersLabel({ stage: "saved", cv: null, letter: null, answers: 0, ...more });
 
   it("matter until the application is sent", () => {
     const letter = { state: "approved" as const, at };
-    expect(papersLabel({ stage: "saved", cv: null, letter })).toBe("Letter ready");
-    expect(papersLabel({ stage: "saved", cv: null, letter: { state: "draft", at } })).toBe("Letter drafted");
-    expect(papersLabel({ stage: "saved", cv: { state: "ready", at }, letter })).toBe("CV and letter ready");
-    expect(papersLabel({ stage: "saved", cv: { state: "open", at }, letter })).toBe("CV started, letter ready");
-    expect(papersLabel({ stage: "saved", cv: { state: "ready", at }, letter: null })).toBe("CV ready");
-    expect(papersLabel({ stage: "applied", cv: { state: "ready", at }, letter })).toBeNull();
-    expect(papersLabel({ stage: "saved", cv: null, letter: null })).toBeNull();
+    const cv = { state: "ready" as const, at };
+    expect(papers({ letter })).toBe("Letter ready");
+    expect(papers({ letter: { state: "draft", at } })).toBe("Letter drafted");
+    expect(papers({ cv, letter })).toBe("CV and letter ready");
+    expect(papers({ cv: { state: "open", at }, letter })).toBe("CV started, letter ready");
+    expect(papers({ cv })).toBe("CV ready");
+    expect(papers({ cv, letter, answers: 2 })).toBe("CV and letter ready, 2 answers");
+    expect(papers({ answers: 1 })).toBe("1 answer");
+    expect(papers({ stage: "applied", cv, letter, answers: 2 })).toBeNull();
+    expect(papers({})).toBeNull();
   });
 });
 

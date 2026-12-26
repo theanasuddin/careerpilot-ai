@@ -18,13 +18,10 @@ const FORMATS: { format: FileFormat; label: string; long: string }[] = [
 /** A CV or a letter to take along: as a PDF, in Word, or the LaTeX behind the PDF. */
 export function FileButtons({
   download,
-  primary,
   text,
   children,
 }: {
   download: UseMutationResult<void, Error, FileFormat>;
-  /** Whether taking it along is the next thing to do. */
-  primary?: boolean;
   /** The words alone, for whoever wants to paste them. */
   text?: string;
   /** What else can be done with it, in quiet buttons. */
@@ -34,11 +31,11 @@ export function FileButtons({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          {FORMATS.map(({ format, label, long }, index) => (
+          {FORMATS.map(({ format, label, long }) => (
             <Button
               key={format}
               size="sm"
-              variant={primary && !index ? "primary" : "secondary"}
+              variant="secondary"
               disabled={download.isPending}
               aria-label={long}
               onClick={() => download.mutate(format)}

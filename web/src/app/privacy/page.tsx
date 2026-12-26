@@ -20,6 +20,8 @@ const linkClasses = "text-fg underline decoration-dotted underline-offset-4 hove
 const KEPT = [
   "Your email address, and when you last had the app open, to the hour.",
   "Your CV files, the text in them, the profile you made from it, and which advice on it you turned down. People you name as references are part of that.",
+  "The certificates, letters of reference and other documents you add, with the text in them, who they're from and what you've covered in them.",
+  "What you tell under \"More about you\".",
   "The jobs you want, the searches you keep, the jobs you saved or rated, and how well each opening fits you.",
   "The ads you added, with the people they name for questions. Nobody else sees them.",
   "Your applications, with their letters, answers, notes and dates.",
@@ -152,10 +154,21 @@ export default function PrivacyPage() {
             well. Your name stays in.
           </p>
           <p>
+            Rules sort a certificate, a diploma or whatever else you add. Only when they can&apos;t tell what it
+            is does a model read the first page or two, without your name and contact details. A file with a
+            personal identity code in it never goes to a model, and neither does a scan, a photo or what looks
+            like a letter of reference. The words in scans and photos are read on our own server.
+          </p>
+          <p>
             For everything after that, such as a letter, a match in words or a goal for the agent,
             it gets your experience, studies, skills and languages, the ad, and what you typed in
             yourself. The agent also sees how your applications stand. Your name, your contact details
             and the sections of your CV with a heading of your own stay with us.
+          </p>
+          <p>
+            From &quot;More about you&quot; a letter gets one piece at most, when it has to do with the job. An
+            answer to an employer&apos;s question gets those that the question is about, and the agent can read
+            all of it. Sentences about pay, permits and your first day stay with us.
           </p>
           <p>
             For a letter in your own style, it also gets what rules noticed about how you write, and
@@ -193,8 +206,8 @@ export default function PrivacyPage() {
 
         <Part title="How long we keep it">
           <p>
-            Until you delete it. You can delete a CV, a chat or an application on its own, or your
-            whole account under{" "}
+            Until you delete it. You can delete a CV, a document, a chat or an application on its own, or
+            your whole account under{" "}
             <Link href="/settings#data" className={linkClasses}>
               Settings
             </Link>
@@ -228,8 +241,8 @@ export default function PrivacyPage() {
             in Finland.
           </p>
           <p>
-            Did someone name you as a reference, and you don&apos;t want to be here? Write to us too,
-            and we take you out.
+            Did someone name you as a reference, or add a letter that you wrote for them, and you don&apos;t
+            want to be here? Write to us too, and we take you out.
           </p>
         </Part>
       </main>

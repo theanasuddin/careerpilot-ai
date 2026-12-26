@@ -44,6 +44,25 @@ export type OwnSectionInput = Schemas["OwnSection"];
 export type DocumentSummary = Schemas["DocumentOut"];
 export type DocumentDetail = Schemas["DocumentDetailOut"];
 export type DocumentList = Schemas["DocumentListOut"];
+/** A certificate, a diploma, a reference or a work sample. */
+export type Attachment = Schemas["AttachmentOut"];
+export type AttachmentKind = Attachment["kind"];
+/** With what it can add to the profile, and what of it nobody needs to see. */
+export type AttachmentDetail = Schemas["AttachmentDetailOut"];
+export type AttachmentList = Schemas["AttachmentListOut"];
+/** Something it says that isn't on the profile. */
+export type PaperFact = Schemas["PaperFactOut"];
+export type AttachmentInput = Schemas["AttachmentIn"];
+/** What of it goes on the profile, what doesn't, and what's asked again. */
+export type FactsInput = Partial<Schemas["FactsIn"]>;
+/** A place on a page, in parts of its width and height. */
+export type Spot = Schemas["SpotOut"];
+/** What goes out with an application: what the ad asks for, what we'd send, and what's missing. */
+export type Pack = Schemas["PackOut"];
+export type PackPart = Schemas["PackPartOut"];
+export type PackInput = Schemas["PackIn"];
+/** A kind of document that an ad can ask for. */
+export type Wanted = Schemas["AskOut"]["what"];
 export type Draft = Schemas["Draft"];
 export type LineRange = Schemas["LineRange"];
 export type ReviewedCv = Schemas["ReviewedCvIn"];

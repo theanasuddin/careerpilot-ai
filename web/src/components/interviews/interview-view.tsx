@@ -20,6 +20,7 @@ import { CalendarButton, InterviewFacts, InterviewMenu, WayThere } from "./inter
 import { InterviewDialog } from "./interview-form";
 import { LookingBack } from "./looking-back";
 import { QuestionsCard } from "./questions-card";
+import { TakeAlongCard } from "./take-along-card";
 
 /** As long as an interview is what's on someone's mind. */
 const JUST_OVER = 7;
@@ -113,6 +114,13 @@ function Preparing({ application, preparation }: { application: ApplicationDetai
       </div>
       <aside className="min-w-0 space-y-6">
         <DayCard applicationId={id} preparation={preparation} />
+        {preparation.take_along ? (
+          <TakeAlongCard
+            applicationId={id}
+            papers={preparation.take_along}
+            inFinland={application.job.countries.includes("FI")}
+          />
+        ) : null}
         <GoodToKnow notes={preparation.good_to_know} />
       </aside>
     </div>

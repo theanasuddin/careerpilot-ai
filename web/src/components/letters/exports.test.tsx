@@ -20,16 +20,16 @@ beforeEach(() => {
   );
 });
 afterEach(cleanup);
-const press = () => fireEvent.click(screen.getByRole("button", { name: "Letter and CV in one PDF" }));
+const press = () => fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
 
-it("saves the letter with the CV behind it, under a name in the letter's language", async () => {
+it("saves the letter under a name in its language", async () => {
   const blob = new Blob(["x"]);
-  const headers = { "content-disposition": "attachment; filename*=UTF-8''Aino-Lumme-Ansokan.pdf" };
+  const headers = { "content-disposition": "attachment; filename*=UTF-8''Aino-Lumme-Personligt-Brev.pdf" };
   get.mockResolvedValue({ data: blob, response: new Response(null, { headers }) });
   press();
-  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Aino-Lumme-Ansokan.pdf"));
-  expect(get).toHaveBeenCalledExactlyOnceWith("/texts/{text_id}/with-cv", {
-    params: { path: { text_id: "a" } },
+  await waitFor(() => expect(saveFile).toHaveBeenCalledExactlyOnceWith(blob, "Aino-Lumme-Personligt-Brev.pdf"));
+  expect(get).toHaveBeenCalledExactlyOnceWith("/texts/{text_id}/{format}", {
+    params: { path: { text_id: "a", format: "pdf" } },
     parseAs: "blob",
   });
 });

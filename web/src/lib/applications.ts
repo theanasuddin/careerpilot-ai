@@ -140,14 +140,24 @@ export function followUpMessage(
 
 // The board
 
-/** What a card on the board says about the CV and the letter, until the application is sent:
- * "CV ready, letter drafted". */
-export function papersLabel({ stage, letter, cv }: Pick<Application, "stage" | "letter" | "cv">): string | null {
+/** What a card on the board says about the CV, the letter and the answers, until the application is
+ * sent: "CV ready, letter drafted, 2 answers". */
+export function papersLabel({
+  stage,
+  letter,
+  cv,
+  answers,
+}: Pick<Application, "stage" | "letter" | "cv" | "answers">): string | null {
   if (stage !== "saved") return null;
-  if (cv?.state === "ready" && letter?.state === "approved") return "CV and letter ready";
+  const both = cv?.state === "ready" && letter?.state === "approved";
   const parts = [
-    cv && { writing: "CV being read", open: "CV started", ready: "CV ready" }[cv.state],
-    letter && { writing: "letter being written", draft: "letter drafted", approved: "letter ready" }[letter.state],
+    ...(both
+      ? ["CV and letter ready"]
+      : [
+          cv && { writing: "CV being read", open: "CV started", ready: "CV ready" }[cv.state],
+          letter && { writing: "letter being written", draft: "letter drafted", approved: "letter ready" }[letter.state],
+        ]),
+    answers > 0 && (answers === 1 ? "1 answer" : `${answers} answers`),
   ].filter(Boolean);
   const said = parts.join(", ");
   return said ? said.charAt(0).toUpperCase() + said.slice(1) : null;

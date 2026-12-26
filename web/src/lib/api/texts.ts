@@ -11,7 +11,7 @@ import {
 import { call } from "./errors";
 import { download, type FileFormat } from "./files";
 import { follow, isFollowed } from "./follow";
-import { applicationKey, applicationsKey, designPreviewsKey, previousTextKey, textsKey } from "./keys";
+import { applicationKey, applicationsKey, designPreviewsKey, packKey, previousTextKey, textsKey } from "./keys";
 
 /** The letter and the answers of an application, with what the checks make of them now. */
 export function useTexts(applicationId: string) {
@@ -54,9 +54,11 @@ function textChanged(queryClient: QueryClient, applicationId: string, text: Writ
   });
 }
 
-/** A text that's new, approved or gone shows in the application's history too. */
+/** A text that's new, approved or gone shows in the application's history too, and only an approved
+ * letter goes out. */
 function historyChanged(queryClient: QueryClient, applicationId: string) {
   void queryClient.invalidateQueries({ queryKey: applicationKey(applicationId) });
+  void queryClient.invalidateQueries({ queryKey: packKey(applicationId) });
   void queryClient.invalidateQueries({ queryKey: applicationsKey });
 }
 
@@ -224,13 +226,5 @@ export function useDownloadText(id: string) {
       download(
         getApi().GET("/texts/{text_id}/{format}", { params: { path: { text_id: id, format } }, parseAs: "blob" }),
       ),
-  });
-}
-
-/** Saves an approved letter in one PDF with the CV for the same job. */
-export function useDownloadWithCv(id: string) {
-  return useMutation({
-    mutationFn: () =>
-      download(getApi().GET("/texts/{text_id}/with-cv", { params: { path: { text_id: id } }, parseAs: "blob" })),
   });
 }

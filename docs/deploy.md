@@ -160,8 +160,8 @@ select id, public, file_size_limit from storage.buckets where id = 'cvs';
 select policyname, cmd from pg_policies where schemaname = 'storage' and tablename = 'objects';
 ```
 
-You should see one bucket with `public` set to `false`, and three policies for `cvs`: read,
-add and delete.
+You should see one bucket with `public` set to `false` and a limit of 20,971,520 bytes, and three
+policies for `cvs`: read, add and delete. Certificates and other documents are in the same bucket.
 
 To see whether every model answers, ask the API to try them all on made-up examples. The chat
 models read a CV, those that explain matches also explain two, and the embedding models look

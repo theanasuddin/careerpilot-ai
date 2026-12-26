@@ -181,7 +181,7 @@ function List({
       <Command.List
         ref={list}
         label="Models"
-        className="min-h-0 flex-1 scroll-py-10 overflow-y-auto overscroll-contain px-3 pb-3"
+        className="relative min-h-0 flex-1 scroll-py-10 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]"
       >
         <Command.Empty className="px-3 py-6 text-sm leading-relaxed text-fg-muted">
           {offered.isLoading

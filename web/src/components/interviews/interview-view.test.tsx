@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApplicationDetail, Preparation } from "@/lib/api/client";
 import { applicationKey, preparationKey, profileKey } from "@/lib/api/keys";
 import { anApplication, anInterview, aPreparation, aQuestion, aTry } from "@/lib/interviews.fixture";
+import { saveFile } from "@/lib/save-file";
 
 import { InterviewView } from "./interview-view";
 
 const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ getApi: () => api }));
+vi.mock("@/lib/save-file", () => ({ saveFile: vi.fn() }));
 
 const answer = (data: unknown, status = 200) =>
   Promise.resolve(status < 300 ? { data, response: { ok: true, status } } : { error: data, response: { ok: false, status } });
@@ -201,6 +203,51 @@ describe("what to get across", () => {
     await screen.findByText("Moved 40 pipelines to Airflow");
     // An empty point isn't one.
     expect(api.PATCH.mock.calls.map(([, { body }]) => body.points)).toEqual([["I keep things running"], null]);
+  });
+});
+
+describe("what to take along", () => {
+  const job = { title: "Data Engineer", company: { name: "Kaarnavene Labs" }, countries: ["FI"] } as unknown as ApplicationDetail["job"];
+  const inPerson = { interviews: [anInterview({ kind: "on_site", place: "Satamakatu 4, Tampere" })], job };
+
+  it("is a list with a link to each document, and one file to print", async () => {
+    const papers = [
+      { id: "p1", label: "Work certificate, Tuulikello", pages: 1 },
+      { id: "p2", label: "Degree certificate, MSc", pages: 2 },
+    ];
+    show({ take_along: papers }, inPerson);
+    const card = within(screen.getByRole("region", { name: "What to take along" }));
+    expect(card.getAllByRole("listitem").map((each) => each.textContent)).toEqual([
+      "Work certificate, Tuulikello1 page",
+      "Degree certificate, MSc2 pages",
+    ]);
+    expect(card.getByRole("link", { name: /^Degree/ }).getAttribute("href")).toBe("/documents/attachments/p2");
+    // The advice is about Finland, and so is its source.
+    expect(card.getByRole("link", { name: "Job Market Finland says so (opens in a new tab)" })).toBeTruthy();
+
+    api.GET.mockReturnValueOnce(
+      Promise.resolve({
+        data: new Blob(["pdf"]),
+        response: new Response(null, {
+          headers: { "content-disposition": "attachment; filename*=UTF-8''Interview-Papers-Kaarnavene-Labs.pdf" },
+        }),
+      }),
+    );
+    press("All of it to print (PDF)");
+    await waitFor(() => expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), "Interview-Papers-Kaarnavene-Labs.pdf"));
+    expect(api.GET.mock.lastCall?.[0]).toBe("/applications/{application_id}/preparation/papers");
+  });
+
+  it("says where to add documents, and leaves Finland out of it elsewhere", () => {
+    show({ take_along: [] }, { ...inPerson, job: { ...job, countries: ["SE"] } });
+    const card = within(screen.getByRole("region", { name: "What to take along" }));
+    expect(card.getByRole("link", { name: "Add them to your documents" }).getAttribute("href")).toBe("/documents#attachments");
+    expect(card.queryByRole("link", { name: /Job Market Finland/ })).toBeNull();
+  });
+
+  it("is left out when they meet on a screen", () => {
+    show();
+    expect(screen.queryByRole("region", { name: "What to take along" })).toBeNull();
   });
 });
 

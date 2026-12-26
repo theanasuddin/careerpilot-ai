@@ -9,9 +9,12 @@ import { Chip } from "@/components/ui/chip";
 import { Misspelt } from "@/components/ui/misspelt";
 import { Problem } from "@/components/ui/problem";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UndoNote } from "@/components/ui/undo-note";
+import { useUndoable } from "@/components/ui/use-undoable";
 import { countOf } from "@/lib/agent";
 import type { Notice } from "@/lib/api/client";
 import { useCorrectTypo, useLeaveNotice, useNotices } from "@/lib/api/noticed";
+import { useUndoOnProfile, type ProfileChange } from "@/lib/api/undo";
 import { cn } from "@/lib/cn";
 
 /** So many at first. What matters most is among them. */
@@ -99,10 +102,11 @@ export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
   const { data, error, refetch } = useNotices();
   const leave = useLeaveNotice();
   const correct = useCorrectTypo();
+  const undo = useUndoOnProfile();
   const [all, setAll] = useState(false);
   const [said, setSaid] = useState("");
-  // The word that was put right last, for everyone to see.
-  const [righted, setRighted] = useState<string | null>(null);
+  // The word that was put right last.
+  const [righted, setRighted] = useUndoable<{ word: string; meant: string; change: ProfileChange }>();
   const title = useRef<HTMLHeadingElement>(null);
 
   if (!data && !error) return <Skeleton className="h-80 rounded-xl" />;
@@ -122,10 +126,16 @@ export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
     if (!word) return;
     setSaid("");
     setRighted(null);
-    correct.mutate(
-      { word, meant },
-      { onSuccess: () => setRighted(`\u201c${word}\u201d is now \u201c${meant}\u201d.`) },
-    );
+    undo.reset();
+    correct.mutate({ word, meant }, { onSuccess: (change) => setRighted({ word, meant, change }) });
+    title.current?.focus();
+  }
+
+  function takeBack() {
+    if (!righted) return;
+    const { word, change } = righted;
+    undo.mutate(change, { onSuccess: () => setSaid(`\u201c${word}\u201d is back.`) });
+    setRighted(null);
     title.current?.focus();
   }
 
@@ -133,7 +143,7 @@ export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
     <Card
       id="noticed"
       aria-labelledby="noticed-title"
-      className="scroll-mt-24 xl:max-h-[calc(100dvh-4rem)] xl:overflow-y-auto xl:[scrollbar-width:thin]"
+      className="relative scroll-mt-24 xl:max-h-[calc(100dvh-4rem)] xl:overflow-y-auto xl:[scrollbar-width:thin]"
     >
       <header className="mb-5 space-y-1">
         <div className="flex items-start justify-between gap-4">
@@ -158,9 +168,8 @@ export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
         </div>
       ) : (
         <div className="space-y-4">
-          <p role="status" className={righted ? "flex items-center gap-1.5 text-sm text-fg" : "sr-only"}>
-            {righted ? <Check className="size-4 shrink-0 text-success" aria-hidden="true" /> : null}
-            <span className="min-w-0 [overflow-wrap:anywhere]">{righted ?? said}</span>
+          <p role="status" className="sr-only">
+            {said}
           </p>
           {open.length ? (
             <ul className="divide-y divide-line">
@@ -191,7 +200,7 @@ export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
               {all ? "Show fewer" : `Show the other ${others}`}
             </Button>
           ) : null}
-          <Problem error={leave.error ?? correct.error} />
+          <Problem error={leave.error ?? correct.error ?? undo.error} />
           {left.length ? (
             <details className="group border-t border-line pt-4 text-xs">
               <summary className="w-fit cursor-pointer text-fg-muted hover:text-fg">
@@ -220,6 +229,13 @@ export function NoticedCard({ onGo }: { onGo: (notice: Notice) => void }) {
           </p>
         </div>
       )}
+      {righted ? (
+        <UndoNote onUndo={takeBack} onClose={() => setRighted(null)}>
+          <span className="text-fg [overflow-wrap:anywhere]">
+            &ldquo;{righted.word}&rdquo; is now &ldquo;{righted.meant}&rdquo;.
+          </span>
+        </UndoNote>
+      ) : null}
     </Card>
   );
 }

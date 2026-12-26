@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
 import type { WrittenText, WrittenTexts } from "@/lib/api/client";
+import { useAddStory } from "@/lib/api/stories";
 import { useText, type WriteAnswer } from "@/lib/api/texts";
 import { charsLabel, countChars } from "@/lib/letters";
 import { postedPhrase } from "@/lib/jobs";
+import { MAX_STORY } from "@/lib/stories";
 
 /** What the person told another employer who asked the same. */
 function Earlier({ earlier, onUse }: { earlier: NonNullable<WrittenText["earlier"]>; onUse: () => void }) {
@@ -47,24 +49,36 @@ export function AnswerStart({
   const id = useId();
   const { edit, remove } = useText(applicationId, text.id);
   const [words, setWords] = useState(text.own_words ?? "");
-  const { only_you: onlyYou, asks, earlier, max_chars: room } = text;
+  const { only_you: onlyYou, asks, story, earlier, max_chars: room } = text;
   // The demo asks no models, but the checks look at an answer that a visitor types.
   const inDemo = useInDemo();
   const canDraft = !onlyYou && !inDemo && texts.can_write && texts.answers_left > 0;
-  const busy = edit.isPending || write.isPending || remove.isPending;
+  // What they tell here may answer the same question elsewhere.
+  const [keep, setKeep] = useState(false);
+  const addStory = useAddStory();
+  const busy = addStory.isPending || edit.isPending || write.isPending || remove.isPending;
   const typed = words.trim();
+  const canKeep = story !== null && typed.length > 0 && typed.length <= MAX_STORY;
 
-  const save = () => edit.mutate(typed, { onSuccess: onStarted });
+  /** Whether the rest can go on. */
+  async function keepIt(): Promise<boolean> {
+    if (!story || !canKeep || !keep) return true;
+    return addStory.mutateAsync({ topic: story, text: typed }).then(() => true, () => false);
+  }
 
-  function submit(event: FormEvent) {
+  async function save() {
+    if (await keepIt()) edit.mutate(typed, { onSuccess: onStarted });
+  }
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (canDraft) write.mutate({ id: text.id, own_words: typed || null }, { onSuccess: onStarted });
-    else if (typed) save();
+    if (!canDraft) return typed ? save() : undefined;
+    if (await keepIt()) write.mutate({ id: text.id, own_words: typed || null }, { onSuccess: onStarted });
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={(event) => void submit(event)} className="space-y-4">
       {onlyYou ? <p className="text-sm text-fg-muted">{onlyYou}</p> : null}
       {asks ? (
         <p className="text-sm leading-relaxed text-fg">
@@ -88,6 +102,20 @@ export function AnswerStart({
           className="min-h-16! field-sizing-content"
         />
       </Field>
+      {canKeep ? (
+        <label className="flex w-fit cursor-pointer items-start gap-2.5 text-sm leading-relaxed text-fg">
+          <input
+            type="checkbox"
+            checked={keep}
+            onChange={(event) => setKeep(event.target.checked)}
+            className="mt-0.5 size-4 shrink-0 accent-accent-fill"
+          />
+          <span>
+            Keep it on my profile, for the next employer who asks
+            <span className="block text-xs text-fg-muted">It goes under More about you, and never on your CV.</span>
+          </span>
+        </label>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {canDraft ? (
           <>
@@ -96,7 +124,7 @@ export function AnswerStart({
               Write an answer
             </Button>
             {typed ? (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={save}>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void save()}>
                 Use my words as they are
               </Button>
             ) : null}
@@ -121,7 +149,7 @@ export function AnswerStart({
           <p className="ml-auto text-xs tabular-nums text-fg-muted">{charsLabel(countChars(words), room)}</p>
         ) : null}
       </div>
-      <Problem error={edit.error ?? write.error ?? remove.error} />
+      <Problem error={addStory.error ?? edit.error ?? write.error ?? remove.error} />
     </form>
   );
 }

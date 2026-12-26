@@ -41,6 +41,7 @@ import { call } from "./errors";
 import {
   allTextsKey,
   applicationsKey,
+  attachmentsKey,
   bestMatchesKey,
   chatsKey,
   cvsKey,
@@ -56,6 +57,7 @@ import {
   meKey,
   nextRoundKey,
   nudgesKey,
+  packsKey,
   picksKey,
   preparationsKey,
   profileKey,
@@ -153,6 +155,9 @@ function papersChanged(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: designKey });
   void queryClient.invalidateQueries({ queryKey: allTextsKey });
   void queryClient.invalidateQueries({ queryKey: preparationsKey });
+  // What a certificate could add to the profile may be there now.
+  void queryClient.invalidateQueries({ queryKey: attachmentsKey });
+  void queryClient.invalidateQueries({ queryKey: packsKey });
 }
 
 export function useSaveProfile() {

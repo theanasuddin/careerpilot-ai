@@ -9,7 +9,15 @@ import {
   type Ink,
 } from "./client";
 import { call } from "./errors";
-import { cvLengthsKey, designKey, designPreviewsKey, designReadingsKey, noticesKey, shorterKey } from "./keys";
+import {
+  cvLengthsKey,
+  designKey,
+  designPreviewsKey,
+  designReadingsKey,
+  noticesKey,
+  packsKey,
+  shorterKey,
+} from "./keys";
 
 /** What someone's CV and letters look like. */
 export function useDesign() {
@@ -30,6 +38,8 @@ export function useSaveDesign() {
       void queryClient.invalidateQueries({ queryKey: cvLengthsKey });
       void queryClient.invalidateQueries({ queryKey: designReadingsKey });
       void queryClient.invalidateQueries({ queryKey: noticesKey });
+      // What the files are called is a choice of theirs, too.
+      void queryClient.invalidateQueries({ queryKey: packsKey });
     },
   });
 }

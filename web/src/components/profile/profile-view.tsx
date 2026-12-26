@@ -31,6 +31,7 @@ import { ItemsSection, type ItemsHandle } from "./items-section";
 import { LanguagesSection, type LanguagesHandle } from "./languages-section";
 import { NoticedCard } from "./noticed-card";
 import { SkillsSection } from "./skills-section";
+import { StoriesCard } from "./stories-card";
 
 // These stand on the page even when they're empty. The others wait until they're needed.
 const ALWAYS_SHOWN: ListKind[] = ["experience", "education", "project"];
@@ -158,6 +159,7 @@ function Sections({ profile }: { profile: FullProfile }) {
         <LanguagesSection ref={languages} languages={profile.languages} />
         {shown.includes("own") ? <SavedOwnSections ref={(list) => keep("own", list)} profile={profile} /> : null}
         <AddSections shown={shown} own={profile.own_sections.map(({ heading }) => heading)} onAdd={add} />
+        <StoriesCard stories={profile.stories} />
       </div>
     </div>
   );

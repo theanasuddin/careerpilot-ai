@@ -28,7 +28,7 @@ function application(id: string, title: string, stage: Application["stage"], mor
     match: { score: 82, strength: "strong" },
   } as unknown as Application["job"];
   return {
-    id, job, stage, outcome: null, reason: null, started: true, applied_on: null, next: null, interview: null, letter: null, cv: null,
+    id, job, stage, outcome: null, reason: null, started: true, applied_on: null, next: null, interview: null, letter: null, cv: null, answers: 0,
     moved_at: "2026-12-20T10:00:00Z", created_at: "2026-12-20T10:00:00Z", ...more,
   };
 }

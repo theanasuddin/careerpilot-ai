@@ -5,6 +5,7 @@ import { Download, Ellipsis, FileText, Palette, PenLine, Trash2 } from "lucide-r
 import Link from "next/link";
 import { useState } from "react";
 
+import { AttachmentsSection } from "@/components/attachments/attachments-section";
 import { DemoOr } from "@/components/demo/demo-or";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -151,6 +152,7 @@ function Documents() {
       {hasProfile ? null : files}
       <CvList />
       <LetterList />
+      <AttachmentsSection />
       {hasProfile ? files : null}
     </>
   );
@@ -161,7 +163,7 @@ export function DocumentsView() {
     <>
       <PageHeader
         title="Documents"
-        description="Your CVs and cover letters, for any job and for the ones you apply to."
+        description="Your CVs, your cover letters, and what goes along with them."
         action={
           <div className="flex flex-wrap gap-2">
             <ButtonLink href="/documents/writing" variant="secondary">

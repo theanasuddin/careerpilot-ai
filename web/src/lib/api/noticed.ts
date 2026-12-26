@@ -4,6 +4,7 @@ import { getApi, type Notices } from "./client";
 import { call } from "./errors";
 import { noticesKey } from "./keys";
 import { profileChanged } from "./queries";
+import { profileNow, type ProfileChange } from "./undo";
 
 /** What people would miss in someone's CV, or stumble over. */
 export function useNotices() {
@@ -32,20 +33,23 @@ export function useLeaveNotice() {
   });
 }
 
-/** Put a typo right, everywhere it stands on the profile. */
+/** Put a typo right, everywhere it stands on the profile. What it was like before comes back too, so
+ * that it can be undone. */
 export function useCorrectTypo() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: { id: "notices" },
-    mutationFn: (body: { word: string; meant: string }) =>
-      call(getApi().POST("/profile/cv/noticed/correct", { body })),
+    mutationFn: async (body: { word: string; meant: string }): Promise<ProfileChange> => {
+      const before = await profileNow();
+      return { before, after: await call(getApi().POST("/profile/cv/noticed/correct", { body })) };
+    },
     onMutate: async ({ word }) => {
       await queryClient.cancelQueries({ queryKey: noticesKey });
       queryClient.setQueryData<Notices>(noticesKey, (found) =>
         found ? { notices: found.notices.filter((notice) => notice.word !== word) } : found,
       );
     },
-    onSuccess: (profile) => profileChanged(queryClient, profile),
+    onSuccess: ({ after }) => profileChanged(queryClient, after),
     onError: () => queryClient.invalidateQueries({ queryKey: noticesKey }),
   });
 }

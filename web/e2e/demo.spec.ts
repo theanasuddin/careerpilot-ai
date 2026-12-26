@@ -56,9 +56,11 @@ test("a visitor tries what the demo has to offer", async ({ page }) => {
     expect(pdf.content.subarray(0, 5).toString()).toBe("%PDF-");
     const word = await fileFrom(page, letter.getByRole("button", { name: "Download for Word" }));
     expect(word.name).toBe(pdf.name.replace(/pdf$/, "docx"));
-    const both = await fileFrom(page, letter.getByRole("button", { name: "Letter and CV in one PDF" }));
-    expect(both.name).toMatch(/^Mira-Lind-Application-[\w-]+\.pdf$/);
-    expect(both.content.length).toBeGreaterThan(pdf.content.length);
+    await letter.getByRole("button", { name: "See what goes with it" }).click();
+    const pack = page.getByRole("region", { name: "What to send" });
+    const all = await fileFrom(page, pack.getByRole("button", { name: "All in one PDF" }));
+    expect(all.name).toMatch(/^Mira-Lind-Application-[\w-]+\.pdf$/);
+    expect(all.content.length).toBeGreaterThan(pdf.content.length);
   });
 
   await test.step("a letter being written", async () => {
@@ -171,13 +173,15 @@ test.describe("on a phone", () => {
   test("every page fits", async ({ page, context, request }) => {
     await openDemo(page);
     const key = (await context.cookies()).find(({ name }) => name === "cp-demo")!.value;
-    const board = await request.get(`${API}/applications`, { headers: { Authorization: `Bearer ${key}` } });
-    const { items } = await board.json();
+    const read = async (path: string) =>
+      (await request.get(API + path, { headers: { Authorization: `Bearer ${key}` } })).json();
+    const { items } = await read("/applications");
     const [application] = items;
+    const [paper] = (await read("/attachments")).items;
     const invited = `/applications/${items.find(({ interview }: { interview: object | null }) => interview).id}`;
     const pages = ["/today", "/jobs", `/jobs/${application.job.id}`, "/jobs/add", "/applications"]
       .concat([`/applications/${application.id}`, `/applications/${application.id}/compare`, "/documents"])
-      .concat(["/documents/design", "/documents/writing", "/profile", "/insights"])
+      .concat([`/documents/attachments/${paper.id}`, "/documents/design", "/documents/writing", "/profile", "/insights"])
       .concat([`${invited}/interview`, `${invited}/interview/practice`, "/agent", "/settings", "/privacy"]);
     for (const path of pages) {
       await test.step(path, async () => {

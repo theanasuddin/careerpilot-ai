@@ -152,6 +152,19 @@ export function useDownloadDay(applicationId: string) {
   });
 }
 
+/** That page, and behind it the letter, the CV and the documents to take along, in one PDF. */
+export function useDownloadPapers(applicationId: string) {
+  return useMutation({
+    mutationFn: () =>
+      download(
+        getApi().GET("/applications/{application_id}/preparation/papers", {
+          params: { path: { application_id: applicationId } },
+          parseAs: "blob",
+        }),
+      ),
+  });
+}
+
 // One question
 
 export function useAddInterviewQuestion(applicationId: string) {

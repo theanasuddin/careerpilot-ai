@@ -31,6 +31,7 @@ export function aQuestion(id: string, more: Partial<InterviewQuestion> = {}): In
     chosen: false,
     asked: false,
     can_practise: true,
+    story: null,
     tries: [],
     ...more,
   };
@@ -66,6 +67,7 @@ export function aPreparation(more: Partial<Preparation> = {}): Preparation {
     own_points: false,
     gap: null,
     good_to_know: [],
+    take_along: null,
     can_hear: false,
     practice_left: 40,
     practice_a_day: 40,

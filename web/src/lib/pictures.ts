@@ -72,6 +72,35 @@ export async function inStrips(files: File[]): Promise<File[]> {
   }
 }
 
+/** How long the longer side of a page is, in dots, and how much of its detail is kept. */
+const PAGES = [
+  [2200, 0.82],
+  [1800, 0.75],
+  [1500, 0.65],
+  [1200, 0.55],
+] as const;
+
+/** Photos of the pages of a document, small enough to go there together and large enough to read.
+ * One after the other, because a phone doesn't have the memory for all of them at once. */
+export async function asPages(files: File[]): Promise<File[]> {
+  for (const [side, quality] of PAGES) {
+    const pages: Blob[] = [];
+    for (const file of files) {
+      const picture = await opened(file);
+      const size = shrunk(picture, Math.min(1, side / Math.max(picture.width, picture.height)));
+      try {
+        pages.push(await cut(picture, size, { top: 0, height: size.height }, quality));
+      } finally {
+        picture.close();
+      }
+    }
+    if (pages.reduce((sum, { size }) => sum + size, 0) <= MOST_BYTES) {
+      return pages.map((page, index) => new File([page], `${index + 1}.jpg`, { type: page.type }));
+    }
+  }
+  throw refused("That's too much for one document. Add fewer photos at a time.");
+}
+
 async function opened(file: File): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file);

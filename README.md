@@ -95,12 +95,27 @@ profile is in Finnish, Swedish or German, so are the headings and dates.
   <img src="docs/images/design-dark.png" alt="The page where people choose the design of their documents. Pictures of the five styles, a list of typefaces, and beside them a whole CV in the style Shoreline, with thin red lines that fade out.">
 </picture>
 
+### Packs what the ad asks for
+
+Add your certificates, diplomas, letters of reference and samples of your work, as PDFs or as photos of the
+pages. Landswell says what each one is and names it properly, such as
+`Mira-Lind-Work-Certificate-Saunavuoro.pdf`. If there's a personal identity code in it, one press puts a black
+bar over it. What a document knows and your profile doesn't, such as the month you left or a skill, is yours to
+add with a yes.
+
+For each job you see what the ad wants, what to send, and what you could leave out. You get all of it in one
+PDF, in a ZIP file or file by file. Scans are read on Landswell's own server, and neither they nor a file with
+an identity code ever go to a model.
+
 ### Gets you ready for the interview
 
 Paste the invitation, and Landswell reads the day, the time, the place and the people from it. You see
 what they're likely to ask about this job, each question with its reason and with what on your profile
 answers it. Practise by speaking or typing, and get a few remarks and the question that would come next.
 The evening before, an email brings what you need on the day.
+
+Some questions are about you: a mistake, what you're proud of, why this work. What you tell under "More about
+you" helps with those, in interviews and on forms, and a letter uses it when it has to do with the job.
 
 ### Keeps track, and comes to you
 
@@ -167,6 +182,8 @@ waits. [The architecture](docs/architecture.md) explains each part, and
 18. [Rules choose what to practise for an interview, and a model finds the words](docs/decisions/0018-interviews.md)
 19. [Rules measure how someone writes, and a model reads two short passages](docs/decisions/0019-letters-that-sound-like-you.md)
 20. [People can pick a model, and pay for a strong one themselves](docs/decisions/0020-people-pick-a-model.md)
+21. [Only what a job needs goes along, and scans are read on our own server](docs/decisions/0021-documents-that-go-along.md)
+22. [People tell what a CV leaves out, and rules choose when it helps](docs/decisions/0022-stories.md)
 
 </details>
 
@@ -250,9 +267,10 @@ please [write in private](SECURITY.md) first.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The TeX programs, the typefaces and the word lists that come
-with it keep their own, which stand beside them, in
-[`api/landswell/typeset`](api/landswell/typeset/README.md) and
-[`api/landswell/reading/words`](api/landswell/reading/words/README.md).
+The code is under the [MIT licence](LICENSE). The TeX programs, the typefaces, the word lists and the
+language files for reading scans keep their own, which stand beside them, in
+[`api/landswell/typeset`](api/landswell/typeset/README.md),
+[`api/landswell/reading/words`](api/landswell/reading/words/README.md) and
+[`api/landswell/documents/tessdata`](api/landswell/documents/tessdata/README.md).
 
 Built by [Anas Uddin](https://anas-uddin.vercel.app) in Finland.

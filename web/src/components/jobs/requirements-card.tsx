@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, EqualApproximately, Minus, type LucideIcon } from "lucide-react";
+import { Check, EqualApproximately, Minus, Plus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
+import { useAddingSkills, type AddingSkills } from "@/components/profile/use-adding-skills";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { Chip, chipClasses } from "@/components/ui/chip";
 import type { Job, JobSkill, RequirementLine, Requirements } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { shortLevel } from "@/lib/languages";
@@ -27,7 +28,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
       <dt className="text-sm text-fg-muted">{term}</dt>
-      <dd className="space-y-2 text-sm text-fg">{children}</dd>
+      <dd className="grid min-w-0 grid-cols-1 gap-2 text-sm text-fg">{children}</dd>
     </div>
   );
 }
@@ -36,14 +37,37 @@ function Quote({ children }: { children: string }) {
   return <span className="block text-sm leading-relaxed text-fg-muted [overflow-wrap:anywhere]">&ldquo;{children}&rdquo;</span>;
 }
 
-function SkillChips({ skills, label }: { skills: JobSkill[]; label: string }) {
+function SkillChips({
+  skills,
+  label,
+  adding,
+}: {
+  skills: JobSkill[];
+  label: string;
+  /** Left out where the profile doesn't come into it. */
+  adding?: AddingSkills;
+}) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label={label}>
       {skills.map((skill) => (
         <li key={skill.slug} className="flex">
-          <Chip>
-            <SkillName skill={skill} />
-          </Chip>
+          {adding && !skill.have ? (
+            <button
+              type="button"
+              disabled={adding.busy}
+              onClick={() => adding.add([skill.name])}
+              title="Add it to your profile"
+              aria-label={`Add ${skill.name} to your profile`}
+              className={cn(chipClasses(), "transition-colors hover:bg-line hover:text-fg")}
+            >
+              <Plus className="size-3 shrink-0" aria-hidden="true" />
+              {skill.name}
+            </button>
+          ) : (
+            <Chip>
+              <SkillName skill={skill} />
+            </Chip>
+          )}
         </li>
       ))}
     </ul>
@@ -55,17 +79,23 @@ function Skills({ requirements, compared }: { requirements: Requirements; compar
   const { must_skills: must, nice_skills: nice, mentioned_skills: mentioned } = requirements;
   // Some ads never say what they require. Then the skills in the running text have to do.
   const main = must.length ? must : nice.length ? [] : mentioned;
+  const theirs = useAddingSkills();
+  const adding = compared ? theirs : undefined;
   if (!main.length && !nice.length) return null;
 
   return (
     <Row term={must.length || nice.length ? "Skills" : "Skills mentioned"}>
-      {main.length ? <SkillChips skills={main} label="Skills it asks for" /> : null}
+      {main.length ? <SkillChips skills={main} label="Skills it asks for" adding={adding} /> : null}
       {nice.length ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <span className="text-xs text-fg-muted">A plus:</span>
-          <SkillChips skills={nice} label="Skills that are a plus" />
+          <SkillChips skills={nice} label="Skills that are a plus" adding={adding} />
         </div>
       ) : null}
+      {compared && [...main, ...nice].some(({ have }) => !have) ? (
+        <p className="text-xs text-fg-muted">Know one that isn&apos;t on your profile? Press it to add it.</p>
+      ) : null}
+      {theirs.says}
       {compared === false ? (
         <p className="text-xs text-fg-muted">
           <Link href="/documents" className={linkClasses}>

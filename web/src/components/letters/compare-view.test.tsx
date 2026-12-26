@@ -16,11 +16,11 @@ vi.mock("@/lib/api/texts", () => ({
 }));
 
 const sentence = (text: string, work: string[] = [], changes: Partial<CheckedSentence> = {}): CheckedSentence => ({
-  text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [],
+  text, doubts: [], vouched: false, skills: [], habits: [], typos: [], kept: false, ad: [],
   profile: work.map((line) => ({ text: line, where: null })), ...changes,
 });
 const version = (paragraphs: CheckedSentence[], changes: Partial<WrittenText> = {}): WrittenText => ({
-  id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, earlier: null,
+  id: "a", kind: "letter", question: null, max_chars: null, only_you: null, asks: null, story: null, earlier: null,
   own_words: null, short: false, status: "draft", body: "The letter.",
   lines: [
     { kind: "greeting", gap: false, sentences: [sentence("Dear team,")] },

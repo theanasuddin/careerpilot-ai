@@ -3,14 +3,16 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** At the bottom of the screen: what just happened, and a way to take it back. */
-export function UndoNote({
+/** At the bottom of the screen: what just happened, and one thing to do about it. */
+export function BottomNote({
   children,
-  onUndo,
+  action,
+  onAction,
   onClose,
 }: {
   children: ReactNode;
-  onUndo: () => void;
+  action: string;
+  onAction: () => void;
   onClose: () => void;
 }) {
   return (
@@ -21,10 +23,10 @@ export function UndoNote({
         </p>
         <button
           type="button"
-          onClick={onUndo}
+          onClick={onAction}
           className="shrink-0 font-medium text-accent-text underline-offset-4 hover:underline"
         >
-          Undo
+          {action}
         </button>
         <button
           type="button"
@@ -37,4 +39,9 @@ export function UndoNote({
       </div>
     </div>
   );
+}
+
+/** What just happened, and a way to take it back. */
+export function UndoNote({ onUndo, ...note }: { children: ReactNode; onUndo: () => void; onClose: () => void }) {
+  return <BottomNote action="Undo" onAction={onUndo} {...note} />;
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { PackCard } from "@/components/attachments/pack-card";
 import { CvCard } from "@/components/cv/cv-card";
 import { InterviewsCard, InvitedCard } from "@/components/interviews/interviews-card";
 import { JOB_BACK_KEY } from "@/components/jobs/back-link";
@@ -122,6 +123,7 @@ export function ApplicationView({ id }: { id: string }) {
               <CvCard application={application} />
               <LetterCard application={application} />
               <AnswersCard application={application} />
+              <PackCard application={application} />
             </div>
             <aside className="min-w-0 space-y-6">
               <NextStepCard application={application} />

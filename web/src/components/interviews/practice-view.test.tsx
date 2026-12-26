@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InterviewQuestion, Preparation, Try } from "@/lib/api/client";
 import { applicationKey, preparationKey } from "@/lib/api/keys";
 import { anApplication, aPreparation, aQuestion, aTry } from "@/lib/interviews.fixture";
+import { aProfile } from "@/lib/profile.fixture";
 
 import { PracticeView } from "./practice-view";
 import type { Recorded } from "./use-recorder";
 
 const { api, push, address, recorder } = vi.hoisted(() => ({
-  api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
+  api: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
   push: vi.fn(),
   address: { search: "" },
   recorder: { able: false, done: undefined as ((recorded: Recorded) => void) | undefined },
@@ -156,6 +157,30 @@ describe("practising", () => {
     show({ status: "none", questions: [] });
     expect(screen.getByRole("heading", { name: "Nothing to practise yet" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to your preparation" })).toBeTruthy();
+  });
+});
+
+describe("an answer about themselves", () => {
+  it("stays on their profile when they want that", async () => {
+    show({ questions: [aQuestion("q1", { question: "Tell us about a mistake.", story: "mistake" })] });
+    looksAtIt({ asked: "Tell us about a mistake.", answer: "I deleted a table that I took for a copy." });
+    await handIn("I deleted a table that I took for a copy.");
+    const told = { topic: "proud" as const, text: "I built the page on the wall." };
+    api.GET.mockImplementation((path) => answer(path === "/profile" ? aProfile({ stories: [told] }) : aPreparation()));
+    api.PUT.mockReturnValue(answer(aProfile()));
+    press("Keep it on my profile");
+    await screen.findByRole("button", { name: "On your profile" });
+    // Behind what they've told already.
+    expect(api.PUT.mock.calls).toEqual([
+      ["/profile/stories", { body: { stories: [told, { topic: "mistake", text: "I deleted a table that I took for a copy." }] } }],
+    ]);
+  });
+
+  it("isn't offered for a question about the work", async () => {
+    show();
+    looksAtIt();
+    await handIn("I moved the nightly jobs to Airflow.");
+    expect(screen.queryByRole("button", { name: "Keep it on my profile" })).toBeNull();
   });
 });
 

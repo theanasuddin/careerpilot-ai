@@ -232,7 +232,8 @@ person's own. Models often put the wrong lines together, so `documents/points.py
 the CV itself where each point starts and ends: by its bullets, by sentences that go on, and by
 lines that are full. The model's grouping counts only where that leaves a doubt. Anything the
 model wrote that isn't in the CV word for word is marked on the screen where the person checks
-the draft.
+the draft. `documents/headings.py` knows some 300 headings in four languages. They say where a part
+begins, and the page of the design offers those that the person had.
 
 Once it's checked, the draft takes the place of the profile. Only what someone keeps off their CV stays,
 because the file couldn't have it (decision 15).
@@ -430,6 +431,19 @@ that, and no model works in it:
 what the person said about their own way of writing. `GET /writing` has all of the page "How you write"
 in one answer, and each change to it sends the whole answer again.
 
+### What people tell about themselves
+
+`profiles.stories` has up to 20 pieces that no CV has room for, each with a topic: what someone's proud of,
+a mistake, what others say about them (decision 22). Rules choose where they go, and the checks take them as
+true:
+
+- `letters/stories.py` finds the one that has to do with an ad (`that_fits`) and those that a question is
+  about (`that_answer`). `letters/ideas.py` has the pairs that share no word, such as "work closely with
+  users" in an ad and "I like to watch people use it".
+- The plan of a letter names it as `TOLD`, with the paragraph where it goes. Most letters have none.
+- The outline for an interview question shows them as the person's own points, and no model is asked for that.
+- Sentences about pay, permits and the first day are taken out before a model reads the rest.
+
 ### Questions from application forms
 
 An answer is written, checked and approved like a letter, in the same table. It differs in this:
@@ -440,9 +454,10 @@ An answer is written, checked and approved like a letter, in the same table. It 
 - The question counts as the employer's words, so an answer may take them up.
 - When a form has room for 500 characters, the model is asked for 70 words, and sentences at the end
   go until it fits.
-- A question about a quarrel, a failure, a weakness, plans or hobbies asks the person first, because no
-  profile has the answer (`to_tell_first`). When something else is missing, the model asks for it
-  instead of writing around it (`asks`).
+- A question about a quarrel, a failure, a weakness, plans or hobbies asks the person first, unless
+  they've told such a story already (`to_tell_first`). They can keep what they write then for the next
+  employer who asks. When something else is missing, the model asks for it instead of writing around it
+  (`asks`).
 - An approved answer is offered again when another employer asks the same. One that names the
   employer it was for isn't.
 
@@ -488,6 +503,48 @@ can change. Decision 11 has the reasons and the guides they follow. Typos are am
 (`cv/typos.py`), and `POST /profile/cv/noticed/correct` puts one right everywhere it stands. Decision 12
 says how word lists find them.
 
+## Certificates and other documents
+
+People keep certificates, diplomas, letters of reference and samples of their work here, and Landswell says
+which of them a job needs. Decision 21 has the reasons.
+
+```mermaid
+flowchart LR
+  file[PDF or photos] --> pages[Pages, upright]
+  pages -->|a scan| ocr[Tesseract reads the words]
+  pages -->|text| rules[Rules: kind, title, issuer, date]
+  ocr --> rules
+  rules -->|only when they can't tell| model[A small model]
+  rules --> facts[Offers for the profile]
+  rules --> pack[What goes along with one job]
+  ad[The ad] --> pack
+  pack --> out[One PDF, a ZIP file, or each by itself]
+```
+
+| File in `attachments/` | What's in it |
+| --- | --- |
+| `kinds.py` | the eight kinds, their words in four languages, and the names of the files |
+| `pages.py` | what's on the pages, photos made into a PDF, and copies with a black bar on them |
+| `recognise.py`, `words.py`, `dates.py` | what a document is, what it's about, who it's from and when it was written |
+| `reader.py` | asks a small model when the rules can't tell |
+| `facts.py`, `levels.py` | what it could add to the profile, and what a yes does |
+| `asked.py` | which documents an ad asks for, and whether it wants all of it in one file |
+| `advice.py` | what goes out, in which order, what's missing and where to get it |
+| `pack.py` | the files for one application, with the letter and the CV |
+| `service.py` | taking one in, covering, reading it again, deleting |
+
+`documents/ocr.py` reads scans and photos with Tesseract, on the API's own server and within 20 seconds.
+Nothing of a scan goes to a model, and neither does a file with an identity code in it
+(`documents/identity.py`) or what looks like a letter of reference.
+
+A file with up to 4 MB comes through the API. A bigger one goes from the browser straight to Storage, and
+`POST /attachments/arrived` tells the API about it. Files that go out are streamed, because Vercel ends any
+other answer after 4.5 MB (`api/files.py`). `applications.pack` holds what the person picked for a job. As
+long as it's empty the suggestion counts, and it follows the ad and the documents.
+
+A document gives no facts away for good. `facts_in` compares it with the profile each time someone looks, so
+an offer is gone once the profile says the same, and a yes that's taken back brings it up again.
+
 ## Interviews
 
 An application can have several interviews, and what someone prepares belongs to the application. So a
@@ -514,6 +571,10 @@ ones they've written on, practised or marked stay.
 What helps with an answer isn't stored. `outline_of` looks it up each time: the line of the profile that
 comes closest, what they told another employer, and what only they can add. The question they were asked
 at one employer comes up at the next, with their own notes on it.
+
+When they meet in person, the page lists the documents to take along, and
+`GET /applications/{id}/preparation/papers` puts the page for the day, the letter, the CV and those
+documents in one PDF to print.
 
 `interviews` holds the days, `interview_preps` how far the preparation is, `interview_questions` the
 questions with the notes, and `interview_tries` the answers with their remarks. A recording is in none of
@@ -548,7 +609,7 @@ flowchart LR
   upload, and counts how many skills, jobs and other parts are in it (`typeset/reading.py`). For forms
   that want text instead of a file it returns that as well, with every point in one line
   (`typeset/plain.py`).
-- `GET /texts/{id}/with-cv` puts the CV for a job behind its approved letter, in one PDF
+- `GET /applications/{id}/pack/pdf` puts the letter, the CV and what goes along in one PDF
   (`typeset/pages.py`). Many forms and emails have room for a single file.
 - `PUT /design/signature` keeps a signature for the end of letters, as outlines of the ink
   (`typeset/ink.py`), in a table of its own. The browser makes them, from what someone draws
@@ -630,7 +691,7 @@ asked for, 85 unless they change it. The same question to a model decides.
 | Daily | in the morning, at the hour they like | the picks, what's planned for today and tomorrow, saved jobs that close soon, the next steps |
 | Alert | within the hour | a new job that fits very well |
 | Closing | the evening before a saved job closes | what's ready for it and what isn't |
-| Interview | the evening before an interview | when and where it is, who's there, what to get across, what to ask |
+| Interview | the evening before an interview | when and where it is, who's there, what to take along, what to get across, what to ask |
 | Week | on Friday afternoon | what the week brought, what's still open, what comes next |
 
 Rules write all of them. A model has a part only in why a job was picked. Without anything to say
@@ -704,6 +765,9 @@ over the real jobs (`demo/`). Decision 9 has the reasons.
 - Her next interview is always two working days ahead (`days.py`). Models have worded its questions and
   looked at two answers that she practised, once, the way they do it for everybody (`interview.py`). One
   of the two was spoken: a machine reads it out (`scripts/demo_voice.py`), and Whisper writes it down.
+- She has four documents: a work certificate with a made-up identity code on it, a course, a letter of
+  reference that's a photo, and a sample of her work for an ad that asks for one. They're PDFs in
+  `demo/papers/`, made by `scripts/demo_papers.py`, and each says that it's made up.
 - Whatever needs a model, a file or an address answers with what to do instead (`not_in_the_demo` in
   `core/auth.py`).
 
@@ -824,8 +888,8 @@ Since then it goes by steps, each with a [milestone on GitHub](https://github.co
 | 1 (live) | The name Landswell, new emails, names for files, what search engines need |
 | 2 (live) | Any ad from anywhere: a link to any page, its text, a file or a picture |
 | 3 (live) | Preparing for an interview: the invitation, likely questions, practice, and a page for the day |
-| 4 (in part) | Letters that sound like the person who sends them, and a choice of model |
-| 5 | Certificates and other documents, and which of them to attach |
+| 4 (live) | Letters that sound like the person who sends them, and a choice of model |
+| 5 (live) | Certificates and other documents, which of them to attach, and what people tell about themselves |
 | 6 | Knowing the employer before a letter gets written |
 | 7 | Every text an application needs: emails, motivation letters, answers to forms |
 | 8 | More places that jobs come from |

@@ -18,7 +18,7 @@ const PROFILE: FullProfile = {
   email: "mira@example.com", full_name: "Mira Lind", headline: null, city: "Tampere", country: "Finland", phone: null,
   summary: null, links: [], updated_at: "2026-12-24T10:00:00Z", items: [job("Trainee"), job("Data engineer", ["Built it."])],
   skills: [{ slug: "python", name: "Python", group: "Programming languages" }], languages: [{ code: "en", level: "c1" }],
-  own_sections: [],
+  own_sections: [], stories: [],
 };
 const found = (key: string, where: string, more: Partial<Notice> = {}): Notice => ({
   key, what: `About ${key}`, why: "Because.", where, do: "Add it", left: false, word: null, meant: [], ...more,

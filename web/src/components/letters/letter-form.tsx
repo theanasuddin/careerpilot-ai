@@ -65,7 +65,16 @@ export function LetterForm({
         id={`${id}-why`}
         label="Why this job?"
         optional
-        hint="A sentence or two in your own words. It's what makes a letter yours, and the draft builds on it."
+        hint={
+          <>
+            A sentence or two in your own words. It&apos;s what makes a letter yours, and the draft builds on it. What
+            holds for any job goes under{" "}
+            <Link href="/profile#stories" className="font-medium text-accent-text underline-offset-4 hover:underline">
+              More about you
+            </Link>
+            .
+          </>
+        }
       >
         <Textarea
           id={`${id}-why`}

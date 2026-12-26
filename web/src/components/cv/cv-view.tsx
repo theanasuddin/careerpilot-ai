@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import Link from "next/link";
-import { useId, useRef } from "react";
+import { Fragment, useId, useRef } from "react";
 
+import { useAddingSkills } from "@/components/profile/use-adding-skills";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CheckNote } from "@/components/ui/check-note";
-import { Chip } from "@/components/ui/chip";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApplication } from "@/lib/api/applications";
@@ -46,29 +47,51 @@ function TakeIt({ application, cv }: { application: ApplicationDetail; cv: CvFor
   );
 }
 
-function Gaps({ gaps }: { gaps: string[] }) {
+/** What the ad insists on, to add with one press by someone who knows it. */
+function Gaps({ gaps }: { gaps: string[][] }) {
   const titleId = useId();
-  if (!gaps.length) return null;
+  const { add, busy, says } = useAddingSkills();
   return (
-    <Card aria-labelledby={titleId}>
-      <CardHeader
-        id={titleId}
-        title="What your profile doesn't show"
-        description="The ad asks for these. If you've worked with one, say where."
-      />
-      <ul className="flex flex-wrap gap-1.5">
-        {gaps.map((gap) => (
-          <li key={gap}>
-            <Chip>{gap}</Chip>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-sm">
-        <Link href="/profile" className="font-medium text-accent-text underline-offset-4 hover:underline">
-          Go to your profile
-        </Link>
-      </p>
-    </Card>
+    <>
+      {gaps.length ? (
+        <Card aria-labelledby={titleId}>
+          <CardHeader
+            id={titleId}
+            title="What your profile doesn't show"
+            description="The ad asks for these. Add the ones you could talk about in an interview."
+          />
+          <ul className="flex flex-wrap items-center gap-2">
+            {gaps.map((names) => (
+              <li key={names.join()} className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                {names.map((name, index) => (
+                  <Fragment key={name}>
+                    {index ? "or" : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => add([name])}
+                      aria-label={`Add ${name} to your profile`}
+                    >
+                      <Plus aria-hidden="true" />
+                      {name}
+                    </Button>
+                  </Fragment>
+                ))}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm leading-relaxed text-fg-muted">
+            Better still, say where you&apos;ve worked with it, in the lines of a job on{" "}
+            <Link href="/profile" className="font-medium text-accent-text underline-offset-4 hover:underline">
+              your profile
+            </Link>
+            .
+          </p>
+        </Card>
+      ) : null}
+      {says}
+    </>
   );
 }
 

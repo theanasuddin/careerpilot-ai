@@ -13,6 +13,14 @@ export const profileKey = ["profile"] as const;
 export const replacementsKey = ["profile-replacements"] as const;
 export const documentsKey = ["documents"] as const;
 export const documentKey = (id: string) => ["document", id] as const;
+/** Certificates, diplomas, references and work samples. */
+export const attachmentsKey = ["attachments"] as const;
+export const attachmentKey = (id: string) => [...attachmentsKey, id] as const;
+/** Its pages as pictures. They stay the same whatever else changes. */
+export const attachmentPageKey = (id: string, page: number) => ["attachment-page", id, page] as const;
+/** What goes out with each application. */
+export const packsKey = ["packs"] as const;
+export const packKey = (applicationId: string) => [...packsKey, applicationId] as const;
 /** Everything that lists jobs: the Jobs page, its filters and the best matches on Today. */
 export const jobsKey = ["jobs"] as const;
 export const jobListKey = [...jobsKey, "list"] as const;

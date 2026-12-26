@@ -7,7 +7,21 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import type { CvPart, CvPiece, Design, DesignPage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { callPart, headingOf, LONGEST_HEADING, movePart, PART_NAMES, partsOf, usualHeading, type Headed } from "@/lib/design";
+import {
+  callPart,
+  hasOwnHeadings,
+  headingOf,
+  LONGEST_HEADING,
+  movePart,
+  PART_NAMES,
+  partsOf,
+  quoted,
+  uploadedHeadings,
+  usualHeading,
+  withUploadedHeadings,
+  withUsualHeadings,
+  type Headed,
+} from "@/lib/design";
 
 import { PiecesList, type KeepOff } from "./pieces-list";
 import type { Set } from "./type-cards";
@@ -25,10 +39,12 @@ export function PartsList({
   keepOff: KeepOff;
 }) {
   const id = useId();
+  const title = useRef<HTMLParagraphElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [renaming, setRenaming] = useState<Headed | null>(null);
   const [said, setSaid] = useState("");
   const parts = partsOf(page, design);
+  const uploaded = uploadedHeadings(page, design);
   const piecesOf = (part: CvPart | "summary") => page.pieces.filter((piece) => piece.part === part);
   const nameOf = (part: CvPart) => {
     if (part !== "own") return headingOf(page, design, part);
@@ -41,6 +57,13 @@ export function PartsList({
     if (!parts[place]) return;
     set("order", movePart(page, design, part, by));
     setSaid(`${nameOf(part)} is number ${place + 1} of ${parts.length} now.`);
+  }
+
+  /** For a button that goes away with what it does. */
+  function setAll<Key extends "order" | "called">(key: Key, value: Design[Key], says: string) {
+    set(key, value);
+    setSaid(says);
+    title.current?.focus();
   }
 
   function close(part: Headed) {
@@ -78,21 +101,52 @@ export function PartsList({
 
   return (
     <div id="sections" className="scroll-mt-24 space-y-2 max-lg:scroll-mt-[calc(40dvh+9.5rem)]">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p id={id} className="text-sm font-medium text-fg">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 flex-1 basis-64 space-y-1">
+          <p ref={title} id={id} tabIndex={-1} className="text-sm font-medium text-fg outline-none">
             Sections
           </p>
           <p className="text-xs leading-relaxed text-fg-muted">
             Move them, change what the headings say, or open one to choose what&apos;s on your CV.
           </p>
         </div>
-        {design.order ? (
-          <Button size="sm" variant="ghost" className="shrink-0" onClick={() => set("order", null)}>
-            Usual order
-          </Button>
-        ) : null}
+        <span className="flex max-sm:-ml-3">
+          {hasOwnHeadings(page, design) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setAll("called", withUsualHeadings(page, design), "The headings are the usual ones now.")}
+            >
+              Usual headings
+            </Button>
+          ) : null}
+          {design.order ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setAll("order", null, "The sections are in their usual order now.")}
+            >
+              Usual order
+            </Button>
+          ) : null}
+        </span>
       </div>
+      {uploaded.length ? (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg px-4 py-3 text-sm ring-1 ring-line">
+          <p className="min-w-0 flex-1 basis-60 leading-relaxed text-fg">
+            The CV you uploaded says {quoted(uploaded)}.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              setAll("called", withUploadedHeadings(page, design), "The headings are those of the CV you uploaded now.")
+            }
+          >
+            Use {uploaded.length === 1 ? "this heading" : "these headings"}
+          </Button>
+        </div>
+      ) : null}
       <ol ref={list} aria-labelledby={id} className="divide-y divide-line rounded-lg ring-1 ring-line">
         {page.summary ? headed("summary") : null}
         {parts.map((part, index) => {

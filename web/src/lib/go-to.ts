@@ -1,3 +1,10 @@
+/** The element with this ID on the page they see. Pages someone left stay in the document, hidden,
+ * and may have one of that name too. */
+export function onThisPage(id: string): HTMLElement | undefined {
+  const named = [...document.querySelectorAll<HTMLElement>(`#${CSS.escape(id)}`)];
+  return named.find((element) => element.getClientRects().length > 0);
+}
+
 /** Selects these characters and brings them into view. A browser leaves a word where it is when the
  * text is longer than its field. */
 function select(field: HTMLInputElement | HTMLTextAreaElement, start: number, end: number): void {
@@ -26,4 +33,11 @@ export function goTo(
     if (start >= 0) select(place, start, start + word.length);
   }
   (section ?? place)?.scrollIntoView({ block: section ? "start" : "center", behavior: still ? "auto" : "smooth" });
+}
+
+/** Goes to a card further up or down, and puts the cursor on the first thing to press in it. */
+export function goToCard(id: string): void {
+  const card = onThisPage(id);
+  const first = card?.querySelector<HTMLElement>("input:enabled:not([type=file]), button:enabled, a[href]");
+  goTo(first, { section: card });
 }

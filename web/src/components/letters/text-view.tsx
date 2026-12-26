@@ -1,18 +1,20 @@
 "use client";
 
 import { Check, ChevronRight, CircleCheck, Columns2, LoaderCircle, Pencil } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
+import { useAddingSkills } from "@/components/profile/use-adding-skills";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Problem } from "@/components/ui/problem";
-import { UndoNote } from "@/components/ui/undo-note";
-import { useOnLeave } from "@/components/ui/use-on-leave";
+import { BottomNote, UndoNote } from "@/components/ui/undo-note";
+import { useUndoable } from "@/components/ui/use-undoable";
 import { countOf } from "@/lib/agent";
 import type { SentenceDecision, WrittenText } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { useText } from "@/lib/api/texts";
+import { joined } from "@/lib/attachments";
 import { momentLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { charsLabel, checkedSentences, countOpen, nextOpen, openLabel } from "@/lib/letters";
@@ -23,9 +25,6 @@ import { SentencePanel } from "./sentence-panel";
 import { TextEditor } from "./text-editor";
 import { TextMenu } from "./text-menu";
 import { WritingSteps } from "./writing-steps";
-
-/** How long a change to a sentence can be taken back from the note at the bottom. */
-const UNDO_MS = 10_000;
 
 function Status({ text }: { text: WrittenText }) {
   const size = text.kind === "letter" ? countOf(text.words, "word") : charsLabel(text.chars, text.max_chars);
@@ -74,20 +73,17 @@ export function TextView({
   const [open, setOpen] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [undo, setUndo] = useState<{ said: string; back: () => void } | null>(null);
+  const [undo, setUndo] = useUndoable<{ said: string; back: () => void }>();
+  // Skills in a sentence that they've just said is true, and that their profile lacks.
+  const [unlisted, setUnlisted] = useUndoable<string[]>();
+  const addingSkills = useAddingSkills();
   const sentences = checkedSentences(text);
   const sentence = open === null ? undefined : sentences[open];
   const toSettle = countOpen(text);
 
-  useOnLeave(() => setUndo(null));
-  useEffect(() => {
-    if (!undo) return;
-    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
-    return () => window.clearTimeout(timer);
-  }, [undo]);
-
   /** Offer to take a change back. One that was approved is kept, so it comes back approved. */
   function offerUndo(said: string) {
+    setUnlisted(null);
     const { approved_at: approved, body } = text;
     setUndo({ said, back: () => (approved ? goBack.mutate() : edit.mutate(body)) });
   }
@@ -100,8 +96,12 @@ export function TextView({
         onSuccess: (changed) => {
           // On to the next one that needs a look. This one, when there's something else about it.
           if (decision !== "reopen") setOpen(nextOpen(checkedSentences(changed), open ?? 0));
-          if (decision === "remove") offerUndo("That sentence is out.");
-          else setUndo(null);
+          if (decision === "remove") {
+            offerUndo("That sentence is out.");
+          } else {
+            setUndo(null);
+            setUnlisted(decision === "vouch" && sentence.skills.length ? sentence.skills : null);
+          }
         },
       },
     );
@@ -135,7 +135,8 @@ export function TextView({
   }
 
   return (
-    <div className="space-y-5">
+    // A grid, because a note at the bottom of the screen makes no room for itself in one.
+    <div className="grid grid-cols-1 gap-5">
       {/* On a phone, a long question needs the whole width. */}
       <header className={cn("flex items-start justify-between gap-x-4 gap-y-2", !isLetter && "max-sm:flex-col")}>
         <div className="min-w-0 space-y-1">
@@ -302,6 +303,21 @@ export function TextView({
           <span className="text-fg">{undo.said}</span>
         </UndoNote>
       ) : null}
+      {unlisted ? (
+        <BottomNote
+          action={unlisted.length === 1 ? "Add it" : "Add them"}
+          onAction={() => {
+            addingSkills.add(unlisted);
+            setUnlisted(null);
+          }}
+          onClose={() => setUnlisted(null)}
+        >
+          <span className="text-fg">
+            {joined(unlisted)} {unlisted.length === 1 ? "isn't" : "aren't"} on your profile yet.
+          </span>
+        </BottomNote>
+      ) : null}
+      {addingSkills.says}
       <ConfirmDialog
         open={deleting}
         onOpenChange={(next) => {

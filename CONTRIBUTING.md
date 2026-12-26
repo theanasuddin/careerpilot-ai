@@ -28,7 +28,8 @@ Without `TEST_DATABASE_URL` the tests that need a database are skipped.
 | `api/landswell/reading` | The rules that read ads and CVs |
 | `api/landswell/matching` | The score, and the evidence for it |
 | `api/landswell/letters`, `cv` | Letters, answers and the CV for one job, and the checks on them |
-| `api/landswell/typeset` | The documents: designs, LaTeX, Word |
+| `api/landswell/documents`, `attachments` | Files that people add: CVs, certificates, scans, and what goes along with a job |
+| `api/landswell/typeset` | Files that we make: designs, LaTeX, Word |
 | `api/landswell/agent`, `scout` | The agent, and the picks of the day |
 | `api/landswell/llm` | Which model gets which question, and what happens when it's busy |
 | `api/landswell/tasks`, `emails` | The queue that the scheduler works through, and what goes out |

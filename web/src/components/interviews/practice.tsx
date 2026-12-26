@@ -11,8 +11,10 @@ import {
   RotateCcw,
   Square,
   Trash2,
+  UserRound,
   Volume2,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useInDemo } from "@/components/demo/use-in-demo";
@@ -29,9 +31,11 @@ import { useClientValue } from "@/components/ui/use-client-value";
 import { useOnLeave } from "@/components/ui/use-on-leave";
 import type { InterviewQuestion, Preparation, Try } from "@/lib/api/client";
 import { useChangeInterviewQuestion, useForgetTry, useHear, usePractise } from "@/lib/api/interviews";
+import { useAddStory } from "@/lib/api/stories";
 import { momentLabel } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { aloudLabel } from "@/lib/interviews";
+import { MAX_STORY } from "@/lib/stories";
 
 import { Outline } from "./outline";
 import { OwnAnswer, Remarks } from "./remarks";
@@ -180,8 +184,15 @@ export function Practice({
   const practise = usePractise(applicationId, question);
   const change = useChangeInterviewQuestion(applicationId, question);
   const [noted, flashNoted] = useSavedFlash(2_500);
+  const addStory = useAddStory();
 
   const said = practise.data;
+  // An answer to what comes after the question is only half of the story. Once it's kept, the
+  // question has nothing more to keep.
+  const canKeep =
+    said?.asked === question.question &&
+    said.answer.length <= MAX_STORY &&
+    (question.story !== null || addStory.isSuccess);
   const heard = hear.data;
   const words = typed ?? heard?.text ?? "";
   const earlier = question.tries.filter((each) => each.id !== said?.id);
@@ -193,6 +204,7 @@ export function Practice({
   }, [said]);
 
   function again(question = asked) {
+    addStory.reset();
     practise.reset();
     hear.reset();
     setRecorded(null);
@@ -266,6 +278,16 @@ export function Practice({
               {noted ? <Check className="text-success" aria-hidden="true" /> : <NotebookPen aria-hidden="true" />}
               {noted ? "In your notes" : "Put it in my notes"}
             </Button>
+            {canKeep ? (
+              <Button
+                variant="ghost"
+                disabled={addStory.isPending || addStory.isSuccess}
+                onClick={() => question.story && addStory.mutate({ topic: question.story, text: said.answer })}
+              >
+                {addStory.isSuccess ? <Check className="text-success" aria-hidden="true" /> : <UserRound aria-hidden="true" />}
+                {addStory.isSuccess ? "On your profile" : "Keep it on my profile"}
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               aria-pressed={question.ready}
@@ -275,7 +297,16 @@ export function Practice({
               {question.ready ? "Ready for this one" : "I'm ready for this one"}
             </Button>
           </div>
-          <Problem error={change.error} />
+          {canKeep ? (
+            <p className="text-xs leading-relaxed text-fg-muted">
+              On your profile it goes under{" "}
+              <Link href="/profile#stories" className="font-medium text-accent-text underline-offset-4 hover:underline">
+                More about you
+              </Link>
+              . It helps with this question in other interviews, and in forms.
+            </p>
+          ) : null}
+          <Problem error={change.error ?? addStory.error} />
           {said.made_by ? (
             <p className="text-xs text-fg-muted">
               Rules and <span className="font-mono">{said.made_by}</span> looked at it. You know best what fits.

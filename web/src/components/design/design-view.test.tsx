@@ -283,6 +283,37 @@ describe("DesignView", () => {
     });
   });
 
+  describe("the headings of the CV they uploaded", () => {
+    const uploaded_headings = { en: { skills: "Technical skills", experience: "Employment", project: "Things I made" } };
+    const offer = "The CV you uploaded says “Technical skills” and “Employment”.";
+
+    it("are theirs with one press, and the usual ones come back with another", async () => {
+      await show({}, {}, { uploaded_headings });
+      // This CV has no projects, so nobody hears of that heading.
+      expect(screen.getByText(offer)).toBeTruthy();
+      fireEvent.click(button("Use these headings"));
+      expect(names().slice(0, 2)).toEqual(["Technical skills Skills", "Employment Work experience"]);
+      expect(screen.getByText("The headings are those of the CV you uploaded now.")).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByText("Sections"));
+      await waitFor(() => expect(kept().called).toEqual(uploaded_headings));
+      expect(screen.queryByText(offer)).toBeNull();
+
+      fireEvent.click(button("Usual headings"));
+      expect(names().slice(0, 2)).toEqual(["Skills", "Work experience"]);
+      await waitFor(() => expect(kept().called).toBeUndefined());
+      expect(screen.getByText(offer)).toBeTruthy();
+    });
+
+    it("are left alone once they've changed one themselves, and in another language", async () => {
+      await show({}, { called: { en: { skills: "What I use" } } }, { uploaded_headings });
+      expect(screen.queryByText(offer)).toBeNull();
+      expect(button("Usual headings")).toBeTruthy();
+      cleanup();
+      await show({}, { language: "fi" }, { uploaded_headings });
+      expect(screen.queryByText(offer)).toBeNull();
+    });
+  });
+
   it("has the headings in the language of the profile, until they pick another", async () => {
     await show({}, {}, { language: "fi" });
     expect(radio("Finnish").checked).toBe(true);

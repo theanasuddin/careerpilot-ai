@@ -266,6 +266,33 @@ export function callPart(page: DesignPage, design: Design, part: Headed, heading
   return Object.keys(called).length ? called : undefined;
 }
 
+/** Whether they changed a heading, in the language that the headings are in. */
+export function hasOwnHeadings(page: DesignPage, { called, language }: Design): boolean {
+  return Object.keys(called?.[language ?? page.language] ?? {}).length > 0;
+}
+
+/** All of them as we'd call them. */
+export function withUsualHeadings(page: DesignPage, { called, language }: Design): Design["called"] {
+  const rest = { ...called };
+  delete rest[language ?? page.language];
+  return Object.keys(rest).length ? rest : undefined;
+}
+
+/** What the CV they uploaded calls the parts that this one has, from top to bottom. There's nothing
+ * to offer when it's in another language, or once they've changed a heading themselves. */
+export function uploadedHeadings(page: DesignPage, design: Design): string[] {
+  const theirs = page.uploaded_headings[design.language ?? page.language];
+  if (!theirs || hasOwnHeadings(page, design)) return [];
+  const parts = ["summary" as const, ...partsOf(page, design).filter((part) => part !== "own")];
+  return parts.map((part) => theirs[part]).filter((heading) => heading !== undefined);
+}
+
+/** With the headings of the CV they uploaded. */
+export function withUploadedHeadings(page: DesignPage, { called, language }: Design): Design["called"] {
+  const said = language ?? page.language;
+  return { ...called, [said]: page.uploaded_headings[said] };
+}
+
 /** "2 pages, text at 10.5 pt" */
 export function standingOf({ pages, size }: Pick<DesignPreview, "pages" | "size">): string {
   return `${countOf(pages.length, "page")}, text at ${points(size)}`;
@@ -308,6 +335,11 @@ export function withoutThem({ spare, pages }: Shorter, fits: boolean): string {
   return fits ? `${without} there's room for larger type:` : `${without} it fits on ${inPages(pages)}:`;
 }
 
+/** "Skills" and "Education", or "Skills" or "Education". */
+export function quoted(names: string[], type: "conjunction" | "disjunction" = "conjunction"): string {
+  return new Intl.ListFormat("en-GB", { type }).format(names.map((name) => `“${name}”`));
+}
+
 /** What someone should know about how their document came out. */
 export function notesOn(page: DesignPage, design: Design, preview: DesignPreview, show: Shown): string[] {
   const { size, tighter, fits, advice, nearly_empty: nearlyEmpty, left_out: leftOut, odd_headings: odd } = preview;
@@ -327,8 +359,7 @@ export function notesOn(page: DesignPage, design: Design, preview: DesignPreview
     notes.push("There's next to nothing on the last page. A smaller size or tighter spacing could save it.");
   }
   if (odd.length) {
-    const headings = new Intl.ListFormat("en-GB", { type: "disjunction" }).format(odd.map((each) => `“${each}”`));
-    notes.push(`Employers' software goes by the usual headings, and may not know ${headings}.`);
+    notes.push(`Employers' software goes by the usual headings, and may not know ${quoted(odd, "disjunction")}.`);
   }
   if (leftOut.length) {
     notes.push(

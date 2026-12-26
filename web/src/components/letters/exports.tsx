@@ -1,32 +1,23 @@
 "use client";
 
-import { Files, LoaderCircle } from "lucide-react";
+import { Files } from "lucide-react";
 
 import { DesignLink } from "@/components/design/design-link";
 import { FileButtons } from "@/components/documents/file-buttons";
 import { Button } from "@/components/ui/button";
-import { Problem } from "@/components/ui/problem";
 import type { WrittenText } from "@/lib/api/client";
-import { useDownloadText, useDownloadWithCv } from "@/lib/api/texts";
+import { useDownloadText } from "@/lib/api/texts";
+import { goToCard } from "@/lib/go-to";
 
 /** Ways to take an approved letter to where it's needed. */
 export function Exports({ applicationId, letter }: { applicationId: string; letter: WrittenText }) {
-  const download = useDownloadText(letter.id);
-  const both = useDownloadWithCv(letter.id);
   return (
-    <div className="space-y-2">
-      <FileButtons primary download={download} text={letter.body}>
-        <Button size="sm" variant="ghost" disabled={both.isPending} onClick={() => both.mutate()}>
-          {both.isPending ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <Files aria-hidden="true" />
-          )}
-          Letter and CV in one PDF
-        </Button>
-        <DesignLink applicationId={applicationId} show="letter" />
-      </FileButtons>
-      <Problem error={both.error} />
-    </div>
+    <FileButtons download={useDownloadText(letter.id)} text={letter.body}>
+      <Button size="sm" variant="ghost" onClick={() => goToCard("pack")}>
+        <Files aria-hidden="true" />
+        See what goes with it
+      </Button>
+      <DesignLink applicationId={applicationId} show="letter" />
+    </FileButtons>
   );
 }

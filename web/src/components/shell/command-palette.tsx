@@ -200,7 +200,7 @@ function Palette({ close }: { close: () => void }) {
         />
         <Kbd>Esc</Kbd>
       </div>
-      <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto p-1">
+      <Command.List className="relative max-h-[min(24rem,60vh)] overflow-y-auto p-1 [scrollbar-width:thin]">
         <Command.Group heading="Go to" className={groupClasses}>
           {[...MAIN_NAV, SETTINGS_NAV].map((item) => (
             <Item

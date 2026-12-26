@@ -94,7 +94,7 @@ describe("Two drafts", () => {
 
 type Lines = WrittenText["lines"];
 const says = (text: string, ...work: string[]): CheckedSentence => ({
-  text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [],
+  text, doubts: [], vouched: false, skills: [], habits: [], typos: [], kept: false, ad: [],
   profile: work.map((line) => ({ text: line, where: null })),
 });
 const line = (gap: boolean, ...sentences: CheckedSentence[]): Lines[number] => ({ kind: "text", gap, sentences });

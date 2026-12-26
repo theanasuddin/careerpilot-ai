@@ -33,11 +33,24 @@ New:
   PDF in the design of your CV, and an email brings it the evening before.
 - Tell the agent about an interview, and it puts it on your board after your yes. Or ask it to help you
   prepare.
+- Your certificates, diplomas, letters of reference and work samples have a place. Add PDFs or photos of the
+  pages, and Landswell says what each one is, gives it a proper name, and offers what it knows for your
+  profile. It warns you about a personal identity code and puts a black bar over it.
+- "What to send" on every application: which documents the ad asks for, which of yours go along and what's
+  missing. All of it comes in one PDF, in a ZIP file or file by file.
+- "More about you" on your profile: what you're proud of, a mistake and what came of it, what others say about
+  you. It helps with questions on forms and in interviews, and a letter uses it when it has to do with the job.
+- For an interview in person there's a list of what to take along, and one PDF with all of it to print.
+- One press puts a skill on your profile where an ad asks for it, and another takes it off again.
+- Your design can take over the headings of the CV you uploaded.
 - Jobs say what they pay and whom to ask, when the ad does.
 - You can correct a job that you added, or delete it.
 
 Better:
 
+- Corrections that go in with one press can be undone.
+- The agent says what else an ad asks for besides a letter and a CV, and whether you have it.
+- Documents and your board say how many answers you've written for a job.
 - Corrections leave more of a draft alone. When only the end of a sentence claims too much, that end goes
   and every other word stays. What has to be written again comes from the model that wrote the letter, so
   it still sounds like one person.

@@ -5,7 +5,7 @@ import type { CheckedSentence, WrittenText } from "@/lib/api/client";
 import { charsLabel, checkedSentences, countChars, countWords, isOpen, nextOpen, openLabel, placedLines } from "./letters";
 
 function sentence(text: string, changes: Partial<CheckedSentence> = {}): CheckedSentence {
-  return { text, doubts: [], vouched: false, habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
+  return { text, doubts: [], vouched: false, skills: [], habits: [], typos: [], kept: false, ad: [], profile: [], ...changes };
 }
 
 const fine = sentence("I live in Tampere.");
