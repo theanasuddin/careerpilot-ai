@@ -11,6 +11,7 @@ from landswell.db.models import ModelCall
 from landswell.llm.providers import (
     CLOUDFLARE_GEMMA,
     CLOUDFLARE_GPT_OSS_120B,
+    CLOUDFLARE_QWEN,
     GROQ_GPT_OSS_20B,
     GROQ_GPT_OSS_120B,
     GROQ_QWEN,
@@ -25,6 +26,7 @@ MODELS = (
     GROQ_QWEN,
     GROQ_GPT_OSS_20B,
     CLOUDFLARE_GPT_OSS_120B,
+    CLOUDFLARE_QWEN,
     CLOUDFLARE_GEMMA,
 )
 

@@ -16,9 +16,11 @@ from landswell.db.models import Application, Job, JobRequirements
 from landswell.demo import DEMO_PERSON
 from landswell.letters.review import review
 from landswell.letters.store import read_grounds
-from landswell.letters.write import SYSTEM, Writer, problems_of
+from landswell.letters.write import Writer, problems_of
 from landswell.llm.router import NoModelAvailable, only
 from landswell.profile.sample import SAMPLE_NAME, calls_of, made_up_person, unanswered
+from landswell.voice.tones import Opening, ToneName
+from landswell.voice.voice import Voice
 
 
 @dataclass
@@ -67,6 +69,8 @@ async def check_letter(
     model: str | None = None,
     effort: str | None = None,
     system: str | None = None,
+    tone: ToneName = "plain",
+    opens: Opening = "them",
 ) -> LetterCheck | None:
     """A letter, or an answer when there's a `question`. `model` is part of the name of the
     only model to write the draft, `effort` how long it thinks, and `system` other instructions
@@ -78,20 +82,23 @@ async def check_letter(
         application = Application(user_id=user_id, job_id=job.id)
         grounds = (await read_grounds(session, application)).with_own_words(own_words)
         models = only("write_text", model, effort)
+        voice = Voice(tone)
         writer = Writer(
-            session, settings, grounds, user_id=user_id, models=models, system=system or SYSTEM
+            session, settings, grounds, user_id=user_id, voice=voice, models=models, system=system
         )
         started = time.monotonic()
         try:
             if question:
                 written = await writer.answer(question, max_chars=max_chars)
             else:
-                written = await writer.letter(SAMPLE_NAME, short=short)
+                written = await writer.letter(SAMPLE_NAME, short=short, opens=opens)
         except NoModelAvailable:
             pass
         else:
             asked = grounds.with_question(question)
-            found = review(written.body, asked, named=written.named)
+            found = review(
+                written.body, asked, named=written.named, voice=voice, opens=written.opens or opens
+            )
             check.body, check.asks, check.words = written.body, written.asks, found.words
             check.sentences = len(found.sentences)
             check.left = [

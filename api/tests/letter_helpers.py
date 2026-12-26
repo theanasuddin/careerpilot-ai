@@ -1,11 +1,12 @@
 """A made-up person and ad for the tests about letters, and a browser that asks for them."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import httpx
 
+from landswell.letters import reader
 from landswell.letters.claims import Entry, Gap, Grounds
 from landswell.llm.grounding import Line, skills_in
 from tests.cv_helpers import model_reply
@@ -132,6 +133,22 @@ class Letters:
 def draft(*paragraphs: Sequence[str]) -> httpx.Response:
     """A model's letter with these paragraphs, or its answer to a question in a form."""
     return model_reply("\n\n".join(map(" ".join, paragraphs)))
+
+
+def reading(*remarks: tuple[int, reader.What, str], remembers: int = 1) -> httpx.Response:
+    """What another model makes of a letter: the sentences that lose it, and the best one."""
+    rows = [{"number": number, "what": what, "say": say} for number, what, say in remarks]
+    return model_reply({"remarks": rows, "remembers": remembers})
+
+
+def only_reads(answer: httpx.Response | None = None) -> Callable[[httpx.Request], httpx.Response]:
+    """A provider with time to read a letter, and for nothing else."""
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        told = json.loads(request.content)["messages"][0]["content"]
+        return (answer or reading()) if told.startswith(reader.SYSTEM[:60]) else BUSY
+
+    return answers
 
 
 def fix(number: int, text: str) -> httpx.Response:

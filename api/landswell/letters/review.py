@@ -41,6 +41,8 @@ from landswell.letters.text import LineKind, lines_of, words_in
 from landswell.llm.grounding import Line
 from landswell.reading.skills import find_skills
 from landswell.reading.spelling import Typo, is_english, typos_in
+from landswell.voice.tones import Opening
+from landswell.voice.voice import Voice
 
 # How many lines to show under a sentence, from each side.
 MOST_LINES = 2
@@ -122,9 +124,12 @@ def review(
     vouched: Collection[str] = (),
     kept: Collection[str] = (),
     plan: Plan | None = None,
+    voice: Voice = Voice(),  # noqa: B008
+    opens: Opening = "them",
 ) -> Review:
     """`named` has the lines that a model said it wrote a sentence from, and `plan` is what it had
-    to say. Only a model gets held to that. People may tell what they like."""
+    to say. Only a model gets held to that. People may tell what they like. `voice` is how it's
+    meant to sound, and `opens` what a letter was to begin with."""
     lines: list[ReviewedLine] = []
     earlier: list[str] = []
     # A form may ask which tools someone hasn't used, or what they know about the employer. A
@@ -147,18 +152,21 @@ def review(
             misspelt = typos.of(sentence)
             claims = check_claims(_as_meant(sentence, misspelt), grounds, side)
             side = claims.side
-            habits = habits_in(sentence, ad=their_words, own=my_words)
+            habits = habits_in(sentence, ad=their_words, own=my_words, voice=voice)
             if ours := speaks_as_them(sentence, their_words, my_words):
                 habits.append(says_ours(*ours))
-            if index in in_a_row:
+            if index in in_a_row and not voice.begins_with_i:
                 habits.append(SAME_START_HABIT)
             if claims.guesses:
                 # That's a claim, which says more than a word on how it sounds.
                 habits = [habit for habit in habits if habit.say != GUESSES]
             if says_again(sentence, earlier):
                 habits.append(SAID_TWICE)
-            # A letter may begin with the reader, and has to go on from there anywhere else.
-            ends = index == len(line.sentences) - 1 and (index or not begins)
+            # A letter may begin with the reader, and has to go on from there anywhere else. One
+            # that begins with the person leads over to the reader.
+            ends = index == len(line.sentences) - 1 and (
+                (index > 0 and opens == "them") or not begins
+            )
             if ends and not in_a_form and only_about_them(sentence, grounds.company):
                 habits.append(LEADS_NOWHERE)
             if not in_a_form and (name := speaks_past_them(sentence, grounds.company)):

@@ -6,14 +6,15 @@ person can keep a sentence as it is.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Sequence, Set
 from dataclasses import dataclass
 
-from landswell.letters.text import words_in
+from landswell.letters.text import words_in, written_out
 from landswell.llm.grounding import in_stems
 from landswell.reading.skills import find_skills
+from landswell.voice.measure import SHORT_FORM
+from landswell.voice.voice import Voice
 
-LONG = 32
 # As many words in a row as an ad and a letter share by accident.
 COPIED = 8
 # When so many of them are on the profile too, they're the person's own.
@@ -262,16 +263,23 @@ _WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)?")
 GUESSES = "This tail repeats or guesses. Cut it, or give it a sentence with a fact in it."
 
 
-def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ()) -> list[Habit]:
+def habits_in(
+    sentence: str,
+    *,
+    ad: Iterable[str] = (),
+    own: Iterable[str] = (),
+    voice: Voice = Voice(),  # noqa: B008
+) -> list[Habit]:
     """What to change about one sentence. `ad` has the ad's own lines, to spot copied ones, and
-    `own` has the person's."""
+    `own` has the person's. What belongs to the `voice` is no habit."""
     plain = sentence.replace("\u2019", "'")
     found: list[Habit] = []
-    if _DASH.search(plain):
+    if _DASH.search(plain) and not voice.uses_dashes:
         found.append(Habit("the dash", "Use a comma, or make it two sentences."))
-    if "!" in plain:
+    if "!" in plain and not voice.exclaims:
         found.append(Habit("the exclamation mark", "A full stop will do."))
-    found += worn_out(plain)
+    found += worn_out(plain, voice.familiar)
+    found += _never_theirs(plain, voice)
     if match := _NOT_ONLY.search(plain):
         first = " ".join(match[0].split()[:2])
         found.append(Habit(_quoted(first), "Say what it is, and skip what it isn't."))
@@ -285,16 +293,32 @@ def habits_in(sentence: str, *, ad: Iterable[str] = (), own: Iterable[str] = ())
     if match := _DATES.search(plain):
         say = "Dates like this belong in a CV. Say when in words, or leave it out."
         found.append(Habit(_quoted(match[0]), say))
-    if (count := words_in(plain)) > LONG:
+    if (count := words_in(plain)) > voice.longest:
         found.append(Habit(None, f"{count} words is long for one sentence. Make it two."))
+    if voice.is_own and (copied := copied_from(plain, voice.passages)):
+        say = "That's word for word from the sample you gave us, where it was about something else."
+        found.append(Habit(_quoted(copied), say))
     if copied := copied_from(plain, ad, own):
         say = "These words come straight from the ad. Use your own."
         found.append(Habit(_quoted(copied), say))
     return found
 
 
-def worn_out(text: str) -> list[Habit]:
-    """What stands in every other letter and CV: one finding for each kind of phrase."""
+def _never_theirs(plain: str, voice: Voice) -> list[Habit]:
+    """Words that the person says they never use, and "I've" in a letter that writes words out."""
+    found: list[Habit] = []
+    for word in voice.avoided:
+        if match := re.search(rf"\b{re.escape(word)}(?:e?s|e?d|ing)?\b", plain, re.IGNORECASE):
+            found.append(Habit(_quoted(match[0]), "You said that you never use this."))
+    if voice.writes_out and (match := SHORT_FORM.search(plain)):
+        say = f"This letter writes words out, so it's \u201c{written_out(match[0])}\u201d."
+        found.append(Habit(_quoted(match[0]), say))
+    return found
+
+
+def worn_out(text: str, familiar: Set[str] = frozenset()) -> list[Habit]:
+    """What stands in every other letter and CV: one finding for each kind of phrase. Single words
+    that are `familiar` to someone are theirs."""
     plain = text.replace("\u2019", "'")
     found: list[Habit] = []
     phrases: list[re.Match[str]] = []
@@ -303,8 +327,10 @@ def worn_out(text: str) -> list[Habit]:
             found.append(Habit(_quoted(match[0]), say))
             phrases.append(match)
     for match in _WORDS.finditer(plain):
-        if not _is_name(plain, match) and not any(
-            phrase.start() <= match.start() < phrase.end() for phrase in phrases
+        if (
+            not _is_name(plain, match)
+            and match[0].lower() not in familiar
+            and not any(phrase.start() <= match.start() < phrase.end() for phrase in phrases)
         ):
             say = "Machines are fond of this word. Use a plainer one, or none."
             found.append(Habit(_quoted(match[0]), say))

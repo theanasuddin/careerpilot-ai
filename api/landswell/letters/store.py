@@ -147,12 +147,14 @@ async def better_writer(
 ) -> bool:
     """Whether a draft is from a model that only stood in, and one that writes better has time
     now."""
-    writers = [model.label for model in ROUTES["write_text"]]
-    if letter.status != "draft" or letter.made_by not in writers[1:]:
+    # The same model writes the same letter, wherever it runs.
+    writers = list(dict.fromkeys(model.short_name for model in ROUTES["write_text"]))
+    wrote = (letter.made_by or "").split(" on ")[0]
+    if letter.status != "draft" or wrote not in writers[1:]:
         return False
     writer = Writer(session, settings, grounds.with_own_words(letter.own_words))
     free = await writer.who_would_write(short=letter.short)
-    return free is not None and writers.index(free.label) < writers.index(letter.made_by)
+    return free is not None and writers.index(free.short_name) < writers.index(wrote)
 
 
 @dataclass(frozen=True)

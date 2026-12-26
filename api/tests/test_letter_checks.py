@@ -1,11 +1,10 @@
 """What the two checks find in a letter, and what they leave alone."""
 
-import re
 from dataclasses import replace
 
 import pytest
 
-from landswell.letters.claims import Entry, Grounds, check_claims
+from landswell.letters.claims import Entry, check_claims
 from landswell.letters.review import RestsOn, advice_on, review
 from landswell.letters.sides import (
     Side,
@@ -23,7 +22,6 @@ from landswell.letters.text import (
     sentences_of,
     words_in,
 )
-from landswell.letters.write import SYSTEM
 from landswell.llm.grounding import Line, skills_in
 from tests.letter_helpers import AD, KUURA, LOIMU, PROFILE, grounds
 
@@ -597,48 +595,6 @@ def test_plain_sentences_are_left_alone() -> None:
     assert habits_in("The numbers came from Excel at first.") == []
     # A product may be called what a machine likes to say.
     assert habits_in("At my last job I installed Robust on every server.") == []
-
-
-def _to_learn_from() -> list[tuple[str, str]]:
-    """The plans in the instructions, each with the letter that came of it."""
-    end = r"(?=\n\nPLAN|\n\nHow it sounds)"
-    return re.findall(rf"^PLAN \d\n(.+?)\n\nLETTER \d\n(.+?){end}", SYSTEM, re.M | re.S)
-
-
-def test_the_letters_a_model_learns_from_have_no_habits() -> None:
-    letters = [letter for _, letter in _to_learn_from()]
-    assert [140 < words_in(letter) < 200 for letter in letters] == [True, True]
-    for letter in letters:
-        for line in lines_of(letter):
-            for sentence in line.sentences:
-                assert habits_in(sentence) == [] and contracted(sentence) == sentence
-
-
-def test_the_letters_a_model_learns_from_keep_to_their_plans() -> None:
-    """A model takes over how they're written. With a guess in one of them, its letters had some
-    too."""
-    ads = (
-        ("Our Airflow brings the stock numbers to 80 shops before their doors open.",
-         "Build pages for the staff in the shops"),
-        ("We plan the shifts of nurses, and link our calendar with the hospitals' own.",
-         "Tell people when a shift has no nurse"),
-    )  # fmt: skip
-    for ad, (plan, letter) in zip(ads, _to_learn_from(), strict=True):
-        theirs = tuple(Line(text) for text in ad)
-        parts = [part.partition(": ")[2] for part in plan.split("\n")]
-        mine = [line for part in parts for line in re.split(r"(?<=[.)]) ", part)]
-        dated = re.findall(r"\(([^()]+), ((?:since )?(?:\w+ )?20\d\d)\)", plan)
-        known = Grounds(
-            ad=theirs,
-            whole_ad=theirs,
-            profile=tuple(map(Line, mine)),
-            whole_profile=tuple(map(Line, mine)),
-            skills=skills_in(plan) - skills_in("Snowflake"),
-            years=3.0,
-            entries=tuple(Entry(name, (), (), when=when, began=2.5) for name, when in dated),
-        )
-        found = [doubt for each in review(letter, known).sentences for doubt in each.doubts]
-        assert found == []
 
 
 def test_one_finding_for_one_phrase() -> None:

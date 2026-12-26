@@ -26,7 +26,7 @@ from landswell.llm.router import NoModelAvailable
 from tests.agent_helpers import SAUNAS, add_openings
 from tests.conftest import auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, code, fix
+from tests.letter_helpers import BUSY, code, fix, only_reads
 from tests.letter_helpers import Letters as Browser
 
 pytestmark = pytest.mark.db
@@ -51,6 +51,7 @@ WATCHED = [
     "Chose what goes in",
     "Wrote a first draft",
     "Checked 8 sentences",
+    "Read it the way the employer would",
 ]
 
 
@@ -68,7 +69,7 @@ async def stage(db: None, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None
 @pytest.fixture(autouse=True)
 def groq() -> Iterator[respx.Route]:
     with respx.mock(assert_all_called=False) as net:
-        net.post(CLOUDFLARE).mock(return_value=BUSY)
+        net.post(CLOUDFLARE).mock(side_effect=only_reads())
         yield net.post(GROQ).mock(return_value=model_reply(DRAFT))
 
 
@@ -108,7 +109,7 @@ async def test_a_letter_is_recorded(app: FastAPI) -> None:
         assert [step["title"] for step in kept.frames[-1]["steps"]] == WATCHED
         # A step begins and ends, and a picture of it doesn't change with the next one.
         counts = [(len(each["steps"]), each["steps"][-1]["status"]) for each in kept.frames]
-        assert counts == [(n, now) for n in range(1, 5) for now in ("working", "done")]
+        assert counts == [(n, now) for n in range(1, 6) for now in ("working", "done")]
         # Nothing is left of the copy it was written on.
         assert not await session.scalar(select(func.count()).select_from(DemoVisitor))
     assert not await due(app)
@@ -157,10 +158,10 @@ async def test_what_the_checks_sent_back_is_part_of_it(app: FastAPI, groq: respx
     await record_it(app)
     async with app.state.sessionmaker() as session:
         steps = (await session.get_one(DemoRun, GOAL)).frames[-1]["steps"]
-    assert [step["title"] for step in steps[3:]] == [
-        "Checked 8 sentences", "Wrote 1 sentence again", "Checked again",
+    assert [step["title"] for step in steps[4:]] == [
+        "Read it the way the employer would", "Wrote 1 sentence again", "Checked again",
     ]  # fmt: skip
-    assert steps[4]["changes"][0]["now"] == better
+    assert steps[5]["changes"][0]["now"] == better
 
 
 async def test_the_letter_takes_turns_with_the_runs(

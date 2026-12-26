@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, TypedDict
 
-StepKind = Literal["read", "plan", "draft", "check", "fix"]
+StepKind = Literal["read", "plan", "draft", "check", "reader", "fix"]
 
 
 class Rewrite(TypedDict):

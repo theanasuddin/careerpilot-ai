@@ -26,6 +26,7 @@ from landswell.llm.providers import (
     BGE_M3,
     CLOUDFLARE_GEMMA,
     CLOUDFLARE_GPT_OSS_120B,
+    CLOUDFLARE_QWEN,
     CLOUDFLARE_WHISPER,
     EMBEDDINGGEMMA,
     GROQ_GPT_OSS_20B,
@@ -60,6 +61,7 @@ Purpose = Literal[
     "check_goal",
     "pick_jobs",
     "write_text",
+    "read_letter",
     "suggest_cv",
     "fix_text",
     "read_picture",
@@ -89,13 +91,18 @@ ROUTES: dict[Purpose, tuple[Model, ...]] = {
     "pick_jobs": (GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B, GROQ_QWEN),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
-    # A letter or an answer to a form. Qwen writes the way people do, in two seconds. The next
-    # one lists facts unless it thinks for longer.
+    # A letter or an answer to a form. Qwen writes the way people do, in two seconds. At Groq it
+    # can write one letter a minute, so Cloudflare's copy takes the second draft. The next one
+    # lists facts unless it thinks for longer.
     "write_text": (
         GROQ_QWEN,
+        CLOUDFLARE_QWEN,
         thinking(GROQ_GPT_OSS_120B, "medium", needs=3_000),
         CLOUDFLARE_GPT_OSS_120B,
     ),
+    # Reads a letter as the employer. It's never the one that wrote it. Cloudflare comes first,
+    # because Groq's minute is needed for the sentences to write again.
+    "read_letter": (CLOUDFLARE_GPT_OSS_120B, GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_QWEN),
     # What to change in a CV, and the sentences that failed a check. The first one is better at
     # doing what it's told.
     "suggest_cv": (GROQ_GPT_OSS_120B, GROQ_QWEN, CLOUDFLARE_GPT_OSS_120B),

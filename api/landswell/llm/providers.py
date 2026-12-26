@@ -78,6 +78,13 @@ GROQ_QWEN = _on_groq(
     "qwen/qwen3.8-27b", {"reasoning_effort": "none"}, answer_limit=1_000, pictures=3
 )
 CLOUDFLARE_GPT_OSS_120B = Model("cloudflare", "@cf/openai/gpt-oss-120b", None, _QUICK_THINKING)
+# The same model as at Groq. It costs ten times as much of the day's neurons as Gemma.
+CLOUDFLARE_QWEN = Model(
+    "cloudflare",
+    "@cf/qwen/qwen3.8-27b",
+    None,
+    {"reasoning_effort": "low", "chat_template_kwargs": {"enable_thinking": False}},
+)
 # Gemma thinks out loud unless it's told not to, and then runs out of room for the answer.
 CLOUDFLARE_GEMMA = Model(
     "cloudflare",

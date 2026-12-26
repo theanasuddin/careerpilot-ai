@@ -1,6 +1,6 @@
 """Do all the models still answer, and well? POST /internal/check-models has each one read a
-CV, those that explain matches explain two, those that can see copy an ad out of a picture, and the
-embedding models find the closest job.
+CV, those that explain matches explain two, those that can see copy an ad out of a picture, one that
+only writes writes a short letter, and the embedding models find the closest job.
 
 A model that only steps in when others are busy can be renamed or retired without anyone
 noticing. This finds out before someone's CV does. The people and jobs in it are made up.
@@ -21,6 +21,8 @@ from landswell.core.config import Settings
 from landswell.documents.draft import Draft
 from landswell.documents.reader import MIN_OUTPUT, SYSTEM, CvAnswer, build_draft, number_lines
 from landswell.documents.scans import scanned
+from landswell.letters.instructions import for_a_letter, letter_shape
+from landswell.letters.text import words_in
 from landswell.llm.grounding import Line, skills_in
 from landswell.llm.providers import (
     TIMEOUT,
@@ -33,7 +35,7 @@ from landswell.llm.providers import (
     is_configured,
 )
 from landswell.llm.router import EMBEDDERS, ROUTES
-from landswell.llm.schema import read_answer, strict_schema
+from landswell.llm.schema import read_answer, read_text, strict_schema
 from landswell.matching import explain
 from landswell.typeset.design import STYLES
 from landswell.typeset.engine import run
@@ -186,9 +188,12 @@ async def check_models(settings: Settings) -> list[ModelCheck]:
     for purpose in ("read_cv", "english_ad"):
         for model in ROUTES[purpose]:
             uses.setdefault(model, []).append(purpose)
+    asked = {each.label for each in [*uses, *ROUTES["explain_match"], *ROUTES["read_picture"]]}
+    only_write = [model for model in ROUTES["write_text"] if model.label not in asked]
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         checks = [_check(client, settings, model, used_for) for model, used_for in uses.items()]
         checks += [_check_words(client, settings, model) for model in ROUTES["explain_match"]]
+        checks += [_check_letter(client, settings, model) for model in only_write]
         checks += [_check_eyes(client, settings, model) for model in ROUTES["read_picture"]]
         checks += [_check_vectors(client, settings, model) for model in EMBEDDERS]
         return list(await asyncio.gather(*checks))
@@ -261,6 +266,43 @@ async def _check_words(client: httpx.AsyncClient, settings: Settings, model: Mod
             result.said.append(f"dropped {dropped.kind}: {dropped.point.they} {dropped.point.you}")
         if found.fits < explain.ENOUGH_FITS:
             result.mistakes.append("too few reasons")
+    result.seconds = round(time.monotonic() - started, 1)
+    return result
+
+
+# It's asked for 70 to 110 words. Nobody counts that closely.
+A_SHORT_LETTER = range(55, 150)
+MOST_WORDS_OUT = 3_000
+
+
+async def _check_letter(client: httpx.AsyncClient, settings: Settings, model: Model) -> ModelCheck:
+    """Have a model write a short letter about the first made-up match."""
+    result = ModelCheck(model=model.label, used_for=["write_text"], status="ok")
+    if not is_configured(settings, model.provider):
+        result.status = "not set up"
+        return result
+    started = time.monotonic()
+    shape = letter_shape(opens="them", short=True, gap=True, may_confess=False)
+    try:
+        reply = await complete(
+            client,
+            settings,
+            model,
+            system=for_a_letter().replace("{shape}", shape),
+            user=SAMPLE_MATCHES[0].question,
+            schema=None,
+            max_output=min(MOST_WORDS_OUT, model.answer_limit or MOST_WORDS_OUT),
+            temperature=0.6,
+        )
+        written = read_text(reply.text)
+        result.input_tokens, result.output_tokens = reply.input_tokens, reply.output_tokens
+        result.said = written.split("\n\n")
+        if (words := words_in(written)) not in A_SHORT_LETTER:
+            result.mistakes = [f"{words} words"]
+    except ModelError as exc:
+        result.status, result.error = exc.status, str(exc)
+    except ValueError as exc:
+        result.status, result.error = "bad_answer", str(exc)
     result.seconds = round(time.monotonic() - started, 1)
     return result
 

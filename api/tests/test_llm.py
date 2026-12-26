@@ -280,8 +280,9 @@ async def test_a_model_that_gives_short_answers_is_asked_for_short_ones(
 async def test_a_letter_comes_as_plain_text(session: AsyncSession, settings: Settings) -> None:
     empty = model_reply("<think>What to say?</think>\n")
     good = model_reply("Two lines.\n\nMore. ")
+    busy = httpx.Response(429, headers={"retry-after": "1"}, json={})
     groq = respx.post(GROQ).mock(side_effect=[empty, good, empty])
-    respx.post(CLOUDFLARE).mock(return_value=good)
+    respx.post(CLOUDFLARE).mock(side_effect=[busy, good])
 
     async def letter(max_output: int) -> Answer[str]:
         return await ask_for_text(

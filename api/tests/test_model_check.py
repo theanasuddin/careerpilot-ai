@@ -72,13 +72,19 @@ FITS = [
 BORROWED = reason(you="You run Python pipelines in production.")
 
 
+SHORT_LETTER = "\n\n".join(["I built pipelines in Python that load forty sources. " * 5] * 2)
+
+
 def answers(cv: dict[str, Any], explained: list[dict[str, Any]], seen: str = "") -> Any:
-    """A model that reads the CV one way, explains matches another, and copies pictures."""
+    """A model that reads the CV one way, explains matches another, copies pictures and writes
+    a letter."""
 
     def reply(request: httpx.Request) -> httpx.Response:
-        question = json.loads(request.content)["messages"][1]["content"]
+        told, question = (each["content"] for each in json.loads(request.content)["messages"])
         if isinstance(question, list):
             return model_reply(seen or "\n".join(SAMPLE_AD))
+        if told.startswith("You write cover letters"):
+            return model_reply(SHORT_LETTER)
         words = {"fits": explained, "gaps": [], "lead_with": []}
         return model_reply(words if question.startswith("AD") else cv)
 
@@ -101,9 +107,11 @@ async def test_each_model_is_asked_and_graded(settings: Settings) -> None:
 
     chat = {model.label for models in ROUTES.values() for model in models}
     assert {model for model, _ in checks} == chat | EMBEDDER_NAMES
-    # One CV for each model that reads CVs or ads, two matches for those that explain them, and
-    # an ad in pictures for the two that can see.
-    assert (groq.call_count, cloudflare.call_count) == (2 + 2 * 2 + 1, 2 + 2 + 1)
+    # One CV for each model that reads CVs or ads, two matches for those that explain them, an ad
+    # in pictures for the two that can see, and a letter for the one that only writes.
+    assert (groq.call_count, cloudflare.call_count) == (2 + 2 * 2 + 1, 2 + 2 + 1 + 1)
+    writer = checks["qwen3.8-27b on Cloudflare", "write_text"]
+    assert (writer.status, writer.mistakes, len(writer.said)) == ("ok", [], 2)
     vectors = checks["bge-m3 on Cloudflare", "scores"]
     assert (vectors.status, vectors.mistakes) == ("ok", [])
     best = checks["gpt-oss-120b on Groq", "read_cv"]

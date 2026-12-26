@@ -174,8 +174,10 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     # "At Loimu an index made it faster" is about their work too, whatever came before it.
     side = "person" if any(not _is_the_same(entry, grounds.company) for entry in here) else before
     found.doubts += life_in(sentence, parts, grounds.company, grounds.own, grounds.mine)
+    # "And who gets the call at night?" is for the reader to answer, whoever it was about before.
+    asks = _is_a_question(sentence)
     for part in parts:
-        if part.general:
+        if part.general or (asks and not part.side):
             _of_either(part.text, grounds, found)
             continue
         side = part.side or side
@@ -388,7 +390,7 @@ def _from_nowhere(
     """Words that nobody has said before, in a sentence that no line of its side is about: "I run
     marathons", "you won an award". With two words in common it's one of those lines, told in
     another way. A question claims nothing."""
-    if found.sentence.rstrip(" \"'\u201d").endswith("?"):
+    if _is_a_question(found.sentence):
         return []
     words = stems_of(text).copy()
     for match in find_skills(text, about=grounds.about):
@@ -579,8 +581,9 @@ def _check_strength(
         if match is None or (match[0].lower() == "alone" and not _I.search(text)):
             continue
         words = stems_of(text).keys() - SMALL - stems_of(match[0]).keys()
+        shows = _SO_OFTEN if family is _OFTEN else family
         if any(
-            family.search(line)
+            (shows.search(line) or (say == _NO_RESULT and _is_the_same_change(text, line)))
             and (words & stems_of(line).keys() or _numbers_in(text) & _numbers_in(line))
             for line in map(str, [*lines, *grounds.own])
         ):
@@ -590,13 +593,18 @@ def _check_strength(
     return frozenset(shown)
 
 
+def _is_the_same_change(text: str, line: str) -> bool:
+    """ "I cut it from five hours to two" needs no "cut" in a line that says from what to what."""
+    return not set(changes_in(text)).isdisjoint(changes_in(line))
+
+
 def _check_factors(text: str, lines: Sequence[Line], found: _Found) -> str:
     """ "Ten times faster" has to come to what the lines say, and from 2 s to 300 ms is about
     seven times. Returns the text without it."""
     for match in _FACTOR.finditer(text):
         factor = _factor_of(match)
         if not any(_comes_to(factor, line.text) for line in lines):
-            found.doubts.append(f"Your profile doesn't show this result (\u201c{match[0]}\u201d).")
+            found.doubts.append(f"{_NO_RESULT} (\u201c{match[0]}\u201d).")
     return _FACTOR.sub(" ", text)
 
 
@@ -812,6 +820,7 @@ _BY_HALF = re.compile(r"\b(?:50|100) ?(?:%|per ?cent\b)", re.IGNORECASE)
 # Claims that weigh more than others. Each needs a line on the profile that says the same kind
 # of thing about the same work.
 _I = re.compile(r"\b(?:i|we|me)\b", re.IGNORECASE)
+_NO_RESULT = "Your profile doesn't show this result"
 _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(rf"\b(?:{words})\b", re.IGNORECASE), say)
     for words, say in (
@@ -844,7 +853,7 @@ _STRONG: tuple[tuple[re.Pattern[str], str], ...] = tuple(
             r"half the|three times|\w+ times (?:as|faster)|faster|"
             r"quicker|cheaper|fewer|cut|reduc\w+|sav(?:ed|ing|ings)|shorten\w*|lower(?:ed|ing)|"
             r"increas\w+|grew(?! up)|growth|rais(?:ed|ing)|boost\w*|accelerat\w+|sped|speeding",
-            "Your profile doesn't show this result",
+            _NO_RESULT,
         ),
         (
             r"dozens|hundreds|thousands|millions|billions|"
@@ -875,6 +884,16 @@ _OFTEN = re.compile(
     r"day[- ]to[- ]day|regularly|constantly|routinely|all the time)\b",
     re.IGNORECASE,
 )
+
+
+# "Forty pipelines a night" are what someone runs every night.
+_SO_OFTEN = re.compile(
+    rf"{_OFTEN.pattern}|\b(?:a|per|each) (?:day|morning|night|week|month)\b", re.IGNORECASE
+)
+
+
+def _is_a_question(sentence: str) -> bool:
+    return sentence.rstrip(" \"'\u201d").endswith("?")
 
 
 def in_common(sentence: str, line: Line) -> float:

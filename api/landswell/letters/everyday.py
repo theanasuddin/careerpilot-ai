@@ -6,9 +6,9 @@ from landswell.llm.grounding import stems_of
 SMALL = stems_of(
     """
     the and that this these those with from into onto for you your they their them has have had
-    was were are been being can could would should will not nor but also both all any some such
-    same other than then when where which who what how why its our out off own one two over
-    under very more most only just through during after before between across while per via
+    was were are been being can cannot could would should shall will not nor but also both all any
+    some such same other than then when where which who what how why its our out off own one two
+    over under very more most only just through during after before between across while per via
     """
 ).keys()
 

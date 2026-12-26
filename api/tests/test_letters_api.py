@@ -28,7 +28,7 @@ from landswell.letters import store
 from tests.agent_helpers import PIPELINES, Opening, set_up
 from tests.conftest import TokenFactory, auth
 from tests.cv_helpers import CLOUDFLARE, GROQ, model_reply
-from tests.letter_helpers import BUSY, Letters, code, draft, fix, sentence
+from tests.letter_helpers import BUSY, Letters, code, draft, fix, only_reads, sentence
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -44,9 +44,9 @@ WORN_OUT = "I'm thrilled to work with Spark."
 
 @pytest.fixture(autouse=True)
 def models() -> Iterator[respx.Route]:
-    """What Groq answers. Cloudflare has nothing to say."""
+    """What Groq answers. Cloudflare only reads what others wrote."""
     with respx.mock:
-        respx.post(CLOUDFLARE).mock(return_value=BUSY)
+        respx.post(CLOUDFLARE).mock(side_effect=only_reads())
         yield respx.post(GROQ)
 
 
@@ -96,7 +96,7 @@ async def test_watching_a_letter_being_written(
     assert (last["in_doubt"], last["could_be_plainer"], last["advice"]) == (0, 0, [])
     assert [step["title"] for step in last["steps"]] == [
         "Read the ad and your profile", "Chose what goes in", "Wrote a first draft",
-        "Checked 4 sentences",
+        "Checked 4 sentences", "Read it the way the employer would",
     ]  # fmt: skip
     assert (last["made_by"], last["short"]) == ("qwen3.8-27b on Groq", True)
     assert [line["kind"] for line in last["lines"]] == [
@@ -337,15 +337,31 @@ async def test_a_better_writer_has_time_again(
     assert letter["made_by"] == "qwen3.8-27b on Groq"
     assert (await letters.texts())["better_writer"] is False
 
-    # Groq is busy, and Cloudflare stands in for it.
+    def cloudflare(has_time: str) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            return GOOD_DRAFT if json.loads(request.content)["model"] == has_time else BUSY
+
+        respx.post(CLOUDFLARE).mock(side_effect=answer)
+
+    async def later() -> None:
+        async with app.state.sessionmaker() as session:
+            await session.execute(update(ModelCall).values(retry_at=None))
+            await session.commit()
+
+    # Groq is busy, and the same model at Cloudflare is as good.
     models.mock(return_value=BUSY)
-    respx.post(CLOUDFLARE).mock(return_value=GOOD_DRAFT)
+    cloudflare("@cf/qwen/qwen3.8-27b")
+    letter = await letters.write()
+    assert letter["made_by"] == "qwen3.8-27b on Cloudflare"
+    await later()
+    assert (await letters.texts())["better_writer"] is False
+
+    # That one is busy too, and another stands in for it.
+    cloudflare("@cf/openai/gpt-oss-120b")
     letter = await letters.write()
     assert letter["made_by"] == "gpt-oss-120b on Cloudflare"
     assert (await letters.texts())["better_writer"] is False
-    async with app.state.sessionmaker() as session:
-        await session.execute(update(ModelCall).values(retry_at=None))
-        await session.commit()
+    await later()
     assert (await letters.texts())["better_writer"] is True
 
     # They're happy with it.

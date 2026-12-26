@@ -151,6 +151,35 @@ def contracted(sentence: str) -> str:
     return _AM_IS_ARE.sub(shorter, sentence)
 
 
+_HAD = r"(?:been|become|got|gone|had|made|taken)"
+_WRITTEN_OUT: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(words.replace("'", "['\u2019]")), say)
+    for words, say in (
+        (r"\b([Cc])an't\b", r"\1annot"),
+        (r"\b([Ww])on't\b", r"\1ill not"),
+        (r"\b(\w+)n't\b", r"\1 not"),
+        (r"\bI'm\b", "I am"),
+        (r"\b([Ll])et's\b", r"\1et us"),
+        (r"\b(\w+)'re\b", r"\1 are"),
+        (r"\b(\w+)'ll\b", r"\1 will"),
+        (r"\b(\w+)'ve\b", r"\1 have"),
+        (r"\b(I|[Yy]ou|[Ww]e|[Tt]hey|[Hh]e|[Ss]he|[Ii]t)'d"
+         rf"(?= (?:\w+ly |already |just |never )?{_DONE}\b)", r"\1 had"),
+        (r"\b(\w+)'d\b", r"\1 would"),
+        (rf"\b([Ii]t|[Tt]hat|[Ww]hat|[Tt]here|[Hh]e|[Ss]he|[Ww]ho)'s(?= {_HAD}\b)", r"\1 has"),
+        (r"\b([Ii]t|[Tt]hat|[Ww]hat|[Tt]here|[Hh]e|[Ss]he|[Ww]ho|[Hh]ere|[Ww]here|[Hh]ow)'s\b",
+         r"\1 is"),
+    )
+)  # fmt: skip
+
+
+def written_out(sentence: str) -> str:
+    """ "I have not used it yet", where someone said "I haven't used it yet"."""
+    for words, say in _WRITTEN_OUT:
+        sentence = words.sub(say, sentence)
+    return sentence
+
+
 _NEW_THOUGHT = re.compile(
     r"(?:,? (?P<word>and|but|so)|;) (?=(?:I|we|you|it|they|that|this)(?:'\w+)? \w)"
 )
