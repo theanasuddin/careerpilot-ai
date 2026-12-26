@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { Field, Textarea } from "@/components/ui/field";
 import { Problem } from "@/components/ui/problem";
+import { useFocusSoon } from "@/components/ui/use-focus-soon";
 import { useSaveStories } from "@/lib/api/stories";
 import { cn } from "@/lib/cn";
 import { MAX_STORIES, MAX_STORY, TOPICS, topicsFor, type Story, type StoryTopic } from "@/lib/stories";
@@ -102,6 +103,7 @@ export function StoriesCard({ stories }: { stories: Story[] }) {
   const [all, setAll] = useState(false);
   const [removed, setRemoved] = useState<{ story: Story; index: number } | null>(null);
   const card = useRef<HTMLElement>(null);
+  const focusSoon = useFocusSoon(card);
   const titleId = useId();
   const topics = topicsFor(stories);
 
@@ -112,9 +114,7 @@ export function StoriesCard({ stories }: { stories: Story[] }) {
   }
 
   /** What had the keyboard is gone, so it goes on from here. */
-  function goOn(at: number | StoryTopic | null) {
-    requestAnimationFrame(() => card.current?.querySelector<HTMLElement>(`[data-focus="${at}"]`)?.focus());
-  }
+  const goOn = (at: number | StoryTopic | null) => focusSoon(`[data-focus="${at}"]`);
 
   function close(at = open) {
     save.reset();

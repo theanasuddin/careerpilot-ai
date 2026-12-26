@@ -5,6 +5,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { useFocusSoon } from "@/components/ui/use-focus-soon";
 import type { CvPart, CvPiece, Design, DesignPage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import {
@@ -41,6 +42,7 @@ export function PartsList({
   const id = useId();
   const title = useRef<HTMLParagraphElement>(null);
   const list = useRef<HTMLOListElement>(null);
+  const focusSoon = useFocusSoon(list);
   const [renaming, setRenaming] = useState<Headed | null>(null);
   const [said, setSaid] = useState("");
   const parts = partsOf(page, design);
@@ -69,7 +71,7 @@ export function PartsList({
   function close(part: Headed) {
     setRenaming(null);
     // The field is gone, so the focus goes back to where they came from.
-    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-rename="${part}"]`)?.focus());
+    focusSoon(`[data-rename="${part}"]`);
   }
 
   function rename(part: Headed, heading: string) {

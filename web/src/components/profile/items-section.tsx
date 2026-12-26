@@ -11,6 +11,7 @@ import { Chip } from "@/components/ui/chip";
 import { Dotted } from "@/components/ui/dotted";
 import { FieldError } from "@/components/ui/field";
 import { menuContentClasses, menuItemClasses } from "@/components/ui/menu";
+import { useFocusSoon } from "@/components/ui/use-focus-soon";
 import type { LineRange, ProfileItemInput } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
@@ -227,6 +228,7 @@ export function ItemsSection({
   const [error, setError] = useState<string>();
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
+  const focusSoon = useFocusSoon(card);
   const form = useRef<ItemFormHandle>(null);
 
   function edit(next: number | "new" | null) {
@@ -258,7 +260,7 @@ export function ItemsSection({
     const back = editing === "new" ? "add" : `edit-${editing}`;
     edit(null);
     // The form is gone, so the keyboard goes back to the button that opened it.
-    requestAnimationFrame(() => card.current?.querySelector<HTMLElement>(`[data-focus="${back}"]`)?.focus());
+    focusSoon(`[data-focus="${back}"]`);
   }
 
   async function store(next: EditableItem[], index: number) {
