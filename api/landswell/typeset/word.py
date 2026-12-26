@@ -53,7 +53,7 @@ from landswell.typeset.paper import (
     title_of,
     words_of,
 )
-from landswell.typeset.words import curly
+from landswell.typeset.words import curly, with_its_unit
 
 _SIZES = {"a4": (Cm(21), Cm(29.7)), "letter": (Cm(21.59), Cm(27.94))}
 _BLACK, _QUIET, _FAINT = RGBColor(0, 0, 0), RGBColor(0x59, 0x59, 0x59), RGBColor(0xB3, 0xB3, 0xB3)
@@ -385,7 +385,7 @@ class _Writer:
 
 def _neat(text: str) -> str:
     """With the apostrophes that books have, too. LaTeX's typefaces do that by themselves."""
-    return curly(text).replace("'", "\u2019")
+    return with_its_unit(curly(text).replace("'", "\u2019"))
 
 
 def _make_link(paragraph: Paragraph, run: Run, address: str) -> None:

@@ -285,6 +285,36 @@ def test_a_sentence_that_leads_over_is_about_both(
     assert bool(check_claims(sentence, grounds(), before).doubts) is doubted
 
 
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "There you learn to ask first.",
+        "At Kuura you learn to read the numbers first.",
+        "When you run forty pipelines, you learn which number to check first.",
+        "In finance you never know which report nobody reads.",
+        "You get used to numbers that look wrong.",
+        "It teaches you to check the reports first.",
+    ],
+)
+def test_what_holds_for_anyone_is_no_claim_about_the_reader(sentence: str) -> None:
+    assert [part.general for part in parts_of(sentence, "Tulva Payments Oy")] == [True]
+    assert check_claims(sentence, grounds(), "person").doubts == ()
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    ["You learn from forty harbours.", "Your team learns to ask first.", "You need forty nurses."],
+)
+def test_but_the_reader_is_still_you(sentence: str) -> None:
+    assert [part.side for part in parts_of(sentence)] == ["employer"]
+
+
+def test_a_name_in_small_letters_is_one_finding() -> None:
+    said = "At Kuura I set up azure synapse link and unity catalog."
+    [doubt] = check_claims(said, grounds()).doubts
+    assert doubt == "Your profile doesn't mention azure synapse link or unity catalog."
+
+
 def test_what_nobody_mentions_is_named_the_way_its_written() -> None:
     [doubt] = check_claims("Your office in Tampere has a sauna.", grounds()).doubts
     assert doubt == "The ad doesn't mention Tampere or sauna."
@@ -356,7 +386,10 @@ def test_words_that_say_nothing_are_no_claim() -> None:
 @pytest.mark.parametrize(
     ("sentence", "doubt"),
     [
-        ("I run streaming pipelines with Kafka.", "Your profile doesn't mention Apache Kafka"),
+        (
+            "I run streaming pipelines with Kafka.",
+            "Your profile doesn't mention streaming or Apache Kafka.",
+        ),
         ("I've worked with payments for years.", "Your profile doesn't mention payments."),
         ("I'd bring ten years of Python.", "Your profile has about 5 years of related work."),
         ("I spent six years at Loimu.", "Your profile has about 2.5 years at Loimu."),

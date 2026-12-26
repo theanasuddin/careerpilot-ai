@@ -25,6 +25,17 @@ _FOR_YOU = re.compile(
     r"for|from|of|about)\s+$",
     re.IGNORECASE,
 )
+# "There you learn to ask first" says how things are for anyone, and so does "it teaches you to
+# ask". Neither is about the reader.
+_ANYONE = re.compile(
+    r"\s++(?:(?:soon |quickly |really |also |always )?learn (?:to|that|how|which|what|when|who|"
+    r"where|why|not)|(?:soon |quickly )?get used to|never know|soon (?:notice|see|find|stop))\b",
+    re.IGNORECASE,
+)
+_TO_ANYONE = re.compile(
+    r"\b(?:teaches|taught|tells|shows|makes|gets|keeps|forces)\s+$", re.IGNORECASE
+)
+_WHENEVER = re.compile(r"\b(?:when|whenever|if|once|after|while)\s+$", re.IGNORECASE)
 # What an employer does, right after its name.
 _ACTS = re.compile(
     r"\s++(?:\w+ly |also |still )?(?:is|was|has|had|can|will|does|did|makes?|made|runs?|builds?|"
@@ -89,6 +100,8 @@ class Part:
     text: str
     # What someone would like claims nothing about what they've done.
     wish: bool = False
+    # What holds for anyone claims nothing about either of them.
+    general: bool = False
 
 
 def part_at(place: int, sentence: str, parts: Iterable[Part]) -> Part | None:
@@ -196,6 +209,8 @@ def parts_of(sentence: str, company: str = "") -> list[Part]:
         found: Side = "person" if mark["person"] else "employer"
         if mark[0].lower() == "you" and _FOR_YOU.search(plain[: mark.start()]):
             continue
+        if _is_anyone(plain, mark):
+            continue
         # "I know Grafana well" is about the person, also in a letter to Grafana Labs.
         if (
             side == "person"
@@ -217,6 +232,18 @@ def parts_of(sentence: str, company: str = "") -> list[Part]:
     return [part for part in parts if part.text]
 
 
+def _is_anyone(sentence: str, mark: re.Match[str]) -> bool:
+    """Whether a "you" isn't the reader but anyone. In "when you run a rink, you learn to look
+    down" neither is."""
+    if mark[0].lower() != "you":
+        return False
+    before = sentence[: mark.start()]
+    if _ANYONE.match(sentence, mark.end()) or _TO_ANYONE.search(before):
+        return True
+    after = [you.end() for you in _YOU.finditer(sentence, mark.end())]
+    return bool(_WHENEVER.search(before)) and any(_ANYONE.match(sentence, end) for end in after)
+
+
 def _cut(sentence: str, after: int, mark: int, *, subject: bool) -> int:
     """Where the words before a mark stop belonging to the one before it."""
     clauses = list(_CLAUSE.finditer(sentence, after, mark))
@@ -233,4 +260,5 @@ def _cut(sentence: str, after: int, mark: int, *, subject: bool) -> int:
 def _part(side: Side | None, text: str, goes_on: bool) -> Part:
     text = text.strip(" ,;:")
     wish = goes_on or _WISH.search(text) is not None
-    return Part(side, text, side != "employer" and wish and not SHOWS.search(text))
+    general = side is None and any(_is_anyone(text, you) for you in _YOU.finditer(text))
+    return Part(side, text, side != "employer" and wish and not SHOWS.search(text), general)

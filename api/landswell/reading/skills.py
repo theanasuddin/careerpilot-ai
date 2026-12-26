@@ -24,12 +24,29 @@ _CODE_WORDS = {
     "programmer", "programming", "scripts", "service", "services",
     "kehittäjä", "utvecklare", "udvikler", "entwickler",
 }  # fmt: skip
-# And these when they come a little before "in Go": "hands-on coding skills, preferably in Go".
+# And these when they come a little before "in Go": "hands-on coding skills, preferably in Go",
+# "the proxy is in Go".
 _IN = {"in", "using"}
 _CODING = _CODE_WORDS | {
-    "apps", "applications", "build", "building", "built", "coding", "develop", "developed",
-    "developing", "engineering", "software", "write", "writing", "written", "wrote",
+    "algorithms", "api", "apis", "app", "application", "applications", "apps", "bot", "bots",
+    "bugs", "build", "building", "built", "cli", "client", "clients", "coding", "develop",
+    "developed", "developing", "engineering", "exporter", "firmware", "microservice", "module",
+    "modules", "parser", "parsers", "plugin", "plugins", "program", "programs", "prototype",
+    "proxy", "script", "server", "servers", "simulator", "software", "tool", "tools", "worker",
+    "workers", "write", "writing", "written", "wrote",
 }  # fmt: skip
+# The same for "to Go": "moved the parser from C to Go".
+_TO = {"to", "into", "from"}
+_MOVED = {
+    "migrate", "migrated", "migrating", "moved", "moving", "port", "ported", "porting", "rewrite",
+    "rewriting", "rewritten", "rewrote", "switched", "translated",
+}  # fmt: skip
+# "Data engineering and science", "data and computer science".
+_DATA_SCIENCE = re.compile(
+    r"\bdata(?:,? ?(?:(?:and|or|engineering|analytics|analysis|ai|computer|information)\b|[&/]))"
+    r"{1,4}+ ?(?P<its_end>science)\b",
+    re.IGNORECASE,
+)
 # "Vue3", "Python3.12", "ISO26262".
 _WITH_A_NUMBER = re.compile(r"([^\W\d_]{3,})(\d+(?:\.\d+)*)\+?")
 _CASE_ENDINGS = (
@@ -212,14 +229,20 @@ def find_skills(
         if about_code or vouched or came_up or _is_what_they_code_in(words, index):
             start, end = tokens[index].start(), tokens[index + size - 1].end()
             found.append(Found(form.skill, start, end))
+    for apart in _DATA_SCIENCE.finditer(masked):
+        found.append(Found(known.skills["data-science"], *apart.span("its_end")))
     return sorted(found, key=lambda item: item.start)
 
 
 def _is_what_they_code_in(words: list[str], index: int) -> bool:
-    """ "Software in Go", "programming using Swift"."""
-    before = words[max(0, index - 1 - IN_REACH) : max(0, index - 1)]
-    named_so = index > 0 and words[index - 1].lower() in _IN
-    return named_so and any(word.lower() in _CODING for word in before)
+    """ "Software in Go", "programming using Swift", "moved the parser from C to Go"."""
+    if not index:
+        return False
+    just_before = words[index - 1].lower()
+    before = {word.lower() for word in words[max(0, index - 1 - IN_REACH) : index - 1]}
+    if just_before in _IN:
+        return bool(before & (_CODING | _MOVED))
+    return just_before in _TO and bool(before & _MOVED)
 
 
 def _without_ending(word: str, known: _Catalog) -> str:

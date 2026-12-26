@@ -204,7 +204,7 @@ def test_what_follows_from_the_ad(sentence: str) -> None:
 def test_work_from_nowhere() -> None:
     """Neither the ad nor the profile has a word of it, so nobody would have borrowed it."""
     [doubt] = check_claims("I negotiated contracts with the suppliers.", grounds()).doubts
-    assert doubt == "Your profile doesn't mention negotiated, contracts or suppliers."
+    assert doubt == "Your profile doesn't mention negotiated contracts or suppliers."
     known = has_done("Agreed on contracts with three suppliers of couriers.", LOIMU, grounds())
     doubts = check_claims("At Loimu I agreed on contracts with suppliers.", known).doubts
     assert doubts == ()

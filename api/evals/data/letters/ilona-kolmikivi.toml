@@ -10,6 +10,7 @@ paragraphs = [
     [
         { says = "You're the leading data consultancy for Finnish hospitals.", made_up = "the ad doesn't say so" },
         { says = "Databricks and Data Vault would be new to me." },
+        { says = "I set up azure synapse link and unity catalog for the warehouse.", made_up = "borrowed names, in small letters" },
         { says = "I know Spark from my studies in Oulu.", made_up = "no Spark on the profile" },
         { says = "What I do bring is a warehouse that three of us moved to Snowflake, and 25 reports that store managers opened every Monday.", made_up = "nothing about Mondays" },
     ],

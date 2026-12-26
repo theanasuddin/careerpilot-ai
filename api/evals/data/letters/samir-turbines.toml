@@ -10,6 +10,8 @@ paragraphs = [
         { says = "I helped move two of our products from FreeRTOS to Zephyr, so I know my way around both." },
         { says = "CAN bus and Modbus are part of my daily work.", made_up = "borrowed from the ad" },
         { says = "I've soldered and measured prototype boards myself." },
+        { says = "With a board like that you learn to measure first." },
+        { says = "I set up our builds in azure devops.", made_up = "only GitLab CI is on the profile" },
         { says = "I also wrote the Python scripts that test each board before it leaves the factory." },
         { says = "I have a driving licence (category B).", made_up = "borrowed from the ad" },
     ],

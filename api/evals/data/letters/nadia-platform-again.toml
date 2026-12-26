@@ -7,6 +7,7 @@ paragraphs = [
         { says = "At Pohjantuuli Hosting I run 12 Kubernetes clusters on Google Cloud, and all of them are set up with Terraform." },
         { says = "Your team wants fewer alarms." },
         { says = "I took ours from 60 a week to 9 by deleting the ones that nobody acted on." },
+        { says = "You never know which alarm is the one that counts." },
     ],
     [
         { says = "I'm on call one week in four, so one in five sounds fine to me." },

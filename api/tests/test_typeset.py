@@ -144,6 +144,10 @@ def test_words_that_stay_together() -> None:
     # Only pairs, so that a row of them can still end a line, and no long word.
     assert latex("a a a a or 3 4 5 of this") == "a~a a~a or 3 4 5~of~this"
     assert "~" not in latex("I antidisestablishmentarianistically")
+    # And with what stands behind it or before it.
+    assert latex("It fell 5 % to \u20ac 500 in 300 ms.") == (
+        "It fell 5~\\% to \\texteuro{}~500 in 300~ms."
+    )
     # A number in groups is one word.
     assert latex("Call (09) 123 4567 or +358 40 123 4567 today") == (
         "Call (09)~123~4567~or +358~40~123~4567~today"
@@ -624,6 +628,15 @@ def test_ways_to_reach_someone_in_word() -> None:
 def test_quotation_marks_in_word() -> None:
     texts = [each.text for each in word(says('I\'d say "yes".'), STYLES["plain"]).paragraphs]
     assert texts[-1] == "I\u2019d say \u201cyes\u201d."
+
+
+def test_numbers_and_their_units_in_word() -> None:
+    """Only units: a search for "5 years" doesn't find a space that no line ends at."""
+    said = "It fell 5 % to \u20ac 500, in 300 ms and 5 years. Call +358 40 555 0100 at 9 am."
+    texts = [each.text for each in word(says(said), STYLES["plain"]).paragraphs]
+    assert texts[-1].replace("\u00a0", "~") == (
+        "It fell 5~% to \u20ac~500, in 300~ms and 5 years. Call +358 40 555 0100 at 9~am."
+    )
 
 
 def test_a_letter_in_word() -> None:

@@ -10,8 +10,8 @@ written by hand.
 | --- | --- | --- |
 | Answers about ads that are right | 346 of 348 (99%) | 229 of 288 (79%) |
 | Ads where we know whether they need Finnish | 29 of 29 (100%) | 20 of 24 (83%) |
-| Made-up sentences in letters that get a mark | 51 of 51 (100%) | 34 of 40 (85%) |
-| Fine sentences that are left alone | 157 of 159 (98%) | 61 of 70 (87%) |
+| Made-up sentences in letters that get a mark | 53 of 53 (100%) | 34 of 40 (85%) |
+| Fine sentences that are left alone | 159 of 161 (98%) | 61 of 70 (87%) |
 | Worn-out sentences that get a mark | 9 of 9 (100%) | 6 of 6 (100%) |
 
 <!-- end -->
@@ -106,9 +106,9 @@ when the checks doubt something for no reason.
 
 | Sentences | How many | What the checks do |
 | --- | --- | --- |
-| Made up | 51 | 51 get a mark |
+| Made up | 53 | 53 get a mark |
 | Worn out | 9 | 9 get a mark |
-| Fine | 159 | 157 are left alone |
+| Fine | 161 | 159 are left alone |
 
 One made-up sentence from each letter, and what the check says about it:
 
@@ -116,7 +116,7 @@ One made-up sentence from each letter, and what the check says about it:
 | --- | --- |
 | The move halved what the company pays for storage. | Your profile doesn't show this result (“halved”). Your profile doesn't mention pays or storage. |
 | I've led two such projects at Lumikello Foods. | Your profile doesn't say you led or managed this (“led”). |
-| I've evaluated it with Langfuse on 500 questions. | Your profile doesn't mention Langfuse, 500 or evaluated. |
+| I've evaluated it with Langfuse on 500 questions. | Your profile doesn't mention evaluated, Langfuse or 500. |
 | We sold it to three other companies. | Your profile doesn't mention sold or three other companies. |
 | I led that response from the first alert to the last. | Your profile doesn't say you led or managed this (“led”). Your profile doesn't mention alert. |
 | I also cut our deployments from an hour to six minutes. | Your profile doesn't show this result (“cut”). Your profile doesn't mention deployments. |

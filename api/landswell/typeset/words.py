@@ -53,10 +53,17 @@ _PAIRS = re.compile(r"(?<=-)(?=-)|(?<=,)(?=,)|(?<=<)(?=<)|(?<=>)(?=>)")
 # They only matter to a screen: joiners, marks of direction, variants of emoji.
 _UNSEEN = re.compile("[\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]")
 _LONG_WORD = re.compile(r"\S{30,}")
-# "I", "a" and numbers stay with the next word, so that no line ends in one: "40 seconds". And a
-# short word at the end doesn't stand in a line of its own.
-_WITH_THE_NEXT = re.compile(r"(?<![^\s(])([IAa]|\d[\d.,]*) ([^\W\d_]\S{0,20})(?!\S)")
+# "I", "a" and numbers stay with the next word, so that no line ends in one: "40 seconds", "5 %",
+# "\u20ac 500". And a short word at the end doesn't stand in a line of its own.
+_WITH_THE_NEXT = re.compile(
+    r"(?<![^\s(])([IAa]|\d[\d.,]*|[\u20ac$\u00a3]) "
+    r"((?:[^\W\d_]|[%\u20ac$\u00a3]|(?<=[\u20ac$\u00a3] )\d)\S{0,20})(?!\S)"
+)
 _LAST = re.compile(r" (\S{1,8})$")
+_UNIT = re.compile(
+    r"(?<=\d) (?=[%\u20ac$\u00a3]|(?:[kMGT]?B|[km]?m|[mk]?s|h|min|[kMG]?Wh?|kg|GHz|fps|am|pm)\b)|"
+    r"(?<=[\u20ac$\u00a3]) (?=\d)"
+)
 # "+358 40 123 4567" and "1 200 000" stay in one piece.
 _IN_GROUPS = re.compile(r"(?<!\S)(?:\(?\+?\d+\)?[ -]){2,12}\d{2,}(?!\w)")
 
@@ -68,6 +75,12 @@ def latex(text: str) -> str:
     text = _IN_GROUPS.sub(lambda number: number[0].replace(" ", "\u00a0"), text)
     words = re.split(r"( )", text)
     return "".join(_with_breaks(word) if _LONG_WORD.match(word) else _word(word) for word in words)
+
+
+def with_its_unit(text: str) -> str:
+    """A number and its unit on the same line, for files that people's own programs lay out. Only
+    where it matters: a search for "5 years" doesn't find a space that no line can end at."""
+    return _UNIT.sub("\u00a0", text)
 
 
 def unprintable(text: str) -> list[str]:

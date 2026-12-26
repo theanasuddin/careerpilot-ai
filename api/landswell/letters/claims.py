@@ -175,6 +175,9 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     side = "person" if any(not _is_the_same(entry, grounds.company) for entry in here) else before
     found.doubts += life_in(sentence, parts, grounds.company, grounds.own, grounds.mine)
     for part in parts:
+        if part.general:
+            _of_either(part.text, grounds, found)
+            continue
         side = part.side or side
         if side and not part.side and _is_about_both(part.text, side, grounds):
             side = None
@@ -911,15 +914,30 @@ def _skills(text: str, about: Set[str] = frozenset()) -> list[tuple[str, str]]:
 
 
 def _as_written(words: Iterable[str], counted: Sequence[str], text: str) -> list[str]:
-    """What nobody mentions, for the person to read: "Fridays" with its capital, and "twelve
-    clusters" without "clusters" next to it."""
+    """What nobody mentions, for the person to read: "Fridays" with its capital, "twelve clusters"
+    without "clusters" next to it, and "visual studio" as the one name that it is."""
     said = fold(" ".join(counted)).split()
     shown: list[str] = []
-    for word in words:
-        if fold(word) not in said:
-            inside = re.search(rf"(?<=\w ){re.escape(word)}\b", text, re.IGNORECASE)
-            shown.append(inside[0] if inside else word)
+    ends = -1
+    places = [(_place_of(word, text), word) for word in words if fold(word) not in said]
+    for (start, end), word in sorted(places, key=lambda each: each[0]):
+        written = text[start:end] or word
+        if start == ends + 1 and text[ends] in " -":
+            shown[-1] += text[ends] + written
+        else:
+            shown.append(written)
+        ends = end if start < end else -1
     return [*shown, *counted]
+
+
+def _place_of(word: str, text: str) -> tuple[int, int]:
+    """Where a word stands in a text, inside of a sentence if it can be. Nowhere when a rule calls
+    it something else: "Kubernetes" for "k8s"."""
+    there = re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", re.IGNORECASE)
+    all_of_them = list(there.finditer(text))
+    inside = next((match for match in all_of_them if match.start()), None)
+    found = inside or next(iter(all_of_them), None)
+    return found.span() if found else (len(text), len(text))
 
 
 def _years_of(match: re.Match[str]) -> float:

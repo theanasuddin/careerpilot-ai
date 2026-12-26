@@ -97,6 +97,12 @@ def test_one_line_has_one_meaning() -> None:
         ("feature stores (Vertex AI, Feast)", ["Feature stores", "Vertex AI", "Feast"]),
         ("Elixir and Phoenix", ["Elixir", "Phoenix"]),
         ("our office in Phoenix, Arizona", []),
+        # A name whose words stand apart.
+        ("Data engineering and science", ["Data engineering", "Data science"]),
+        ("a degree in data and computer science", ["Data science"]),
+        ("data engineering or science", ["Data engineering", "Data science"]),
+        ("data analytics/science", ["Data analysis", "Data science"]),
+        ("our data, and the science behind it", []),
     ],
 )  # fmt: skip
 def test_names_in_a_text(text: str, names: list[str]) -> None:
@@ -112,6 +118,11 @@ def test_names_in_a_text(text: str, names: list[str]) -> None:
         ("We believe in Go", []),
         ("Swift answers, and in Go we trust", []),
         ("Our office is in C, on the second floor", []),
+        ("The proxy is in Go.", ["Go"]),
+        ("I moved the parser from C to Go", ["C", "Go"]),
+        ("Rewrote it in Go, twice", ["Go"]),
+        ("Made a small tool in C for a sensor", ["C"]),
+        ("Kept the servers in the hall below 20 degrees, in C or in F", []),
     ],
 )
 def test_software_in_go(text: str, names: list[str]) -> None:
