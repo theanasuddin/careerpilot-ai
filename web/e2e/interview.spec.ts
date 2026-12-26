@@ -40,7 +40,7 @@ test("a visitor gets ready for an interview", async ({ page }) => {
 
   await test.step("an answer, and what to make of it", async () => {
     await question.getByRole("link", { name: "Practise this one" }).click();
-    await expect(page.getByRole("heading", { level: 2 })).toContainText(asked);
+    await expect(page.getByRole("heading", { level: 2, name: asked })).toBeVisible();
     await page
       .getByRole("textbox", { name: "Write it the way you'd say it" })
       .fill(
