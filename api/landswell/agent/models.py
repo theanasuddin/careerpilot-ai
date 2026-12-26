@@ -1,4 +1,5 @@
-"""The agent's model: the first of a few free ones that can take the next question.
+"""The agent's model: the first of a few free ones that can take the next question, or the one
+that the person has picked.
 
 A run asks several times, and every question repeats all that was said before. A free plan
 takes about 8,000 tokens a minute, so a run often starts on one model and ends on another.
@@ -30,8 +31,8 @@ from landswell.llm.providers import (
     Model,
     ModelError,
     Provider,
+    can_ask,
     chat_url,
-    is_configured,
     key_for,
     refusal,
 )
@@ -42,6 +43,7 @@ from landswell.llm.router import (
     estimate_tokens,
     models_at_rest,
 )
+from landswell.llm.trouble import in_words, trouble_with
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +67,10 @@ async def _go_on() -> bool:
     return False
 
 
+async def _never_mind(_: str) -> None:
+    return None
+
+
 class RoutedModel(SdkModel):
     """Asks our models in turn, for the Agents SDK."""
 
@@ -78,6 +84,7 @@ class RoutedModel(SdkModel):
         before: Callable[[], Awaitable[bool]] = _go_on,
         on_answer: Callable[[ModelAnswer], None] = lambda _: None,
         wait: Callable[[float], Awaitable[None]] = _just_wait,
+        on_silence: Callable[[str], Awaitable[None]] = _never_mind,
         models: tuple[Model, ...] | None = None,
         http_client: httpx2.AsyncClient | None = None,
     ) -> None:
@@ -89,15 +96,21 @@ class RoutedModel(SdkModel):
         self._before = before
         self._on_answer = on_answer
         self._wait = wait
+        # Hears why the model that the person has picked doesn't answer. It isn't asked again in
+        # this run then.
+        self._on_silence = on_silence
         self._models = [
-            model
-            for model in models or ROUTES["run_agent"]
-            if is_configured(settings, model.provider)
+            model for model in models or ROUTES["run_agent"] if can_ask(settings, model)
         ]
         self._http = http_client
         self._clients: dict[Provider, AsyncOpenAI] = {}
         # How many tokens a question really had for each that we guessed.
         self._ratio = 1.0
+
+    @property
+    def asks_own(self) -> bool:
+        """Whether the person's own account answers. Then nobody else goes short."""
+        return any(model.is_own for model in self._models)
 
     async def close(self) -> None:
         for client in self._clients.values():
@@ -129,9 +142,9 @@ class RoutedModel(SdkModel):
         failed: set[Model] = set()
         while True:
             async with self._sessions() as session:
-                resting = await models_at_rest(session)
+                resting = await models_at_rest(session, self._user_id)
             back: list[datetime] = []
-            for model in self._models:
+            for model in list(self._models):
                 if not self._deadline.left:
                     raise TimeoutError
                 room = min(MAX_OUTPUT, model.answer_limit or MAX_OUTPUT)
@@ -140,12 +153,18 @@ class RoutedModel(SdkModel):
                 if model in failed or room < MIN_OUTPUT:
                     continue
                 if until := resting.get((model.provider, model.name)):
+                    if model.is_own:
+                        await self._without(model, in_words(model.title, "busy"))
+                        continue
                     back.append(until)
                     continue
                 try:
                     return await self._ask(model, room, guess, *question)
                 except ModelError as exc:
-                    if exc.status == "rate_limited" and exc.retry_at:
+                    if model.is_own and (exc.status != "bad_answer" or exc.not_accepted):
+                        why = trouble_with(exc.status, str(exc))
+                        await self._without(model, in_words(model.title, why))
+                    elif exc.status == "rate_limited" and exc.retry_at:
                         back.append(exc.retry_at)
                     else:
                         # What went wrong once would go wrong again.
@@ -155,6 +174,11 @@ class RoutedModel(SdkModel):
             if soonest is None or wait > min(MAX_WAIT, self._deadline.left):
                 raise NoModelAvailable(configured=True, retry_at=soonest)
             await self._wait(max(wait, 0.5))
+
+    async def _without(self, model: Model, why: str) -> None:
+        """Go on with the others, and say so."""
+        self._models.remove(model)
+        await self._on_silence(why)
 
     def stream_response(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
         raise NotImplementedError("A run shows its steps, not the words as they come")
@@ -183,7 +207,7 @@ class RoutedModel(SdkModel):
             )  # fmt: skip
             _with_own_ids(response, input)
             names = set() if last else {tool.name for tool in tools}
-            if response.usage.output_tokens >= room:
+            if response.usage.output_tokens >= room + model.thinks:
                 failure = ModelError("bad_answer", "The answer was cut off")
             elif wrong := _wrong_with(response, names):
                 failure = ModelError("bad_answer", wrong)
@@ -233,7 +257,7 @@ class RoutedModel(SdkModel):
         if client is None:
             client = self._clients[model.provider] = AsyncOpenAI(
                 base_url=chat_url(self._settings, model.provider),
-                api_key=key_for(self._settings, model.provider),
+                api_key=key_for(self._settings, model.provider, model.key),
                 max_retries=0,
                 http_client=self._http,
             )
@@ -242,12 +266,12 @@ class RoutedModel(SdkModel):
     def _options(self, model: Model, room: int, last: bool) -> ModelSettings:
         limit = "max_completion_tokens" if model.provider == "groq" else "max_tokens"
         return ModelSettings(
-            temperature=0,
+            temperature=0 if model.warm else None,
             # The tools stay in the question, so the provider still knows how it begins.
             tool_choice="none" if last else None,
             parallel_tool_calls=False,
             timeout=max(min(ANSWER_SECONDS, self._deadline.left), 1.0),
-            extra_body={**model.options, limit: room},
+            extra_body={**model.options, limit: room + model.thinks},
         )
 
 

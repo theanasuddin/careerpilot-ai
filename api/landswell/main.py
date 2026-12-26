@@ -42,6 +42,7 @@ from landswell.core.errors import CatchUnexpectedErrors, register_error_handlers
 from landswell.core.headers import SafeHeaders
 from landswell.core.limits import LimitAddresses, Limiter
 from landswell.core.report import Reporter, ReportFirst
+from landswell.llm.catalog import Catalog
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.sessionmaker = create_sessionmaker(engine)
     app.state.per_person = Limiter(settings.requests_per_person, 60)
+    app.state.catalog = Catalog(settings)
 
     # Starlette runs the last middleware added first. CORS wraps whatever can answer with an
     # error, or the browser wouldn't let the web app read it.

@@ -9,6 +9,7 @@ import httpx2
 import pytest
 from agents import ModelResponse, ModelSettings, ModelTracing
 from fastapi import FastAPI
+from pydantic import SecretStr
 from sqlalchemy import select
 
 from landswell.agent.deadline import Deadline
@@ -17,9 +18,10 @@ from landswell.agent.steps import ModelAnswer
 from landswell.agent.tools import TOOLS
 from landswell.core.config import Settings
 from landswell.db.models import ModelCall
-from landswell.llm.router import NoModelAvailable
+from landswell.llm.router import ROUTES, NoModelAvailable
 from tests.agent_helpers import CLOUDFLARE, GPT, QWEN, Reply, World, chat, refused
 from tests.matching_helpers import add_empty_person
+from tests.openrouter_helpers import KEY, SONNET
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
@@ -214,3 +216,91 @@ async def test_without_any_keys(make: MakeModel) -> None:
     with pytest.raises(NoModelAvailable) as caught:
         await ask(make(world, settings=nothing))
     assert not caught.value.configured and not world.asked
+
+
+# One that they've picked
+
+OWN = (SONNET.as_model(SecretStr(KEY)), *ROUTES["run_agent"])
+
+
+async def test_the_model_they_picked_is_asked_first(make: MakeModel, log: Any) -> None:
+    world = World(own=[chat()])
+    model = make(world, models=OWN)
+
+    await ask(model)
+
+    assert model.asks_own and not make(world).asks_own
+    [body], [key] = world.asked, world.keys
+    assert (body["model"], key) == ("anthropic/claude-sonnet-5.6", KEY)
+    assert body["provider"] == {"zdr": True, "data_collection": "deny"}
+    # Room to think, on top of what a question of ours takes. It takes no temperature.
+    assert (body["reasoning"], body["max_tokens"]) == ({"effort": "low"}, 5_800)
+    assert "temperature" not in body and "max_completion_tokens" not in body
+    [row] = await log()
+    assert (row.provider, row.model, row.status) == ("openrouter", SONNET.name, "ok")
+
+
+@pytest.mark.parametrize(
+    ("reply", "why"),
+    [
+        (refused(402, "Insufficient credits"), "there's no credit left in your OpenRouter account"),
+        (refused(429, "Slow down"), "it's getting too many questions right now"),
+        (
+            refused(404, "No endpoints found"),
+            "at the moment nobody offers it at OpenRouter without",
+        ),
+        (httpx2.ReadTimeout("Too slow"), "it took too long"),
+    ],
+)
+async def test_when_theirs_does_not_answer(make: MakeModel, reply: Reply, why: str) -> None:
+    said: list[str] = []
+
+    async def hear(words: str) -> None:
+        said.append(words)
+
+    world = World(own=[reply], gpt=[chat()])
+    model = make(world, models=OWN, on_silence=hear)
+
+    await ask(model)
+    await ask(model)
+
+    # It isn't asked again in this run, and that's said once.
+    assert world.models == [SONNET.name, GPT, GPT] and not model.asks_own
+    [only] = said
+    assert only.startswith(f"Claude Sonnet 5.6 didn't answer: {why}")
+
+
+async def test_one_bad_answer_of_theirs_is_no_reason_to_give_up(make: MakeModel) -> None:
+    said: list[str] = []
+
+    async def hear(words: str) -> None:
+        said.append(words)
+
+    world = World(own=[chat(tool="send_email"), chat()], gpt=[chat()])
+    model = make(world, models=OWN, on_silence=hear)
+
+    await ask(model)
+    await ask(model)
+
+    assert world.models == [SONNET.name, GPT, SONNET.name] and not said
+
+
+async def test_theirs_still_rests_from_before(make: MakeModel, app: FastAPI) -> None:
+    said: list[str] = []
+
+    async def hear(words: str) -> None:
+        said.append(words)
+
+    user_id = uuid.uuid4()
+    async with app.state.sessionmaker() as session:
+        await add_empty_person(session, user_id)
+    in_an_hour = str(round((datetime.now(UTC) + timedelta(hours=1)).timestamp() * 1000))
+    world = World(own=[refused(429, "Slow down", x_ratelimit_reset=in_an_hour)], gpt=[chat()])
+    await ask(make(world, models=OWN, user_id=user_id))
+
+    await ask(make(world, models=OWN, user_id=user_id, on_silence=hear))
+
+    assert world.models == [SONNET.name, GPT, GPT] and len(said) == 1
+    # Someone else's account is a different one.
+    await ask(make(world, models=OWN))
+    assert world.models[-2:] == [SONNET.name, GPT]

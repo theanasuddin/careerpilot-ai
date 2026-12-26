@@ -30,7 +30,8 @@ from landswell.letters.sources import BothSides, read_both_sides
 from landswell.letters.text import lines_of, names_of
 from landswell.letters.write import MAX_SECONDS, Writer, Written
 from landswell.llm.grounding import Line
-from landswell.llm.router import ROUTES, NoModelAvailable
+from landswell.llm.own import routes_for
+from landswell.llm.router import NoModelAvailable
 from landswell.reading.spelling import is_english
 from landswell.sources.text import fold
 from landswell.voice.tones import Opening
@@ -155,15 +156,19 @@ def look_over(text: ApplicationText, sides: BothSides) -> Review:
 async def better_writer(
     session: AsyncSession, settings: Settings, letter: ApplicationText, sides: BothSides
 ) -> bool:
-    """Whether a draft is from a model that only stood in, and one that writes better has time
-    now."""
+    """Whether a draft is from a model that only stood in, and one that writes better, or that
+    the person has picked, has time now."""
+    user_id = sides.profile.user_id
+    routes = await routes_for(session, settings, user_id, "writing")
     # The same model writes the same letter, wherever it runs.
-    writers = list(dict.fromkeys(model.short_name for model in ROUTES["write_text"]))
+    writers = list(dict.fromkeys(model.short_name for model in routes["write_text"]))
     wrote = (letter.made_by or "").split(" on ")[0]
     if letter.status != "draft" or wrote not in writers[1:]:
         return False
     grounds = sides.grounds.with_own_words(letter.own_words)
-    writer = Writer(session, settings, grounds, voice=voice_of(letter, sides))
+    writer = Writer(
+        session, settings, grounds, user_id=user_id, voice=voice_of(letter, sides), routes=routes
+    )
     free = await writer.who_would_write(short=letter.short)
     return free is not None and writers.index(free.short_name) < writers.index(wrote)
 
@@ -358,6 +363,7 @@ def write(
         writer = Writer(
             session, settings, sides.grounds.with_own_words(text.own_words), user_id=user_id,
             tell=tell, voice=voice_of(text, sides), seconds=min(seconds, over - time.monotonic()),
+            routes=await routes_for(session, settings, user_id, "writing"),
         )  # fmt: skip
         if text.question:
             return await writer.answer(text.question, max_chars=text.max_chars)
@@ -758,7 +764,10 @@ async def say_again(
     if not await use_one(session, user_id, "write_sentence"):
         raise LimitReached("write_sentence")
     grounds = sides.grounds.with_own_words(text.own_words)
-    writer = Writer(session, settings, grounds, user_id=user_id, voice=voice_of(text, sides))
+    routes = await routes_for(session, settings, user_id, "writing")
+    writer = Writer(
+        session, settings, grounds, user_id=user_id, voice=voice_of(text, sides), routes=routes
+    )
     try:
         new = await writer.again(found, sentence, wish, question=text.question)
     except NoModelAvailable:

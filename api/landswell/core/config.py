@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     cloudflare_api_token: SecretStr | None = None
     cloudflare_account_id: str | None = None
     cloudflare_url: str = "https://api.cloudflare.com/client/v4"
+    # Where people can bring an account of their own, for stronger models. There's no key for
+    # everyone: each person connects theirs in the app.
+    openrouter_url: str = "https://openrouter.ai/api/v1"
+    # What the keys to people's own accounts are locked with, see `landswell.core.sealing`. Any
+    # long random text will do. Without one, the key to Groq or Cloudflare takes its place.
+    sealing_secret: SecretStr | None = None
 
     # The account our emails go out from. A free Gmail account with an app password will do.
     # Without a name and a password nobody gets an email, and the rest works as before.
@@ -75,6 +81,7 @@ class Settings(BaseSettings):
         "groq_api_key",
         "cloudflare_api_token",
         "cloudflare_account_id",
+        "sealing_secret",
         "smtp_username",
         "owner_email",
         "sentry_dsn",
@@ -104,6 +111,17 @@ class Settings(BaseSettings):
     def shows_docs(self) -> bool:
         """The API's own documentation, for whoever works on it."""
         return self.environment != "production"
+
+    @property
+    def sealing_secrets(self) -> list[str]:
+        """The first one locks. The others only open what was locked before there was a better
+        one."""
+        secrets = (self.sealing_secret, self.groq_api_key, self.cloudflare_api_token)
+        return [secret.get_secret_value() for secret in secrets if secret]
+
+    @property
+    def openrouter_site(self) -> str:
+        return self.openrouter_url.removesuffix("/api/v1")
 
     @property
     def can_email(self) -> bool:

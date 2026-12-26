@@ -23,7 +23,7 @@ from landswell.letters.sources import BothSides
 from landswell.letters.text import sentences_of, words_in
 from landswell.llm.grounding import Line, basis_of, skills_in, unknown_names
 from landswell.llm.plain import has_link, tidy_sentence
-from landswell.llm.router import ask
+from landswell.llm.router import ROUTES, Routes, ask
 from landswell.reading.skills import find_skills, skill_named
 
 # About 70 tokens a question.
@@ -90,6 +90,7 @@ async def word_them(
     sides: BothSides,
     *,
     user_id: uuid.UUID | None,
+    routes: Routes = ROUTES,
     seconds: float = SECONDS,
 ) -> InTheirWords:
     """The same questions, those that a model could word better in its words. Commits. Raises
@@ -101,7 +102,7 @@ async def word_them(
         session, settings, "word_questions",
         answer=Questions, system=SYSTEM, user=_what_to_find_out(numbered, sides),
         max_output=MAX_OUTPUT, min_output=MIN_OUTPUT, user_id=user_id, temperature=0.5,
-        seconds=seconds,
+        models=routes["word_questions"], seconds=seconds,
     )  # fmt: skip
     kept, turned_down = taken(answer.value, asked, sides)
     return InTheirWords(kept, answer.model.label if kept != list(asked) else None, turned_down)

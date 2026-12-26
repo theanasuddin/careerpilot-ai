@@ -23,7 +23,7 @@ from landswell.letters.questions import ALIKE, alike
 from landswell.letters.text import words_in
 from landswell.llm.grounding import Line, basis_of, skills_in
 from landswell.llm.plain import has_link, tidy_sentence
-from landswell.llm.router import ask
+from landswell.llm.router import ROUTES, Routes, ask
 from landswell.reading.skills import catalog, is_a_kind_of_work
 from landswell.sources.text import fold
 
@@ -90,6 +90,7 @@ async def coach(
     already: Sequence[Remark],
     *,
     user_id: uuid.UUID | None,
+    routes: Routes = ROUTES,
     seconds: float = SECONDS,
 ) -> Feedback:
     """`already` is what the rules have found. Commits. Raises NoModelAvailable."""
@@ -97,7 +98,7 @@ async def coach(
         session, settings, "coach_answer",
         answer=Coached, system=SYSTEM, user=_what_happened(answer, asked, outline, already),
         max_output=MAX_OUTPUT, min_output=MIN_OUTPUT, user_id=user_id, temperature=0.4,
-        seconds=seconds,
+        models=routes["coach_answer"], seconds=seconds,
     )  # fmt: skip
     return put_together(reply.value, answer, asked, grounds, already, reply.model.label)
 

@@ -1,5 +1,5 @@
-"""What can go wrong with letters, answers, CVs, interviews and samples of someone's writing, in
-plain words."""
+"""What can go wrong with letters, answers, CVs, interviews, samples of someone's writing and the
+models they pick, in plain words."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -13,6 +13,7 @@ from landswell.db.usage import DAILY_LIMITS, Action
 from landswell.interviews import speech
 from landswell.interviews import store as preparing
 from landswell.letters import store
+from landswell.llm import openrouter, own
 from landswell.llm.router import NoModelAvailable
 from landswell.voice import store as writing
 from landswell.voice.writing import MOST_SAMPLES
@@ -97,6 +98,22 @@ _PROBLEMS: dict[type[Exception], tuple[int, str, str]] = {
         503,
         "models_busy",
         "The free models are busy right now. Try again in a few minutes.",
+    ),
+    own.NoSuchModel: (404, "not_found", "That model isn't on the list any more. Pick another."),
+    own.NotConnected: (
+        409,
+        "not_connected",
+        "That one takes an account of your own. Connect it first.",
+    ),
+    openrouter.NotAccepted: (
+        409,
+        "not_accepted",
+        "OpenRouter didn't accept this. Connect your account again.",
+    ),
+    openrouter.OutOfReach: (
+        503,
+        "openrouter_down",
+        "OpenRouter isn't answering right now. Try again in a few minutes.",
     ),
 }
 _LIMITS: dict[Action, str] = {

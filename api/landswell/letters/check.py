@@ -18,7 +18,7 @@ from landswell.demo import DEMO_PERSON
 from landswell.letters.review import review
 from landswell.letters.sources import read_both_sides
 from landswell.letters.write import Writer, problems_of
-from landswell.llm.router import NoModelAvailable, only
+from landswell.llm.router import ROUTES, NoModelAvailable, Routes, only
 from landswell.profile.sample import SAMPLE_NAME, calls_of, made_up_person, unanswered
 from landswell.voice.tones import Opening
 from landswell.voice.voice import VoiceName
@@ -86,10 +86,10 @@ async def check_letter(
         application = Application(user_id=user_id, job_id=job.id)
         sides = await read_both_sides(session, application)
         grounds = sides.grounds.with_own_words(own_words)
-        models = only("write_text", model, effort)
+        routes: Routes = {**ROUTES, "write_text": only("write_text", model, effort)}
         voice = Writing(samples=tuple(samples)).voice(tone)
         writer = Writer(
-            session, settings, grounds, user_id=user_id, voice=voice, models=models, system=system
+            session, settings, grounds, user_id=user_id, voice=voice, routes=routes, system=system
         )
         started = time.monotonic()
         try:

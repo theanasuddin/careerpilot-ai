@@ -47,6 +47,8 @@ LEFT_OUT = {
     "agent_runs": {"paused", "stop_asked"},
     "agent_steps": {"call_id"},
     "emails": {"key", "html"},
+    # The key to their account at OpenRouter, which lists it there.
+    "model_accounts": {"sealed_key", "key_name"},
 }
 
 NAMES = {"jobs": "jobs_you_added"}

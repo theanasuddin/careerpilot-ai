@@ -31,8 +31,7 @@ from landswell.letters.style import SAME_START_HABIT, habits_in, same_starts
 from landswell.letters.text import sentences_of, words_in
 from landswell.llm.grounding import Line, skills_in
 from landswell.llm.plain import tidy_sentence
-from landswell.llm.providers import Model
-from landswell.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, ask
+from landswell.llm.router import ROUTES, SOONEST_ANSWER, NoModelAvailable, Routes, ask
 from landswell.matching.evidence import level_name, years_label
 from landswell.matching.explain import MAX_LINE, shortened, time_of
 from landswell.reading.language_names import LANGUAGE_NAMES
@@ -184,17 +183,20 @@ class Tailor:
         settled: Iterable[Change] = (),
         user_id: uuid.UUID | None = None,
         tell: Tell | None = None,
-        models: tuple[Model, ...] = ROUTES["suggest_cv"],
+        routes: Routes = ROUTES,
         seconds: float = MAX_SECONDS,
     ) -> None:
+        """`routes` puts the model first that the person has picked."""
         # The new ones. What's settled isn't among them.
         self.changes: list[Change] = []
         self.made_by: str | None = None
+        # Why it isn't the model they've picked, if it isn't.
+        self._instead: str | None = None
         self._settled = {place_of(change): change for change in settled}
         self._sides, self._grounds = sides, sides.grounds
         self._asked = Asked(sides.found)
         self._session, self._settings, self._user_id = session, settings, user_id
-        self._models = models
+        self._routes = routes
         self._rows = _rows(sides, self._settled)
         self._ends = time.monotonic() + seconds
 
@@ -234,7 +236,7 @@ class Tailor:
         except NoModelAvailable:
             await self._steps.failed("Nothing in new words", "Every model is busy right now.")
             raise
-        await self._steps.done(_wrote(pieces), made_by=self.made_by)
+        await self._steps.done(_wrote(pieces), self._instead, made_by=self.made_by)
         if pieces:
             pieces = await self._checked(pieces)
         self.changes = [*self._as_changes(pieces), *self.changes]
@@ -275,11 +277,11 @@ class Tailor:
             max_output=MAX_OUTPUT,
             min_output=MIN_OUTPUT,
             user_id=self._user_id,
-            models=self._models,
+            models=self._routes["suggest_cv"],
             temperature=0.5,
             seconds=self._left,
         )
-        self.made_by = answer.model.label
+        self.made_by, self._instead = answer.model.label, answer.instead
         return self._new(list(self._pieces(answer.value)))
 
     def _sources(self) -> str:
@@ -386,6 +388,7 @@ class Tailor:
             max_output=MAX_FIX_OUTPUT,
             min_output=MIN_FIX_OUTPUT,
             user_id=self._user_id,
+            models=self._routes["fix_text"],
             temperature=0.3,
             seconds=self._left,
         )

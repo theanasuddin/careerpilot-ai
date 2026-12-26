@@ -18,6 +18,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     SmallInteger,
     Text,
@@ -152,6 +153,11 @@ class Preferences(Base):
     writing: Mapped[dict[str, Any]] = mapped_column(
         JSONB, server_default=text("'{}'::jsonb"), nullable=False
     )
+    # Which models they picked themselves: a `landswell.llm.own.Chosen` for each kind of work that
+    # they don't leave to us.
+    models: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb"), nullable=False
+    )
     # Lets the link in an email switch emails off without signing in. It can't do more.
     email_token: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), server_default=text("gen_random_uuid()"), nullable=False, unique=True
@@ -177,6 +183,23 @@ class WritingSample(Base):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
+
+
+class ModelAccount(Base):
+    """Someone's own account at OpenRouter, for models that they pay for themselves."""
+
+    __tablename__ = "model_accounts"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.profiles.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    # The key, which only our server can open: see `landswell.core.sealing`.
+    sealed_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # What OpenRouter calls the key on its page for it, the SHA-256 of the key.
+    key_name: Mapped[str] = mapped_column(Text, nullable=False)
+    connected_at: Mapped[datetime] = _created_at()
 
 
 class Signature(Base):

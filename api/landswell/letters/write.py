@@ -44,6 +44,7 @@ from landswell.llm.router import (
     ROUTES,
     SOONEST_ANSWER,
     NoModelAvailable,
+    Routes,
     ask,
     ask_for_text,
     first_free,
@@ -135,16 +136,19 @@ class Writer:
         user_id: uuid.UUID | None = None,
         tell: TellSteps | None = None,
         voice: Voice = Voice(),  # noqa: B008
-        models: tuple[Model, ...] = ROUTES["write_text"],
+        routes: Routes = ROUTES,
         seconds: float = MAX_SECONDS,
         system: str | None = None,
     ) -> None:
-        """`system` is another text than usual for a letter, to try one out."""
+        """`routes` puts the model first that the person has picked. `system` is another text
+        than usual for a letter, to try one out."""
         self.grounds = grounds
         self.named: dict[str, RestsOn] = {}
         self._steps = Steps(tell)
         self._session, self._settings, self._user_id = session, settings, user_id
-        self._models = models
+        self._writers, self._fixers = routes["write_text"], routes["fix_text"]
+        # Why the model they've picked didn't write it, if it didn't.
+        self._instead: str | None = None
         self._voice = voice
         self._system = system
         self._plan: Plan | None = None
@@ -174,7 +178,7 @@ class Writer:
             await self._steps.failed("No first draft", "Every model is busy right now.")
             raise
         words = words_in(_joined(paragraphs))
-        await self._steps.done("Wrote a first draft", f"{words} words", made_by=made_by)
+        await self._steps.done("Wrote a first draft", self._said(words), made_by=made_by)
         text = _joined(await self._polished(paragraphs, read_by_others_than=made_by))
         voice = self._voice
         body = "\n\n".join([voice.hello(self.grounds.company), text, voice.bye(name)])
@@ -203,7 +207,7 @@ class Writer:
             await self._steps.done("Has a question for you", draft, made_by=made_by)
             return Written("", {}, made_by, self.steps, asks=draft)
         words = words_in(" ".join(draft))
-        await self._steps.done("Wrote an answer", f"{words} words", made_by=made_by)
+        await self._steps.done("Wrote an answer", self._said(words), made_by=made_by)
         paragraphs = await self._polished([draft])
         kept = await self._cut_to(max_chars, paragraphs[0]) if paragraphs else []
         text = " ".join(kept)
@@ -230,7 +234,7 @@ class Writer:
             wrong.append("Say the same in other words.")
         good_enough = max(_badness(old) - 1, 0)
         without, self.grounds = self.grounds, self.grounds.with_own_words(wish)
-        models = ROUTES["fix_text"]
+        models = self._fixers
         for left in reversed(range(ROUNDS)):
             fixes, made_by = await self._ask_to_fix(found, {number: wrong}, models)
             models = _another_first(models, made_by)
@@ -248,6 +252,10 @@ class Writer:
         doubted = {each.text for each in self._in_place(before, new, after) if each.in_doubt}
         vouched = [each.text for each in there if each.text in doubted and not each.in_doubt]
         return Reworded(new, {each: self.named[each] for each in new}, vouched)
+
+    def _said(self, words: int) -> str:
+        """How long a draft is, and why it isn't from the model they've picked."""
+        return f"{words} words. {self._instead}" if self._instead else f"{words} words"
 
     def _ask_about(self, question: str | None) -> None:
         self._question = question
@@ -294,16 +302,17 @@ class Writer:
         return await first_free(
             self._session,
             self._settings,
-            self._models,
+            self._writers,
             prompt,
             max_output=MAX_OUTPUT,
             min_output=MIN_OUTPUT,
+            user_id=self._user_id,
         )
 
     async def _draft(
         self, plan: Plan | None, *, short: bool, opens: Opening
     ) -> tuple[_Paragraphs, str]:
-        models = self._models
+        models = self._writers
         best: tuple[_Paragraphs, str] | None = None
         enough = TOO_SHORT_WHEN_SHORT if short else TOO_SHORT
         while models:
@@ -326,10 +335,13 @@ class Writer:
                 if best is None:
                     raise
                 break
+            self._instead = self._instead or answer.instead
             paragraphs = self._paragraphs(answer.value)
             words = words_in(_joined(paragraphs))
             if words >= enough:
                 return paragraphs, answer.model.label
+            if answer.model.is_own:
+                self._instead = f"The draft by {answer.model.title} was too short."
             if words and best is None:
                 best = paragraphs, answer.model.label
             models = models[models.index(answer.model) + 1 :]
@@ -346,7 +358,7 @@ class Writer:
             if aloud
             else for_an_answer(self._voice, words_for(max_chars))
         )
-        models = self._models
+        models = self._writers
         leaves_it: tuple[str, str] | None = None
         while models:
             answer = await ask_for_text(
@@ -363,6 +375,7 @@ class Writer:
                 seconds=self._left,
                 patience=PATIENCE,
             )
+            self._instead = self._instead or answer.instead
             asks = _ASKS.sub("", answer.value, count=1)
             if asks == answer.value:
                 sentences = [each for found in self._paragraphs(asks) for each in found]
@@ -440,7 +453,7 @@ class Writer:
     ) -> _Paragraphs:
         found = await self._checked(paragraphs, again=False)
         read = await self._read_by_another(found, read_by_others_than)
-        models = ROUTES["fix_text"]
+        models = self._fixers
         for _ in range(ROUNDS):
             wrong = _to_write_again(found, read)
             count = len(wrong)

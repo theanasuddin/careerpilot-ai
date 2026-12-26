@@ -642,12 +642,98 @@ export interface paths {
         };
         /**
          * List Models
-         * @description How much each model did in the last 24 hours, for everyone together.
+         * @description How much each shared model did in the last 24 hours, for everyone together.
          */
         get: operations["list_models_models_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Choices */
+        get: operations["read_choices_models_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/choices/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick Model
+         * @description It's asked first from now on. The shared ones still answer when it can't.
+         */
+        put: operations["pick_model_models_choices__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/offered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offered
+         * @description What an own account can be used for: models that somebody runs without keeping what they
+         *     read.
+         */
+        get: operations["list_offered_models_offered_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Account
+         * @description What it was used for, as OpenRouter says.
+         */
+        get: operations["read_account_models_account_get"];
+        put?: never;
+        /**
+         * Connect Account
+         * @description Trade what OpenRouter sent back with them for a key of ours to their account.
+         */
+        post: operations["connect_account_models_account_post"];
+        /**
+         * Disconnect Account
+         * @description Forget the key. It stays in their account at OpenRouter until they delete it there.
+         */
+        delete: operations["disconnect_account_models_account_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2608,6 +2694,16 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * ConnectIn
+         * @description What OpenRouter sent back with them, and what their page kept to itself.
+         */
+        ConnectIn: {
+            /** Code */
+            code: string;
+            /** Verifier */
+            verifier: string;
+        };
         /** ContactIn */
         ContactIn: {
             /** Name */
@@ -2632,6 +2728,20 @@ export interface components {
             email: string | null;
             /** Phone */
             phone: string | null;
+        };
+        /**
+         * CreditOut
+         * @description What OpenRouter says about our key, in dollars and questions.
+         */
+        CreditOut: {
+            /** Used This Month */
+            used_this_month: number;
+            /** Left */
+            left: number | null;
+            /** Free Left */
+            free_left: number | null;
+            /** Free A Day */
+            free_a_day: number | null;
         };
         /**
          * CvChangeOut
@@ -4421,6 +4531,41 @@ export interface components {
             paragraphs: string[];
         };
         /**
+         * ModelAccountOut
+         * @description Their account at OpenRouter.
+         */
+        ModelAccountOut: {
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /** Page */
+            page: string;
+            /** Trouble */
+            trouble: ("no_credit" | "limit" | "disconnected" | "nobody" | "busy" | "flagged" | "slow" | "failed") | null;
+            /** Said */
+            said: string | null;
+        };
+        /** ModelChoicesOut */
+        ModelChoicesOut: {
+            /** Work */
+            work: components["schemas"]["WorkOut"][];
+            account: components["schemas"]["ModelAccountOut"] | null;
+            /** Connect At */
+            connect_at: string | null;
+        };
+        /** ModelPickIn */
+        ModelPickIn: {
+            /** Name */
+            name: string | null;
+            /**
+             * Own
+             * @default false
+             */
+            own: boolean;
+        };
+        /**
          * ModelUseOut
          * @description What one language model did in the last 24 hours, for everyone together.
          */
@@ -4591,6 +4736,41 @@ export interface components {
             /** Employers */
             employers: number;
         };
+        /** OfferOut */
+        OfferOut: {
+            /** Models */
+            models: components["schemas"]["OfferedModelOut"][];
+            /** Strongest */
+            strongest: string | null;
+            /** Best For Its Price */
+            best_for_its_price: string | null;
+            /** Best Free */
+            best_free: string | null;
+        };
+        /**
+         * OfferedModelOut
+         * @description A model that someone can use with an account of their own.
+         */
+        OfferedModelOut: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Maker */
+            maker: string;
+            /** Strength */
+            strength: number | null;
+            /** Free */
+            free: boolean;
+            /** To Read */
+            to_read: number;
+            /** To Write */
+            to_write: number;
+            /** Costs */
+            costs: {
+                [key: string]: number;
+            };
+        };
         /** OpeningOut */
         OpeningOut: {
             /** Title */
@@ -4664,6 +4844,15 @@ export interface components {
             note: string;
             /** New */
             new: boolean;
+        };
+        /** PickedModelOut */
+        PickedModelOut: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Own */
+            own: boolean;
         };
         /**
          * PicksOut
@@ -5431,6 +5620,16 @@ export interface components {
             /** A Day */
             a_day: number;
         };
+        /**
+         * SharedModelOut
+         * @description One of the free models that everyone here shares.
+         */
+        SharedModelOut: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+        };
         /** SharesOut */
         SharesOut: {
             /** Shares */
@@ -5850,6 +6049,20 @@ export interface components {
         WhyNoAd: components["schemas"]["WhyNot"] | ("not_an_address" | "not_public" | "no_such_site" | "not_allowed" | "refused" | "gone" | "unavailable" | "too_slow" | "too_long" | "in_circles") | ("by_hand" | "unreadable" | "busy");
         /** @enum {string} */
         WhyNot: "empty" | "wall" | "closed" | "list" | "other" | "too_short" | "too_long";
+        /**
+         * WorkOut
+         * @description A kind of work that a model does for someone, and which one.
+         */
+        WorkOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "writing" | "cv" | "interview" | "agent";
+            picked: components["schemas"]["PickedModelOut"] | null;
+            /** Usual */
+            usual: components["schemas"]["SharedModelOut"][];
+        };
         /** WritingChoices */
         WritingChoices: {
             /** Tone */
@@ -8010,6 +8223,379 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelsOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_choices_models_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelChoicesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    pick_model_models_choices__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "writing" | "cv" | "interview" | "agent";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelChoicesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description OpenRouter doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_offered_models_offered_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description OpenRouter doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_account_models_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description OpenRouter doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    connect_account_models_account_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelChoicesOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description OpenRouter doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    disconnect_account_models_account_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelChoicesOut"];
                 };
             };
             /** @description Not signed in, or the session has ended */

@@ -2,7 +2,8 @@
 
 Free plans run out during a day, so each kind of question has a short list of models in
 order of preference. A model that said "too many requests" is left alone until the time it
-named, which the `model_calls` table remembers for every running copy of the API.
+named, which the `model_calls` table remembers for every running copy of the API. What someone
+picked themselves (`landswell.llm.own`) goes to the front of the list.
 """
 
 import asyncio
@@ -10,14 +11,14 @@ import logging
 import math
 import time
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, NotRequired, TypedDict, Unpack
 
 import httpx
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.core.config import Settings
@@ -44,12 +45,14 @@ from landswell.llm.providers import (
     Picture,
     Recording,
     Reply,
+    can_ask,
     complete,
     embed,
     is_configured,
     transcribe,
 )
 from landswell.llm.schema import read_answer, read_text, strict_schema
+from landswell.llm.trouble import in_words, trouble_with
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +73,8 @@ Purpose = Literal[
 ]
 EmbeddingPurpose = Literal["embed_ads", "embed_profile"]
 HearingPurpose = Literal["hear_answer"]
+# Whom to ask, in this order.
+type Routes = Mapping[Purpose, tuple[Model, ...]]
 
 
 def thinking(model: Model, effort: str, needs: int = 0) -> Model:
@@ -77,7 +82,7 @@ def thinking(model: Model, effort: str, needs: int = 0) -> Model:
     return replace(model, options={**model.options, "reasoning_effort": effort}, needs=needs)
 
 
-ROUTES: dict[Purpose, tuple[Model, ...]] = {
+ROUTES: Routes = {
     # Cloudflare takes the long CVs that don't fit Groq's minute.
     "read_cv": (GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B),
     # Ads are public and there are more of them, so they leave Groq's best model alone.
@@ -134,6 +139,8 @@ class Answer[T]:
     input_tokens: int = 0
     output_tokens: int = 0
     milliseconds: int = 0
+    # Why their own model didn't answer, for the person to read, when another one had to.
+    instead: str | None = None
 
 
 class Question(TypedDict):
@@ -225,15 +232,16 @@ async def _ask[T](
     candidates = [
         model
         for model in models or ROUTES[purpose]
-        if is_configured(settings, model.provider) and len(pictures) <= model.pictures
+        if can_ask(settings, model) and len(pictures) <= model.pictures
     ]
     if not candidates:
         raise NoModelAvailable(configured=False)
     prompt_tokens = estimate_tokens(f"{system}{user}{schema or ''}")
     prompt_tokens += PICTURE_TOKENS * len(pictures)
-    resting = await models_at_rest(session)
+    resting = await models_at_rest(session, user_id)
     await session.commit()
     comes_back: list[datetime] = []
+    instead: str | None = None
     # A model that's only busy for a moment stands here twice.
     line = list(candidates)
     waited: set[Model] = set()
@@ -244,6 +252,8 @@ async def _ask[T](
             left = ends - time.monotonic() - wait
             if model in waited or wait > patience or left < SOONEST_ANSWER:
                 comes_back.append(until)
+                if model.is_own:
+                    instead = instead or in_words(model.title, "busy")
                 continue
             waited.add(model)
             await asyncio.sleep(wait)
@@ -276,9 +286,11 @@ async def _ask[T](
         if value is not None:
             assert reply is not None
             took = round((time.monotonic() - started) * 1000)
-            return Answer(value, model, reply.input_tokens, reply.output_tokens, took)
+            return Answer(value, model, reply.input_tokens, reply.output_tokens, took, instead)
         assert failure is not None
         log.warning("%s: %s gave no answer (%s)", purpose, model.label, failure.status)
+        if model.is_own:
+            instead = in_words(model.title, trouble_with(failure.status, str(failure)))
         if failure.retry_at is not None:
             resting[model.provider, model.name] = failure.retry_at
             line.insert(0, model)
@@ -299,14 +311,15 @@ async def first_free(
     *,
     max_output: int,
     min_output: int,
+    user_id: uuid.UUID | None = None,
 ) -> Model | None:
     """Who would answer this right now."""
-    resting = await models_at_rest(session)
+    resting = await models_at_rest(session, user_id)
     tokens = estimate_tokens(prompt)
     for model in models:
         room = _room(model, tokens, max_output)
         if (
-            is_configured(settings, model.provider)
+            can_ask(settings, model)
             and (model.provider, model.name) not in resting
             and room >= max(min_output, model.needs)
         ):
@@ -432,11 +445,17 @@ def call_made(
     )
 
 
-async def models_at_rest(session: AsyncSession) -> dict[tuple[str, str], datetime]:
-    """Models to leave alone, and until when."""
+async def models_at_rest(
+    session: AsyncSession, user_id: uuid.UUID | None = None
+) -> dict[tuple[str, str], datetime]:
+    """Models to leave alone, and until when. An own one only rests for the person whose account
+    it was."""
     rows = await session.execute(
         select(ModelCall.provider, ModelCall.model, func.max(ModelCall.retry_at))
-        .where(ModelCall.retry_at > datetime.now(UTC))
+        .where(
+            ModelCall.retry_at > datetime.now(UTC),
+            or_(ModelCall.provider != "openrouter", ModelCall.user_id == user_id),
+        )
         .group_by(ModelCall.provider, ModelCall.model)
     )
     return {(provider, model): until for provider, model, until in rows if until}

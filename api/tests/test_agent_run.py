@@ -12,6 +12,7 @@ import pytest
 import respx
 from agents.testing import ScriptedModel
 from fastapi import FastAPI
+from pydantic import SecretStr
 from sqlalchemy import select
 
 from landswell.agent import run
@@ -21,9 +22,10 @@ from landswell.agent.run import OFF_TOPIC, Earlier, Outcome, Reply, pursue
 from landswell.agent.steps import Step, Steps
 from landswell.core.config import Settings
 from landswell.db.models import Application, Preferences
-from landswell.llm.router import NoModelAvailable
+from landswell.llm.router import ROUTES, NoModelAvailable
 from tests.agent_helpers import (
     FERRIES,
+    GPT,
     SAUNAS,
     Opening,
     World,
@@ -35,12 +37,14 @@ from tests.agent_helpers import (
     set_up,
 )
 from tests.cv_helpers import GROQ, model_reply
+from tests.openrouter_helpers import KEY, SONNET
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("db")]
 
 GOAL = "Find backend jobs in Tampere"
 SEARCH = {"work": "backend", "places": ["Tampere"], "without_finnish": True}
 NO_KEYS = Settings(environment="test", supabase_url="https://test-project.supabase.co")
+OWN = (SONNET.as_model(SecretStr(KEY)), *ROUTES["run_agent"])
 
 
 @pytest.fixture
@@ -517,6 +521,45 @@ async def test_a_model_that_never_gets_to_an_answer(
     assert world.asked[-1]["messages"][-1]["content"] == ANSWER_NOW
     assert world.asked[-1]["tool_choice"] == "none"
     assert "tool_choice" not in world.asked[-2]
+
+
+async def test_their_own_model_may_take_longer(
+    desk: Desk, settings: Settings, providers: Providers
+) -> None:
+    works = ("backend", "data", "cloud", "python", "java", "sales", "go", "design", "testing",
+             "security", "mobile", "games", "embedded", "support", "platform")  # fmt: skip
+    looks = [
+        chat(tool="search_jobs", sent=json.dumps({"why": "Look", "work": work}),
+             tokens=(4_000, 0, 60))
+        for work in works
+    ]  # fmt: skip
+    world = providers(own=[*looks, chat("None of them fit.")])
+
+    outcome = await pursue(desk, GOAL, models=OWN)
+
+    assert (outcome.status, outcome.cut_short) == ("done", None)
+    assert set(world.models) == {SONNET.name} and len(world.asked) == run.OWN_QUESTIONS
+    assert world.asked[-1]["messages"][-1]["content"] == ANSWER_NOW
+
+
+async def test_a_free_model_goes_on_where_theirs_stopped(
+    desk: Desk, settings: Settings, providers: Providers
+) -> None:
+    look = chat(tool="search_jobs", sent=json.dumps({"why": "Look"} | SEARCH))
+    world = providers(own=[look, refused(402, "Out of credits")], gpt=[chat("None of them fit.")])
+
+    outcome = await pursue(desk, GOAL, models=OWN)
+
+    assert outcome.answer is not None and outcome.answer.text == "None of them fit."
+    assert world.models == [SONNET.name, SONNET.name, GPT]
+    search, went_on = desk.steps.all
+    assert search.asked is not None and search.asked.model == "claude-sonnet-5.6 on OpenRouter"
+    assert (went_on.kind, went_on.title, went_on.status) == (
+        "wait", "Went on with a free model", "done",
+    )  # fmt: skip
+    assert went_on.found == (
+        "Claude Sonnet 5.6 didn't answer: there's no credit left in your OpenRouter account."
+    )
 
 
 async def test_the_questions_before_a_pause_count_too(

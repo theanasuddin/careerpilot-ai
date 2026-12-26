@@ -45,6 +45,7 @@ from landswell.letters.questions import only_they_know
 from landswell.letters.review import review
 from landswell.letters.store import LimitReached
 from landswell.letters.write import Writer
+from landswell.llm.own import routes_for
 from landswell.llm.router import NoModelAvailable
 
 router = APIRouter(tags=["interviews"], responses=ERROR_RESPONSES)
@@ -286,7 +287,9 @@ async def show_an_example(
             raise LimitReached("write_answer")
         await session.commit()
         grounds = grounds.with_own_words(notes)
-        writer = Writer(session, request.app.state.settings, grounds, user_id=user.id, seconds=60)
+        settings = request.app.state.settings
+        routes = await routes_for(session, settings, user.id, "interview")
+        writer = Writer(session, settings, grounds, user_id=user.id, routes=routes, seconds=60)
         try:
             written = await writer.answer(question, aloud=True)
         except NoModelAvailable:
@@ -400,8 +403,9 @@ async def _feedback(
     if with_model and not only_they_know(asked.question):
         try:
             said = await coach(
-                session, settings, body.answer, asked, outline, grounds, remarks, user_id=user_id
-            )
+                session, settings, body.answer, asked, outline, grounds, remarks, user_id=user_id,
+                routes=await routes_for(session, settings, user_id, "interview"),
+            )  # fmt: skip
         except NoModelAvailable:
             pass
         else:

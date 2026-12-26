@@ -41,6 +41,7 @@ from landswell.db.models import Application, ApplicationCv, Profile
 from landswell.db.usage import give_back, use_one
 from landswell.letters.sources import BothSides, read_both_sides
 from landswell.letters.store import QUIET, EmptyProfile, LimitReached, Problem, StillWriting
+from landswell.llm.own import routes_for
 from landswell.llm.router import NoModelAvailable
 from landswell.profile.store import ProfileParts, read_parts
 from landswell.reading.spelling import is_english
@@ -272,7 +273,7 @@ async def _write(
             settled = [change for change in before if change.state != "open"]
             tailor = Tailor(
                 session, settings, sides, settled=settled, user_id=user_id, tell=store,
-                seconds=seconds,
+                routes=await routes_for(session, settings, user_id, "cv"), seconds=seconds,
             )  # fmt: skip
             try:
                 await tailor.look()

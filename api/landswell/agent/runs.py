@@ -23,6 +23,7 @@ from landswell.core.config import Settings
 from landswell.core.live import Live, Tell
 from landswell.db.models import AgentRun, AgentStep
 from landswell.db.usage import give_back, use_one
+from landswell.llm.own import routes_for
 
 log = logging.getLogger(__name__)
 
@@ -230,6 +231,8 @@ async def _work(
             tokens=run.input_tokens + run.output_tokens,
         )
         desk = await open_desk(sessions, settings, run.user_id, steps, run_id)
+        async with sessions() as session:
+            routes = await routes_for(session, settings, run.user_id, "agent")
         outcome = await pursue(
             desk,
             run.goal,
@@ -246,6 +249,7 @@ async def _work(
                 if step.call_id and step.status in ("approved", "declined")
             ],
             stop_asked=stop_asked,
+            models=routes["run_agent"],
         )
         answer = outcome.answer
         values: dict[str, Any] = {

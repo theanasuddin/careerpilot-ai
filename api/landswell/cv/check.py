@@ -17,7 +17,7 @@ from landswell.cv.tailor import Tailor
 from landswell.db.models import Application
 from landswell.letters.check import an_ad
 from landswell.letters.sources import read_both_sides
-from landswell.llm.router import NoModelAvailable, only
+from landswell.llm.router import ROUTES, NoModelAvailable, Routes, only
 from landswell.profile.sample import calls_of, made_up_person, unanswered
 
 
@@ -48,8 +48,8 @@ async def check_cv(
     check = CvCheck(f"{job.title}, {job.company_name}")
     async with made_up_person(sessions) as user_id, sessions() as session:
         sides = await read_both_sides(session, Application(user_id=user_id, job_id=job.id))
-        models = only("suggest_cv", model, effort)
-        tailor = Tailor(session, settings, sides, user_id=user_id, models=models)
+        routes: Routes = {**ROUTES, "suggest_cv": only("suggest_cv", model, effort)}
+        tailor = Tailor(session, settings, sides, user_id=user_id, routes=routes)
         started = time.monotonic()
         with suppress(NoModelAvailable):
             await tailor.look()

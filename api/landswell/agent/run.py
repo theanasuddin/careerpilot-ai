@@ -56,6 +56,8 @@ MAX_QUESTIONS = 9
 # "No, only remote ones" is new work: look, read, propose and answer.
 AFTER_A_REPLY = 4
 RUN_TOKENS = 45_000
+# When it's the person's own account that answers, there's no need to be short with them.
+OWN_QUESTIONS, OWN_TOKENS = 16, 150_000
 # With less time than this left, the next question has to be the last.
 LAST_SECONDS = 30.0
 # How often to see whether the person wants to stop, during a wait.
@@ -131,23 +133,28 @@ async def pursue(
     """Work on a goal until there's an answer, or a change that needs the person's yes.
 
     A run that waited goes on with what it `paused` with and the person's `replies`.
-    `models` and `model` stand in for the usual ones in checks and tests.
+    `models` puts the one first that the person has picked. `model` stands in for all of them in
+    tests.
     """
     steps = desk.steps
     deadline = desk.deadline = Deadline(RUN_SECONDS, MOST_SECONDS)
     comments = [step.comment for step in steps.all if step.comment]
     desk.they_wrote = [goal, *([earlier.goal] if earlier else []), *comments]
     desk.comments = len(comments)
-    most = max(MAX_QUESTIONS, steps.questions + AFTER_A_REPLY if paused else 0)
 
     async def before_question() -> bool:
         if await stop_asked():
             raise RunStopped
         if not deadline.left:
             raise TimeoutError
+        most, tokens = (
+            (OWN_QUESTIONS, OWN_TOKENS) if routed.asks_own else (MAX_QUESTIONS, RUN_TOKENS)
+        )
+        if paused:
+            most = max(most, asked_before + AFTER_A_REPLY)
         return (
             steps.questions >= most - 1
-            or steps.tokens >= RUN_TOKENS * 0.8
+            or steps.tokens >= tokens * 0.8
             or deadline.left < LAST_SECONDS
         )
 
@@ -162,9 +169,14 @@ async def pursue(
         if stopped:
             raise RunStopped
 
+    async def go_on_without(why: str) -> None:
+        await steps.add("wait", "Went on with a free model", found=why, status="done")
+
+    asked_before = steps.questions
     routed = RoutedModel(
         desk.sessions, desk.settings, user_id=desk.user_id, deadline=deadline,
-        before=before_question, on_answer=steps.answered, wait=wait, models=models,
+        before=before_question, on_answer=steps.answered, wait=wait, on_silence=go_on_without,
+        models=models,
     )  # fmt: skip
     agent = Agent[Desk](
         name="CareerAssistantAgent",
@@ -201,7 +213,7 @@ async def pursue(
             while True:
                 # We count the questions ourselves, and the SDK's limit is only a second net.
                 result = await Runner.run(
-                    agent, start, context=desk, max_turns=5 * MAX_QUESTIONS, run_config=config
+                    agent, start, context=desk, max_turns=5 * OWN_QUESTIONS, run_config=config
                 )
                 if result.interruptions:
                     start = result.to_state()

@@ -23,6 +23,7 @@ from landswell.jobs.ingest import ingest_board
 from landswell.jobs.reading import read_ads
 from tests.jobs_helpers import add_company, posting
 from tests.matching_helpers import add_person
+from tests.openrouter_helpers import SONNET
 
 
 @dataclass(frozen=True)
@@ -177,12 +178,13 @@ type Reply = httpx2.Response | Exception
 
 
 class World:
-    """Both providers. Each model gives its replies in turn, and the last one from then on."""
+    """All providers. Each model gives its replies in turn, and the last one from then on."""
 
     def __init__(self, **replies: list[Reply]) -> None:
-        names = {"gpt": GPT, "qwen": QWEN, "cloudflare": CLOUDFLARE}
+        names = {"gpt": GPT, "qwen": QWEN, "cloudflare": CLOUDFLARE, "own": SONNET.name}
         self._replies = {names[name]: list(given) for name, given in replies.items()}
         self.asked: list[dict[str, Any]] = []
+        self.keys: list[str] = []
 
     @property
     def models(self) -> list[str]:
@@ -191,6 +193,7 @@ class World:
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         self.asked.append(body)
+        self.keys.append(request.headers["authorization"].removeprefix("Bearer "))
         replies = self._replies.get(body["model"], [refused(500, "Down")])
         reply = replies.pop(0) if len(replies) > 1 else replies[0]
         if isinstance(reply, Exception):

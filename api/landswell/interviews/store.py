@@ -44,6 +44,7 @@ from landswell.letters.sources import BothSides, read_both_sides
 from landswell.letters.store import LimitReached, earlier_answers, names_company
 from landswell.letters.text import as_people_say
 from landswell.llm.grounding import Line
+from landswell.llm.own import routes_for
 from landswell.llm.router import NoModelAvailable
 from landswell.tasks.queue import enqueue
 
@@ -407,9 +408,11 @@ async def _word(
     before = {row.id: as_asked(row) for row in rows}
     values: dict[str, Any] = {"status": "ready", "problem": None, "retry_at": None}
     try:
+        routes = await routes_for(session, settings, user_id, "interview")
         found = await word_them(
-            session, settings, list(before.values()), sides, user_id=user_id, seconds=seconds
-        )
+            session, settings, list(before.values()), sides, user_id=user_id, routes=routes,
+            seconds=seconds,
+        )  # fmt: skip
     except NoModelAvailable as exc:
         busy: Problem = "models_busy" if exc.configured else "models_missing"
         values |= {"problem": busy, "retry_at": exc.retry_at}

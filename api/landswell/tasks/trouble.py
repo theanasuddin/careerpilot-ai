@@ -128,7 +128,12 @@ async def _models(session: AsyncSession, now: datetime) -> list[Trouble]:
             asked,
             func.max(ModelCall.id),
         )
-        .where(ModelCall.created_at > now - DAY, ModelCall.status != "rate_limited")
+        .where(
+            ModelCall.created_at > now - DAY,
+            ModelCall.status != "rate_limited",
+            # What's wrong with someone's own account is for them to know, and they're told.
+            ModelCall.provider != "openrouter",
+        )
         .group_by(ModelCall.provider, ModelCall.model)
         .having(asked >= ENOUGH_QUESTIONS, worked == 0)
         .order_by(ModelCall.provider, ModelCall.model)

@@ -37,6 +37,8 @@ from landswell.jobs.listing import JobSort, Places, Search
 from landswell.jobs.search import EmploymentType, Verdict, WorkMode
 from landswell.letters.store import Decision, Problem
 from landswell.letters.text import LineKind
+from landswell.llm.catalog import Kind as ModelWork
+from landswell.llm.trouble import Trouble
 from landswell.matching.evidence import Met
 from landswell.matching.measure import Rating
 from landswell.matching.rating import WayName
@@ -262,6 +264,95 @@ class ModelUseOut(BaseModel):
 
 class ModelsOut(BaseModel):
     models: list[ModelUseOut]
+
+
+class SharedModelOut(BaseModel):
+    """One of the free models that everyone here shares."""
+
+    name: str
+    title: str
+
+
+class PickedModelOut(SharedModelOut):
+    # Whether it goes through their own account.
+    own: bool
+
+
+class WorkOut(BaseModel):
+    """A kind of work that a model does for someone, and which one."""
+
+    kind: ModelWork
+    # None when they leave it to us.
+    picked: PickedModelOut | None
+    # Who does it then, or when theirs has no answer. The first one is asked first.
+    usual: list[SharedModelOut]
+
+
+class ModelAccountOut(BaseModel):
+    """Their account at OpenRouter."""
+
+    connected_at: datetime
+    # The page of our key there, where they can give it a limit or delete it.
+    page: str
+    # Why the last question within a day had no answer, if it had none, and that in words.
+    trouble: Trouble | None
+    said: str | None
+
+
+class ModelChoicesOut(BaseModel):
+    work: list[WorkOut]
+    account: ModelAccountOut | None
+    # OpenRouter's page where they say yes. None when this server has nothing to lock a key with.
+    connect_at: str | None
+
+
+class ModelPickIn(BaseModel):
+    # None leaves it to us.
+    name: str | None = Field(max_length=200)
+    own: bool = False
+
+
+class ConnectIn(BaseModel):
+    """What OpenRouter sent back with them, and what their page kept to itself."""
+
+    code: str = Field(min_length=1, max_length=500)
+    verifier: str = Field(min_length=43, max_length=128)
+
+
+class CreditOut(BaseModel):
+    """What OpenRouter says about our key, in dollars and questions."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    used_this_month: float
+    # What's left of the limit they've given it. None without one.
+    left: float | None
+    free_left: int | None
+    free_a_day: int | None
+
+
+class OfferedModelOut(BaseModel):
+    """A model that someone can use with an account of their own."""
+
+    name: str
+    title: str
+    maker: str
+    # From 0 to 100, in tests of knowledge, reasoning and code. None when nobody has tested it.
+    strength: int | None
+    free: bool
+    # Dollars for a million tokens.
+    to_read: float
+    to_write: float
+    # About how many dollars it takes for one of each kind of work.
+    costs: dict[ModelWork, float]
+
+
+class OfferOut(BaseModel):
+    # The strongest first.
+    models: list[OfferedModelOut]
+    strongest: str | None
+    best_for_its_price: str | None
+    best_free: str | None
 
 
 class DemoOut(BaseModel):
