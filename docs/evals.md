@@ -136,6 +136,31 @@ The check can't know what's true. It sees that nothing on the profile or in the 
 and asks the person, who has the last word. A mark on a sentence that's fine costs them a click, and
 a made-up sentence without one could cost them the job, so in doubt it asks.
 
+## Letters before and after a change
+
+On 26 December the second model that read every draft went out again. Since then rules cut what doesn't
+hold, and the model that wrote the letter corrects the rest (decision 6 says why). The demo has the same
+twelve letters from before and after: one made-up person and one made-up ad, in six tones with two
+beginnings. A script shuffled them into twelve pairs and kept to itself which letter was the newer one.
+Each pair was read and judged, and only then did the script say.
+
+| | Before | After |
+| --- | --- | --- |
+| The better letter of the pair | 0 of 12 | 12 of 12, two of them by a little |
+| Letters that a model wrote parts of again | 10 | 1 |
+| Words between the greeting and the goodbye | 142 | 130 |
+| Seconds until the letter was there | 6.7 | 1.1 |
+
+Nine of the older letters had a sentence that nobody would say, such as "I can keep the harbours fast
+during peak load by applying the indexing improvements I implemented in the Saunavuoro booking service".
+Most of those came from the second model. Two told the same piece of work twice.
+
+That's a clear result, and a small one. Twelve letters to one employer say little about other ads, and
+whoever judged them had written the instructions for both versions. What the newer ones have in common is
+plain to see, too: nearly all of them offer to show the index that made a search faster. In the demo it's
+the same person and the same ad each time, so that's what the plan picks. Somebody who sends two letters
+to one employer would have to change it.
+
 ## What isn't measured here
 
 The scores are one thing. Only a person can say which jobs they'd apply to, so the app asks at
