@@ -51,6 +51,7 @@ from landswell.llm.router import (
     ask_for_text,
     first_free,
 )
+from landswell.profile.shapes import StoryTopic
 from landswell.voice.tones import Opening
 from landswell.voice.voice import Voice
 
@@ -193,7 +194,8 @@ class Writer:
         """An answer to a question in a form, or in an interview when it's to be said aloud. Or
         what the person would have to say first. Raises NoModelAvailable when there's neither."""
         self._ask_about(question)
-        if not self.grounds.own and (tell := to_tell_first(question)):
+        told: list[StoryTopic] = [story.topic for story in self.grounds.told]
+        if not self.grounds.own and (tell := to_tell_first(question, told)):
             await self._steps.begin("read", "Reading the question")
             await self._steps.done("Has a question for you", tell)
             return Written("", {}, "", self.steps, asks=tell)
@@ -277,6 +279,8 @@ class Writer:
         said = f"{len(grounds.ad)} lines of the ad and {len(grounds.profile)} of your profile"
         if grounds.own:
             said += ", and what you said about this job"
+        elif self._question and grounds.told:
+            said += f", and your own words about {grounds.told[0].yours}"
         if missing := len(grounds.missing):
             things = "thing" if missing == 1 else "things"
             said += f". Your profile doesn't show {missing} {things} the ad asks for"
@@ -294,6 +298,7 @@ class Writer:
             short=short,
             gap=plan is None or plan.gap is not None,
             may_confess=bool(self.grounds.own),
+            told=plan is not None and plan.story is not None,
         )
         return (self._system or for_a_letter(self._voice, opens)).replace("{shape}", shape)
 
@@ -356,10 +361,11 @@ class Writer:
         self, question: str, max_chars: int | None, *, aloud: bool
     ) -> tuple[list[str] | str, str]:
         """The sentences of an answer, or a question to the person."""
+        told = [story.label for story in self.grounds.told]
         system = (
-            for_an_answer_aloud(WORDS_ALOUD)
+            for_an_answer_aloud(WORDS_ALOUD, told)
             if aloud
-            else for_an_answer(self._voice, words_for(max_chars))
+            else for_an_answer(self._voice, words_for(max_chars), told)
         )
         models = self._writers
         leaves_it: tuple[str, str] | None = None

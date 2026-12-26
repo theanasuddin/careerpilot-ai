@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,7 @@ from landswell.profile.shapes import (
     OwnSection,
     ProfileItemIn,
     SpokenLanguage,
+    Story,
     tidy_skills,
 )
 
@@ -82,14 +84,23 @@ async def replace_languages(
 async def replace_own_sections(
     session: AsyncSession, user_id: uuid.UUID, sections: Iterable[OwnSection]
 ) -> None:
-    """No score depends on these, so nothing else is out of date. The caller commits."""
+    """The caller commits."""
+    await _save_quietly(session, user_id, own_sections=[each.model_dump() for each in sections])
+
+
+async def replace_stories(
+    session: AsyncSession, user_id: uuid.UUID, stories: Iterable[Story]
+) -> None:
+    """The caller commits."""
+    await _save_quietly(session, user_id, stories=[each.model_dump() for each in stories])
+
+
+async def _save_quietly(session: AsyncSession, user_id: uuid.UUID, **values: Any) -> None:
+    """No score depends on these, so nothing else is out of date."""
     await session.execute(
         update(Profile)
         .where(Profile.user_id == user_id)
-        .values(
-            own_sections=[section.model_dump() for section in sections],
-            updated_at=Profile.updated_at,
-        )
+        .values(**values, updated_at=Profile.updated_at)
         .execution_options(synchronize_session=False)
     )
 

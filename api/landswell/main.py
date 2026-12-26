@@ -11,6 +11,7 @@ from landswell.api import (
     adding,
     agent,
     applications,
+    attachments,
     companies,
     cvs,
     demo,
@@ -28,6 +29,7 @@ from landswell.api import (
     me,
     messages,
     numbers,
+    packs,
     preparation,
     profile,
     ratings,
@@ -95,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(profile.router)
     app.include_router(documents.router)
+    app.include_router(attachments.router)
     app.include_router(adding.router)
     app.include_router(jobs.router)
     app.include_router(companies.router)
@@ -108,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(texts.router)
     app.include_router(writing.router)
     app.include_router(cvs.router)
+    app.include_router(packs.router)
     app.include_router(design.router)
     app.include_router(agent.router)
     app.include_router(emails.router)

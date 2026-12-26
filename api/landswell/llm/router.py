@@ -62,6 +62,7 @@ Purpose = Literal[
     "explain_match",
     "run_agent",
     "check_goal",
+    "read_attachment",
     "pick_jobs",
     "write_text",
     "fix_letter",
@@ -96,6 +97,8 @@ ROUTES: Routes = {
     "pick_jobs": (GROQ_GPT_OSS_120B, CLOUDFLARE_GPT_OSS_120B, GROQ_QWEN),
     # One small question before each run, for small models.
     "check_goal": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
+    # What a certificate is and who it's from, when our rules can't tell.
+    "read_attachment": (GROQ_GPT_OSS_20B, CLOUDFLARE_GEMMA),
     # A letter or an answer to a form. Qwen writes the way people do, in two seconds. At Groq it
     # can write one letter a minute, so Cloudflare's copy takes the second draft. The next one
     # lists facts unless it thinks for longer.

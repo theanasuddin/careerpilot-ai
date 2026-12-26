@@ -122,7 +122,7 @@ async def test_before_anyone_asks_it_is_the_profile(cvs: Cvs) -> None:
     now = await cvs.cv()
     assert (now["status"], now["changes"], now["open"]) == ("none", [], 0)
     assert (now["left"], now["a_day"], now["can_write"]) == (8, 8, True)
-    assert now["gaps"] == ["Apache Kafka", "Data quality"]
+    assert now["gaps"] == [["Apache Kafka"], ["Data quality"]]
     assert now["cv"]["headline"] == {"text": "Data engineer", "change": None}
     assert lines(now["cv"]) == [LINE, MODELS]
 

@@ -20,6 +20,7 @@ from landswell.db.models import (
     Application,
     ApplicationEvent,
     ApplicationText,
+    Attachment,
     Email,
     Interview,
     InterviewPrep,
@@ -306,6 +307,31 @@ async def test_what_they_hear_about_it(
     assert "WHAT TO GET ACROSS" not in email.plain
     assert email.plain.index("First call\n") < email.plain.index("Final interview\n")
     assert "api=1&query=Kalevankatu+12%2C+Helsinki" in email.plain
+
+
+@pytest.mark.db
+async def test_what_to_take_along(
+    app: FastAPI, settings: Settings, user_id: uuid.UUID, ids: dict[Opening, int]
+) -> None:
+    application = await save(app, user_id, ids[SAUNAS], stage="interview")
+    await invited(app, application, here() + DAY, kind="on_site", place="Satamakatu 4, Tampere")
+    async with app.state.sessionmaker() as session:
+        session.add(
+            Attachment(
+                user_id=user_id, kind="work_certificate", issuer="Tuulikello Oy", file_name="t.pdf",
+                size_bytes=1, pages=1, sha256="a" * 64, storage_path="a", plain_text="",
+            )
+        )  # fmt: skip
+        assert await put_interviews(session, settings, user_id, here())
+    [email] = await emails(app, "interview")
+    along = email.plain[email.plain.index("WHAT TO TAKE ALONG") : email.plain.index("WHAT TO GET")]
+    assert [line for line in along.splitlines() if line] == [
+        "WHAT TO TAKE ALONG",
+        "Your letter and your CV",
+        "Work certificate, Tuulikello",
+        "Print all of it:",
+        f"{WEB}/applications/{application}/interview",
+    ]
 
 
 @pytest.mark.db

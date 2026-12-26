@@ -2,13 +2,13 @@
 
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import replace
 from typing import Literal
 from urllib.parse import quote
 
 from fastapi import Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.api.problems import Responses
@@ -18,8 +18,7 @@ from landswell.documents.extract import MIME_TYPES
 from landswell.typeset.design import Design, Squeeze
 from landswell.typeset.engine import LatexFailed
 from landswell.typeset.fit import Fitted, fit
-from landswell.typeset.pages import in_one
-from landswell.typeset.paper import CvPaper, DayPaper, LetterPaper, Paper, Printable, file_name
+from landswell.typeset.paper import CvPaper, DayPaper, Paper, Printable, file_name
 from landswell.typeset.store import read_choices
 
 log = logging.getLogger(__name__)
@@ -57,18 +56,15 @@ async def file_of(
     return _download(data, file_name(paper, design.file_names), format)
 
 
-async def letter_with_cv(
-    session: AsyncSession, user_id: uuid.UUID, letter: LetterPaper, cv: CvPaper
-) -> Response:
-    """Both in one PDF, for the many forms and emails with room for one file. Commits."""
+async def typeset_files(
+    session: AsyncSession, user_id: uuid.UUID, papers: Sequence[Paper]
+) -> list[bytes]:
+    """A PDF of each, the way they chose. Commits."""
     choices = await read_choices(session, user_id)
-    letter = replace(letter, with_cv=True)
-    first, second = [
+    return [
         (await set_in_type(session, user_id, paper, choices.design(paper.written))).printed.pdf
-        for paper in (letter, cv)
+        for paper in papers
     ]
-    name = file_name(letter, choices.design(letter.written).file_names)
-    return _download(await in_one(first, second), name, "pdf")
 
 
 async def day_as_pdf(session: AsyncSession, user_id: uuid.UUID, paper: DayPaper) -> Response:
@@ -76,6 +72,22 @@ async def day_as_pdf(session: AsyncSession, user_id: uuid.UUID, paper: DayPaper)
     design = (await read_choices(session, user_id)).design(paper.written)
     fitted = await set_in_type(session, user_id, paper, design)
     return _download(fitted.printed.pdf, file_name(paper, design.file_names), "pdf")
+
+
+# An answer in one piece may have 4.5 MB on Vercel. One that comes in pieces has no such limit.
+_PIECE = 64 * 1024
+
+
+def streamed(data: bytes, name: str, kind: str) -> StreamingResponse:
+    """A file of any size. `name` has its ending."""
+    return StreamingResponse(
+        (data[start : start + _PIECE] for start in range(0, len(data), _PIECE)),
+        media_type=kind,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+            "Content-Length": str(len(data)),
+        },
+    )
 
 
 def _download(data: bytes, name: str, format: FileFormat) -> Response:

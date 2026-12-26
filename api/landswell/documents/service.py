@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.core.config import Settings
 from landswell.db.models import Document
-from landswell.documents.draft import Draft, cv_language, draft_from_rules
+from landswell.documents.draft import Draft, draft_from_rules
 from landswell.documents.extract import MIME_TYPES, Link, extract
+from landswell.documents.headings import cv_language
 from landswell.documents.own_sections import find_own_sections, without_own_sections
 from landswell.documents.reader import read_with_model
 from landswell.documents.storage import CvStorage

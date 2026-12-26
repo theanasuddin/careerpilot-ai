@@ -13,8 +13,9 @@ from docx.oxml.ns import qn
 from landswell.cv.document import compose, language_written
 from landswell.cv.wording import WORDINGS, PaperLanguage, language_of
 from landswell.db.models import Profile, ProfileItem, ProfileLanguage, ProfileSkill
-from landswell.documents.draft import cv_language, draft_from_rules
+from landswell.documents.draft import draft_from_rules
 from landswell.documents.extract import extract, read_pdf
+from landswell.documents.headings import cv_language
 from landswell.profile.store import ProfileParts
 from landswell.reading.language_names import (
     LANGUAGE_NAMES,

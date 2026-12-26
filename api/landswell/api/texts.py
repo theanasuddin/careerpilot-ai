@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.sse import EventSourceResponse
 
-from landswell.api.files import A_FILE, FileFormat, file_of, letter_with_cv
+from landswell.api.files import A_FILE, FileFormat, file_of
 from landswell.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
 from landswell.api.schemas import (
     ERROR_RESPONSES,
@@ -43,11 +43,17 @@ from landswell.db.models import Application, ApplicationText
 from landswell.db.usage import DAILY_LIMITS, left_today
 from landswell.demo import letter as recording
 from landswell.letters import store
-from landswell.letters.questions import WHY_ONLY_YOU, only_they_know, to_tell_first
+from landswell.letters.questions import (
+    WHY_ONLY_YOU,
+    only_they_know,
+    story_asked_for,
+    to_tell_first,
+)
 from landswell.letters.review import Sentence, advice_on
 from landswell.letters.sources import BothSides, read_both_sides
 from landswell.llm.grounding import Line
-from landswell.typeset.store import cv_for, letter_for
+from landswell.profile.shapes import StoryTopic
+from landswell.typeset.store import letter_for
 
 router = APIRouter(tags=["letters"], responses=ERROR_RESPONSES)
 
@@ -63,6 +69,7 @@ def _sentence(sentence: Sentence) -> CheckedSentenceOut:
         text=sentence.text,
         doubts=list(sentence.doubts),
         vouched=sentence.vouched,
+        skills=list(sentence.skills),
         habits=[str(habit) for habit in sentence.habits],
         typos=[TypoOut.model_validate(typo) for typo in sentence.typos],
         kept=sentence.kept,
@@ -71,11 +78,23 @@ def _sentence(sentence: Sentence) -> CheckedSentenceOut:
     )
 
 
-def _to_tell_first(text: ApplicationText) -> str | None:
+def _to_tell_first(text: ApplicationText, sides: BothSides) -> str | None:
     """What a question waits for, before anyone has tried to answer it."""
-    if text.kind != "answer" or text.body or text.own_words or not text.question:
+    if text.body or text.own_words or not text.question or only_they_know(text.question):
         return None
-    return None if only_they_know(text.question) else to_tell_first(text.question)
+    return to_tell_first(text.question, _told(sides))
+
+
+def _new_story(text: ApplicationText, sides: BothSides) -> StoryTopic | None:
+    """What they're asked to tell about here and haven't told about on their profile."""
+    if not text.question or only_they_know(text.question):
+        return None
+    topic = story_asked_for(text.question)
+    return None if topic in _told(sides) else topic
+
+
+def _told(sides: BothSides) -> list[StoryTopic]:
+    return [story.topic for story in sides.grounds.stories if story.for_models]
 
 
 def _version_before(text: ApplicationText) -> VersionOut | None:
@@ -101,7 +120,8 @@ def _out(
         question=text.question,
         max_chars=text.max_chars,
         only_you=WHY_ONLY_YOU[topic] if topic else None,
-        asks=text.asks or _to_tell_first(text),
+        asks=text.asks or _to_tell_first(text, sides),
+        story=_new_story(text, sides),
         earlier=EarlierAnswerOut.model_validate(earlier) if earlier else None,
         own_words=text.own_words,
         short=text.short,
@@ -427,7 +447,7 @@ type Approved = Annotated[tuple[ApplicationText, Application], Depends(_approved
 _FILE = {**NONE, **NOT_NOW, **LIMIT, **A_FILE}
 
 
-# These two come before the one with a format, or they'd be taken for one.
+# This one comes before the one with a format, or it'd be taken for one.
 @router.get("/texts/{text_id}/previous", responses={**NONE, **NOT_NOW})
 async def read_previous(text_id: uuid.UUID, user: CurrentUserDep, session: SessionDep) -> TextOut:
     """The version before this one, with what the checks say about it."""
@@ -435,14 +455,6 @@ async def read_previous(text_id: uuid.UUID, user: CurrentUserDep, session: Sessi
         text, application = await store.find(session, user.id, text_id)
         before = store.before(text)
     return _out(before, await read_both_sides(session, application))
-
-
-@router.get("/texts/{text_id}/with-cv", response_class=Response, responses=_FILE)
-async def letter_with_the_cv(found: Approved, session: SessionDep) -> Response:
-    """An approved letter in one PDF with the CV for the same job, for forms that take one file."""
-    text, application = found
-    letter, cv = await letter_for(session, application, text), await cv_for(session, application)
-    return await letter_with_cv(session, application.user_id, letter, cv)
 
 
 @router.get("/texts/{text_id}/{format}", response_class=Response, responses=_FILE)

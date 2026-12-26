@@ -308,10 +308,19 @@ def _leave_out(asked: Asked, cv: Cv, wanted: int | None) -> Iterable[Change]:
 def gaps(found: JobRequirements, person: Person) -> list[str]:
     """What the ad insists on and the profile doesn't show: "Kafka", or "Go or Rust" when one of
     them is enough."""
+    return [either(names) for names in skills_not_shown(found, person)]
+
+
+def either(names: Sequence[str]) -> str:
+    first, *others = names
+    return listing([first, *map(in_a_sentence, others)], "or")
+
+
+def skills_not_shown(found: JobRequirements, person: Person) -> list[list[str]]:
+    """The same as names, and one of each list is enough."""
     known = catalog().skills
     return [
-        listing([known[first].name, *(in_a_sentence(known[slug].name) for slug in others)], "or")
-        for first, *others in missing_skills(found, person)[:MAX_GAPS]
+        [known[slug].name for slug in choice] for choice in missing_skills(found, person)[:MAX_GAPS]
     ]
 
 

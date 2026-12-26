@@ -17,7 +17,8 @@ from landswell.documents.draft import (
     is_bullet,
     join_lines,
 )
-from landswell.documents.points import DATES, HEADING, NOW, broken_off, is_full, width_near
+from landswell.documents.headings import is_heading
+from landswell.documents.points import DATES, NOW, broken_off, is_full, width_near
 from landswell.documents.redact import is_contact_line
 from landswell.profile.shapes import MAX_HIGHLIGHT, MAX_OWN_LINES, MAX_OWN_SECTIONS
 
@@ -108,7 +109,7 @@ def _below(
     above = lines[number - 1]
     capitals = above.isupper()
     for at, line in enumerate(lines[number:], number + 1):
-        if HEADING.fullmatch(line) or _opens(line):
+        if is_heading(line) or _opens(line):
             return
         # One that we don't know. The names of people can look like that, too.
         if not people and ((capitals and line.isupper()) or _TITLED.fullmatch(line)):

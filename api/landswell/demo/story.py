@@ -132,6 +132,15 @@ class Progress:
 
 
 @dataclass(frozen=True)
+class Paper:
+    """One of her documents, and when she added it. scripts/demo_papers.py makes the files."""
+
+    name: str
+    days: int
+    at: time
+
+
+@dataclass(frozen=True)
 class Kept:
     """A search she keeps, and when she last looked at what's new in it."""
 
@@ -175,7 +184,8 @@ What we offer
 - Time off in winter for everyone who worked in July
 - A work boat. It's smaller than it sounds.
 
-Apply by {closes}.
+Apply by {closes}. Send us your CV, a cover letter and a work sample. One page about something \
+you've built is plenty.
 """,
 )
 
@@ -594,7 +604,13 @@ SEARCHES = (
     ),
 )
 
-# How she signs her letters.
+PAPERS = (
+    Paper("work.pdf", 20, _at(19, 15)),
+    Paper("course.pdf", 20, _at(19, 20)),
+    Paper("sample.pdf", 20, _at(19, 25)),
+    Paper("reference.pdf", 6, _at(21, 40)),
+)
+
 # What she wrote herself, for a letter that sounds like her.
 HER_TEXTS = (
     (
@@ -635,4 +651,5 @@ Now there's a free hour on most Fridays, and somebody has brought a plant.
 I like problems like that. The answer is on the wall, and someone just has to read it.""",
     ),
 )
+# How she signs her letters.
 SIGNATURE = Ink.model_validate_json(Path(__file__).with_name("signature.json").read_text())

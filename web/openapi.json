@@ -1029,6 +1029,73 @@
         ]
       }
     },
+    "/profile/stories": {
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Replace Stories",
+        "description": "What they've told about themselves that isn't for a CV, in the order given.",
+        "operationId": "replace_stories_profile_stories_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoriesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullProfileOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/documents": {
       "get": {
         "tags": [
@@ -1610,6 +1677,957 @@
                   "$ref": "#/components/schemas/DownloadOut"
                 }
               }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments": {
+      "get": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "List Attachments",
+        "description": "The newest first.",
+        "operationId": "list_attachments_attachments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Add Attachment",
+        "description": "A PDF, or photos of the pages in their order, up to 4 MB together. It's sorted at once.",
+        "operationId": "add_attachment_attachments_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_attachment_attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentAddedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many documents, or too much of them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's documents are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/attachments/arrived": {
+      "post": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Add Large Attachment",
+        "description": "A PDF of up to 20 MB, which the browser has put into the person's own folder, because so\nmuch doesn't fit through here. A heavy scan gets lighter.",
+        "operationId": "add_large_attachment_attachments_arrived_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentAddedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many documents, or too much of them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's documents are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/attachments/{attachment_id}": {
+      "get": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Read Attachment",
+        "operationId": "read_attachment_attachments__attachment_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDetailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Say What It Is",
+        "description": "Put right what we made of it, or say that it's right.",
+        "operationId": "say_what_it_is_attachments__attachment_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDetailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Delete Attachment",
+        "description": "Delete it for good. What it has added to the profile stays there.",
+        "operationId": "delete_attachment_attachments__attachment_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{attachment_id}/facts": {
+      "post": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Settle Facts",
+        "description": "Put some of what it says on the profile, or say that it doesn't belong there.",
+        "operationId": "settle_facts_attachments__attachment_id__facts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDetailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{attachment_id}/bars": {
+      "put": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Cover Places",
+        "description": "Put black bars over what nobody needs to see. Only copies that go out have them, and the\npage below is gone from those.",
+        "operationId": "cover_places_attachments__attachment_id__bars_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDetailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{attachment_id}/pages/{number}": {
+      "get": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Show Page",
+        "description": "One page, from 1 on, with its black bars. `bare` leaves those away, to put them elsewhere.",
+        "operationId": "show_page_attachments__attachment_id__pages__number__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          },
+          {
+            "name": "small",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Small"
+            }
+          },
+          {
+            "name": "bare",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Bare"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page as a picture",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{attachment_id}/file": {
+      "get": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Download Attachment",
+        "description": "The file under its proper name, with its black bars.",
+        "operationId": "download_attachment_attachments__attachment_id__file_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attachment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {}
             }
           },
           "401": {
@@ -5906,6 +6924,101 @@
         }
       }
     },
+    "/applications/{application_id}/preparation/papers": {
+      "get": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "All On Paper",
+        "description": "One PDF to print before the interview: the page for the day, and behind it the letter, the\nCV and the documents to take along.",
+        "operationId": "all_on_paper_applications__application_id__preparation_papers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page for the day",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{application_id}/preparation/questions": {
       "post": {
         "tags": [
@@ -7835,103 +8948,6 @@
         }
       }
     },
-    "/texts/{text_id}/with-cv": {
-      "get": {
-        "tags": [
-          "letters"
-        ],
-        "summary": "Letter With The Cv",
-        "description": "An approved letter in one PDF with the CV for the same job, for forms that take one file.",
-        "operationId": "letter_with_the_cv_texts__text_id__with_cv_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "text_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Text Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A PDF, a Word file, or a LaTeX file",
-            "content": {
-              "application/pdf": {},
-              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
-              "application/x-tex": {}
-            }
-          },
-          "401": {
-            "description": "Not signed in, or the session has ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The demo doesn't do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Some fields need fixing",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "There's no such thing",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Not in the state it's in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Today's are used up",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/texts/{text_id}/{format}": {
       "get": {
         "tags": [
@@ -9713,6 +10729,383 @@
           },
           "429": {
             "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/pack": {
+      "get": {
+        "tags": [
+          "packs"
+        ],
+        "summary": "Read Pack",
+        "description": "What the ad asks for, what we'd send, and what they've picked.",
+        "operationId": "read_pack_applications__application_id__pack_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "packs"
+        ],
+        "summary": "Choose Parts",
+        "operationId": "choose_parts_applications__application_id__pack_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "packs"
+        ],
+        "summary": "Go By Our Suggestion",
+        "operationId": "go_by_our_suggestion_applications__application_id__pack_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{application_id}/pack/{format}": {
+      "get": {
+        "tags": [
+          "packs"
+        ],
+        "summary": "Download Pack",
+        "description": "The chosen files, in their order and under their names. With the key of a part in `only`,\nthat one by itself, whether it's chosen or not.",
+        "operationId": "download_pack_applications__application_id__pack__format__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pdf",
+                "zip"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All of it in one PDF, or each file by itself in a ZIP file",
+            "content": {
+              "application/pdf": {},
+              "application/zip": {}
+            }
+          },
+          "404": {
+            "description": "There's no such thing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo doesn't do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields need fixing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state it's in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file storage didn't answer",
             "content": {
               "application/json": {
                 "schema": {
@@ -11678,6 +13071,10 @@
               }
             ]
           },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
           "moved_at": {
             "type": "string",
             "format": "date-time",
@@ -11723,6 +13120,7 @@
           "interview",
           "letter",
           "cv",
+          "answers",
           "moved_at",
           "apply_url",
           "interviews",
@@ -11920,6 +13318,10 @@
               }
             ]
           },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
           "moved_at": {
             "type": "string",
             "format": "date-time",
@@ -11940,6 +13342,7 @@
           "interview",
           "letter",
           "cv",
+          "answers",
           "moved_at"
         ],
         "title": "ApplicationOut"
@@ -12012,6 +13415,66 @@
         "title": "ApplicationRefOut",
         "description": "Where someone is with a job, for wherever the job is shown."
       },
+      "ArrivedIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^in-[0-9a-f-]{36}\\.pdf$",
+            "title": "Name"
+          },
+          "file_name": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "File Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ArrivedIn",
+        "description": "A large file that the browser has put into the person's own folder."
+      },
+      "AskOut": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "cv",
+              "letter",
+              "work_sample",
+              "transcript",
+              "diploma",
+              "work_certificate",
+              "certificate",
+              "reference"
+            ],
+            "title": "What"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "optional": {
+            "type": "boolean",
+            "title": "Optional"
+          },
+          "is_there": {
+            "type": "boolean",
+            "title": "Is There"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "line",
+          "optional",
+          "is_there"
+        ],
+        "title": "AskOut",
+        "description": "A document that an ad asks for, and the sentence that does."
+      },
       "AskedSkillOut": {
         "properties": {
           "skill": {
@@ -12047,6 +13510,695 @@
         ],
         "title": "AskedSkillOut",
         "description": "A skill that jobs within reach ask for as a must."
+      },
+      "AttachmentAddedOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "work_certificate",
+              "diploma",
+              "transcript",
+              "certificate",
+              "language",
+              "reference",
+              "work_sample",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "issued_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued On"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fi",
+                  "sv",
+                  "de"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "is_scan": {
+            "type": "boolean",
+            "title": "Is Scan"
+          },
+          "signed": {
+            "type": "boolean",
+            "title": "Signed"
+          },
+          "shows": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "identity_code",
+                "birth_date"
+              ]
+            },
+            "type": "array",
+            "title": "Shows"
+          },
+          "covered": {
+            "type": "boolean",
+            "title": "Covered"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "looks_like": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cv",
+                  "letter",
+                  "identity"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looks Like"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/SpotOut"
+            },
+            "type": "array",
+            "title": "Found"
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/SpotOut"
+            },
+            "type": "array",
+            "title": "Bars"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/PaperFactOut"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "was_there": {
+            "type": "boolean",
+            "title": "Was There"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "issuer",
+          "issued_on",
+          "language",
+          "label",
+          "name",
+          "file_name",
+          "size_bytes",
+          "pages",
+          "is_scan",
+          "signed",
+          "shows",
+          "covered",
+          "checked",
+          "offers",
+          "created_at",
+          "link",
+          "looks_like",
+          "is_read",
+          "read_by",
+          "found",
+          "bars",
+          "facts",
+          "was_there"
+        ],
+        "title": "AttachmentAddedOut"
+      },
+      "AttachmentDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "work_certificate",
+              "diploma",
+              "transcript",
+              "certificate",
+              "language",
+              "reference",
+              "work_sample",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "issued_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued On"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fi",
+                  "sv",
+                  "de"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "is_scan": {
+            "type": "boolean",
+            "title": "Is Scan"
+          },
+          "signed": {
+            "type": "boolean",
+            "title": "Signed"
+          },
+          "shows": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "identity_code",
+                "birth_date"
+              ]
+            },
+            "type": "array",
+            "title": "Shows"
+          },
+          "covered": {
+            "type": "boolean",
+            "title": "Covered"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "looks_like": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cv",
+                  "letter",
+                  "identity"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looks Like"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/SpotOut"
+            },
+            "type": "array",
+            "title": "Found"
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/SpotOut"
+            },
+            "type": "array",
+            "title": "Bars"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/PaperFactOut"
+            },
+            "type": "array",
+            "title": "Facts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "issuer",
+          "issued_on",
+          "language",
+          "label",
+          "name",
+          "file_name",
+          "size_bytes",
+          "pages",
+          "is_scan",
+          "signed",
+          "shows",
+          "covered",
+          "checked",
+          "offers",
+          "created_at",
+          "link",
+          "looks_like",
+          "is_read",
+          "read_by",
+          "found",
+          "bars",
+          "facts"
+        ],
+        "title": "AttachmentDetailOut"
+      },
+      "AttachmentIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "work_certificate",
+              "diploma",
+              "transcript",
+              "certificate",
+              "language",
+              "reference",
+              "work_sample",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "issued_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "AttachmentIn",
+        "description": "What it is, in the words of whose it is."
+      },
+      "AttachmentListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "bytes_used": {
+            "type": "integer",
+            "title": "Bytes Used"
+          },
+          "bytes_at_most": {
+            "type": "integer",
+            "title": "Bytes At Most"
+          },
+          "items_at_most": {
+            "type": "integer",
+            "title": "Items At Most"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "bytes_used",
+          "bytes_at_most",
+          "items_at_most"
+        ],
+        "title": "AttachmentListOut"
+      },
+      "AttachmentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "work_certificate",
+              "diploma",
+              "transcript",
+              "certificate",
+              "language",
+              "reference",
+              "work_sample",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "issued_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued On"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fi",
+                  "sv",
+                  "de"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "is_scan": {
+            "type": "boolean",
+            "title": "Is Scan"
+          },
+          "signed": {
+            "type": "boolean",
+            "title": "Signed"
+          },
+          "shows": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "identity_code",
+                "birth_date"
+              ]
+            },
+            "type": "array",
+            "title": "Shows"
+          },
+          "covered": {
+            "type": "boolean",
+            "title": "Covered"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "issuer",
+          "issued_on",
+          "language",
+          "label",
+          "name",
+          "file_name",
+          "size_bytes",
+          "pages",
+          "is_scan",
+          "signed",
+          "shows",
+          "covered",
+          "checked",
+          "offers",
+          "created_at"
+        ],
+        "title": "AttachmentOut"
       },
       "BestMatchesOut": {
         "properties": {
@@ -12113,6 +14265,30 @@
           "body"
         ],
         "title": "BodyIn"
+      },
+      "Body_add_attachment_attachments_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "file_name": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "File Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_add_attachment_attachments_post"
       },
       "Body_add_sample_file_writing_samples_file_post": {
         "properties": {
@@ -12368,6 +14544,13 @@
             "type": "boolean",
             "title": "Vouched"
           },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
           "habits": {
             "items": {
               "type": "string"
@@ -12406,6 +14589,7 @@
           "text",
           "doubts",
           "vouched",
+          "skills",
           "habits",
           "typos",
           "kept",
@@ -13061,6 +15245,23 @@
         "title": "ContactOut",
         "description": "Someone an ad names for questions."
       },
+      "CoverIn": {
+        "properties": {
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/SpotIn"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Bars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bars"
+        ],
+        "title": "CoverIn"
+      },
       "CreditOut": {
         "properties": {
           "used_this_month": {
@@ -13507,7 +15708,10 @@
           },
           "gaps": {
             "items": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "type": "array",
             "title": "Gaps"
@@ -14263,6 +16467,37 @@
             "type": "object",
             "title": "Headings"
           },
+          "uploaded_headings": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "summary",
+                  "skills",
+                  "experience",
+                  "education",
+                  "project",
+                  "certificate",
+                  "publication",
+                  "volunteering",
+                  "languages"
+                ]
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "enum": [
+                "en",
+                "fi",
+                "sv",
+                "de"
+              ]
+            },
+            "type": "object",
+            "title": "Uploaded Headings"
+          },
           "skills": {
             "type": "integer",
             "title": "Skills"
@@ -14313,6 +16548,7 @@
           "summary",
           "pieces",
           "headings",
+          "uploaded_headings",
           "skills",
           "language",
           "signature",
@@ -15522,6 +17758,39 @@
         "title": "FactOut",
         "description": "One thing a line of an ad asks for, and what the profile says about it."
       },
+      "FactsIn": {
+        "properties": {
+          "take": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Take",
+            "default": []
+          },
+          "drop": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Drop",
+            "default": []
+          },
+          "bring_back": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Bring Back",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "FactsIn"
+      },
       "FarOffOut": {
         "properties": {
           "job_id": {
@@ -16009,6 +18278,13 @@
             },
             "type": "array",
             "title": "Own Sections"
+          },
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/Story"
+            },
+            "type": "array",
+            "title": "Stories"
           }
         },
         "type": "object",
@@ -16025,7 +18301,8 @@
           "items",
           "skills",
           "languages",
-          "own_sections"
+          "own_sections",
+          "stories"
         ],
         "title": "FullProfileOut"
       },
@@ -16627,6 +18904,31 @@
             "type": "boolean",
             "title": "Can Practise"
           },
+          "story": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "proud",
+                  "enjoys",
+                  "asked_for",
+                  "path",
+                  "next",
+                  "mistake",
+                  "conflict",
+                  "hard",
+                  "feedback",
+                  "leaving",
+                  "free_time",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story"
+          },
           "tries": {
             "items": {
               "$ref": "#/components/schemas/TryOut"
@@ -16648,6 +18950,7 @@
           "chosen",
           "asked",
           "can_practise",
+          "story",
           "tries"
         ],
         "title": "InterviewQuestionOut",
@@ -19023,6 +21326,44 @@
         "title": "MessageIn",
         "description": "What's wrong or missing, and where they were when they noticed."
       },
+      "MissingOut": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "cv",
+              "letter",
+              "work_sample",
+              "transcript",
+              "diploma",
+              "work_certificate",
+              "certificate",
+              "reference"
+            ],
+            "title": "What"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "optional": {
+            "type": "boolean",
+            "title": "Optional"
+          },
+          "how": {
+            "type": "string",
+            "title": "How"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "line",
+          "optional",
+          "how"
+        ],
+        "title": "MissingOut"
+      },
       "MixIn": {
         "properties": {
           "paragraphs": {
@@ -19956,6 +22297,217 @@
         ],
         "title": "OwnSectionsIn"
       },
+      "PackIn": {
+        "properties": {
+          "letter": {
+            "type": "boolean",
+            "title": "Letter"
+          },
+          "cv": {
+            "type": "boolean",
+            "title": "Cv"
+          },
+          "attachments": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Attachments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letter",
+          "cv",
+          "attachments"
+        ],
+        "title": "PackIn"
+      },
+      "PackOut": {
+        "properties": {
+          "asked": {
+            "items": {
+              "$ref": "#/components/schemas/AskOut"
+            },
+            "type": "array",
+            "title": "Asked"
+          },
+          "no_letter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Letter"
+          },
+          "one_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "One File"
+          },
+          "written": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "fi",
+                  "sv",
+                  "de"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written"
+          },
+          "written_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written Line"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PackPartOut"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingOut"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "is_theirs": {
+            "type": "boolean",
+            "title": "Is Theirs"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asked",
+          "no_letter",
+          "one_file",
+          "written",
+          "written_line",
+          "parts",
+          "missing",
+          "notes",
+          "is_theirs",
+          "name"
+        ],
+        "title": "PackOut"
+      },
+      "PackPartOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "chosen": {
+            "type": "boolean",
+            "title": "Chosen"
+          },
+          "suggested": {
+            "type": "boolean",
+            "title": "Suggested"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "shows": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "identity_code",
+                "birth_date"
+              ]
+            },
+            "type": "array",
+            "title": "Shows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "name",
+          "chosen",
+          "suggested",
+          "why",
+          "ready",
+          "pages",
+          "size_bytes",
+          "shows"
+        ],
+        "title": "PackPartOut"
+      },
       "PageIn": {
         "properties": {
           "url": {
@@ -19977,6 +22529,69 @@
         ],
         "title": "PageIn",
         "description": "A page the way someone's own browser shows it."
+      },
+      "PaperFactOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "item",
+              "dates",
+              "title",
+              "details",
+              "point",
+              "story",
+              "skill",
+              "language"
+            ],
+            "title": "Kind"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "yes": {
+            "type": "string",
+            "title": "Yes"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "says",
+          "now",
+          "yes",
+          "line"
+        ],
+        "title": "PaperFactOut",
+        "description": "Something in a document that isn't on the profile, or is there in another way."
       },
       "PassageOut": {
         "properties": {
@@ -20433,6 +23048,20 @@
             "type": "array",
             "title": "Good To Know"
           },
+          "take_along": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TakeAlongOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Along"
+          },
           "can_hear": {
             "type": "boolean",
             "title": "Can Hear"
@@ -20459,6 +23088,7 @@
           "own_points",
           "gap",
           "good_to_know",
+          "take_along",
           "can_hear",
           "practice_left",
           "practice_a_day"
@@ -22811,6 +25441,99 @@
         "title": "SpokenOut",
         "description": "One way to answer a question, from what the profile says."
       },
+      "SpotIn": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Page"
+          },
+          "left": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Left"
+          },
+          "top": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Top"
+          },
+          "right": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Right"
+          },
+          "bottom": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bottom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "title": "SpotIn",
+        "description": "A place on a page, in parts of its width and height, from its top left corner."
+      },
+      "SpotOut": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "left": {
+            "type": "number",
+            "title": "Left"
+          },
+          "top": {
+            "type": "number",
+            "title": "Top"
+          },
+          "right": {
+            "type": "number",
+            "title": "Right"
+          },
+          "bottom": {
+            "type": "number",
+            "title": "Bottom"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "identity_code",
+                  "birth_date"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "left",
+          "top",
+          "right",
+          "bottom",
+          "kind"
+        ],
+        "title": "SpotOut"
+      },
       "StepOut": {
         "properties": {
           "position": {
@@ -22953,6 +25676,58 @@
         ],
         "title": "StepOut"
       },
+      "StoriesIn": {
+        "properties": {
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/Story"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Stories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stories"
+        ],
+        "title": "StoriesIn"
+      },
+      "Story": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "proud",
+              "enjoys",
+              "asked_for",
+              "path",
+              "next",
+              "mistake",
+              "conflict",
+              "hard",
+              "feedback",
+              "leaving",
+              "free_time",
+              "other"
+            ],
+            "title": "Topic"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic",
+          "text"
+        ],
+        "title": "Story",
+        "description": "What they like about their work, what went wrong once: it's never on a CV, and letters,\nanswers and interviews draw on it. Models read it."
+      },
       "SuitsOut": {
         "properties": {
           "tone": {
@@ -22978,6 +25753,31 @@
         ],
         "title": "SuitsOut",
         "description": "The tone that goes with the ad, and why: \"It's a senior role, where results come first.\" "
+      },
+      "TakeAlongOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "pages"
+        ],
+        "title": "TakeAlongOut",
+        "description": "A document of theirs to have on paper."
       },
       "TakeOut": {
         "properties": {
@@ -23099,6 +25899,31 @@
               }
             ],
             "title": "Asks"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "proud",
+                  "enjoys",
+                  "asked_for",
+                  "path",
+                  "next",
+                  "mistake",
+                  "conflict",
+                  "hard",
+                  "feedback",
+                  "leaving",
+                  "free_time",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story"
           },
           "earlier": {
             "anyOf": [
@@ -23304,6 +26129,7 @@
           "max_chars",
           "only_you",
           "asks",
+          "story",
           "earlier",
           "own_words",
           "short",

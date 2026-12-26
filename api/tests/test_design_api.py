@@ -248,21 +248,6 @@ async def test_files_look_the_way_they_chose(desk: Desk, app: FastAPI) -> None:
     assert (await desk.ask("GET", "/profile/cv/odt")).status_code == 422
 
 
-async def test_letter_and_cv_in_one_file(desk: Desk) -> None:
-    letter = await desk.own(LETTER)
-    path = f"/texts/{letter['id']}/with-cv"
-    assert code(await desk.ask("GET", path)) == (409, "not_approved")
-    await desk.done("POST", f"/texts/{letter['id']}/approve")
-    response = await desk.ask("GET", path)
-    assert response.headers["content-type"] == "application/pdf"
-    name = "Test-Person-Application-Acme.pdf"
-    assert response.headers["content-disposition"].endswith(f"''{name}")
-    both = extract(response.content)
-    assert both.pages == 2
-    assert both.text.index("Dear Acme team,") < both.text.index("Work experience")
-    assert code(await desk.ask("GET", f"/texts/{uuid.uuid4()}/with-cv")) == (404, "not_found")
-
-
 async def test_the_name_of_a_file(desk: Desk, app: FastAPI, client: httpx.AsyncClient) -> None:
     async def name_of(path: str) -> str:
         headers = (await desk.ask("GET", path)).headers
@@ -391,6 +376,30 @@ async def test_calling_a_part_something_else(desk: Desk) -> None:
     for heading in ("", "x" * 41):
         answer = await desk.ask("PUT", "/design", called={"en": {"skills": heading}})
         assert code(answer) == (422, "invalid_input")
+
+
+async def test_the_headings_they_had(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:
+    async def offered() -> Any:
+        return (await desk.done("GET", "/design"))["uploaded_headings"]
+
+    assert await offered() == {}
+    text = "Test Person\nWORK HISTORY\nTech stack\nVolunteer work\nEducation\nSpoken languages"
+    async with app.state.sessionmaker() as session:
+        uploaded = Document(
+            user_id=user_id, file_name="cv.pdf", mime_type="application/pdf", size_bytes=1,
+            sha256="1", storage_path="1", plain_text=text,
+        )  # fmt: skip
+        session.add(uploaded)
+        await session.commit()
+        # They haven't made it their profile.
+        assert await offered() == {}
+        uploaded.applied_at = datetime.now(UTC)
+        await session.commit()
+    # Not for a part that they have nothing in, and not what employers' software may not know.
+    theirs = {"en": {"experience": "Work history", "languages": "Spoken languages"}}
+    assert await offered() == theirs
+    await desk.choose(called=theirs)
+    assert "work history" in (await desk.text_of("/profile/cv/pdf")).lower()
 
 
 async def test_only_so_many_a_day(desk: Desk, app: FastAPI, user_id: uuid.UUID) -> None:

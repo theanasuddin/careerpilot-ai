@@ -145,6 +145,7 @@ async def test_the_export_has_everything(
     assert str(user) not in response.text
 
     assert body["profiles"][0]["headline"] and body["profile_skills"]
+    assert body["profiles"][0]["stories"] == []
     assert body["jobs_you_added"][0]["description_text"] == "Look after the boats."
     saved = body["applications"][0]
     assert saved["job_id"] == ids[FERRIES]

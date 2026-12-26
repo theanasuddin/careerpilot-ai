@@ -350,6 +350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Stories
+         * @description What they've told about themselves that isn't for a CV, in the order given.
+         */
+        put: operations["replace_stories_profile_stories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -447,6 +467,157 @@ export interface paths {
          * @description An address for the original file. It works for one minute.
          */
         get: operations["download_document_documents__document_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Attachments
+         * @description The newest first.
+         */
+        get: operations["list_attachments_attachments_get"];
+        put?: never;
+        /**
+         * Add Attachment
+         * @description A PDF, or photos of the pages in their order, up to 4 MB together. It's sorted at once.
+         */
+        post: operations["add_attachment_attachments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/arrived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Large Attachment
+         * @description A PDF of up to 20 MB, which the browser has put into the person's own folder, because so
+         *     much doesn't fit through here. A heavy scan gets lighter.
+         */
+        post: operations["add_large_attachment_attachments_arrived_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Attachment */
+        get: operations["read_attachment_attachments__attachment_id__get"];
+        /**
+         * Say What It Is
+         * @description Put right what we made of it, or say that it's right.
+         */
+        put: operations["say_what_it_is_attachments__attachment_id__put"];
+        post?: never;
+        /**
+         * Delete Attachment
+         * @description Delete it for good. What it has added to the profile stays there.
+         */
+        delete: operations["delete_attachment_attachments__attachment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Facts
+         * @description Put some of what it says on the profile, or say that it doesn't belong there.
+         */
+        post: operations["settle_facts_attachments__attachment_id__facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}/bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cover Places
+         * @description Put black bars over what nobody needs to see. Only copies that go out have them, and the
+         *     page below is gone from those.
+         */
+        put: operations["cover_places_attachments__attachment_id__bars_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}/pages/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Page
+         * @description One page, from 1 on, with its black bars. `bare` leaves those away, to put them elsewhere.
+         */
+        get: operations["show_page_attachments__attachment_id__pages__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attachments/{attachment_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Attachment
+         * @description The file under its proper name, with its black bars.
+         */
+        get: operations["download_attachment_attachments__attachment_id__file_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1189,6 +1360,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/preparation/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All On Paper
+         * @description One PDF to print before the interview: the page for the day, and behind it the letter, the
+         *     CV and the documents to take along.
+         */
+        get: operations["all_on_paper_applications__application_id__preparation_papers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/preparation/questions": {
         parameters: {
             query?: never;
@@ -1508,26 +1700,6 @@ export interface paths {
          * @description Go back to the version before this one. Doing it twice changes nothing.
          */
         post: operations["go_back_texts__text_id__previous_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/texts/{text_id}/with-cv": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Letter With The Cv
-         * @description An approved letter in one PDF with the CV for the same job, for forms that take one file.
-         */
-        get: operations["letter_with_the_cv_texts__text_id__with_cv_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1880,6 +2052,49 @@ export interface paths {
          * @description The whole profile as a CV, for no job in particular.
          */
         get: operations["profile_as_file_profile_cv__format__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Pack
+         * @description What the ad asks for, what we'd send, and what they've picked.
+         */
+        get: operations["read_pack_applications__application_id__pack_get"];
+        /** Choose Parts */
+        put: operations["choose_parts_applications__application_id__pack_put"];
+        post?: never;
+        /** Go By Our Suggestion */
+        delete: operations["go_by_our_suggestion_applications__application_id__pack_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/pack/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Pack
+         * @description The chosen files, in their order and under their names. With the key of a part in `only`,
+         *     that one by itself, whether it's chosen or not.
+         */
+        get: operations["download_pack_applications__application_id__pack__format__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2327,6 +2542,8 @@ export interface components {
             interview: components["schemas"]["InterviewOut"] | null;
             letter: components["schemas"]["LetterStandingOut"] | null;
             cv: components["schemas"]["CvStandingOut"] | null;
+            /** Answers */
+            answers: number;
             /**
              * Moved At
              * Format: date-time
@@ -2387,6 +2604,8 @@ export interface components {
             interview: components["schemas"]["InterviewOut"] | null;
             letter: components["schemas"]["LetterStandingOut"] | null;
             cv: components["schemas"]["CvStandingOut"] | null;
+            /** Answers */
+            answers: number;
             /**
              * Moved At
              * Format: date-time
@@ -2421,6 +2640,36 @@ export interface components {
             created_at: string;
         };
         /**
+         * ArrivedIn
+         * @description A large file that the browser has put into the person's own folder.
+         */
+        ArrivedIn: {
+            /** Name */
+            name: string;
+            /**
+             * File Name
+             * @default
+             */
+            file_name: string;
+        };
+        /**
+         * AskOut
+         * @description A document that an ad asks for, and the sentence that does.
+         */
+        AskOut: {
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "cv" | "letter" | "work_sample" | "transcript" | "diploma" | "work_certificate" | "certificate" | "reference";
+            /** Line */
+            line: string;
+            /** Optional */
+            optional: boolean;
+            /** Is There */
+            is_there: boolean;
+        };
+        /**
          * AskedSkillOut
          * @description A skill that jobs within reach ask for as a must.
          */
@@ -2433,6 +2682,208 @@ export interface components {
             known: boolean;
             /** Through */
             through: string | null;
+        };
+        /** AttachmentAddedOut */
+        AttachmentAddedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work_certificate" | "diploma" | "transcript" | "certificate" | "language" | "reference" | "work_sample" | "other";
+            /** Title */
+            title: string | null;
+            /** Issuer */
+            issuer: string | null;
+            /** Issued On */
+            issued_on: string | null;
+            /** Language */
+            language: ("en" | "fi" | "sv" | "de") | null;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Pages */
+            pages: number;
+            /** Is Scan */
+            is_scan: boolean;
+            /** Signed */
+            signed: boolean;
+            /** Shows */
+            shows: ("identity_code" | "birth_date")[];
+            /** Covered */
+            covered: boolean;
+            /** Checked */
+            checked: boolean;
+            /** Offers */
+            offers: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Link */
+            link: string | null;
+            /** Looks Like */
+            looks_like: ("cv" | "letter" | "identity") | null;
+            /** Is Read */
+            is_read: boolean;
+            /** Read By */
+            read_by: string | null;
+            /** Found */
+            found: components["schemas"]["SpotOut"][];
+            /** Bars */
+            bars: components["schemas"]["SpotOut"][];
+            /** Facts */
+            facts: components["schemas"]["PaperFactOut"][];
+            /** Was There */
+            was_there: boolean;
+        };
+        /** AttachmentDetailOut */
+        AttachmentDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work_certificate" | "diploma" | "transcript" | "certificate" | "language" | "reference" | "work_sample" | "other";
+            /** Title */
+            title: string | null;
+            /** Issuer */
+            issuer: string | null;
+            /** Issued On */
+            issued_on: string | null;
+            /** Language */
+            language: ("en" | "fi" | "sv" | "de") | null;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Pages */
+            pages: number;
+            /** Is Scan */
+            is_scan: boolean;
+            /** Signed */
+            signed: boolean;
+            /** Shows */
+            shows: ("identity_code" | "birth_date")[];
+            /** Covered */
+            covered: boolean;
+            /** Checked */
+            checked: boolean;
+            /** Offers */
+            offers: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Link */
+            link: string | null;
+            /** Looks Like */
+            looks_like: ("cv" | "letter" | "identity") | null;
+            /** Is Read */
+            is_read: boolean;
+            /** Read By */
+            read_by: string | null;
+            /** Found */
+            found: components["schemas"]["SpotOut"][];
+            /** Bars */
+            bars: components["schemas"]["SpotOut"][];
+            /** Facts */
+            facts: components["schemas"]["PaperFactOut"][];
+        };
+        /**
+         * AttachmentIn
+         * @description What it is, in the words of whose it is.
+         */
+        AttachmentIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work_certificate" | "diploma" | "transcript" | "certificate" | "language" | "reference" | "work_sample" | "other";
+            /** Title */
+            title?: string | null;
+            /** Issuer */
+            issuer?: string | null;
+            /** Issued On */
+            issued_on?: string | null;
+        };
+        /** AttachmentListOut */
+        AttachmentListOut: {
+            /** Items */
+            items: components["schemas"]["AttachmentOut"][];
+            /** Bytes Used */
+            bytes_used: number;
+            /** Bytes At Most */
+            bytes_at_most: number;
+            /** Items At Most */
+            items_at_most: number;
+        };
+        /** AttachmentOut */
+        AttachmentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work_certificate" | "diploma" | "transcript" | "certificate" | "language" | "reference" | "work_sample" | "other";
+            /** Title */
+            title: string | null;
+            /** Issuer */
+            issuer: string | null;
+            /** Issued On */
+            issued_on: string | null;
+            /** Language */
+            language: ("en" | "fi" | "sv" | "de") | null;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Pages */
+            pages: number;
+            /** Is Scan */
+            is_scan: boolean;
+            /** Signed */
+            signed: boolean;
+            /** Shows */
+            shows: ("identity_code" | "birth_date")[];
+            /** Covered */
+            covered: boolean;
+            /** Checked */
+            checked: boolean;
+            /** Offers */
+            offers: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** BestMatchesOut */
         BestMatchesOut: {
@@ -2457,6 +2908,16 @@ export interface components {
         BodyIn: {
             /** Body */
             body: string;
+        };
+        /** Body_add_attachment_attachments_post */
+        Body_add_attachment_attachments_post: {
+            /** Files */
+            files: string[];
+            /**
+             * File Name
+             * @default
+             */
+            file_name: string;
         };
         /** Body_add_sample_file_writing_samples_file_post */
         Body_add_sample_file_writing_samples_file_post: {
@@ -2570,6 +3031,8 @@ export interface components {
             doubts: string[];
             /** Vouched */
             vouched: boolean;
+            /** Skills */
+            skills: string[];
             /** Habits */
             habits: string[];
             /** Typos */
@@ -2729,6 +3192,11 @@ export interface components {
             /** Phone */
             phone: string | null;
         };
+        /** CoverIn */
+        CoverIn: {
+            /** Bars */
+            bars: components["schemas"]["SpotIn"][];
+        };
         /**
          * CreditOut
          * @description What OpenRouter says about our key, in dollars and questions.
@@ -2880,7 +3348,7 @@ export interface components {
             /** Skills Left Out */
             skills_left_out: number;
             /** Gaps */
-            gaps: string[];
+            gaps: string[][];
             /** Can Write */
             can_write: boolean;
             /** New Wordings */
@@ -3130,6 +3598,12 @@ export interface components {
             pieces: components["schemas"]["CvPieceOut"][];
             /** Headings */
             headings: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** Uploaded Headings */
+            uploaded_headings: {
                 [key: string]: {
                     [key: string]: string;
                 };
@@ -3553,6 +4027,24 @@ export interface components {
             /** Quoted */
             quoted: boolean;
         };
+        /** FactsIn */
+        FactsIn: {
+            /**
+             * Take
+             * @default []
+             */
+            take: string[];
+            /**
+             * Drop
+             * @default []
+             */
+            drop: string[];
+            /**
+             * Bring Back
+             * @default []
+             */
+            bring_back: string[];
+        };
         /** FarOffOut */
         FarOffOut: {
             /** Job Id */
@@ -3705,6 +4197,8 @@ export interface components {
             languages: components["schemas"]["LanguageOut"][];
             /** Own Sections */
             own_sections: components["schemas"]["OwnSectionOut"][];
+            /** Stories */
+            stories: components["schemas"]["Story"][];
         };
         /** GoalIn */
         GoalIn: {
@@ -3909,6 +4403,8 @@ export interface components {
             asked: boolean;
             /** Can Practise */
             can_practise: boolean;
+            /** Story */
+            story: ("proud" | "enjoys" | "asked_for" | "path" | "next" | "mistake" | "conflict" | "hard" | "feedback" | "leaving" | "free_time" | "other") | null;
             /** Tries */
             tries: components["schemas"]["TryOut"][];
         };
@@ -4521,6 +5017,20 @@ export interface components {
                 number
             ] | null;
         };
+        /** MissingOut */
+        MissingOut: {
+            /**
+             * What
+             * @enum {string}
+             */
+            what: "cv" | "letter" | "work_sample" | "transcript" | "diploma" | "work_certificate" | "certificate" | "reference";
+            /** Line */
+            line: string;
+            /** Optional */
+            optional: boolean;
+            /** How */
+            how: string;
+        };
         /**
          * MixIn
          * @description Paragraphs of a letter and of the version before it, in their new order. The greeting and
@@ -4822,6 +5332,61 @@ export interface components {
             /** Sections */
             sections: components["schemas"]["OwnSection"][];
         };
+        /** PackIn */
+        PackIn: {
+            /** Letter */
+            letter: boolean;
+            /** Cv */
+            cv: boolean;
+            /** Attachments */
+            attachments: string[];
+        };
+        /** PackOut */
+        PackOut: {
+            /** Asked */
+            asked: components["schemas"]["AskOut"][];
+            /** No Letter */
+            no_letter: string | null;
+            /** One File */
+            one_file: string | null;
+            /** Written */
+            written: ("en" | "fi" | "sv" | "de") | null;
+            /** Written Line */
+            written_line: string | null;
+            /** Parts */
+            parts: components["schemas"]["PackPartOut"][];
+            /** Missing */
+            missing: components["schemas"]["MissingOut"][];
+            /** Notes */
+            notes: string[];
+            /** Is Theirs */
+            is_theirs: boolean;
+            /** Name */
+            name: string;
+        };
+        /** PackPartOut */
+        PackPartOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Chosen */
+            chosen: boolean;
+            /** Suggested */
+            suggested: boolean;
+            /** Why */
+            why: string;
+            /** Ready */
+            ready: boolean;
+            /** Pages */
+            pages: number | null;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** Shows */
+            shows: ("identity_code" | "birth_date")[];
+        };
         /**
          * PageIn
          * @description A page the way someone's own browser shows it.
@@ -4831,6 +5396,27 @@ export interface components {
             url: string;
             /** Html */
             html: string;
+        };
+        /**
+         * PaperFactOut
+         * @description Something in a document that isn't on the profile, or is there in another way.
+         */
+        PaperFactOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "dates" | "title" | "details" | "point" | "story" | "skill" | "language";
+            /** Says */
+            says: string;
+            /** Now */
+            now: string | null;
+            /** Yes */
+            yes: string;
+            /** Line */
+            line: string | null;
         };
         /** PassageOut */
         PassageOut: {
@@ -4981,6 +5567,8 @@ export interface components {
             gap: string | null;
             /** Good To Know */
             good_to_know: components["schemas"]["GoodToKnowOut"][];
+            /** Take Along */
+            take_along: components["schemas"]["TakeAlongOut"][] | null;
             /** Can Hear */
             can_hear: boolean;
             /** Practice Left */
@@ -5719,6 +6307,37 @@ export interface components {
             /** Made By */
             made_by: string | null;
         };
+        /**
+         * SpotIn
+         * @description A place on a page, in parts of its width and height, from its top left corner.
+         */
+        SpotIn: {
+            /** Page */
+            page: number;
+            /** Left */
+            left: number;
+            /** Top */
+            top: number;
+            /** Right */
+            right: number;
+            /** Bottom */
+            bottom: number;
+        };
+        /** SpotOut */
+        SpotOut: {
+            /** Page */
+            page: number;
+            /** Left */
+            left: number;
+            /** Top */
+            top: number;
+            /** Right */
+            right: number;
+            /** Bottom */
+            bottom: number;
+            /** Kind */
+            kind: ("identity_code" | "birth_date") | null;
+        };
         /** StepOut */
         StepOut: {
             /** Position */
@@ -5753,6 +6372,25 @@ export interface components {
             /** Milliseconds */
             milliseconds: number;
         };
+        /** StoriesIn */
+        StoriesIn: {
+            /** Stories */
+            stories: components["schemas"]["Story"][];
+        };
+        /**
+         * Story
+         * @description What they like about their work, what went wrong once: it's never on a CV, and letters,
+         *     answers and interviews draw on it. Models read it.
+         */
+        Story: {
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "proud" | "enjoys" | "asked_for" | "path" | "next" | "mistake" | "conflict" | "hard" | "feedback" | "leaving" | "free_time" | "other";
+            /** Text */
+            text: string;
+        };
         /**
          * SuitsOut
          * @description The tone that goes with the ad, and why: "It's a senior role, where results come first."
@@ -5765,6 +6403,21 @@ export interface components {
             tone: "plain" | "warm" | "confident" | "formal" | "lively";
             /** Why */
             why: string;
+        };
+        /**
+         * TakeAlongOut
+         * @description A document of theirs to have on paper.
+         */
+        TakeAlongOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Pages */
+            pages: number;
         };
         /** TakeOut */
         TakeOut: {
@@ -5814,6 +6467,8 @@ export interface components {
             only_you: string | null;
             /** Asks */
             asks: string | null;
+            /** Story */
+            story: ("proud" | "enjoys" | "asked_for" | "path" | "next" | "mistake" | "conflict" | "hard" | "feedback" | "leaving" | "free_time" | "other") | null;
             earlier: components["schemas"]["EarlierAnswerOut"] | null;
             /** Own Words */
             own_words: string | null;
@@ -6982,6 +7637,57 @@ export interface operations {
             };
         };
     };
+    replace_stories_profile_stories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoriesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullProfileOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_documents_documents_get: {
         parameters: {
             query?: never;
@@ -7426,6 +8132,728 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_attachments_attachments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentListOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_attachment_attachments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_attachment_attachments_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentAddedOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too many documents, or too much of them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's documents are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_large_attachment_attachments_arrived_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentAddedOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too many documents, or too much of them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's documents are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_attachment_attachments__attachment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    say_what_it_is_attachments__attachment_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_attachment_attachments__attachment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    settle_facts_attachments__attachment_id__facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cover_places_attachments__attachment_id__bars_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDetailOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    show_page_attachments__attachment_id__pages__number__get: {
+        parameters: {
+            query?: {
+                small?: boolean;
+                bare?: boolean;
+            };
+            header?: never;
+            path: {
+                number: number;
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page as a picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    download_attachment_attachments__attachment_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
                 };
             };
             /** @description Not signed in, or the session has ended */
@@ -10533,6 +11961,82 @@ export interface operations {
             };
         };
     };
+    all_on_paper_applications__application_id__preparation_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page for the day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     add_question_applications__application_id__preparation_questions_post: {
         parameters: {
             query?: never;
@@ -11933,84 +13437,6 @@ export interface operations {
             };
         };
     };
-    letter_with_the_cv_texts__text_id__with_cv_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                text_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A PDF, a Word file, or a LaTeX file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": unknown;
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
-                    "application/x-tex": unknown;
-                };
-            };
-            /** @description Not signed in, or the session has ended */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description The demo doesn't do this */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description There's no such thing */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Not in the state it's in */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Some fields need fixing */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Today's are used up */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
     letter_as_file_texts__text_id___format__get: {
         parameters: {
             query?: never;
@@ -13324,6 +14750,273 @@ export interface operations {
             };
             /** @description Today's are used up */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    read_pack_applications__application_id__pack_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    choose_parts_applications__application_id__pack_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    go_by_our_suggestion_applications__application_id__pack_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    download_pack_applications__application_id__pack__format__get: {
+        parameters: {
+            query?: {
+                only?: string | null;
+            };
+            header?: never;
+            path: {
+                format: "pdf" | "zip";
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of it in one PDF, or each file by itself in a ZIP file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The demo doesn't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description There's no such thing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not in the state it's in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Some fields need fixing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Today's are used up */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The file storage didn't answer */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

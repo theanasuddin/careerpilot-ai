@@ -39,6 +39,7 @@ LEFT_OUT = {
     # Whoever has this can turn their emails off.
     "preferences": {"email_token"},
     "documents": {"storage_path", "sha256"},
+    "attachments": {"storage_path", "sha256"},
     "jobs": {"canonical_url", "fingerprint", "reader_version", "search_vector"},
     # What their profile is about, as a thousand numbers that only mean something to a model.
     "match_profiles": {"source", "embedding", "embedding_source"},

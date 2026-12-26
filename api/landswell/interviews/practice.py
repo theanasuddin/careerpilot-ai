@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from landswell.interviews.topics import ALIKE_ENOUGH, YEARS, Asked, Point, Topic
-from landswell.letters.claims import NOT_YET, Grounds, in_common, said_aloud
+from landswell.letters.claims import NOT_YET, Grounds, said_aloud
+from landswell.letters.everyday import in_common
 from landswell.letters.plan import result_in
 from landswell.letters.store import names_company
 from landswell.letters.text import as_people_say, sentences_of, words_in

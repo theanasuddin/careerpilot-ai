@@ -6,7 +6,15 @@ import hashlib
 from collections.abc import Mapping
 from typing import Any
 
-from landswell.demo.story import BOARD, HER_TEXTS, MADE_UP, SAVED_LATELY, SEARCHES, SIGNATURE
+from landswell.demo.story import (
+    BOARD,
+    HER_TEXTS,
+    MADE_UP,
+    PAPERS,
+    SAVED_LATELY,
+    SEARCHES,
+    SIGNATURE,
+)
 from landswell.interviews import coach, wording
 from landswell.letters import instructions
 from landswell.profile import sample
@@ -51,4 +59,4 @@ _LETTERS: tuple[tuple[VoiceName, Opening], ...] = (
 LETTER_VERSIONS: Mapping[tuple[VoiceName, Opening], str] = {
     each: _letter_version(*each) for each in _LETTERS
 }
-ON_STAGE = _version(LETTER_VERSIONS, INTERVIEW_VERSION, SEARCHES, SIGNATURE, HER_TEXTS)
+ON_STAGE = _version(LETTER_VERSIONS, INTERVIEW_VERSION, SEARCHES, SIGNATURE, HER_TEXTS, PAPERS)

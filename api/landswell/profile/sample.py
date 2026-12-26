@@ -24,6 +24,32 @@ SAMPLE_PROFILE: dict[str, Any] = {
         "page gets fast. I've written enough React to finish a feature on my own. My Finnish "
         "gets me through a lunch table, and I'm taking a course to get it through a meeting."
     ),
+    "stories": [
+        {
+            "topic": "path",
+            "text": (
+                "I grew up next to a small harbour. In the summers I took the mooring fees and "
+                "wrote in a notebook which boat lay where. My first program was supposed to "
+                "replace the notebook. It lost two boats in its first week, so the notebook "
+                "stayed until I'd fixed it."
+            ),
+        },
+        {
+            "topic": "enjoys",
+            "text": (
+                "I like to see people use what I've built. One afternoon a month I answer the "
+                "residents' messages myself, and what I fix next often comes from there."
+            ),
+        },
+        {
+            "topic": "mistake",
+            "text": (
+                "I changed the rule for double bookings on a Friday afternoon, and on Saturday "
+                "two families had the same sauna at six. I rang both of them, put the old rule "
+                "back and wrote the test that was missing. Since then we don't release on Fridays."
+            ),
+        },
+    ],
 }
 SAMPLE_WISHES: dict[str, Any] = {
     "job_titles": ["Backend Developer", "Software Engineer"],

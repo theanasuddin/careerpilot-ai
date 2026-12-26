@@ -21,12 +21,17 @@ from pydantic import (
 from landswell.agent.steps import StepStatus
 from landswell.applications.board import Outcome, Stage
 from landswell.applications.nudges import Kind as NudgeKind
+from landswell.attachments.asked import Wanted
+from landswell.attachments.facts import FactKind
+from landswell.attachments.kinds import AttachmentKind
+from landswell.attachments.words import Misplaced
 from landswell.core.steps import StepKind
 from landswell.cv.changes import ChangeKind, ChangeState, PartKind, TextKind, key_of, key_of_own
 from landswell.cv.wording import Headed, PaperLanguage
 from landswell.db.usage import Share
 from landswell.documents.draft import Draft
 from landswell.documents.extract import FileKind
+from landswell.documents.identity import PrivateKind
 from landswell.documents.naming import FileNames
 from landswell.interviews.planned import Kind as InterviewKind
 from landswell.interviews.practice import Kind as RemarkKind
@@ -49,14 +54,18 @@ from landswell.profile.shapes import (
     MAX_LANGUAGES,
     MAX_LINKS,
     MAX_SKILLS,
+    MAX_STORIES,
     ItemKind,
     JobAddress,
     LanguageLevel,
     OwnSection,
     OwnSections,
     ProfileItemIn,
+    ShortText,
     SkillName,
     SpokenLanguage,
+    Story,
+    StoryTopic,
     WebAddress,
 )
 from landswell.reading.language_names import LanguageCode
@@ -494,6 +503,7 @@ class FullProfileOut(ProfileOut):
     skills: list[SkillOut]
     languages: list[LanguageOut]
     own_sections: list[OwnSectionOut]
+    stories: list[Story]
 
 
 class ItemsIn(BaseModel):
@@ -510,6 +520,10 @@ class LanguagesIn(BaseModel):
 
 class OwnSectionsIn(BaseModel):
     sections: OwnSections
+
+
+class StoriesIn(BaseModel):
+    stories: Annotated[list[Story], Field(max_length=MAX_STORIES)]
 
 
 class KindedItemIn(ProfileItemIn):
@@ -565,6 +579,210 @@ class ReadIn(BaseModel):
 
 class DownloadOut(BaseModel):
     url: str
+
+
+# Certificates, diplomas, references and work samples
+
+
+def _day_or_less(value: str | None) -> str | None:
+    value = (value or "").strip() or None
+    if value is not None:
+        if not re.fullmatch(r"(?:19|20)\d\d(?:-\d\d(?:-\d\d)?)?", value):
+            raise ValueError("Use a year, a month or a day, such as 2024, 2024-06 or 2024-06-14")
+        date.fromisoformat(f"{value}-01-01"[:10])
+    return value
+
+
+class AttachmentIn(BaseModel):
+    """What it is, in the words of whose it is."""
+
+    kind: AttachmentKind
+    title: ShortText = None
+    issuer: ShortText = None
+    issued_on: Annotated[str | None, Field(max_length=10), AfterValidator(_day_or_less)] = None
+
+
+class ArrivedIn(BaseModel):
+    """A large file that the browser has put into the person's own folder."""
+
+    name: Annotated[str, Field(pattern=r"^in-[0-9a-f-]{36}\.pdf$")]
+    file_name: Annotated[str, Field(max_length=300)] = ""
+
+
+OfThePage = Annotated[float, Field(ge=0, le=1)]
+
+
+class SpotIn(BaseModel):
+    """A place on a page, in parts of its width and height, from its top left corner."""
+
+    page: Annotated[int, Field(ge=0, le=100)]
+    left: OfThePage
+    top: OfThePage
+    right: OfThePage
+    bottom: OfThePage
+
+    @model_validator(mode="after")
+    def _has_a_size(self) -> Self:
+        if self.right <= self.left or self.bottom <= self.top:
+            raise ValueError("The corners are the wrong way round")
+        return self
+
+
+class SpotOut(BaseModel):
+    page: int
+    left: float
+    top: float
+    right: float
+    bottom: float
+    # What we found there. None when someone drew it.
+    kind: PrivateKind | None
+
+
+class CoverIn(BaseModel):
+    # Without any, the file goes out as it came.
+    bars: Annotated[list[SpotIn], Field(max_length=60)]
+
+
+class PaperFactOut(BaseModel):
+    """Something in a document that isn't on the profile, or is there in another way."""
+
+    key: str
+    kind: FactKind
+    # "It says August 2024 to May 2026."
+    says: str
+    # "Your profile says since August 2024."
+    now: str | None
+    # The words for a yes
+    yes: str
+    # Where it stands in the document
+    line: str | None
+
+
+class FactsIn(BaseModel):
+    take: Annotated[list[str], Field(max_length=40)] = []
+    # Not for their profile, and the way back from that
+    drop: Annotated[list[str], Field(max_length=40)] = []
+    bring_back: Annotated[list[str], Field(max_length=40)] = []
+
+
+class AttachmentOut(BaseModel):
+    id: uuid.UUID
+    kind: AttachmentKind
+    title: str | None
+    issuer: str | None
+    # "2024", "2024-06" or "2024-06-14"
+    issued_on: str | None
+    language: PaperLanguage | None
+    # "Work certificate, Saunavuoro"
+    label: str
+    # What it's called when it goes out: "Mira-Lind-Work-Certificate-Saunavuoro.pdf"
+    name: str
+    # What it was called when it came.
+    file_name: str
+    # Of what goes out
+    size_bytes: int
+    pages: int
+    # Whether its words come from a picture, and may have been misread
+    is_scan: bool
+    # With a digital signature
+    signed: bool
+    # What anyone can see who gets it: an identity code, a birth date
+    shows: list[PrivateKind]
+    # Whether something is under a black bar
+    covered: bool
+    # Whether they've said that we got it right.
+    checked: bool
+    # How many things it could add to their profile
+    offers: int
+    created_at: datetime
+
+
+class AttachmentDetailOut(AttachmentOut):
+    # Where anyone can look up whether it's real
+    link: str | None
+    # A CV, a letter or a passport, which belongs somewhere else.
+    looks_like: Misplaced | None
+    # Whether we could make out any words
+    is_read: bool
+    # The model that sorted it, when our rules couldn't
+    read_by: str | None
+    found: list[SpotOut]
+    bars: list[SpotOut]
+    facts: list[PaperFactOut]
+
+
+class AttachmentAddedOut(AttachmentDetailOut):
+    # The same file was there already.
+    was_there: bool
+
+
+class AttachmentListOut(BaseModel):
+    items: list[AttachmentOut]
+    bytes_used: int
+    bytes_at_most: int
+    items_at_most: int
+
+
+# What to send for one job
+
+
+class AskOut(BaseModel):
+    """A document that an ad asks for, and the sentence that does."""
+
+    what: Wanted
+    line: str
+    optional: bool
+    is_there: bool
+
+
+class MissingOut(BaseModel):
+    what: Wanted
+    line: str
+    optional: bool
+    # Where to get one
+    how: str
+
+
+class PackPartOut(BaseModel):
+    # "letter", "cv" or the ID of a document
+    key: str
+    label: str
+    # The name of the file, with its ending. Empty when there's no file yet.
+    name: str
+    chosen: bool
+    suggested: bool
+    # Why we'd send it, or leave it out
+    why: str
+    ready: bool
+    # Of a document. A letter and a CV are only counted once they're set in type.
+    pages: int | None
+    size_bytes: int | None
+    shows: list[PrivateKind]
+
+
+class PackOut(BaseModel):
+    asked: list[AskOut]
+    # The sentences that say a letter isn't needed, that everything goes in one file, and which
+    # language it has to be in
+    no_letter: str | None
+    one_file: str | None
+    written: PaperLanguage | None
+    written_line: str | None
+    # In the order they go out
+    parts: list[PackPartOut]
+    missing: list[MissingOut]
+    # What to look at before it goes out
+    notes: list[str]
+    # Whether they picked the parts themselves
+    is_theirs: bool
+    # What all of it together is called, without an ending
+    name: str
+
+
+class PackIn(BaseModel):
+    letter: bool
+    cv: bool
+    attachments: Annotated[list[uuid.UUID], Field(max_length=60)]
 
 
 class FieldErrorOut(BaseModel):
@@ -1248,6 +1466,8 @@ class InterviewQuestionOut(BaseModel):
     asked: bool
     # Nobody practises their notice period.
     can_practise: bool
+    # What an answer could be kept as on their profile, when they haven't told about it there.
+    story: StoryTopic | None
     # The oldest first.
     tries: list[TryOut]
 
@@ -1270,6 +1490,14 @@ class GoodToKnowOut(BaseModel):
     url: str | None
 
 
+class TakeAlongOut(BaseModel):
+    """A document of theirs to have on paper."""
+
+    id: uuid.UUID
+    label: str
+    pages: int
+
+
 class PreparationOut(BaseModel):
     """Everything for the interviews of an application, with the profile as it is now."""
 
@@ -1290,6 +1518,8 @@ class PreparationOut(BaseModel):
     # What to say about something that the ad insists on and the profile doesn't show.
     gap: str | None
     good_to_know: list[GoodToKnowOut]
+    # Null unless the next interview is in person.
+    take_along: list[TakeAlongOut] | None
     # Whether there's a model that can write down what someone says.
     can_hear: bool
     practice_left: int
@@ -1404,6 +1634,8 @@ class ApplicationOut(ApplicationRefOut):
     interview: InterviewOut | None
     letter: LetterStandingOut | None
     cv: CvStandingOut | None
+    # How many questions of the employer's form have an answer.
+    answers: int
     # When it came to this stage.
     moved_at: datetime
 
@@ -1487,6 +1719,8 @@ class CheckedSentenceOut(BaseModel):
     # What it claims that nothing backs up, in plain words. The person can vouch for it.
     doubts: list[str]
     vouched: bool
+    # Skills in the doubts that could go on the profile, if it's true.
+    skills: list[str]
     # What sounds like a machine wrote it, and typos. The person can keep it.
     habits: list[str]
     typos: list[TypoOut]
@@ -1553,6 +1787,9 @@ class TextOut(BaseModel):
     only_you: str | None
     # What a model needs to hear before it can answer.
     asks: str | None
+    # What the question wants them to tell about, such as a mistake, when they haven't yet on their
+    # profile. Their words could be kept there for other questions like it.
+    story: StoryTopic | None
     # Only while there's no answer yet.
     earlier: EarlierAnswerOut | None
     # What the person said about this job for it to build on.
@@ -1893,7 +2130,8 @@ class CvOut(BaseModel):
     # How many skills aren't on it, because their design has only so many.
     skills_left_out: int
     # What the ad insists on and the profile doesn't show.
-    gaps: list[str]
+    # Each is one thing, and any of its skills would do: "Go" or "Rust".
+    gaps: list[list[str]]
     # Whether there's anything on the profile yet.
     can_write: bool
     # Whether a model may suggest other words. It writes English, so the CV has to be in it.
@@ -1983,6 +2221,8 @@ class DesignOut(BaseModel):
     pieces: list[CvPieceOut]
     # What each part is called when they don't call it something else.
     headings: dict[PaperLanguage, dict[Headed, str]]
+    # What the CV they uploaded calls the parts, in its language, when that's something else.
+    uploaded_headings: dict[PaperLanguage, dict[Headed, str]]
     # How many skills there are to choose from.
     skills: int
     # What they wrote their profile in, as far as we can tell.

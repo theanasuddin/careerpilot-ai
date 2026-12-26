@@ -36,7 +36,7 @@ _WITHIN = re.compile(r"(?<=\w)['\u2019&](?=\w)")
 _FOR_ANYONE = re.compile(
     r"\(\s*(?:all genders|(?:[a-zåäö*]{1,3}\s*[/|,]\s*)+[a-zåäö*]{1,3})\s*\)", re.I
 )
-_SMALL = {"and", "at", "for", "in", "of", "on", "the", "to", "with"}
+_SMALL = {"a", "an", "and", "at", "for", "in", "of", "on", "the", "to", "with"}
 
 
 def name_of_file(*parts: str, written: PaperLanguage = "en") -> str:

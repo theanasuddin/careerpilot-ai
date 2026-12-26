@@ -1,5 +1,5 @@
-"""The evening before an interview: when and where it is, who's there, what to get across, and
-what to ask them.
+"""The evening before an interview: when and where it is, who's there, what to take along, what to
+get across, and what to ask them.
 
 One email an evening, with everything that's tomorrow. What to prepare is only in there when it's
 all for one employer. Otherwise each has a button to its own page.
@@ -13,11 +13,13 @@ from urllib.parse import quote_plus
 from sqlalchemy import Date, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from landswell.attachments.advice import called
+from landswell.attachments.kinds import label
 from landswell.core.config import Settings
 from landswell.cv.rules import listing
 from landswell.db.models import Application, Interview, Preferences, Profile
 from landswell.emails.outbox import put
-from landswell.emails.page import Block, Item, JobCard, Lead, Link, Listing, Page
+from landswell.emails.page import Block, Buttons, Item, JobCard, Lead, Link, Listing, Page
 from landswell.emails.parts import Due, coming_up, small_links
 from landswell.interviews import store
 from landswell.interviews.day import points_of
@@ -114,6 +116,7 @@ def _page(
     first, *others = talks
     interview, employer = _interview(first), as_people_say(first.row.job.company_name)
     is_due = interview.kind in DUE
+    helps = [] if found is None or is_due else _to_have_at_hand(found, _page_of(first, settings))
     at = f" at {clock(interview.starts_at)}" if interview.starts_at else ""
     what = f"{interview.name}{' for ' if is_due else ' at '}{employer}"
     more = f", and {len(others)} more" if others else ""
@@ -131,10 +134,7 @@ def _page(
         heading=heading,
         date=f"{today:%A %-d %B}",
         summary=summary,
-        blocks=(
-            *(_lead(each, settings.web_url) for each in talks),
-            *([] if found is None or is_due else _to_have_at_hand(found)),
-        ),
+        blocks=(*(_lead(each, settings) for each in talks), *helps),
         small_print="You get one of these the evening before an interview.",
         small_links=small_links(settings, wants),
     )
@@ -145,9 +145,13 @@ def _interview(due: Due) -> Interview:
     return due.interview
 
 
-def _lead(due: Due, web: str) -> Lead:
+def _page_of(due: Due, settings: Settings) -> str:
+    return f"{settings.web_url}/applications/{_application(due).id}/interview"
+
+
+def _lead(due: Due, settings: Settings) -> Lead:
     job, interview = due.row.job, _interview(due)
-    page = f"{web}/applications/{_application(due).id}/interview"
+    page = _page_of(due, settings)
     card = JobCard(
         title=interview.name,
         url=page,
@@ -197,9 +201,14 @@ def _with_role(person: str) -> str:
     return f"{name} ({role})" if role else name
 
 
-def _to_have_at_hand(found: Preparation) -> list[Block]:
+def _to_have_at_hand(found: Preparation, page: str) -> list[Block]:
+    blocks: list[Block] = []
+    if found.along is not None:
+        along = ("Your letter and your CV", *(label(called(paper)) for paper in found.along))
+        blocks.append(Listing("What to take along", tuple(Item(each, about="") for each in along)))
+        blocks.append(Buttons((Link("Print all of it", page),), quiet=True))
     points = [Item(point.text, about=point.where or "") for point in points_of(found)]
-    blocks: list[Block] = [Listing("What to get across", tuple(points))]
+    blocks.append(Listing("What to get across", tuple(points)))
     if gap := found.sides.grounds.gap:
         about = " or ".join(gap.names)
         blocks.append(Listing(f"If they ask about {about}", (Item(gap.said, about=""),)))

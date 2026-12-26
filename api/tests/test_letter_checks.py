@@ -398,6 +398,20 @@ def test_the_years_before_they_wrote_any_code() -> None:
     assert doubt == "Your profile has about 5 years of related work."
 
 
+@pytest.mark.parametrize(
+    ("sentence", "skills"),
+    [
+        ("At Kuura I deploy it with Helm on Kubernetes.", ("Helm", "Kubernetes")),
+        ("I check the numbers in Python and Rust.", ("Rust",)),
+        ("I run sixty nightly pipelines.", ()),
+        ("I haven't used Kafka yet.", ()),
+        ("You use Kubernetes for all of it.", ()),
+    ],
+)
+def test_skills_that_could_go_on_the_profile(sentence: str, skills: tuple[str, ...]) -> None:
+    assert set(check_claims(sentence, grounds()).skills) == set(skills)
+
+
 def test_words_that_say_nothing_are_no_claim() -> None:
     """The style check has something to say about them already."""
     ad = (*AD, Line("A proven track record and a passion for clean data", "Must have"))

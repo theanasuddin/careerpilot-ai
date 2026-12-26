@@ -57,9 +57,10 @@ def _in_plain_words() -> Iterator[None]:
 
 @dataclass(frozen=True)
 class _Board:
-    """How far the letters and the CVs are, and the interviews, by application."""
+    """How far the letters and the CVs are, the answers and the interviews, by application."""
 
     letters: Mapping[uuid.UUID, letters.Standing]
+    answers: Mapping[uuid.UUID, int]
     cvs: Mapping[uuid.UUID, cvs.CvStanding]
     interviews: Mapping[uuid.UUID, Sequence[Interview]]
     # What the person's clock says.
@@ -69,6 +70,7 @@ class _Board:
 async def _read_board(session: SessionDep, user_id: uuid.UUID) -> _Board:
     return _Board(
         await letters.standings(session, user_id),
+        await letters.answers_there(session, user_id),
         await cvs.standings(session, user_id),
         await planned.of_everyone(session, user_id),
         await planned.now_for(session, user_id),
@@ -108,6 +110,7 @@ def _out(row: JobRow, viewer: Viewer, there: _Board) -> ApplicationOut:
         else None,
         letter=LetterStandingOut.model_validate(letter) if letter else None,
         cv=CvStandingOut.model_validate(cv) if cv else None,
+        answers=there.answers.get(application.id, 0),
         moved_at=application.moved_at,
     )
 

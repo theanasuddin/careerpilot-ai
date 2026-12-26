@@ -273,5 +273,12 @@ def when_label(interview: Interview) -> str:
     return f"{day}, {clock(interview.starts_at)} to {clock(ends_at(interview).time())}"
 
 
+def is_in_person(interview: Interview) -> bool:
+    """An invitation with an address and nothing about a call is one to their place."""
+    if interview.kind is None:
+        return bool(interview.place) and not is_a_link(interview.place)
+    return interview.kind == "on_site"
+
+
 def is_a_link(place: str | None) -> bool:
     return bool(place) and place.lower().startswith(("http://", "https://"))  # type: ignore[union-attr]

@@ -14,12 +14,13 @@ from landswell.api.schemas import (
     ProfileOut,
     SkillOut,
     SkillsIn,
+    StoriesIn,
 )
 from landswell.core.auth import CurrentUser, CurrentUserDep
 from landswell.core.db import SessionDep
 from landswell.db import repositories
 from landswell.profile import store
-from landswell.profile.shapes import ItemKind
+from landswell.profile.shapes import ItemKind, Story
 from landswell.reading.skills import group_of
 
 router = APIRouter(prefix="/profile", tags=["profile"], responses=ERROR_RESPONSES)
@@ -38,6 +39,7 @@ async def full_profile(session: SessionDep, user: CurrentUser) -> FullProfileOut
         ],
         languages=[LanguageOut.model_validate(language) for language in parts.languages],
         own_sections=[OwnSectionOut.model_validate(own) for own in profile.own_sections],
+        stories=[Story.model_validate(story) for story in profile.stories],
     )
 
 
@@ -84,5 +86,16 @@ async def replace_own_sections(
     """What has a heading of their own, such as interests or references, in the order given."""
     await repositories.get_or_create_profile(session, user.id, user.email)
     await store.replace_own_sections(session, user.id, body.sections)
+    await session.commit()
+    return await full_profile(session, user)
+
+
+@router.put("/stories")
+async def replace_stories(
+    body: StoriesIn, user: CurrentUserDep, session: SessionDep
+) -> FullProfileOut:
+    """What they've told about themselves that isn't for a CV, in the order given."""
+    await repositories.get_or_create_profile(session, user.id, user.email)
+    await store.replace_stories(session, user.id, body.stories)
     await session.commit()
     return await full_profile(session, user)

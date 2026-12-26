@@ -17,9 +17,12 @@ from sqlalchemy import Select, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.applications import board
+from landswell.attachments import service as attachments
+from landswell.attachments.advice import to_take_along
 from landswell.core.config import Settings
 from landswell.db.models import (
     Application,
+    Attachment,
     InterviewPrep,
     InterviewQuestion,
     InterviewTry,
@@ -109,6 +112,8 @@ class Preparation:
     # What helped with the same question before.
     notes: Mapping[Key, Said] = field(default_factory=dict)
     answers: Mapping[str, Said] = field(default_factory=dict)
+    # Their documents, for the next talk if it's in person.
+    along: Sequence[Attachment] | None = None
 
     @property
     def status(self) -> Literal["none", "writing", "ready"]:
@@ -155,9 +160,12 @@ async def read(session: AsyncSession, application: Application) -> Preparation:
     now = await planned.now_for(session, application.user_id)
     ahead = planned.next_of(await planned.all_of(session, application.id), now)
     focus = focus_of(ahead)
+    along = None
+    if ahead and planned.is_in_person(ahead):
+        along = to_take_along(await attachments.all_of(session, application.user_id))
     prep = await session.get(InterviewPrep, application.id, populate_existing=True)
     if prep is None:
-        return Preparation(None, focus, sides)
+        return Preparation(None, focus, sides, along=along)
     rows = await questions_of(session, application.id)
     order = {topic: float(at) for at, topic in enumerate(order_for(focus))}
     # What another employer has asked them is about how they go about things, most of the time.
@@ -184,6 +192,7 @@ async def read(session: AsyncSession, application: Application) -> Preparation:
             question: Said(answer.body, as_people_say(answer.company))
             for question, answer in given.items()
         },
+        along=along,
     )
 
 

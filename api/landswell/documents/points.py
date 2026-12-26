@@ -9,6 +9,7 @@ above stopped belongs to it. The model decides the rest.
 import re
 
 from landswell.documents.draft import DraftItem, LineRange, is_bullet, join_lines, plain
+from landswell.documents.headings import is_heading
 from landswell.profile.shapes import MAX_HIGHLIGHT
 from landswell.reading.skills import skill_named
 from landswell.sources.locations import place
@@ -30,31 +31,6 @@ _OPEN_END = re.compile(
 )
 _SENTENCE_END = re.compile(r"[.!?\u2026][)\]\"'\u201d\u2019]*$")
 _BETWEEN_SENTENCES = re.compile(r"(?<=[.!?])\s+")
-# Headings that come after an entry, such as "Certifications & Awards" or "Kielitaito".
-_HEADING_WORD = (
-    r"(?:about(?: me)?|academic|achievements?|activities|additional|awards?|background|career|"
-    r"certificat(?:es?|ions?)|competenc(?:es?|ies)|courses?|education|employment|experience|"
-    r"expertise|history|hobbies|honou?rs|information|interests?|languages?|licen[cs]es|"
-    r"objective|other|patents|positions?|professional|profile|projects?|publications?|"
-    r"qualifications|references?|skills?|studies|summary|talks|technical|technologies|tools|"
-    r"training|volunteer(?:ing)?|work|"
-    r"harrastukset|julkaisut|kielet|kielitaito|koulutus|kurssit|luottamustehtävät|"
-    r"luottamustoimet|muut?|osaaminen|palkinnot|profiili|projektit|sertifikaatit|suosittelijat|"
-    r"taidot|tiivistelmä|työhistoria|työkokemus|vapaaehtoistyö|yhteenveto|"
-    r"arbetslivserfarenhet|certifikat|erfarenhet|frivilligarbete|färdigheter|"
-    r"förtroendeuppdrag|intressen|kompetenser|kurser|profil|projekt|publikationer|referenser|"
-    r"sammanfattning|språk|språkkunskaper|utbildning|övrigt|"
-    r"ausbildung|berufserfahrung|ehrenamt|interessen|kenntnisse|projekte|sprachen|"
-    r"sprachkenntnisse|studium|veröffentlichungen|weiterbildung|zertifikate|zusammenfassung)"
-)
-# "Selected projects and key skills". Alone, these are the end of a sentence.
-_HEADING_WORDS = rf"(?:(?:core|key|personal|relevant|selected)\s+)?{_HEADING_WORD}"
-_NEXT_WORD = r"(?:\s*[,/&]\s*|\s+(?:(?:and|ja|och|und)\s+)?)"
-HEADING = re.compile(
-    rf"{_HEADING_WORDS}(?:{_NEXT_WORD}{_HEADING_WORDS}){{0,4}}:?",
-    re.IGNORECASE,
-)
-
 _MONTH = (
     r"(?:jan(?:uary|uari|uar)?|feb(?:ruary|ruari|ruar)?|mar(?:ch|s|ts)?|märz|apr(?:il)?|may|maj|"
     r"mai|jun[ei]?|jul[yi]?|aug(?:usti?)?|sept?(?:ember)?|o[ck]t(?:ober)?|nov(?:ember)?|"
@@ -139,7 +115,7 @@ class _Entry:
         self.item = item
         self.lines = lines
         self.last = spot.last
-        if spot.last > spot.first and HEADING.fullmatch(lines[spot.last - 1]):
+        if spot.last > spot.first and is_heading(lines[spot.last - 1]):
             self.last -= 1  # Some models count the next heading in.
         if not is_bullet(lines[spot.first - 1]):
             self.last = _end_of_list(lines, self.last, until)

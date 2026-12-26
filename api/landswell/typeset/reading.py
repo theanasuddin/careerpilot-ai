@@ -32,20 +32,23 @@ type ReadPart = Literal["contact", "summary", "letter"] | Part
 # What tells one part of a CV from another. Finnish, Swedish and German have these inside longer
 # words, such as "Yrkeserfarenhet".
 _TELLING = re.compile(
-    r"\b(?:about me|academic|accomplishments?|achievements?|awards?|background|career|"
+    r"^about$|\b(?:about me|academic|accomplishments?|achievements?|articles?|awards?|background|"
+    r"career|"
     r"certificat(?:es?|ions?)|competenc(?:es?|y|ies)|courses?|coursework|degrees?|education|"
-    r"employment|experience|expertise|history|honou?rs|internships?|languages?|licen[cs]es?|"
-    r"objective|patents?|positions?|presentations?|profile|projects?|publications?|"
-    r"qualifications?|research|roles?|skills?|statement|studies|summary|talks?|teaching|"
-    r"technolog(?:y|ies)|tools|training|volunteer(?:ing)?|work)\b|"
-    r"julkaisu|kiel|kokemu|koulutu|kurssi|luottamus|opinno|osaami|palkin|profiili|sertifikaat|"
-    r"taido|taito|tiivistel|todistu|tutkin|työhistoria|työkalu|työura|vapaaehto|yhteenveto|"
-    r"anställning|certifi|erfarenhet|examen|frivillig|färdighet|förtroende|kompeten|kunskap|"
-    r"kurser|meriter|profil|projekt|publikation|sammanfattning|språk|studier|uppdrag|"
-    r"utbildning|utmärkelse|verktyg|"
-    r"abschl|auszeichnung|bildung|ehrenamt|erfahrung|fähigkeit|freiwillig|kenntnis|kompetenz|"
-    r"praktik|qualifikation|schul|sprach|studium|tätigkeit|veröffentlich|werdegang|zertifi|"
-    r"zusammenfassung|über mich",
+    r"employment|experience|expertise|extracurricular|history|honou?rs|internships?|languages?|"
+    r"licen[cs]es?|objective|papers|patents?|positions?|presentations?|professional development|"
+    r"proficienc(?:y|ies)|profile|projects?|publications?|qualifications?|research|roles?|"
+    r"skills?|statement|studies|summary|talks?|teaching|technolog(?:y|ies)|tools|trainings?|"
+    r"volunt(?:ary|eer|eering)|work)\b|"
+    r"artikkeli|esittely|julkaisu|järjestötoimin|kiel|kokemu|koulutu|kurssi|luottamus|opinno|"
+    r"osaami|palkin|profiili|sertifi|taido|taito|tiivistel|todistu|tutkin|työhistoria|työkalu|"
+    r"työura|vapaaehto|yhteenveto|"
+    r"anställning|artiklar|certifi|engagemang|erfarenhet|examen|frivillig|färdighet|förening|"
+    r"förtroende|ideell|kompeten|kunskap|kurser|meriter|om mig|profil|projekt|publikation|"
+    r"sammanfattning|språk|studier|uppdrag|utbildning|utmärkelse|verktyg|"
+    r"abschl|artikel|auszeichnung|bildung|ehrenamt|engagement|erfahrung|fähigkeit|freiwillig|"
+    r"kenntnis|kompetenz|laufbahn|meiner person|praktik|praxis|qualifikation|schul|sprach|"
+    r"studium|tätigkeit|veröffentlich|werdegang|zertifi|zusammenfassung|über mich",
     re.IGNORECASE,
 )
 
@@ -73,11 +76,16 @@ class Reading:
     parts: list[Found]
 
 
+def is_odd(heading: str) -> bool:
+    """Whether it has none of the words that employers' software goes by."""
+    return not _TELLING.search(heading)
+
+
 def odd_headings(cv: Cv, design: Design) -> list[str]:
-    """What someone calls a part of their CV, when it has none of the words that employers'
-    software goes by. What they added themselves is no part that it looks for."""
+    """What someone calls a part of their CV that this software may not know. What they added
+    themselves is no part that it looks for."""
     headings = [each.heading for each in parts_of(cv, design) if not isinstance(each, Own)]
-    return [heading for heading in headings if not _TELLING.search(heading)]
+    return list(filter(is_odd, headings))
 
 
 def read_back(pdf: bytes, paper: Paper, design: Design) -> Reading:

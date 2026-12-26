@@ -12,6 +12,11 @@ ItemKind = Literal[
     "experience", "education", "project", "certificate", "publication", "volunteering"
 ]
 LanguageLevel = Literal["a1", "a2", "b1", "b2", "c1", "c2", "native"]
+# What someone may tell about themselves beyond their CV. `landswell.letters.stories` has the words.
+StoryTopic = Literal[
+    "proud", "enjoys", "asked_for", "path", "next", "mistake", "conflict", "hard", "feedback",
+    "leaving", "free_time", "other",
+]  # fmt: skip
 
 MAX_ITEMS = 40  # of one kind
 MAX_HIGHLIGHTS = 25
@@ -21,6 +26,7 @@ MAX_LANGUAGES = 20
 MAX_LINKS = 10
 MAX_OWN_SECTIONS = 8
 MAX_OWN_LINES = 15
+MAX_STORIES, MAX_STORY = 20, 1_500
 # In bytes. We look jobs up by their address, and the database can't index much longer ones.
 LONGEST_ADDRESS = 2_000
 
@@ -121,6 +127,16 @@ def _each_heading_once(sections: list[OwnSection]) -> list[OwnSection]:
 OwnSections = Annotated[
     list[OwnSection], Field(max_length=MAX_OWN_SECTIONS), AfterValidator(_each_heading_once)
 ]
+
+
+class Story(BaseModel):
+    """What they like about their work, what went wrong once: it's never on a CV, and letters,
+    answers and interviews draw on it. Models read it."""
+
+    topic: StoryTopic
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_STORY)
+    ]
 
 
 def tidy_skills(names: list[str]) -> list[tuple[str, str]]:

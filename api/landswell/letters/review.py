@@ -14,9 +14,9 @@ from landswell.letters.claims import (
     Grounds,
     check_claims,
     has_the_numbers,
-    in_common,
     says_again,
 )
+from landswell.letters.everyday import in_common
 from landswell.letters.plan import Plan
 from landswell.letters.sides import (
     Side,
@@ -74,6 +74,8 @@ class Sentence:
     typos: tuple[Typo, ...] = ()
     kept: bool = False
     rests_on: RestsOn = RestsOn()
+    # What the doubts are about that could be on the profile, once they say it's true.
+    skills: tuple[str, ...] = ()
 
     @property
     def in_doubt(self) -> bool:
@@ -178,7 +180,7 @@ def review(
                 habits.append(LEADS_NOWHERE)
             if not in_a_form and (name := speaks_past_them(sentence, grounds.company)):
                 habits.append(says_the_name(name))
-            if plan and plan.has_no_such_gap(sentence, grounds.own):
+            if plan and plan.has_no_such_gap(sentence, grounds.said):
                 habits.append(NOT_ASKED)
             elif (
                 NOT_YET.search(sentence)
@@ -204,6 +206,7 @@ def review(
                         lines_behind(sentence, [*basis.ad, *claims.ad], grounds.theirs),
                         lines_behind(sentence, [*basis.profile, *claims.profile], grounds.mine),
                     ),
+                    skills=claims.skills,
                 )
             )
         lines.append(ReviewedLine("text", line.gap, tuple(found)))

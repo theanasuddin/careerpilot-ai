@@ -1,6 +1,7 @@
 """What someone chose, what they have to put on paper, and how much of it."""
 
 import uuid
+from collections.abc import Collection
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from landswell.applications import board
 from landswell.cv import store as cvs
 from landswell.cv.document import compose
-from landswell.cv.wording import language_of
+from landswell.cv.wording import Headed, PaperLanguage, language_of
 from landswell.db import repositories
 from landswell.db.models import (
     Application,
@@ -20,11 +21,13 @@ from landswell.db.models import (
     Profile,
     Signature,
 )
+from landswell.documents.headings import headings_in
 from landswell.profile.store import read_parts
 from landswell.typeset.advice import Advice, advise, years_of_work
 from landswell.typeset.design import Choices
 from landswell.typeset.ink import Ink
 from landswell.typeset.paper import CvPaper, LetterPaper, sender_of
+from landswell.typeset.reading import is_odd
 
 
 async def read_choices(session: AsyncSession, user_id: uuid.UUID) -> Choices:
@@ -74,15 +77,33 @@ async def cv_for(session: AsyncSession, application: Application) -> CvPaper:
 
 async def advice_on(session: AsyncSession, user_id: uuid.UUID, length: float) -> Advice | None:
     """For a CV that takes so many pages in the design they chose."""
-    uploaded = (
-        select(Document.pages)
+    uploaded = await _uploaded(session, user_id)
+    items = (await read_parts(session, user_id)).items
+    today = await board.today_for(session, user_id)
+    return advise(length, uploaded.pages if uploaded else None, years_of_work(items, today))
+
+
+async def headings_they_had(
+    session: AsyncSession, user_id: uuid.UUID, parts: Collection[Headed]
+) -> dict[PaperLanguage, dict[Headed, str]]:
+    """What the CV they uploaded calls these parts, in its language, when that's not what we'd
+    call them. What employers' software may not know isn't worth keeping."""
+    uploaded = await _uploaded(session, user_id)
+    if uploaded is None:
+        return {}
+    language, found = headings_in(uploaded.plain_text, parts)
+    known: dict[Headed, str] = {part: said for part, said in found.items() if not is_odd(said)}
+    return {language: known} if known else {}
+
+
+async def _uploaded(session: AsyncSession, user_id: uuid.UUID) -> Document | None:
+    """The CV that their profile came from."""
+    return await session.scalar(
+        select(Document)
         .where(Document.user_id == user_id, Document.applied_at.is_not(None))
         .order_by(Document.applied_at.desc())
         .limit(1)
     )
-    items = (await read_parts(session, user_id)).items
-    today = await board.today_for(session, user_id)
-    return advise(length, await session.scalar(uploaded), years_of_work(items, today))
 
 
 async def letter_for(

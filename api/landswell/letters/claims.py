@@ -25,6 +25,7 @@ from landswell.letters.everyday import (
 )
 from landswell.letters.private import life_in, promises_in
 from landswell.letters.sides import SHOWS, Part, Side, parts_of
+from landswell.letters.stories import Story, that_answer
 from landswell.letters.text import names_of, sentences_of
 from landswell.llm.grounding import (
     PLAIN,
@@ -99,6 +100,10 @@ class Grounds:
     whole_profile: tuple[Line, ...]
     # What the person said about this job in their own words.
     own: tuple[Line, ...] = ()
+    # What they've told about themselves, and what of it goes to a model: the story that has to do
+    # with this ad, or with a question.
+    stories: tuple[Story, ...] = ()
+    told: tuple[Story, ...] = ()
     # Lines of the ad that ask for something the profile doesn't show, and the one thing that
     # a letter should be open about.
     missing: tuple[Line, ...] = ()
@@ -119,8 +124,27 @@ class Grounds:
         return replace(self, own=(*self.own, *(Line(text, SAID) for text in own)))
 
     def with_question(self, asked: str | None) -> Self:
-        """The employer's words too, but a model gets them apart from the ad."""
-        return replace(self, whole_ad=(*self.whole_ad, Line(asked, ASKED))) if asked else self
+        """The employer's words too, but a model gets them apart from the ad. Other stories go
+        with it than with the ad."""
+        if not asked:
+            return self
+        before = {story.label for story in self.told}
+        # What they've just said and also keep for later is told once.
+        now = " ".join(line.text for line in self.own)
+        told = tuple(
+            story
+            for story in that_answer(self.stories, asked)
+            if any(line.text not in now for line in story.lines)
+        )
+        return replace(
+            self,
+            whole_ad=(*self.whole_ad, Line(asked, ASKED)),
+            told=told,
+            profile=(
+                *(line for story in told for line in story.lines),
+                *(line for line in self.profile if line.where not in before),
+            ),
+        )
 
     @property
     def theirs(self) -> list[Line]:
@@ -129,6 +153,11 @@ class Grounds:
     @property
     def mine(self) -> list[Line]:
         return list(dict.fromkeys([*self.profile, *self.whole_profile, *self.own]))
+
+    @cached_property
+    def said(self) -> tuple[Line, ...]:
+        """All that's in their own words, about this job or anywhere."""
+        return (*self.own, *(line for story in self.stories for line in story.lines))
 
     @cached_property
     def about(self) -> frozenset[str]:
@@ -147,6 +176,8 @@ class Checked:
     # What it says came of their work, when no line does: "so the page loads before anyone gives
     # up". It may well be true.
     guesses: tuple[str, ...] = ()
+    # Skills that it says they have, and their profile doesn't.
+    skills: tuple[str, ...] = ()
     # Whose thought it ended with, for a sentence after it that doesn't say.
     side: Side | None = None
 
@@ -159,6 +190,7 @@ class _Found:
     names: list[str] = field(default_factory=list)
     doubts: list[str] = field(default_factory=list)
     guesses: list[str] = field(default_factory=list)
+    skills: list[str] = field(default_factory=list)
     ad: list[Line] = field(default_factory=list)
     profile: list[Line] = field(default_factory=list)
 
@@ -173,7 +205,7 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
     parts = parts_of(sentence, "" if here else grounds.company)
     # "At Loimu an index made it faster" is about their work too, whatever came before it.
     side = "person" if any(not _is_the_same(entry, grounds.company) for entry in here) else before
-    found.doubts += life_in(sentence, parts, grounds.company, grounds.own, grounds.mine)
+    found.doubts += life_in(sentence, parts, grounds.company, grounds.said, grounds.mine)
     # "And who gets the call at night?" is for the reader to answer, whoever it was about before.
     asks = _is_a_question(sentence)
     for part in parts:
@@ -184,7 +216,7 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
         if side and not part.side and _is_about_both(part.text, side, grounds):
             side = None
         if side != "employer":
-            found.doubts += promises_in(part.text, grounds.own, grounds.mine)
+            found.doubts += promises_in(part.text, grounds.said, grounds.mine)
         if side == "employer":
             _of_employer(part.text, grounds, found)
         elif side == "person" and not part.wish:
@@ -201,6 +233,7 @@ def check_claims(sentence: str, grounds: Grounds, before: Side | None = None) ->
         tuple(dict.fromkeys(found.ad)),
         tuple(dict.fromkeys(found.profile)),
         tuple(found.guesses),
+        tuple(dict.fromkeys(found.skills)),
         side,
     )
 
@@ -351,6 +384,8 @@ def _of_person(part: Part, grounds: Grounds, here: Sequence[Entry], found: _Foun
     missing = [word for word in unfounded if fold(word) not in said]
     if missing := _as_written(missing, _miscounted(text, own), text):
         found.doubts.append(f"Your profile doesn't mention {_list(missing)}.")
+        named = _skills(" ".join(missing), grounds.about)
+        found.skills += [name for slug, name in named if slug not in grounds.skills]
     found.profile += basis.lines
     _check_place(text, grounds, here, found)
 
@@ -551,6 +586,8 @@ def _check_place(text: str, grounds: Grounds, here: Sequence[Entry], found: _Fou
     if not here:
         return
     lines = [str(line) for entry in here for line in entry.lines]
+    # "At Solita I ran Kafka on call" is something they may have told.
+    lines += [line.text for line in grounds.said if _entries_named(line.text, here)]
     for slug, name in _skills(text, grounds.about):
         if any(slug in skills_in(line) for line in lines):
             continue
@@ -586,7 +623,7 @@ def _check_strength(
         if any(
             (shows.search(line) or (say == _NO_RESULT and _is_the_same_change(text, line)))
             and (words & stems_of(line).keys() or _numbers_in(text) & _numbers_in(line))
-            for line in map(str, [*lines, *grounds.own])
+            for line in map(str, [*lines, *grounds.said])
         ):
             shown.update(stems_of(match[0]))
         else:
@@ -912,16 +949,6 @@ _SO_OFTEN = re.compile(
 
 def _is_a_question(sentence: str) -> bool:
     return sentence.rstrip(" \"'\u201d").endswith("?")
-
-
-def in_common(sentence: str, line: Line) -> float:
-    """How much a sentence and a line are about the same thing. Everyday words count little."""
-    shared = (stems_of(sentence).keys() & stems_of(str(line)).keys()) - SMALL
-    everyday = len(shared & (PLAIN | PLAIN_IN_LETTERS))
-    # What it names, not what comes along: "I haven't used Airflow" says nothing about Python.
-    theirs = skills_in(str(line))
-    skills = {match.skill.slug for match in find_skills(sentence, about=theirs)} & theirs
-    return len(shared) - everyday + everyday / 4 + bool(skills)
 
 
 def says_again(sentence: str, earlier: Iterable[str]) -> bool:

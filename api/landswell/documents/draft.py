@@ -29,7 +29,6 @@ from landswell.profile.shapes import (
 from landswell.reading.language_names import LANGUAGE_NAMES, OTHER_NAMES, LanguageCode
 from landswell.reading.skills import find_skills, skill_named
 from landswell.sources.locations import country_name, place
-from landswell.sources.text import guess_language
 
 
 class LineRange(BaseModel):
@@ -275,22 +274,6 @@ def _split_group(name: str) -> list[str]:
 
 def _is_name(text: str) -> bool:
     return text[:1].isupper() and not _LEVEL_WORDS.search(plain(text))
-
-
-_HEADINGS = {
-    "fi": {"työkokemus", "koulutus", "kielitaito", "taidot", "osaaminen", "työhistoria"},
-    "sv": {"arbetslivserfarenhet", "erfarenhet", "utbildning", "kompetenser", "språk"},
-    "de": {"berufserfahrung", "ausbildung", "kenntnisse", "sprachen", "sprachkenntnisse"},
-}
-
-
-def cv_language(text: str) -> str | None:
-    """A CV has few full sentences, so its headings help to tell the language."""
-    lines = {plain(line).strip(" :") for line in text.split("\n")}
-    for language, headings in _HEADINGS.items():
-        if len(headings & lines) >= 2:
-            return language
-    return guess_language(text)
 
 
 # Without a model

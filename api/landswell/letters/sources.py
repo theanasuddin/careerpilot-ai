@@ -26,6 +26,7 @@ from landswell.db.models import (
 from landswell.documents.redact import redact
 from landswell.letters.claims import Entry, Grounds
 from landswell.letters.plan import gap_in
+from landswell.letters.stories import stories_of, that_fits
 from landswell.letters.text import names_of
 from landswell.llm.grounding import Line
 from landswell.matching.evidence import Evidence
@@ -126,11 +127,19 @@ def grounds_of(
     evidence = Evidence(person, parts)
     missing = {in_english(line, found) for line in found.must if evidence.answer(line).met == "no"}
     ad = that_fit(selected, MAX_AD)
+    stories = stories_of(profile.stories or ())
+    told = that_fits(stories, ad)
     return Grounds(
         ad=ad,
         whole_ad=tuple(_whole_ad(job, found, sections)),
-        profile=that_fit(known, MAX_PROFILE),
-        whole_profile=(*known, *_own_sections(profile)),
+        profile=that_fit([*(told.lines if told else ()), *known], MAX_PROFILE),
+        whole_profile=(
+            *known,
+            *(line for story in stories for line in story.lines),
+            *_own_sections(profile),
+        ),
+        stories=stories,
+        told=(told,) if told else (),
         missing=tuple(line for line in ad if line.where == MUST and line.text in missing),
         gap=gap_in(found.must, person.skills, ad),
         skills=person.skills,

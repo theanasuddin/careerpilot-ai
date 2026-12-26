@@ -18,10 +18,12 @@ from landswell.agent.desk import Desk
 from landswell.agent.jobs import read_jobs
 from landswell.agent.steps import Step
 from landswell.applications import board
+from landswell.attachments.asked import Wanted
+from landswell.attachments.pack import pack_for
 from landswell.core.live import Live
 from landswell.cv import store as cvs
 from landswell.cv.changes import Change, ChangeKind
-from landswell.cv.rules import listing
+from landswell.cv.rules import either, listing
 from landswell.db.models import Application, ApplicationCv, ApplicationText
 from landswell.jobs.search import JobRow
 from landswell.letters import store as letters
@@ -107,6 +109,7 @@ async def tailor_cv(desk: Desk, why: str, job_id: int, *, again: bool) -> str:
         if (row := await _job(session, desk, job_id)) is None:
             return NO_SUCH_JOB
         there = await cvs.look(session, row.application) if row.application else None
+        along = await _goes_along(session, row.application) if row.application else []
     job = desk.seen[job_id]
     if there and there.changes and not again:
         reading, read = f"Reading your CV for {job}", f"Read your CV for {job}"
@@ -115,7 +118,7 @@ async def tailor_cv(desk: Desk, why: str, job_id: int, *, again: bool) -> str:
             step.found = _how_many(there)
             return desk.tells(
                 f"They have suggestions for this job already. Only look again with again=true if "
-                f"that's what they asked for.\n{_about_cv(there)}"
+                f"that's what they asked for.\n{_about_cv(there, along)}"
             )
     if (seconds := _time_for_it(desk)) is None:
         return NO_TIME
@@ -134,10 +137,11 @@ async def tailor_cv(desk: Desk, why: str, job_id: int, *, again: bool) -> str:
         await _watch(desk, step, live, steps)
         async with desk.sessions() as session:
             look = await cvs.look(session, application)
+            along = await _goes_along(session, application)
         if not look.changes and look.row and look.row.problem:
             return _gave_up(step)
         step.found = "\n".join(filter(None, [step.found, _how_many(look)]))
-        return desk.tells(f"They're on the application's CV page.\n{_about_cv(look)}")
+        return desk.tells(f"They're on the application's CV page.\n{_about_cv(look, along)}")
 
 
 async def _job(session: AsyncSession, desk: Desk, job_id: int) -> JobRow | None:
@@ -191,6 +195,7 @@ async def _about_letter(desk: Desk, row: JobRow, text_id: uuid.UUID) -> str:
     async with desk.sessions() as session:
         text, application = await letters.find(session, desk.user_id, text_id)
         found = letters.look_over(text, await read_both_sides(session, application))
+        along = await _goes_along(session, application)
     paragraphs = [
         " ".join(sentence.text for sentence in line.sentences)
         for line in found.lines
@@ -202,7 +207,39 @@ async def _about_letter(desk: Desk, row: JobRow, text_id: uuid.UUID) -> str:
     if row.job.language and row.job.language != "en":
         name = LANGUAGE_NAMES.get(row.job.language, "another language")  # type: ignore[call-overload]
         said.append(f"The ad is in {name}, and the letter in English.")
-    return "\n".join(said)
+    return "\n".join([*said, *along])
+
+
+# What an ad can want besides those two. Few do.
+_BESIDES: Mapping[Wanted, str] = {
+    "work_sample": "a work sample",
+    "transcript": "a transcript of records",
+    "diploma": "a degree certificate",
+    "work_certificate": "a work certificate",
+    "certificate": "certificates",
+    "reference": "a reference",
+}
+
+
+async def _goes_along(session: AsyncSession, application: Application) -> list[str]:
+    """What else the ad asks for, and whether they have it."""
+    pack = await pack_for(session, application)
+    missing = {each.what: each for each in pack.missing}
+    said: list[str] = []
+    for ask in pack.asked.documents:
+        if (name := _BESIDES.get(ask.what)) is None:
+            continue
+        wants = f"The ad {'would also take' if ask.optional else 'also asks for'} {name}"
+        gap = missing.get(ask.what)
+        there = f"there's none in their documents. {gap.how}" if gap else "they have it here."
+        said.append(f"{wants}, and {there}")
+    if said:
+        going = [part.label for part in pack.goes_out if part.paper]
+        said.append(
+            f"{listing(going) if going else 'Nothing else'} goes along so far. They choose that "
+            "under What to send on the application's page."
+        )
+    return said
 
 
 _KINDS: dict[ChangeKind, str] = {
@@ -217,11 +254,12 @@ _KINDS: dict[ChangeKind, str] = {
 }
 
 
-def _about_cv(look: cvs.Look) -> str:
+def _about_cv(look: cvs.Look, along: Sequence[str] = ()) -> str:
     said = [_how_many(look), *map(_about_change, look.changes)]
     if look.gaps:
-        said.append(f"The ad insists on {listing(look.gaps)}, and the profile doesn't show it.")
-    return "\n".join(said)
+        gaps = listing([either(names) for names in look.gaps])
+        said.append(f"The ad insists on {gaps}, and the profile doesn't show it.")
+    return "\n".join([*said, *along])
 
 
 def _how_many(look: cvs.Look) -> str:

@@ -13,7 +13,9 @@ from typing import Literal
 from landswell.db.models import Interview
 from landswell.interviews.duties import THE_WORK, asked_about, duties_in, says_enough, shown_by
 from landswell.interviews.planned import Kind
-from landswell.letters.claims import Entry, Gap, Grounds, in_common
+from landswell.letters.claims import Entry, Gap, Grounds
+from landswell.letters.everyday import in_common
+from landswell.letters.ideas import WORK
 from landswell.letters.plan import (
     EVERYDAY_TOOLS,
     FIELDS,
@@ -23,13 +25,15 @@ from landswell.letters.plan import (
     result_in,
     worth_of,
 )
-from landswell.letters.questions import only_they_know
+from landswell.letters.questions import only_they_know, story_asked_for
 from landswell.letters.sources import MUST, BothSides
+from landswell.letters.stories import Story, that_answer
 from landswell.letters.text import as_people_say
 from landswell.llm.grounding import Line, skills_in
 from landswell.matching.evidence import level_name, years_label
 from landswell.matching.explain import shortened
 from landswell.matching.related import nearest
+from landswell.profile.shapes import StoryTopic
 from landswell.reading.language_names import LANGUAGE_NAMES
 from landswell.reading.skills import (
     catalog,
@@ -437,6 +441,7 @@ def _for_opening(asked: Asked, sides: BothSides) -> Iterator[Point]:
     if opens := chooser.closest_entry():
         for line in chooser.lines_about(opens):
             yield _told("What fits this job", Told(opens, line))
+    yield from _own_stories(grounds, "path")
     yield from _own_reasons(grounds) or [
         Point(
             "you",
@@ -451,13 +456,34 @@ def _own_reasons(grounds: Grounds) -> list[Point]:
     return [Point("yours", "What you said for your letter", line.text) for line in grounds.own[:2]]
 
 
+# What they told goes in whole, up to here.
+MAX_STORY = 420
+
+
+def _own_stories(grounds: Grounds, *topics: StoryTopic) -> list[Point]:
+    """What they've told about themselves, the first of these topics that they've told about."""
+    for topic in topics:
+        if told := [story for story in grounds.stories if story.topic == topic]:
+            return [_as_told(story) for story in told[:MOST_TOLD]]
+    return []
+
+
+def _as_told(story: Story) -> Point:
+    text = " ".join(line.text for line in story.lines)
+    if len(text) > MAX_STORY:
+        text = text[: MAX_STORY - 1].rsplit(" ", 1)[0].rstrip(",;:.") + "\u2026"
+    return Point("yours", f"In your own words, about {story.yours}", text)
+
+
 def _for_motive(asked: Asked, sides: BothSides) -> Iterator[Point]:
     grounds = sides.grounds
     for line in [line for line in grounds.ad if line.where == THE_EMPLOYER][:2]:
         yield Point("ad", "What they say about themselves", line.text)
     if duty := next((line for line in grounds.ad if line.where == THE_WORK), None):
         yield Point("ad", "What you'd do there", duty.text)
-    yield from _own_reasons(grounds)
+    if reasons := [*_own_reasons(grounds), *_own_stories(grounds, "next", "enjoys")]:
+        yield from reasons
+        return
     yield Point(
         "you",
         "Your own reason",
@@ -478,38 +504,9 @@ def _for_work(asked: Asked, sides: BothSides) -> Iterator[Point]:
     yield Point("you", "How it carries over", "What's the same here? Say it in one sentence.")
 
 
-# The same thing in other words: "make it faster", and "from 2 s to 300 ms".
-_IDEAS = tuple(
-    (re.compile(rf"\b(?:{ad})", re.IGNORECASE), re.compile(rf"\b(?:{mine})", re.IGNORECASE))
-    for ad, mine in (
-        (
-            r"fast(?!api|ly\b)|speed|latenc|performan|slow|optimi|nopea|nopeu",
-            r"faster|speed|latenc|performan|optimi|"
-            r"(?:to|under|below) [\d.,]+ ?(?:ms|milli\w+|s|sec\w*|min\w*|h|hours?)\b",
-        ),
-        (
-            r"on[- ]call|incident|monitor|operat|maintain|look after|reliab|uptime|ylläpi|drift",
-            r"on[- ]call|incident|monitor|alert|outage|maintain|uptime|nightly|kept .{0,40}running",
-        ),
-        (
-            r"mentor|coach|junior|guide|support (?:your )?colleagues|mentoroi",
-            r"mentor|coach|taught|teach|onboard|supervis|help(?:ed)? .{0,40}(?:start|learn)",
-        ),
-        (
-            r"stakeholder|present|communicat|business|customers?|asiaka|kund",
-            r"present|explain|workshop|customers?|clients?|stakeholder|reports? (?:for|to)",
-        ),
-        (r"test|quality|laatu|kvalitet", r"tests?\b|testing|quality|checks?\b"),
-        (r"automat|deploy|release|deliver", r"automat|deploy|release|ci/cd|pipeline"),
-        (r"migrat|moderni|legacy|refactor|replac", r"migrat|moved|moderni|rewrote|replaced|legacy"),
-        (r"lead (?!to)|team lead|ownership|manage", r"led|lead|headed|managed|in charge"),
-    )
-)
-
-
 def _alike(text: str, grounds: Grounds) -> list[Told]:
     """The lines of the profile that come closest to a line of the ad."""
-    ideas = [mine for ad, mine in _IDEAS if ad.search(text)]
+    ideas = [mine for ad, mine in WORK if ad.search(text)]
 
     def shared(told: Told) -> float:
         same = sum(1 for idea in ideas if idea.search(told.line.text))
@@ -582,7 +579,26 @@ def _for_gap(asked: Asked, sides: BothSides) -> Iterator[Point]:
 _LEARNED = "How did you learn the last thing that was new to you? That's your best proof."
 
 
+# What someone tells when they're asked about this. A model may have put the question in other
+# words, so the words alone don't say it.
+_TOLD_THEN: Mapping[str, StoryTopic] = {"disagree": "conflict", "mistake": "mistake"}
+
+
+def to_keep(asked: Asked, grounds: Grounds) -> StoryTopic | None:
+    """What an answer could be kept as on their profile, when nothing like it is there."""
+    topic = _TOLD_THEN.get(asked.about) or story_asked_for(asked.question)
+    return None if any(story.topic == topic for story in grounds.stories) else topic
+
+
 def _for_story(asked: Asked, sides: BothSides) -> Iterator[Point]:
+    grounds = sides.grounds
+    # What broke in production may well have been their own doing.
+    topic = "mistake" if asked.about == "quality" else _TOLD_THEN.get(asked.about)
+    told = _own_stories(grounds, topic) if topic else []
+    if told := told or [*map(_as_told, that_answer(grounds.stories, asked.question))][:MOST_TOLD]:
+        yield from told
+        yield Point("you", "How it ended", "What came of it, and what you took from it.")
+        return
     if story := STORIES.get(asked.about):
         lines = [
             told for told in _all_told(sides.grounds) if story.on_profiles.search(told.line.text)
@@ -635,6 +651,9 @@ def _for_own(asked: Asked, sides: BothSides) -> Iterator[Point]:
     if only_they_know(asked.question):
         return
     grounds, found = sides.grounds, dict[int, Told]()
+    if stories := that_answer(grounds.stories, asked.question):
+        yield from map(_as_told, stories[:MOST_TOLD])
+        return
     for slug in sorted(skills_in(asked.question, grounds.about)):
         found |= {id(told.line): told for told in _with_skill(slug, grounds)}
     told = list(found.values())[:MOST_TOLD] or _alike(asked.question, grounds)

@@ -12,7 +12,7 @@ from landswell.agent.changes import Proposal, changed_title
 from landswell.agent.desk import Desk
 from landswell.agent.tools import TOOLS, best_to_learn, propose
 from landswell.applications import board
-from landswell.db.models import Application, Job
+from landswell.db.models import Application, Job, Profile
 from landswell.insights.market import Gap
 from tests.agent_helpers import (
     BERLIN,
@@ -269,6 +269,26 @@ async def test_reading_the_profile(desk: Desk) -> None:
     # Nothing that says who it is.
     assert "Test Person" not in said
     assert not any(line.endswith(": ") for line in said.splitlines())
+
+
+async def test_what_they_told_about_themselves(
+    app: FastAPI, desk: Desk, user_id: uuid.UUID
+) -> None:
+    story = "I like it when a report opens before the coffee is done. I'd like 4,200 euros a month."
+    async with app.state.sessionmaker() as session:
+        await session.execute(
+            update(Profile)
+            .where(Profile.user_id == user_id)
+            .values(stories=[{"topic": "enjoys", "text": story}])
+        )
+        await session.commit()
+    said = await call(desk, "read_profile")
+    likes = "Likes about the work: I like it when a report opens before the coffee is done."
+    assert said.splitlines()[-1] == likes
+    # Pay is nothing for a model.
+    assert "4,200" not in said
+    # Its answer may say so.
+    assert likes in desk.told
 
 
 async def test_skills_worth_learning(app: FastAPI, user_id: uuid.UUID) -> None:

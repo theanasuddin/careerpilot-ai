@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from landswell.applications import board
@@ -204,6 +204,21 @@ async def standings(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID
         elif there:
             found[application_id] = Standing("draft", updated_at)
     return found
+
+
+async def answers_there(session: AsyncSession, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
+    """How many questions of a form have an answer, by application."""
+    rows = await session.execute(
+        select(ApplicationText.application_id, func.count())
+        .join(Application, Application.id == ApplicationText.application_id)
+        .where(
+            Application.user_id == user_id,
+            ApplicationText.kind == "answer",
+            ApplicationText.body != "",
+        )
+        .group_by(ApplicationText.application_id)
+    )
+    return {application_id: count for application_id, count in rows}
 
 
 def names_company(question: str, company: str) -> bool:

@@ -34,7 +34,7 @@ from landswell.cv.changes import (
     place_of,
 )
 from landswell.cv.document import Cv, compose, is_on_cv, written_on
-from landswell.cv.rules import gaps, those_asked_for
+from landswell.cv.rules import skills_not_shown, those_asked_for
 from landswell.cv.skills import best_of
 from landswell.cv.tailor import MAX_SECONDS, Tailor
 from landswell.db.models import Application, ApplicationCv, Profile
@@ -67,7 +67,7 @@ class Look:
     # How many skills aren't on either, because the person wants only so many.
     skills_left_out: int
     # What the ad insists on and the profile doesn't show.
-    gaps: Sequence[str]
+    gaps: Sequence[Sequence[str]]
     can_write: bool
     # Whether a model may suggest other words. It writes English, so the CV has to be in it.
     new_wordings: bool
@@ -167,7 +167,7 @@ def look_at(row: ApplicationCv | None, sides: BothSides) -> Look:
         final=cv(marked=False),
         changes=[by_id[each] for each in marked.changes],
         skills_left_out=len(marked.skills) - len(on_paper),
-        gaps=gaps(sides.found, sides.person),
+        gaps=skills_not_shown(sides.found, sides.person),
         can_write=bool(sides.parts.items),
         new_wordings=is_english(written_on(sides.profile, sides.parts)),
     )

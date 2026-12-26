@@ -23,6 +23,7 @@ from landswell.db.models import (
     Application,
     ApplicationCv,
     ApplicationText,
+    Attachment,
     DailyUsage,
     Job,
     ProfileItem,
@@ -114,6 +115,37 @@ async def test_a_letter_in_a_run(
     ]  # fmt: skip
     assert (title, f"{parts[0]}\n{parts[1]}\nWriting a first draft", "working") in seen
     assert desk.steps.all[-1].jobs == [ids[PIPELINES]]
+
+
+async def test_what_else_the_ad_wants(
+    app: FastAPI, desk: Desk, user_id: uuid.UUID, ids: dict[Opening, int], models: respx.Route
+) -> None:
+    ad = (
+        "Send us your CV, a transcript of records and a work sample. "
+        "If you like, you can add references."
+    )
+    async with app.state.sessionmaker() as session:
+        await session.execute(update(Job).values(description_text=ad))
+        session.add(
+            Attachment(
+                user_id=user_id, kind="work_sample", title="Ferry map", file_name="map.pdf",
+                size_bytes=9, pages=1, sha256="1", storage_path="1",
+            )
+        )  # fmt: skip
+        await session.commit()
+    models.mock(return_value=GOOD_DRAFT)
+    said = await call(desk, "draft_cover_letter", id=ids[PIPELINES])
+    assert said.splitlines()[-4:] == [
+        "The ad also asks for a work sample, and they have it here.",
+        "The ad also asks for a transcript of records, and there's none in their documents. My "
+        "Studyinfo (opintopolku.fi) gives you a link to your studies in Finland that anyone can "
+        "open, and your university's own system has them as a PDF.",
+        "The ad would also take a reference, and there's none in their documents. Ask someone "
+        "you've worked with. On your profile, their name and number can go under a heading of "
+        "their own.",
+        "Work sample, Ferry map goes along so far. They choose that under What to send on the "
+        "application's page.",
+    ]
 
 
 async def test_a_letter_in_the_tone_they_ask_for(

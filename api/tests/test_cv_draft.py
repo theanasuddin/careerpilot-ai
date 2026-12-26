@@ -8,12 +8,12 @@ from landswell.documents.draft import (
     Draft,
     LineRange,
     copy_lines,
-    cv_language,
     draft_from_rules,
     parse_range,
     read_spoken_languages,
 )
 from landswell.documents.extract import extract
+from landswell.documents.headings import cv_language
 from landswell.documents.reader import CvAnswer, build_draft, number_lines
 from tests.cv_helpers import JUDE, cv, entry
 

@@ -43,8 +43,10 @@ from landswell.agent.papers import draft_letter, tailor_cv
 from landswell.agent.stages import STAGES, stages_in_words
 from landswell.agent.steps import Step
 from landswell.applications.board import Stage, count_stages
+from landswell.db.models import Profile
 from landswell.insights.market import Gap
-from landswell.matching.explain import profile_lines
+from landswell.letters.stories import ROOM, stories_of
+from landswell.matching.explain import profile_lines, that_fit
 from landswell.voice.voice import VoiceName
 
 TOOL_SECONDS = 20.0
@@ -256,14 +258,20 @@ def best_to_learn(gaps: Sequence[Gap]) -> str:
 
 @tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)
 async def read_profile(ctx: Context, why: Why) -> str:
-    """The person's whole profile: every job, project, degree and skill, in their own words."""
+    """The person's whole profile: every job, project, degree and skill, and what they've told
+    about themselves."""
     desk = ctx.context
     async with desk.steps.working("read_profile", "Reading your profile", "Read your profile", why):
         if desk.viewer.matcher is None:
             return "Their profile is empty. They can upload a CV on the Documents page."
-        return "\n".join(
-            str(line) for line in profile_lines(desk.viewer.matcher.person, desk.parts)
-        )
+        async with desk.sessions() as session:
+            profile = await session.get_one(Profile, desk.user_id)
+        stories = stories_of(profile.stories)
+        told = that_fit((line for each in stories for line in each.for_models), ROOM)
+        lines = [*profile_lines(desk.viewer.matcher.person, desk.parts), *told]
+        # An answer may say what they've told. It knows their CV without this.
+        desk.told += map(str, told)
+        return "\n".join(map(str, lines))
 
 
 @tool(strict_mode=False, timeout=TOOL_SECONDS, failure_error_function=_tool_failed)

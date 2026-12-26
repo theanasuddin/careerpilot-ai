@@ -4,10 +4,11 @@ board, with every date counted from today.
 The scheduler does it every night, and again after a deployment that changed the story.
 """
 
+import json
 import logging
 import re
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -17,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from landswell.ads.look import ad_in_text
+from landswell.attachments.service import DEMO, DEMO_FOLDER
 from landswell.core.steps import Step, Steps
 from landswell.cv.changes import Change, as_json, key_of, new_id
 from landswell.cv.rules import suggest
@@ -26,6 +28,7 @@ from landswell.db.models import (
     ApplicationCv,
     ApplicationEvent,
     ApplicationText,
+    Attachment,
     Interview,
     Job,
     Profile,
@@ -41,6 +44,7 @@ from landswell.demo.story import (
     BOARD,
     HER_TEXTS,
     MADE_UP,
+    PAPERS,
     SAVED_LATELY,
     SEARCHES,
     SIGNATURE,
@@ -101,6 +105,7 @@ async def set_the_stage(session: AsyncSession, today: date) -> None:
     await _tidy_up(session)
     for title, text in HER_TEXTS:
         await add_sample(session, DEMO_PERSON, title, text)
+    session.add_all(_her_papers(today))
     jobs = await _put_up_ads(session, today)
     applications = {
         ad: await _put_on_board(session, jobs[ad], progress, today)
@@ -130,6 +135,7 @@ async def _tidy_up(session: AsyncSession) -> None:
         (ScoutedJob, None),
         (SavedSearch, None),
         (WritingSample, None),
+        (Attachment, None),
         (AgentRun, old_run),
     )
     for table, where in everything:
@@ -137,6 +143,21 @@ async def _tidy_up(session: AsyncSession) -> None:
         if where is not None:
             gone = gone.where(where)
         await session.execute(gone.execution_options(synchronize_session=False))
+
+
+def _her_papers(today: date) -> Iterator[Attachment]:
+    """The files came with our code, and so did what the app read in them."""
+    read = json.loads((DEMO_FOLDER / "read.json").read_text())
+    for paper in PAPERS:
+        added = moment(today, paper.days, paper.at)
+        yield Attachment(
+            user_id=DEMO_PERSON,
+            storage_path=f"{DEMO}{paper.name}",
+            created_at=added,
+            updated_at=added,
+            checked_at=added,
+            **read[paper.name],
+        )
 
 
 # The ads

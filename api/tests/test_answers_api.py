@@ -113,6 +113,20 @@ async def test_a_question_and_its_answer(form: Letters, models: respx.Route) -> 
     assert (await form.ask("GET", f"/texts/{text['id']}/word")).status_code == 404
 
 
+async def test_how_many_there_are(form: Letters, models: respx.Route) -> None:
+    async def there() -> int:
+        [application] = (await form.done("GET", "/applications"))["items"]
+        return application["answers"]
+
+    models.mock(return_value=answer(FIRST, SECOND))
+    proud = await add(form, PROUD)
+    assert await there() == 0
+    await write(form, proud)
+    await add(form, SALARY)
+    # The one about the pay is still a question.
+    assert await there() == 1
+
+
 async def test_what_only_the_person_knows(form: Letters) -> None:
     text = await add(form, SALARY)
     assert text["only_you"] == "Only you know what you'd like to earn."

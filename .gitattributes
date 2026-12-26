@@ -4,9 +4,13 @@
 *.jpg binary
 *.ico binary
 *.pdf binary
+*.traineddata binary
 
 # pdfTeX, the packages and the typefaces our documents use. They stay as their makers left them.
 api/landswell/typeset/tex/** -text linguist-vendored
+
+# What Tesseract knows about four languages, unchanged as well.
+api/landswell/documents/tessdata/** linguist-vendored
 
 # Written by our scripts, so they don't open in a pull request and don't count as code.
 web/openapi.json linguist-generated

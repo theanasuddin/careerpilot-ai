@@ -5,6 +5,8 @@ The number of lines never changes, because a model's answer refers to lines by n
 
 import re
 
+from landswell.documents.identity import BIRTH_DATE, without_codes
+
 _EMAIL = re.compile(r"(?<![\w.+'-])[\w.+'-]++@[\w-]++(?:\.[\w-]++)++")
 _PHONE = re.compile(
     r"(?<![\w.,/])(?:"
@@ -18,18 +20,7 @@ _LABELLED_PHONE = re.compile(
     r"\b((?:tele)?phone|mobile|mob|tel|gsm|puh(?:elin)?|telefon)(\.?\s?:?\s?)[\d ()+-]{7,}\d",
     re.IGNORECASE,
 )
-_MONTH = r"[^\W\d_]{3,12}"
-_DATE = (
-    r"(?:\d{1,2}\s?[./-]\s?\d{1,2}\s?[./-]\s?\d{2,4}|\d{4}-\d{2}-\d{2}|"
-    rf"\d{{1,2}}\.?(?:st|nd|rd|th)?\s{_MONTH},?\s\d{{4}}|{_MONTH}\s\d{{1,2}},?\s\d{{4}}|\d{{4}})"
-)
-_BIRTH_DATE = re.compile(
-    r"(?:\b(?:born|date of birth|birth ?date|birthday|d\.?o\.?b\.?|syntynyt|syntymäaika|synt\.|"
-    r"född|födelsedatum|født|fødselsdato|geboren|geburtsdatum)|(?<![\w.])s\.)"
-    rf"\s*:?\s*(?:(?:on|am|den|in)\s)?{_DATE}",
-    re.IGNORECASE,
-)
-# Finnish personal identity code, which some older CVs still carry.
+# Anything that has the shape of a Finnish identity code, whether it can be one or not
 _IDENTITY_CODE = re.compile(r"\b\d{6}[-+A-FU-Y]\d{3}[0-9A-Y]\b")
 
 # Sites where people keep a page about themselves or their work.
@@ -96,6 +87,7 @@ def _link_matches(index: int, line: str) -> list[re.Match[str]]:
 def redact(lines: list[str]) -> list[str]:
     """The same lines without emails, phone numbers, links, birth dates and identity codes."""
     result: list[str] = []
+    lines = without_codes("\n".join(lines)).split("\n") if lines else []
     for index, line in enumerate(lines):
         for match in reversed(_link_matches(index, line)):
             line = f"{line[: match.start()]}[link]{line[match.end() :]}"
@@ -104,7 +96,7 @@ def redact(lines: list[str]) -> list[str]:
         line = _PHONE.sub("[phone]", _LABELLED_PHONE.sub(r"\1\2[phone]", line))
         result.append(line)
     # The label and the date can be on two lines.
-    joined = _BIRTH_DATE.sub(
+    joined = BIRTH_DATE.sub(
         lambda match: "[birth date]" + "\n" * match.group().count("\n"), "\n".join(result)
     )
     return joined.split("\n") if lines else []

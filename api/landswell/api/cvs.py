@@ -80,7 +80,7 @@ async def _out(session: SessionDep, application: Application, found: store.Look)
         open=found.count("open"),
         accepted=found.count("accepted"),
         skills_left_out=found.skills_left_out,
-        gaps=list(found.gaps),
+        gaps=[list(gap) for gap in found.gaps],
         can_write=found.can_write,
         new_wordings=found.new_wordings,
         steps=[WritingStepOut(**step) for step in row.steps] if row else [],

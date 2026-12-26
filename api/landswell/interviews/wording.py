@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from landswell.core.config import Settings
 from landswell.interviews.rights import is_private
 from landswell.interviews.topics import YEARS, Asked, Topic, outline_of
-from landswell.letters.claims import Grounds, in_common
+from landswell.letters.claims import Grounds
+from landswell.letters.everyday import in_common
 from landswell.letters.questions import ALIKE, alike, only_they_know
 from landswell.letters.sources import BothSides
 from landswell.letters.text import sentences_of, words_in

@@ -13,6 +13,7 @@ from functools import cached_property
 from typing import Any
 
 from landswell.letters.claims import CONFESSES, Entry, Gap, Grounds
+from landswell.letters.stories import Story
 from landswell.letters.text import as_people_say
 from landswell.llm.grounding import Line, all_skills, skills_in, stems_of
 from landswell.matching.explain import shortened
@@ -95,6 +96,8 @@ class Plan:
     in_both: tuple[str, ...]
     more: tuple[Told, ...]
     gap: Gap | None
+    # What they've told about themselves that has to do with the ad.
+    story: Story | None = None
 
     def __str__(self) -> str:
         """The way a model gets it."""
@@ -104,6 +107,9 @@ class Plan:
         if self.more:
             more = [_with_label(told.entry, told.line) for told in self.more]
             parts.append(f"MORE: {' '.join(more)}")
+        if self.story:
+            said = " ".join(shortened(line.text) for line in self.story.lines)
+            parts.append(f"TOLD: {said} ({self.story.label})")
         if self.gap:
             parts.append(f"GAP: {self.gap.said}")
         return "\n".join(parts)
@@ -120,6 +126,8 @@ class Plan:
         if self.gap:
             missing = " and ".join(self.gap.names)
             said += f". It's open about {missing}, which your profile doesn't show"
+        if self.story:
+            said += f". It uses your own words about {self.story.yours}"
         return f"{said}."
 
     def has_no_such_gap(self, sentence: str, own: Sequence[Line] = ()) -> bool:
@@ -140,12 +148,15 @@ def plan_for(grounds: Grounds, *, short: bool = False) -> Plan | None:
         return None
     closest = chooser.lines_about(opens)
     shown = chooser.asked_in(closest)
+    # What they've said about this very job is a better reason, and a short letter has no room.
+    story = next(iter(grounds.told), None) if not grounds.own and not short else None
     return Plan(
         opens=opens,
         closest=closest,
         in_both=tuple(_names(shown)[:MAX_IN_BOTH]),
-        more=tuple(chooser.others(closest, covered=set(shown)))[: 1 if short else MORE],
+        more=tuple(chooser.others(closest, covered=set(shown)))[: 1 if short or story else MORE],
         gap=None if short or _have_told(grounds) else grounds.gap,
+        story=story,
     )
 
 
@@ -153,7 +164,7 @@ def _have_told(grounds: Grounds) -> bool:
     """Whether they've said something about the gap themselves: "I run Kubernetes at home"."""
     told = {
         _in_a_letter(match.skill.name)
-        for own in grounds.own
+        for own in grounds.said
         for match in find_skills(own.text, about=grounds.about)
     }
     return grounds.gap is not None and not told.isdisjoint(grounds.gap.names)

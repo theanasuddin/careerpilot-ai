@@ -90,6 +90,8 @@ class Profile(Base):
     # Parts of a CV with a heading of their own: `landswell.profile.shapes.OwnSection`. No model
     # sees these either.
     own_sections: Mapped[list[dict[str, Any]]] = _json_list()
+    # What they've told about themselves that isn't for a CV: `landswell.profile.shapes.Story`.
+    stories: Mapped[list[dict[str, Any]]] = _json_list()
     # When they last had the app open, give or take an hour.
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
@@ -255,6 +257,18 @@ ITEM_KINDS = (
 LANGUAGE_LEVELS = ("a1", "a2", "b1", "b2", "c1", "c2", "native")
 
 
+ATTACHMENT_KINDS = (
+    "work_certificate",
+    "diploma",
+    "transcript",
+    "certificate",
+    "language",
+    "reference",
+    "work_sample",
+    "other",
+)
+
+
 def _in_list(column: str, values: tuple[str, ...]) -> str:
     quoted = ", ".join(f"'{value}'" for value in values)
     return f"{column} in ({quoted})"
@@ -302,6 +316,55 @@ class Document(Base):
     next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class Attachment(Base):
+    """A certificate, a diploma, a reference or a sample of work that can go along with an
+    application. The file itself is in Supabase Storage."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (
+        UniqueConstraint("user_id", "sha256", name="uq_attachments_user_id_sha256"),
+        CheckConstraint(_in_list("kind", ATTACHMENT_KINDS), name="kind_known"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = _owner()
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # What it's about, such as the job or the course, and who gave it.
+    title: Mapped[str | None] = mapped_column(Text)
+    issuer: Mapped[str | None] = mapped_column(Text)
+    # "2024", "2024-06" or "2024-06-14"
+    issued_on: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(Text)
+    # Where anyone can check that it's real.
+    link: Mapped[str | None] = mapped_column(Text)
+    # What it was called when it came. It goes out under a name of ours.
+    file_name: Mapped[str] = mapped_column(Text, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    pages: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    storage_path: Mapped[str] = mapped_column(Text, nullable=False)
+    signed: Mapped[bool] = _no()
+    # Whether its words were read from a picture. If they couldn't be, there are none.
+    is_scan: Mapped[bool] = _no()
+    # Without contact details, birth dates and identity codes
+    plain_text: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    # Where identity codes and birth dates stand, and what goes out under a black bar. The bars
+    # are drawn each time, so there's no second file, and only its size is kept.
+    private: Mapped[list[dict[str, Any]]] = _json_list()
+    covered: Mapped[list[dict[str, Any]]] = _json_list()
+    covered_bytes: Mapped[int | None] = mapped_column(Integer)
+    # The model that said what it is. Without one, our rules did.
+    read_by: Mapped[str | None] = mapped_column(Text)
+    # When the person said what it is.
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What it says about them that they don't want on their profile.
+    declined: Mapped[list[str]] = _text_list()
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -818,6 +881,8 @@ class Application(Base):
     next_on: Mapped[date | None] = mapped_column(Date)
     # Whether there's anything in it that would be lost with it: a date, a note, a letter.
     started: Mapped[bool] = _no()
+    # What goes along, in its order. None until they choose.
+    pack: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # When it came to this stage.
     moved_at: Mapped[datetime] = _created_at()
     created_at: Mapped[datetime] = _created_at()

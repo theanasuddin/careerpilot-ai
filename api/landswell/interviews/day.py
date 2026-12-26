@@ -8,6 +8,8 @@ things, those stand there instead of what the rules chose.
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
+from landswell.attachments.advice import called
+from landswell.attachments.kinds import label
 from landswell.db.models import Interview, InterviewQuestion
 from landswell.interviews.planned import is_a_link, place_label, when_label
 from landswell.interviews.store import Preparation
@@ -65,8 +67,10 @@ def paper_for(found: Preparation, interview: Interview | None) -> DayPaper:
 def _parts(found: Preparation, interview: Interview | None) -> Iterator[DayPart]:
     if interview and interview.people:
         yield DayPart("Who you'll meet", _each(interview.people))
-    if interview and interview.notes:
-        yield DayPart("Bring and remember", _each(interview.notes.splitlines()))
+    notes = interview.notes if interview and interview.notes else ""
+    along = [label(called(paper)) for paper in found.along or ()]
+    if bring := _each([*notes.splitlines(), *along]):
+        yield DayPart("Bring and remember", bring)
     if points := points_of(found):
         lines = (DayLine(point.text, aside=point.where or "") for point in points)
         yield DayPart("What to get across", tuple(lines))

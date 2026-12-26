@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Self
 
-_MONTHS: dict[str, int] = {
+MONTHS: dict[str, int] = {
     name: number
     for number, names in enumerate(
         (
@@ -28,7 +28,7 @@ _MONTHS: dict[str, int] = {
     )
     for name in names.split()
 }
-_MONTH = rf"(?P<month>{'|'.join(sorted(_MONTHS, key=len, reverse=True))})\b\.?"
+_MONTH = rf"(?P<month>{'|'.join(sorted(MONTHS, key=len, reverse=True))})\b\.?"
 _DAY = r"(?P<day>\d{1,2})"
 _YEAR = r"(?:\s*,?\s*(?P<year>20\d\d)\b)?"
 _DATES = tuple(
@@ -48,7 +48,7 @@ _DATES = tuple(
 
 # "The end of January", "tammikuun loppuun"
 _MONTHS_END = re.compile(
-    rf"\bend of (?P<month>{'|'.join(sorted(_MONTHS, key=len, reverse=True))})\b\.?{_YEAR}|"
+    rf"\bend of (?P<month>{'|'.join(sorted(MONTHS, key=len, reverse=True))})\b\.?{_YEAR}|"
     r"\b(?P<kuu>\w+kuun) (?:(?P<vuosi>20\d\d) )?lop(?:puun|ussa)\b",
     re.IGNORECASE,
 )
@@ -88,11 +88,11 @@ def days_in(text: str) -> Iterator[NamedDay]:
             yield NamedDay(
                 found.start(),
                 found.end(),
-                int(month) if month.isdigit() else _MONTHS[month],
+                int(month) if month.isdigit() else MONTHS[month],
                 int(found["day"]),
                 int(found["year"]) if found["year"] else None,
             )
     for found in _MONTHS_END.finditer(text):
         name, year = found["month"] or found["kuu"], found["year"] or found["vuosi"]
-        if month := _MONTHS.get(name.lower()):
+        if month := MONTHS.get(name.lower()):
             yield NamedDay(found.start(), found.end(), month, None, int(year) if year else None)

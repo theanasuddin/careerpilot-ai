@@ -30,7 +30,7 @@ from landswell.core.db import SessionDep
 from landswell.cv.changes import key_of, key_of_own
 from landswell.cv.document import kinds_in_order, language_written
 from landswell.cv.shorter import spare
-from landswell.cv.wording import WORDINGS
+from landswell.cv.wording import WORDINGS, Headed
 from landswell.db import repositories
 from landswell.db.models import Profile
 from landswell.insights.market import often_asked
@@ -70,6 +70,10 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         has.add("own")
     order: list[Part] = ["skills", *kinds_in_order(parts, today), "languages", "own"]
     written = language_written(profile, parts)
+    shown: list[Part] = [part for part in order if part in has]
+    headed: list[Headed] = [part for part in shown if part != "own"]
+    if profile.summary:
+        headed.append("summary")
     return DesignOut(
         choices=await store.read_choices(session, user.id),
         styles=styles_for(written),
@@ -79,10 +83,11 @@ async def read_design(user: CurrentUserDep, session: SessionDep) -> DesignOut:
         },
         colours=COLOURS,
         usual_order=order,
-        parts=[part for part in order if part in has],
+        parts=shown,
         summary=bool(profile.summary),
         pieces=list(_pieces(profile, parts)),
         headings={language: dict(words.headings) for language, words in WORDINGS.items()},
+        uploaded_headings=await store.headings_they_had(session, user.id, headed),
         skills=len(parts.skills),
         language=written,
         signature=await store.read_signature(session, user.id),

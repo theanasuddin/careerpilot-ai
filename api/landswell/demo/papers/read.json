@@ -1,0 +1,75 @@
+{
+  "work.pdf": {
+    "kind": "work_certificate",
+    "title": "Software Developer",
+    "issuer": "Saunavuoro Oy",
+    "issued_on": "2026-11-20",
+    "language": "en",
+    "link": null,
+    "file_name": "saunavuoro cert mira (1).pdf",
+    "size_bytes": 147325,
+    "pages": 1,
+    "signed": false,
+    "is_scan": false,
+    "plain_text": "Saunavuoro Oy\nTampere, Finland\nCertificate of employment\nName Mira Lind\nPersonal identity code [identity code]\nPosition Software Developer\nEmployed since 1 August 2024, permanent and full-time\nMira builds and looks after our booking service for shared saunas and laundry rooms. She\nworks in Python and FastAPI, with PostgreSQL for the bookings and Redis for the free times\nthat everyone looks at on Friday afternoons. The page where residents change their bookings\nis hers too, in React and TypeScript.\nShe takes turns with two colleagues at answering the residents, and she keeps the tests and\nthe Docker setup of four services in order.\nWe wrote this at her request. Her employment continues.\nTampere, 20 November 2026\nSatu Vuorela\nHead of Development\nSaunavuoro Oy doesn’t exist. This certificate was made up for the Landswell demo.",
+    "private": [
+      {
+        "page": 0,
+        "left": 0.3529,
+        "top": 0.2528,
+        "right": 0.4652,
+        "bottom": 0.2678,
+        "kind": "identity_code"
+      }
+    ],
+    "sha256": "bd0c8b8cc92ccba17bfe18127d853c13f90132341e75b4f3f5490d5db1859c46"
+  },
+  "course.pdf": {
+    "kind": "certificate",
+    "title": "Kubernetes in Practice",
+    "issuer": "Pilvilaiva Academy",
+    "issued_on": "2026-11-10",
+    "language": "en",
+    "link": null,
+    "file_name": "certificate_8841.pdf",
+    "size_bytes": 43902,
+    "pages": 1,
+    "signed": false,
+    "is_scan": false,
+    "plain_text": "Pilvilaiva Academy\nCertificate of completion\nMira Lind\nhas completed the course\nKubernetes in Practice\n24 hours in five evenings, 13 October to 10 November 2026\nDeployments and services, Helm charts, health checks,\nand what to do when a machine goes away in the middle of the night\nOtso Rinne, teacher\nHelsinki, 10 November 2026\nPilvilaiva Academy doesn’t exist. This certificate was made up for the Landswell demo.",
+    "private": [],
+    "sha256": "7e29f3fd157e5a5d4ee54acd9768dc32ee53a8cb51d05aa5dfe0fa023a760353"
+  },
+  "reference.pdf": {
+    "kind": "reference",
+    "title": null,
+    "issuer": "Aksel Rannik",
+    "issued_on": "2019-09-12",
+    "language": "en",
+    "link": null,
+    "file_name": "IMG_2291.jpg",
+    "size_bytes": 97790,
+    "pages": 1,
+    "signed": false,
+    "is_scan": true,
+    "plain_text": "Rändkivi Guest Harbour\n12 September 2019\nLetter of recommendation\nTo whoever reads this,\nMira Lind worked at our harbour for four summers, from 2016 to 2019. She took the\nmooring fees, helped the boats to their places, and kept the book of who lay where.\nIn the third summer she had enough of the book and wrote a program for it. It\nlost two boats in the first week. Mira told both captains herself, and by Sunday\nit was right. We still use it.\nShe asks before she promises. She stays calm when five boats arrive at once, and the\nguests trusted her. So did I. If you have work for her, give it to her.\nWith best wishes,\nAk\nAksel Rannik\nHarbour master\nRändkivi doesn't exist. This letter was made up for the Landswell demo.",
+    "private": [],
+    "sha256": "28f4a0210e60eaa853d2ebdb6c782448bd8e98947ce008b8ea50826758fae582"
+  },
+  "sample.pdf": {
+    "kind": "work_sample",
+    "title": "Bus times on a map",
+    "issuer": null,
+    "issued_on": null,
+    "language": "en",
+    "link": null,
+    "file_name": "bus map v3 FINAL.pdf",
+    "size_bytes": 78344,
+    "pages": 1,
+    "signed": false,
+    "is_scan": false,
+    "plain_text": "Bus times on a map\nMira Lind, 2024\nAfter I moved to Hervanta I kept missing my bus. The city gives out the positions of all its\nbuses, so I put them on a map. That took one evening. Making it work on my old phone\ntook three weeks.\nHOW IT WORKS\nA small program asks the city for all positions every ten seconds, and the page moves only the\nbuses that have moved. It’s written in React and TypeScript, and the map itself is Leaflet. When\nthe answer is late, the buses turn grey, because an old position is worse than none.\nWHAT WENT WRONG\nFor a week, line 3 ran on the wrong side of the river. A driver told me. I’d mixed up two\nnumbers, so there’s a test now that knows where the water is.\nWHO USES IT\nMy neighbours, a few drivers, and about 200 people on a rainy Monday.\nMira doesn’t exist, and the map shows no real town. This page was made up for the Landswell demo.",
+    "private": [],
+    "sha256": "916aee642cd8b978f1e2157142e27c5409641d7bd2afcf6054d43db5d68f4d0b"
+  }
+}

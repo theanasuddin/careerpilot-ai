@@ -26,16 +26,18 @@ async def pictures(pdf: bytes, width: int = WIDTH) -> list[bytes]:
     return await asyncio.to_thread(_pictures, pdf, width)
 
 
-async def in_one(first: bytes, second: bytes) -> bytes:
-    """The second one behind the first, whose name it keeps. The links still work."""
-    return await asyncio.to_thread(_in_one, first, second)
+async def in_one(first: bytes, *others: bytes) -> bytes:
+    """The others behind the first, whose name it keeps. The links still work."""
+    return await asyncio.to_thread(_in_one, first, *others)
 
 
-def _in_one(first: bytes, second: bytes) -> bytes:
+def _in_one(first: bytes, *others: bytes) -> bytes:
     file = io.BytesIO()
-    with pdfium_lock, pdfium.PdfDocument(first) as both, pdfium.PdfDocument(second) as more:
-        both.import_pages(more)
-        both.save(file)
+    with pdfium_lock, pdfium.PdfDocument(first) as together:
+        for other in others:
+            with pdfium.PdfDocument(other) as more:
+                together.import_pages(more)
+        together.save(file)
     return file.getvalue()
 
 

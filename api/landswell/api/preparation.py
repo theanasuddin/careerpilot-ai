@@ -7,7 +7,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 
-from landswell.api.files import day_as_pdf
+from landswell.api.attachments import Storage
+from landswell.api.files import day_as_pdf, streamed
+from landswell.api.packs import files_of
 from landswell.api.problems import LIMIT, NONE, NOT_NOW, in_plain_words
 from landswell.api.schemas import (
     ERROR_RESPONSES,
@@ -23,30 +25,39 @@ from landswell.api.schemas import (
     RemarkOut,
     SourceLineOut,
     SpokenOut,
+    TakeAlongOut,
     TryIn,
     TryOut,
 )
 from landswell.applications import board
+from landswell.attachments.advice import called
+from landswell.attachments.kinds import label
+from landswell.attachments.pack import pack_for
 from landswell.core.auth import CurrentUserDep, not_in_the_demo
 from landswell.core.config import Settings
 from landswell.core.db import SessionDep
 from landswell.core.errors import ApiError
-from landswell.db.models import InterviewPrep, InterviewQuestion, InterviewTry
+from landswell.db.models import Application, InterviewPrep, InterviewQuestion, InterviewTry
 from landswell.db.usage import DAILY_LIMITS, give_back, left_today, use_one
 from landswell.demo import interview as demo
+from landswell.documents.extract import MIME_TYPES
+from landswell.documents.naming import name_of_file
 from landswell.interviews import planned, store
 from landswell.interviews.coach import Feedback, coach
 from landswell.interviews.day import paper_for, points_of
 from landswell.interviews.practice import look_over
 from landswell.interviews.rights import good_to_know
 from landswell.interviews.speech import LONGEST, MAX_BYTES, NotARecording, NothingHeard, hear
-from landswell.interviews.topics import TO_PRACTISE, Asked
+from landswell.interviews.topics import TO_PRACTISE, Asked, to_keep
 from landswell.letters.questions import only_they_know
 from landswell.letters.review import review
 from landswell.letters.store import LimitReached
+from landswell.letters.text import as_people_say
 from landswell.letters.write import Writer
 from landswell.llm.own import routes_for
 from landswell.llm.router import NoModelAvailable
+from landswell.typeset.pages import in_one
+from landswell.typeset.paper import DayPaper
 
 router = APIRouter(tags=["interviews"], responses=ERROR_RESPONSES)
 
@@ -86,6 +97,7 @@ def _question(row: InterviewQuestion, found: store.Preparation) -> InterviewQues
         chosen=row.chosen,
         asked=row.asked,
         can_practise=_can_practise(row),
+        story=to_keep(store.as_asked(row), found.sides.grounds) if _can_practise(row) else None,
         tries=[_try(each) for each in found.tries.get(row.id, ())],
     )
 
@@ -118,6 +130,12 @@ async def _out(
         good_to_know=[
             GoodToKnowOut.model_validate(note)
             for note in good_to_know(found.sides.job, ahead.held_on if ahead else now.date())
+        ],
+        take_along=None
+        if found.along is None
+        else [
+            TakeAlongOut(id=paper.id, label=label(called(paper)), pages=paper.pages)
+            for paper in found.along
         ],
         can_hear=not user.in_demo and bool(settings.groq_api_key or settings.cloudflare_api_token),
         practice_left=await left_today(session, user.id, "practise_answer"),
@@ -191,12 +209,44 @@ async def page_for_the_day(
     application_id: uuid.UUID, user: CurrentUserDep, session: SessionDep
 ) -> Response:
     """Time, place, people, what to get across and what to ask, in the design of the CV."""
+    _, _, paper = await _day(session, user, application_id)
+    return await day_as_pdf(session, user.id, paper)
+
+
+@router.get(
+    "/applications/{application_id}/preparation/papers",
+    response_class=Response,
+    responses={**NONE, **NOT_NOW, **LIMIT, **_A_PDF},
+)
+async def all_on_paper(
+    application_id: uuid.UUID, user: CurrentUserDep, session: SessionDep, storage: Storage
+) -> Response:
+    """One PDF to print before the interview: the page for the day, and behind it the letter, the
+    CV and the documents to take along."""
+    application, found, paper = await _day(session, user, application_id)
+    along = {each.id for each in found.along or ()}
+    everything = await pack_for(session, application)
+    going = [
+        part
+        for part in everything.parts
+        if part.ready and (part.paper.id in along if part.paper else part.chosen)
+    ]
+    files = await files_of(session, storage, user.id, everything, going)
+    first = await day_as_pdf(session, user.id, paper)
+    data = await in_one(bytes(first.body), *(data for _, data in files))
+    name = name_of_file("interview papers", as_people_say(paper.company), paper.day)
+    return streamed(data, f"{name}.pdf", MIME_TYPES["pdf"])
+
+
+async def _day(
+    session: SessionDep, user: CurrentUserDep, application_id: uuid.UUID
+) -> tuple[Application, store.Preparation, DayPaper]:
     with in_plain_words():
         application = await board.find(session, user.id, application_id)
     found = await store.read(session, application)
     now = await planned.now_for(session, user.id)
     ahead = planned.next_of(await planned.all_of(session, application.id), now)
-    return await day_as_pdf(session, user.id, paper_for(found, ahead))
+    return application, found, paper_for(found, ahead)
 
 
 # One question

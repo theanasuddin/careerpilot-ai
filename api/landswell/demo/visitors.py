@@ -26,6 +26,7 @@ from landswell.db.models import (
     ApplicationCv,
     ApplicationEvent,
     ApplicationText,
+    Attachment,
     Base,
     DemoVisitor,
     Document,
@@ -204,7 +205,7 @@ async def _copy_everything(session: AsyncSession, visitor: uuid.UUID) -> None:
     await _copy(session, Preferences, user_id=mine, email_token=func.gen_random_uuid())
     for table in (ProfileItem, ProfileSkill, ProfileLanguage, SavedSearch, Signature):
         await _copy(session, table, user_id=mine)
-    for table in (Document, WritingSample):
+    for table in (Document, WritingSample, Attachment):
         await _copy(session, table, user_id=mine, id=theirs(table.id))
     for table in (MatchProfile, Match, MatchExplanation):
         await _copy(session, table, user_id=mine)

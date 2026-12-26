@@ -1,4 +1,4 @@
-"""CV files in Supabase Storage.
+"""CVs and other files of people's in Supabase Storage.
 
 The API has no key of its own for the bucket. It passes on the person's access token, and
 the bucket's policies let each person into one folder only: the one named after their ID.
@@ -35,6 +35,12 @@ class CvStorage:
         )
         if response.status_code != 200 and "already exists" not in response.text.lower():
             raise _error("upload", response)
+
+    async def download(self, path: str) -> bytes:
+        response = await self._call("GET", f"/object/authenticated/{BUCKET}/{quote(path)}")
+        if response.status_code != 200:
+            raise _error("download", response)
+        return response.content
 
     async def download_url(self, path: str, file_name: str) -> str:
         """An address that works for a minute, for the browser to download from."""

@@ -1,6 +1,7 @@
 """Words that say little, for the rules that compare a letter with an ad and a profile."""
 
-from landswell.llm.grounding import stems_of
+from landswell.llm.grounding import PLAIN, Line, skills_in, stems_of
+from landswell.reading.skills import find_skills
 
 # Two lines that share only these aren't about the same work.
 SMALL = stems_of(
@@ -99,3 +100,13 @@ PLAIN_IN_LETTERS = stems_of(
     yesterday yet yourself
     """
 ).keys()
+
+
+def in_common(sentence: str, line: Line) -> float:
+    """How much a sentence and a line are about the same thing. Everyday words count little."""
+    shared = (stems_of(sentence).keys() & stems_of(str(line)).keys()) - SMALL
+    everyday = len(shared & (PLAIN | PLAIN_IN_LETTERS))
+    # What it names, not what comes along: "I haven't used Airflow" says nothing about Python.
+    theirs = skills_in(str(line))
+    skills = {match.skill.slug for match in find_skills(sentence, about=theirs)} & theirs
+    return len(shared) - everyday + everyday / 4 + bool(skills)

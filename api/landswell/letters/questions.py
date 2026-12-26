@@ -2,14 +2,17 @@
 
 A model would have to make up a salary or a day to start, so those questions never go to one.
 The person types the answer, and gets it back when another form asks the same. A quarrel or a
-plan for the years to come isn't on a profile either, so a model hears about it first.
+plan for the years to come isn't on a CV either, so a model hears about it first, unless they've
+told such a story on their profile.
 """
 
 import re
+from collections.abc import Collection, Mapping
 from typing import Literal
 
 from landswell.letters.text import words_in
 from landswell.llm.grounding import stems_of
+from landswell.profile.shapes import StoryTopic
 
 Topic = Literal["salary", "start", "permit", "place", "source", "personal"]
 
@@ -86,9 +89,9 @@ A_FEW_WORDS = 4
 ALIKE = 0.6
 
 
-# What to ask someone before a model may answer. Nobody's profile has these.
-_STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (
+# What to ask someone before a model may answer. Nobody's CV has these.
+_STORIES: Mapping[StoryTopic, tuple[str, tuple[str, ...]]] = {
+    "conflict": (
         "What was it about, what did you do, and how did it end?",
         (
             r"\bdisagree\w*|(?<!merge )(?<!version )\bconflicts?\b(?! of interest)",
@@ -96,7 +99,7 @@ _STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             r"conversation|stakeholder)s?\b",
         ),
     ),
-    (
+    "mistake": (
         "What went wrong, and what did you do then?",
         (
             r"\byour (?:\w+ ){0,2}(?:mistakes?|failures?)\b",
@@ -106,7 +109,7 @@ _STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             r"\byou (?:have )?(?:ever )?(?:failed|regret\w*)\b",
         ),
     ),
-    (
+    "hard": (
         "What do you still find hard, and what do you do about it?",
         (
             r"\byour\b[^.?]{0,40}\b(?:weakness|shortcoming)",
@@ -114,14 +117,14 @@ _STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             r"areas? (?:for|of) (?:improvement|development))s?\b",
         ),
     ),
-    (
+    "next": (
         "What would you like to be doing in a few years?",
         (
             r"\bsee yourself\b|\bcareer (?:goal|plan|aspiration|ambition|objective)s?\b",
             r"\blong[- ]term (?:goal|plan|ambition)s?\b",
         ),
     ),
-    (
+    "feedback": (
         "What have people you worked with said about you?",
         (
             r"\b(?:colleagues?|co-?workers?|manager|supervisor|boss|team|friends?)\b[^.?]{0,30}"
@@ -129,7 +132,7 @@ _STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             r"\bfeedback (?:that )?you(?:'ve| have)?\b",
         ),
     ),
-    (
+    "leaving": (
         "Why do you want a new job?",
         (
             r"\bwhy (?:are|did|do|would|have) you (?:(?:want|wish|decided?) to )?"
@@ -138,20 +141,75 @@ _STORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             r"\blooking for (?:a )?(?:new|another|change|different)\b",
         ),
     ),
-    (
+    "free_time": (
         "What do you like to do when you don't work?",
         (r"\bhobb(?:y|ies)\b|\b(?:free|spare) time\b|\boutside (?:of )?work\b|\bfun facts?\b",),
     ),
+}
+_NEEDS_A_STORY: Mapping[StoryTopic, re.Pattern[str]] = {
+    topic: re.compile("|".join(patterns), re.IGNORECASE)
+    for topic, (_, patterns) in _STORIES.items()
+}
+# What a profile can answer too, and the stories that say more than it does.
+_SAYS_MORE: tuple[tuple[tuple[StoryTopic, ...], tuple[str, ...]], ...] = (
+    (("proud",), (r"\bproud\w*|\bachievements?\b|\baccomplish\w*|\bsuccess\w*",)),
+    (
+        ("asked_for", "feedback", "proud"),
+        (
+            r"\bstrengths?\b|\bgood at\b|\bbest at\b|\bsuper ?powers?\b|\bstand out\b",
+            r"\bwhy (?:should|would) we\b|\b(?:friends?|colleagues?|manager) (?:would )?say\b",
+        ),
+    ),
+    (
+        ("path", "enjoys", "next"),
+        (
+            r"\b(?:about|introduce|describe) yourself\b|\bwho (?:are you|you are)\b",
+            r"\bhow did you (?:get|end up|become|come|start)\b|\byour (?:story|journey|path)\b",
+            r"\bwhy did you (?:become|choose|study|start)\b",
+        ),
+    ),
+    (
+        ("enjoys", "next", "path"),
+        (
+            r"\bmotivat\w+|\bpassion\w*|\bexcit\w+|\binterests? you\b|\binterested in\b",
+            r"\b(?:drives|attract(?:s|ed)|appeal(?:s|ed)|dr(?:aws|ew)) (?:to )?you\b",
+            r"\b(?:do|did|would) you (?:most )?(?:like|enjoy|love|want)\b",
+            r"\bwhy\b[^.?]{0,40}\b(?:us|join\w*|apply\w*|applied|you want)\b",
+        ),
+    ),
+    (("next", "enjoys"), (r"\blooking for\b|\bnext (?:job|role|step|position)\b",)),
 )
-_TOLD_FIRST = tuple(
-    (say, re.compile("|".join(patterns), re.IGNORECASE)) for say, patterns in _STORIES
+_IS_ABOUT = tuple(
+    (re.compile("|".join(patterns), re.IGNORECASE), topics) for topics, patterns in _SAYS_MORE
 )
 
 
-def to_tell_first(question: str) -> str | None:
-    """What the person has to say before a model can answer, if this is such a question."""
+def story_asked_for(question: str) -> StoryTopic | None:
+    """What a question wants to hear that takes the person, such as a mistake they made."""
     question = question.replace("\u2019", "'")
-    return next((say for say, pattern in _TOLD_FIRST if pattern.search(question)), None)
+    for topic, pattern in _NEEDS_A_STORY.items():
+        if pattern.search(question):
+            return topic
+    return None
+
+
+def to_tell_first(question: str, told: Collection[StoryTopic] = ()) -> str | None:
+    """What the person has to say before a model can answer, if this is such a question. Not
+    when they've `told` about such a thing before."""
+    topic = story_asked_for(question)
+    return None if topic is None or topic in told else _STORIES[topic][0]
+
+
+def stories_for(question: str) -> tuple[StoryTopic, ...]:
+    """What someone may have told about that has to do with a question, the closest first."""
+    if topic := story_asked_for(question):
+        return (topic,)
+    question = question.replace("\u2019", "'")
+    found: dict[StoryTopic, None] = {}
+    for pattern, topics in _IS_ABOUT:
+        if pattern.search(question):
+            found |= dict.fromkeys(topics)
+    return tuple(found)
 
 
 def only_they_know(question: str) -> Topic | None:
